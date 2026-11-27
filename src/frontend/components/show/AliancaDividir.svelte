@@ -147,7 +147,7 @@
                 <div class="refazer">
                     <label><input type="radio" bind:group={modo} value="paragrafo" /> por parágrafo</label>
                     <label><input type="radio" bind:group={modo} value="linha" /> cada linha</label>
-                    <label><input type="radio" bind:group={modo} value="n" /> a cada <input class="n" type="number" min="1" max="8" bind:value={n} disabled={modo !== "n"} /> linhas</label>
+                    <label><input type="radio" bind:group={modo} value="n" /> a cada <input class="n edit" type="number" min="1" max="8" bind:value={n} disabled={modo !== "n"} /> linhas</label>
                     <span class="previa"
                         >{#if motivoModo}{motivoModo}{:else if previa}{previa.antes} → {previa.depois} slides{/if}</span
                     >

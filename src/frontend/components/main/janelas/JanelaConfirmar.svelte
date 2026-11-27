@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { enterEDeOutroBotao } from "../../../utils/aliancaJanelaTeclasLogica"
     // AliancaShow (26/nov, "janelas nossas"): confirmar (Sim/Nao) e perguntar um texto, como pergunta curta sem cabecalho.
     // Mesmo contrato do Confirm do FreeShow (utils/popup.ts confirmCustom/promptCustom): grava popupData { id: "confirm", value }
     // ou chama popupData.trigger. O Confirm original segue intacto no fecho.
@@ -28,6 +29,7 @@
     }
     function keydown(e: KeyboardEvent) {
         if (e.key === "Enter") {
+            if (enterEDeOutroBotao(e.target, principal)) return
             e.preventDefault()
             confirmar()
         }

@@ -3,7 +3,7 @@
     import { ApiBible } from "json-bible/lib/api"
     import type { Verse } from "json-bible/lib/Bible"
     import type { VerseReference } from "json-bible/lib/reference"
-    import { onMount } from "svelte"
+    import { onDestroy, onMount } from "svelte"
     import { sanitizeVerseText } from "../../../../common/scripture/sanitizeVerseText"
     import { defaultBibleBookNames } from "../../../converters/bebliaBible"
     import { activeEdit, activeScripture, activeTriggerFunction, customScriptureBooks, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
@@ -200,17 +200,19 @@
     }
     onMount(() => {
         window.addEventListener("keydown", teclaComBibliaNoAr, true)
-        // o avancar que vem do OutputHelper (botoes, remoto, ou a seta com esta aba fechada: aliancaBibliaSetas reabre a aba e chama aqui)
-        const tirar = registrarAndarDaBiblia((anterior) => {
-            if (!isActiveInOutput || !activeReference.book || !activeReference.verses?.[0]?.length) return false
-            _moveSelection(anterior, naoEMostrar())
-            return true
-        })
-        return () => {
-            window.removeEventListener("keydown", teclaComBibliaNoAr, true)
-            tirar()
-        }
+        return () => window.removeEventListener("keydown", teclaComBibliaNoAr, true)
     })
+    // o avancar que vem do OutputHelper (botoes, remoto, ou a seta com esta aba fechada: aliancaBibliaSetas reabre a aba e espera aqui).
+    // So se registra PRONTA: no ar, sem abertura de referencia pendente, com a selecao E o texto do capitulo carregados (o andar le
+    // os versiculos do capitulo; registrar antes disso fazia o primeiro passo se perder). Quem esperava a aba abrir e avisado nesse momento.
+    $: bibliaPronta = isActiveInOutput && !$openScripture && !!activeReference.book && !!activeReference.verses?.[0]?.length && !!verses?.length && splittedVerses.length > 0
+    let tirarRegistro: (() => void) | null = null
+    $: if (bibliaPronta && !tirarRegistro) tirarRegistro = registrarAndarDaBiblia((anterior) => _moveSelection(anterior, naoEMostrar()))
+    else if (!bibliaPronta && tirarRegistro) {
+        tirarRegistro()
+        tirarRegistro = null
+    }
+    onDestroy(() => tirarRegistro?.())
 
     type Reference = {
         book: number | string | null

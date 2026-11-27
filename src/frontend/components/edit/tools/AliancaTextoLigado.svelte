@@ -68,7 +68,7 @@
     <div class="ligado" data-acao="texto-ligado">
         <label class="campo">
             <span>Texto ligado</span>
-            <select value={valorAtual} on:change={escolher} data-acao="texto-ligado-escolher">
+            <select class="edit" value={valorAtual} on:change={escolher} data-acao="texto-ligado-escolher">
                 {#if atual.tipo === "misto"}<option value="misto" disabled>Texto com valores (feito pelo botão direito)</option>{/if}
                 <option value={NENHUM.id}>{NENHUM.rotulo}</option>
                 {#each grupos as g}

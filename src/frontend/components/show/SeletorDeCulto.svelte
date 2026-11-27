@@ -26,6 +26,7 @@
     import { CARENCIA_ABERTURA_MS, CARENCIA_MUDANCA_MS, OCIOSO_MS, TETO_TECLA_MS, assinaturaDasOpcoes, camadaPodeSair, corDaAgenda, decidirTecla, dentroDaCarencia, ehHoje, estadoDoBotaoDia, hojeLocalISO, indiceInicial, larguraDoLayout, moverDestaque, montarOpcoesDeDia, nomeDaAgenda, opcoesPlanas, partesDoDia, posicaoDoPopover, subDaAgenda } from "../../utils/aliancaSeletorLogica"
     import { history } from "../helpers/history"
     import { openProject } from "./project"
+    import { dicaSegura } from "../../utils/aliancaDica"
 
     export let tree: Tree[] = []
     export let abas: { id: string; nome: string }[] = []
@@ -363,19 +364,20 @@
 
     onDestroy(fecharTudo)
 
+    // revisao 27/nov: o Tooltip desenha data-title como HTML; titulo de culto vem do Sirvo (texto de terceiros) -> sempre por dicaSegura
     function dicaDaOpcao(o: { nome: string; itens: number; vazio: boolean; soNoSirvo?: boolean }) {
-        if (o.soNoSirvo) return `${o.nome} — só no Sirvo: escolher segue este culto e monta o roteiro aqui`
-        return `${o.nome}${o.vazio ? " — vazio" : ` — ${o.itens} ${o.itens === 1 ? "item" : "itens"}`}`
+        if (o.soNoSirvo) return dicaSegura(`${o.nome} — só no Sirvo: escolher segue este culto e monta o roteiro aqui`)
+        return dicaSegura(`${o.nome}${o.vazio ? " — vazio" : ` — ${o.itens} ${o.itens === 1 ? "item" : "itens"}`}`)
     }
 </script>
 
 <div class="seletor" class:estreito={layout.semSemana} bind:this={linhaElem} bind:clientWidth={larguraLinha}>
-    <button type="button" class="bt agenda" class:aberto={aberto === "agenda"} bind:this={btnAgenda} aria-haspopup="listbox" aria-expanded={aberto === "agenda"} aria-label="Agenda: {nomeAgenda}" data-title="Agenda: {nomeAgenda}" tabindex="-1" on:mousedown|preventDefault on:click={() => abrir("agenda")}>
+    <button type="button" class="bt agenda" class:aberto={aberto === "agenda"} bind:this={btnAgenda} aria-haspopup="listbox" aria-expanded={aberto === "agenda"} aria-label="Agenda: {nomeAgenda}" data-title={dicaSegura("Agenda: " + nomeAgenda)} tabindex="-1" on:mousedown|preventDefault on:click={() => abrir("agenda")}>
         <span class="ponto" style="background: {corAgenda}"></span>
         <span class="txt">{nomeAgenda}</span>
         <span class="seta" aria-hidden="true">▾</span>
     </button>
-    <button type="button" class="bt dia" class:aberto={aberto === "dia"} class:fora={estadoDia.foraDoFiltro} class:desabilitado={estadoDia.desabilitado} bind:this={btnDia} aria-haspopup="listbox" aria-expanded={aberto === "dia"} aria-disabled={estadoDia.desabilitado} aria-label="Culto: {estadoDia.dica}" data-title={estadoDia.dica} tabindex="-1" on:mousedown|preventDefault on:click={() => abrir("dia")}>
+    <button type="button" class="bt dia" class:aberto={aberto === "dia"} class:fora={estadoDia.foraDoFiltro} class:desabilitado={estadoDia.desabilitado} bind:this={btnDia} aria-haspopup="listbox" aria-expanded={aberto === "dia"} aria-disabled={estadoDia.desabilitado} aria-label="Culto: {estadoDia.dica}" data-title={dicaSegura(estadoDia.dica)} tabindex="-1" on:mousedown|preventDefault on:click={() => abrir("dia")}>
         <span class="txt">{layout.semSemana ? estadoDia.textoCurto : estadoDia.texto}</span>
         {#if diaEhHoje}<span class="hoje">HOJE</span>{/if}
         <span class="seta" aria-hidden="true">▾</span>

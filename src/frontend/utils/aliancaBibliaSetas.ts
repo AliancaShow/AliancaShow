@@ -1,42 +1,77 @@
 // AliancaShow (cabine 27/nov, "aprovo", Andre): com a Biblia no ar, a seta (e PageUp/PageDown/espaco, os botoes de avancar, o remoto) anda o
 // versiculo e nunca cai na musica aberta. O OutputHelper (fecho) so avisa, pelo evento "alianca:biblia-seta"; quem anda e a propria Biblia
-// (Scripture.svelte registra a funcao). Com a aba Biblia fechada, a biblioteca volta para ela (a regra de 26/nov: quando a seta faz algo,
-// tem que aparecer na tela) e o versiculo anda assim que ela monta.
+// (Scripture.svelte se registra quando esta pronta: montada e com a selecao carregada). Com a aba Biblia fechada, a biblioteca volta para
+// ela (a regra de 26/nov: quando a seta faz algo, tem que aparecer na tela) e os passos pedidos enquanto ela abre sao aplicados em ordem.
+// Se a Biblia nao ficar pronta, a falha e alta: o operador ve que o versiculo nao andou.
 import { activeDrawerTab } from "../stores"
+import { falhaAlta } from "./aliancaFalha"
+import { somarPasso, tirarPasso } from "./aliancaBibliaSetasLogica"
 
-/** true = andou; false = a Biblia ainda nao esta pronta (selecao nao carregou) */
-type Andar = (anterior: boolean) => boolean
+/** anda um versiculo; resolve quando o slide novo foi pedido */
+export type Andar = (anterior: boolean) => Promise<void>
+const ESPERA_MS = 3000
+
 let andar: Andar | null = null
+let aoFicarPronta: (() => void) | null = null
 
+/** Scripture.svelte chama quando a Biblia esta montada, no ar e com a selecao carregada; o retorno desfaz */
 export function registrarAndarDaBiblia(f: Andar): () => void {
     andar = f
+    aoFicarPronta?.()
     return () => {
         if (andar === f) andar = null
     }
 }
 
-let emCurso = false
-export async function andarNaBiblia(anterior: boolean, esperarMs = 3000): Promise<boolean> {
-    if (andar?.(anterior)) return true
-    if (emCurso) return false
-    emCurso = true
-    try {
-        activeDrawerTab.set("scripture")
-        const fim = Date.now() + esperarMs
-        while (Date.now() < fim) {
-            await new Promise((r) => setTimeout(r, 60))
-            if (andar?.(anterior)) return true
+function esperarBiblia(): Promise<boolean> {
+    if (andar) return Promise.resolve(true)
+    return new Promise((resolver) => {
+        const limite = setTimeout(() => {
+            aoFicarPronta = null
+            resolver(false)
+        }, ESPERA_MS)
+        aoFicarPronta = () => {
+            clearTimeout(limite)
+            aoFicarPronta = null
+            resolver(true)
         }
-        return false
+    })
+}
+
+/** passos ainda nao aplicados (+1 = proximo, -1 = anterior) */
+let pendente = 0
+let aplicando = false
+
+export async function andarNaBiblia(anterior: boolean): Promise<void> {
+    pendente = somarPasso(pendente, anterior)
+    if (aplicando) return
+    aplicando = true
+    try {
+        if (!andar) {
+            activeDrawerTab.set("scripture")
+            if (!(await esperarBiblia())) {
+                pendente = 0
+                falhaAlta("biblia-setas", "a Bíblia não abriu: o versículo no ar não andou")
+                return
+            }
+        }
+        while (pendente !== 0 && andar) {
+            const { anterior: voltar, resto } = tirarPasso(pendente)
+            pendente = resto
+            await andar(voltar)
+        }
+    } catch (erro) {
+        falhaAlta("biblia-setas", erro)
     } finally {
-        emCurso = false
+        // passo que nao foi aplicado (erro, ou a Biblia saiu no meio) nao fica guardado para a proxima tecla
+        pendente = 0
+        aplicando = false
     }
 }
 
-let iniciado = false
-/** So a janela principal chama (AliancaTela). Idempotente. */
-export function iniciarSetasDaBiblia() {
-    if (iniciado) return
-    iniciado = true
-    window.addEventListener("alianca:biblia-seta", (e) => void andarNaBiblia(!!(e as CustomEvent).detail?.anterior))
+/** So a janela principal chama (AliancaTela). Devolve o desligar. */
+export function iniciarSetasDaBiblia(): () => void {
+    const ouvir = (e: Event) => void andarNaBiblia(!!(e as CustomEvent<{ anterior?: boolean }>).detail?.anterior)
+    window.addEventListener("alianca:biblia-seta", ouvir)
+    return () => window.removeEventListener("alianca:biblia-seta", ouvir)
 }

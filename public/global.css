@@ -804,7 +804,8 @@ body[data-tema="luz"] .luz-pele .tip svg g {
     fill: var(--luz-mudo) !important;
 }
 /* cabine 19/nov (C4, pedido 2): a GRADE do miolo das propriedades do Editar. Toda linha de campos e um .luz-lin: respiro de 8 px entre campos e
-   entre linhas, campo de 44 px, pastilha de 36 px; cada bloco (.luz-bloco) e rotulo + fio e abre/recolhe. Numero com regua = .luz-num (AliancaCampoNumero) */
+   entre linhas, campo de 44 px, pastilha de 36 px; cada bloco (.luz-bloco) e rotulo + fio e abre/recolhe. Todo campo proprio tem a moldura .luz-moldura (44 px, rotulo em cima, ponto de "voltar ao padrao");
+   numero com regua = .luz-num (AliancaCampoNumero), cor = .luz-cor (AliancaCampoCor) */
 body[data-tema="luz"] .luz-pele .luz-lin {
     display: flex;
     flex-wrap: wrap;
@@ -815,11 +816,11 @@ body[data-tema="luz"] .luz-pele .luz-lin {
 body[data-tema="luz"] .luz-pele .luz-lin > .textfield,
 body[data-tema="luz"] .luz-pele .luz-lin > .togglefield,
 body[data-tema="luz"] .luz-pele .luz-lin > .checkboxfield,
-body[data-tema="luz"] .luz-pele .luz-lin > .luz-num {
+body[data-tema="luz"] .luz-pele .luz-lin > .luz-moldura {
     margin-bottom: 0;
 }
 body[data-tema="luz"] .luz-pele .luz-lin > .textfield,
-body[data-tema="luz"] .luz-pele .luz-lin > .luz-num {
+body[data-tema="luz"] .luz-pele .luz-lin > .luz-moldura {
     flex: 1 1 0;
     min-width: 0;
 }
@@ -832,9 +833,8 @@ body[data-tema="luz"] .luz-pele .luz-bloco {
 body[data-tema="luz"] .luz-pele .luz-bloco > .luz-corpo {
     padding-bottom: 2px;
 }
-body[data-tema="luz"] .luz-pele .luz-num {
+body[data-tema="luz"] .luz-pele .luz-moldura {
     position: relative;
-    --luz-reg: 0%;
     display: flex;
     align-items: flex-start;
     height: var(--luz-campo-h);
@@ -850,14 +850,14 @@ body[data-tema="luz"] .luz-pele .luz-num {
     min-width: 0;
     transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
-body[data-tema="luz"] .luz-pele .luz-num:focus-within {
+body[data-tema="luz"] .luz-pele .luz-moldura:focus-within {
     border-color: var(--luz-texto);
     box-shadow: 0 0 0 3px var(--luz-halo-foco);
 }
-body[data-tema="luz"] .luz-pele .luz-num.disabled {
+body[data-tema="luz"] .luz-pele .luz-moldura.disabled {
     opacity: 0.4;
 }
-body[data-tema="luz"] .luz-pele .luz-num > label {
+body[data-tema="luz"] .luz-pele .luz-moldura > label {
     position: absolute;
     left: 10px;
     top: 5px;
@@ -874,7 +874,7 @@ body[data-tema="luz"] .luz-pele .luz-num > label {
     overflow: hidden;
     text-overflow: ellipsis;
 }
-body[data-tema="luz"] .luz-pele .luz-num .ponto {
+body[data-tema="luz"] .luz-pele .luz-moldura .ponto {
     width: 5px;
     height: 5px;
     padding: 0;
@@ -883,6 +883,9 @@ body[data-tema="luz"] .luz-pele .luz-num .ponto {
     background: var(--luz-texto);
     cursor: pointer;
     flex-shrink: 0;
+}
+body[data-tema="luz"] .luz-pele .luz-num {
+    --luz-reg: 0%;
 }
 body[data-tema="luz"] .luz-pele .luz-num .v {
     display: flex;
@@ -959,6 +962,56 @@ body[data-tema="luz"] .luz-pele .luz-num .reg::-webkit-slider-thumb {
     border-radius: 50%;
     background: var(--luz-texto);
     border: 0;
+}
+/* campo de cor (AliancaCampoCor, cabine 27/nov): moldura .luz-moldura; embaixo do rotulo, a pastilha e a cor escrita. O campo inteiro abre a paleta */
+body[data-tema="luz"] .luz-pele .luz-cor {
+    /* a cor de cada campo vem no style do elemento (AliancaCampoCor); este e o padrao */
+    --luz-cor-valor: transparent;
+    padding: 0;
+}
+body[data-tema="luz"] .luz-pele .luz-cor > .v {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    padding: 18px 10px 0;
+    border: 0;
+    border-radius: var(--luz-raio-campo);
+    background: transparent;
+    color: var(--luz-texto);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+body[data-tema="luz"] .luz-pele .luz-cor > .v:disabled {
+    cursor: default;
+}
+body[data-tema="luz"] .luz-pele .luz-cor:not(.disabled):hover,
+body[data-tema="luz"] .luz-pele .luz-cor.aberto {
+    border-color: var(--luz-borda-forte);
+}
+body[data-tema="luz"] .luz-pele .luz-cor .pastilha {
+    flex: none;
+    width: 28px;
+    height: 14px;
+    border-radius: var(--luz-raio-selo);
+    background: var(--luz-cor-valor);
+    box-shadow: inset 0 0 0 1px var(--luz-borda-forte);
+}
+body[data-tema="luz"] .luz-pele .luz-cor .pastilha.vazia {
+    background: linear-gradient(135deg, transparent 46%, var(--luz-mudo) 46% 54%, transparent 54%);
+}
+body[data-tema="luz"] .luz-pele .luz-cor .txt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* a paleta (MaterialColorInput "sempre visivel") dentro da AliancaJanelinha, que mora no <body> */
+body[data-tema="luz"] .luz-cor-paleta {
+    width: 248px;
 }
 /* revisao do PR #42 (achado 11): cor, caixa de marcar e seletor com a MESMA pele do campo (44 px, rotulo em cima, borda 1 px, raio de campo) */
 body[data-tema="luz"] .luz-pele .textfield:has(> .color-display) > label {

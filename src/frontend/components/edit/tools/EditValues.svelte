@@ -16,6 +16,7 @@
     import { getFilters, getStyles } from "../../helpers/style"
     import Input from "../../input/Input.svelte"
     import AliancaCampoNumero from "../../main/AliancaCampoNumero.svelte"
+    import AliancaCampoCor from "../../main/AliancaCampoCor.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialFilePicker from "../../inputs/MaterialFilePicker.svelte"
     import MaterialFontDropdown from "../../inputs/MaterialFontDropdown.svelte"
@@ -479,6 +480,19 @@
                                                     {@html input.values?.subtext || ""}
                                                     {#if input.values?.subtext.includes("<a href=")}<Icon id="launch" white />{/if}
                                                 </p>
+                                            {:else if input.type === "color"}
+                                                <!-- cabine 27/nov: as cores do editor no padrao dos campos da pele Luz (rotulo em cima, paleta presa ao campo) -->
+                                                <AliancaCampoCor
+                                                    label={values.label}
+                                                    {value}
+                                                    defaultValue={section.noReset || typeof input.value !== "string" ? null : input.value}
+                                                    allowGradients={!!values.allowGradients}
+                                                    allowOpacity={!!values.allowOpacity}
+                                                    allowEmpty={!!values.allowEmpty}
+                                                    disabled={!!values.disabled}
+                                                    style={values.style || ""}
+                                                    on:change={(e) => changed(e, input, id)}
+                                                />
                                             {:else if input.type === "number"}
                                                 <AliancaCampoNumero
                                                     {...values}

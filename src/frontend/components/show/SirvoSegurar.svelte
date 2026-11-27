@@ -8,6 +8,7 @@
     // - Soltar cedo mostra "Segure…" no próprio botão (o rótulo é curto: o
     //   painel tem 290px e o texto do gesto não cabia).
     import { createEventDispatcher, onDestroy } from "svelte"
+    import { dicaSegura } from "../../utils/aliancaDica"
 
     export let rotulo: string
     export let dica = ""
@@ -73,7 +74,7 @@
     })
 </script>
 
-<button class="segurar" class:perigo class:inerte tabindex="-1" disabled={desabilitado} data-title={dica} on:mousedown|preventDefault on:pointerdown={comecar} on:pointerup={soltar} on:pointercancel={cancelar} on:pointerleave={cancelar} on:contextmenu|preventDefault>
+<button class="segurar" class:perigo class:inerte tabindex="-1" disabled={desabilitado} data-title={dicaSegura(dica)} on:mousedown|preventDefault on:pointerdown={comecar} on:pointerup={soltar} on:pointercancel={cancelar} on:pointerleave={cancelar} on:contextmenu|preventDefault>
     <span class="enche" style="transform: scaleX({progresso});" />
     <span class="rotulo">{avisando ? "Segure…" : rotulo}</span>
 </button>

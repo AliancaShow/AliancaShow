@@ -18,12 +18,12 @@
         systemFontsList = await getSystemFontsList()
     })
 
-    let defaultFontStyleValue = ""
-    $: if (value && enableFontStyles) updateStyles()
-    function updateStyles() {
-        const { fontStyles, defaultValue } = getFontStyleList(value)
-        fontsStylesList = fontStyles
-        defaultFontStyleValue = defaultValue
+    // AliancaShow (cabine 27/nov): os estilos (Thin, Bold, Black...) vem da lista de fontes do sistema, que chega DEPOIS da montagem
+    // (getSystemFontsList no onMount). Antes a lista so era montada quando o valor mudava: ficava vazia e o seletor, desligado para sempre.
+    // Agora refaz tambem quando as fontes do sistema chegam.
+    $: if (value && enableFontStyles) updateStyles(systemFontsList)
+    function updateStyles(_fontesCarregadas: DropdownOptions) {
+        fontsStylesList = getFontStyleList(value).fontStyles
     }
 
     const dispatch = createEventDispatcher()
@@ -33,18 +33,24 @@
         dispatch("change", value)
     }
     function styleChange(e) {
+        // "Padrao da fonte" e so o rotulo de quando nada foi escolhido: escolhe-lo nao grava nada
+        if (!e.detail) return
         fontStyleValue = e.detail
         dispatch("fontStyle", fontStyleValue)
     }
 
     $: fontStylesVisible = enableFontStyles && value !== "CMGSans"
+    $: opcoesDeEstilo = [{ value: "", label: "Padrão da fonte" }, ...fontsStylesList] as DropdownOptions
 
     $: quotedValue = getFontName(value)
 </script>
 
 <InputRow style={$$props.style || ""}>
-    <MaterialDropdown {label} options={systemFontsList} value={quotedValue} style={fontStylesVisible ? "max-width: 85%;" : ""} on:change={change} {allowEmpty} />
+    <MaterialDropdown {label} options={systemFontsList} value={quotedValue} style={fontStylesVisible ? "flex: 3;" : ""} on:change={change} {allowEmpty} />
     {#if fontStylesVisible}
-        <MaterialDropdown label="settings.font_style" disabled={fontsStylesList.length < 2} options={fontsStylesList} value={fontStyleValue || defaultFontStyleValue} on:change={styleChange} onlyArrow />
+        <!-- cabine 27/nov: campo com rotulo e o estilo atual escrito (era so uma setinha sem rotulo) -->
+        <!-- sem estilo escolhido, mostra "Padrao da fonte": o padrao do FreeShow (fonts.ts) adivinha pelo nome "Regular"/"Normal" e, em fontes
+             cujo normal nao tem esse nome (Archivo Condensed), apontava o primeiro da lista (Black) como se fosse o estilo em uso -->
+        <MaterialDropdown label="settings.font_style" disabled={fontsStylesList.length < 2} options={opcoesDeEstilo} value={fontStyleValue || ""} style="flex: 2;" on:change={styleChange} />
     {/if}
 </InputRow>

@@ -164,7 +164,7 @@
         {#if sel}
             <div class="detalhe">
                 <div class="cab">
-                    <input class="nome" value={sel.nome} aria-label="Nome do Visual" data-acao="visual-nome" on:change={renomear} on:keydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+                    <input class="nome edit" value={sel.nome} aria-label="Nome do Visual" data-acao="visual-nome" on:change={renomear} on:keydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
                     {#if ehAtivo}<span class="tag valendo">VALENDO</span>{/if}
                     <span class="cota dir" data-acao="visual-proximo">Modelos valem a partir do próximo slide; camadas e fundo, na hora.</span>
                     {#if !ehAtivo}
@@ -228,7 +228,7 @@
                                     <label class="aj" title="Cor quando não há imagem nem vídeo de fundo">
                                         <span>Cor de fundo</span>
                                         <span class="bolinha" class:transp={ap.background === "transparent"} style="background:{ap.background && ap.background !== 'transparent' ? ap.background : '#000000'}">
-                                            <input type="color" value={ap.background && ap.background !== "transparent" ? ap.background : "#000000"} disabled={ap.background === "transparent"} on:change={(e) => mudarAparencia(s.id, "background", e.currentTarget.value)} />
+                                            <input class="edit" type="color" value={ap.background && ap.background !== "transparent" ? ap.background : "#000000"} disabled={ap.background === "transparent"} on:change={(e) => mudarAparencia(s.id, "background", e.currentTarget.value)} />
                                         </span>
                                     </label>
                                     <button type="button" class="aj" title="Para NDI / OBS sobrepor no vídeo" tabindex="-1" on:click={() => mudarAparencia(s.id, "background", ap.background === "transparent" ? "#000000" : "transparent")}>

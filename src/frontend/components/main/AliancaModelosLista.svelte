@@ -125,12 +125,12 @@
         <button type="button" role="tab" aria-selected="true" class="on" tabindex="-1" data-tipo="slides">Slides</button>
         <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tipo="retorno" title="Os modelos do monitor de retorno (palco)" on:click={() => abrirModelosDeRetorno()}>Retorno</button>
     </div>
-    <input class="busca" type="search" placeholder="Buscar modelo" bind:value={busca} on:keydown|stopPropagation data-acao="modelos-busca" />
+    <input class="busca edit" type="search" placeholder="Buscar modelo" bind:value={busca} on:keydown|stopPropagation data-acao="modelos-busca" />
 
     <div class="cats" data-acao="modelos-categorias">
         {#each cats as c (c.id)}
             {#if renomeando === c.id}
-                <input class="chip campo" bind:this={campo} value={c.nome} on:blur={confirmar} on:keydown={tecla} />
+                <input class="chip campo edit" bind:this={campo} value={c.nome} on:blur={confirmar} on:keydown={tecla} />
             {:else if apagando === c.id}
                 <span class="chip confirma" data-acao="modelos-apagar-confirma" title={c.total ? `Os ${c.total} modelos dela vão para Sem categoria (nenhum modelo é apagado)` : ""}>
                     Apagar “{c.nome}”?
@@ -147,7 +147,7 @@
             {/if}
         {/each}
         {#if criando}
-            <input class="chip campo" bind:this={campo} placeholder="Nome da categoria" on:blur={confirmar} on:keydown={tecla} />
+            <input class="chip campo edit" bind:this={campo} placeholder="Nome da categoria" on:blur={confirmar} on:keydown={tecla} />
         {:else if !soLeitura}
             <button type="button" class="chip mais" tabindex="-1" data-acao="modelos-nova-categoria" on:click={comecarNova}>+ Categoria</button>
         {/if}

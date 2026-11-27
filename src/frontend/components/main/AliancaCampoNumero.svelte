@@ -1,7 +1,7 @@
 <script lang="ts">
     // Cabine 4, pedido 2: campo de numero COM REGUA (prancha C4, "Numero com regua"). O mesmo contrato do MaterialNumberInput (`change`/`input` com o
     // numero, `keyframe`), mas fora do fecho da saida: rotulo dentro em cima, valor + unidade, a regua DENTRO do campo e - / + de 22 px.
-    // O CSS mora em public/global.css (.luz-num, so tokens --luz-*), sob a casca .luz-pele.
+    // O CSS mora em public/global.css (.luz-moldura / .luz-num, so tokens --luz-*), sob a casca .luz-pele.
     import { createEventDispatcher } from "svelte"
     import { fracaoNaRegua, lerNumero, mostrarNumero, mudouDoPadrao, prender, separarUnidade, temRegua } from "../../utils/aliancaCampoNumeroLogica"
     import { translateText } from "../../utils/language"
@@ -75,10 +75,10 @@
     }
 </script>
 
-<div class="luz-num" class:disabled class:regua class:sozinho={regua} data-campo="numero" style={style || null}>
+<div class="luz-moldura luz-num" class:disabled class:regua class:sozinho={regua} data-campo="numero" style={style || null}>
     <label for={id || undefined}>{textoRotulo.rotulo}{#if mudou}<button type="button" class="ponto" tabindex="-1" title="Voltar ao padrão" aria-label="Voltar ao padrão" on:mousedown|preventDefault on:click={() => defaultValue !== null && aplicar(defaultValue)}></button>{/if}</label>
     <span class="v">
-        <input {id} type="text" inputmode="decimal" autocomplete="off" {disabled} value={mostrado} style="width: {Math.max(1, mostrado.length)}ch" on:input={(e) => (digitado = e.currentTarget.value)} on:change={confirmar} on:blur={confirmar} on:keydown={tecla} on:wheel={roda} />
+        <input {id} class="edit" type="text" inputmode="decimal" autocomplete="off" {disabled} value={mostrado} style="width: {Math.max(1, mostrado.length)}ch" on:input={(e) => (digitado = e.currentTarget.value)} on:change={confirmar} on:blur={confirmar} on:keydown={tecla} on:wheel={roda} />
         {#if textoRotulo.unidade}<i>{textoRotulo.unidade}</i>{/if}
     </span>
     {#if regua}

@@ -41,6 +41,11 @@ export async function abrir(qual = "principal", { buffer = false } = {}) {
         await esperar(3000)
     }
     j.ev = (corpo) => j.avaliar(PRE + corpo)
+    // revisao 27/nov: nunca rodar roteiro sobre os dados reais da igreja (o app de dev aberto sem o perfil de teste usa Documentos\AliancaShow)
+    if (qual === "principal") {
+        const pasta = String((await j.ev("return get(S.dataPath) || ''").catch(() => "")) || "")
+        if (/[\\/](documents|documentos)[\\/]aliancashow/i.test(pasta) || /[\\/]appdata[\\/]/i.test(pasta)) throw new Error("recusado: o app aberto usa a pasta de dados REAL (" + pasta + "). Abra o app de dev no perfil de teste.")
+    }
     return j
 }
 

@@ -162,7 +162,7 @@
                 <span class="caixa">{texto}</span>
             </div>
             <div class="linha">
-                <select class="dur" bind:value={segundos} tabindex="-1" aria-label="Quanto tempo fica" data-acao="duracao-chamada">
+                <select class="dur edit" bind:value={segundos} tabindex="-1" aria-label="Quanto tempo fica" data-acao="duracao-chamada">
                     {#each DURACOES as d}<option value={d.s}>{d.rotulo}</option>{/each}
                 </select>
                 <button type="button" class="chamar" tabindex="-1" disabled={!pronta} data-acao="chamar" on:mousedown|preventDefault on:click={chamarAgora}>Chamar no telão</button>

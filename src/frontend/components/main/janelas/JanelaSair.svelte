@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { enterEDeOutroBotao } from "../../../utils/aliancaJanelaTeclasLogica"
     // AliancaShow (26/nov, "janelas nossas"): fechar o programa como pergunta curta, sem cabecalho. Mesma logica do Unsaved do FreeShow
     // (Esc/N cancela, Q sai sem salvar, Y ou Enter salva e sai); o Unsaved original segue intacto no fecho.
     import { onMount } from "svelte"
@@ -12,6 +13,8 @@
     function keydown(e: KeyboardEvent) {
         const f = atalhos[e.key]
         if (!f) return
+        // Tab ate outro botao + Enter aciona aquele botao, nao "Salvar e sair"
+        if (e.key === "Enter" && enterEDeOutroBotao(e.target, principal)) return
         e.preventDefault()
         f()
     }

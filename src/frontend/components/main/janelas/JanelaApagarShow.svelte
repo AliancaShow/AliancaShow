@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { enterEDeOutroBotao } from "../../../utils/aliancaJanelaTeclasLogica"
     // AliancaShow (26/nov, cabine): apagar show(s) da biblioteca como pergunta curta. Mesma acao do DeleteShow do FreeShow
     // (history SHOWS sobre os selecionados que nao estao trancados; Ctrl+Z desfaz); o DeleteShow original segue no fecho.
     import { onMount } from "svelte"
@@ -15,6 +16,8 @@
     }
     function keydown(e: KeyboardEvent) {
         if (e.key === "Enter") {
+            // Tab ate "Cancelar" + Enter cancela (nao apaga)
+            if (enterEDeOutroBotao(e.target, principal)) return
             e.preventDefault()
             apagar()
         }

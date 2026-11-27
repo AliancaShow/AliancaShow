@@ -63,7 +63,7 @@
     <div class="cfg" data-pasta-cfg>
         <label class="linha">
             <span class="rotulo">Nome</span>
-            <input class="nome" type="text" bind:value={nome} on:change={salvarNome} on:keydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+            <input class="nome edit" type="text" bind:value={nome} on:change={salvarNome} on:keydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
         </label>
 
         <div class="linha">
@@ -84,7 +84,7 @@
         <!-- 25/nov ("aprovo ajuste-pasta"): sem adivinhar; quem nao escolhe segue a Tela da saida; o ajuste proprio da midia vence -->
         <label class="linha">
             <span class="rotulo">Ajuste na tela</span>
-            <select data-acao="pasta-ajuste" value={pasta.ajuste || ""} on:change={(e) => trocarAjuste(e.currentTarget.value)}>
+            <select class="edit" data-acao="pasta-ajuste" value={pasta.ajuste || ""} on:change={(e) => trocarAjuste(e.currentTarget.value)}>
                 <option value="">Segue a tela da saída</option>
                 <option value="contain">Encaixar (imagem inteira)</option>
                 <option value="cover">Preencher (corta o que passar)</option>

@@ -51,7 +51,7 @@
 
     <label class="campo">
         <span>Proporção</span>
-        <select value={proporcao} data-acao="tela-proporcao" on:change={escolherProporcao}>
+        <select class="edit" value={proporcao} data-acao="tela-proporcao" on:change={escolherProporcao}>
             <option value="saida">Preenche a saída ({largura}×{altura})</option>
             {#each PRONTAS as p}<option value={p.id}>{p.id}{p.id === "16:9" ? " (padrão)" : ""}</option>{/each}
             <option value="outra">Outra…</option>
@@ -60,14 +60,14 @@
     {#if proporcao === "outra"}
         <div class="campo">
             <span>Largura × altura</span>
-            <input type="number" min="1" max="100" value={ar?.width || 16} on:change={(e) => mudarAr("width", numero(e, 1, 100))} />
-            <input type="number" min="1" max="100" value={ar?.height || 9} on:change={(e) => mudarAr("height", numero(e, 1, 100))} />
+            <input class="edit" type="number" min="1" max="100" value={ar?.width || 16} on:change={(e) => mudarAr("width", numero(e, 1, 100))} />
+            <input class="edit" type="number" min="1" max="100" value={ar?.height || 9} on:change={(e) => mudarAr("height", numero(e, 1, 100))} />
         </div>
     {/if}
     {#if proporcao !== "saida"}
         <label class="campo">
             <span>Posição quando sobra espaço</span>
-            <select value={ar?.alignPosition || "center"} on:change={(e) => mudarAr("alignPosition", e.currentTarget.value)}>
+            <select class="edit" value={ar?.alignPosition || "center"} on:change={(e) => mudarAr("alignPosition", e.currentTarget.value)}>
                 <option value="center">No centro</option>
                 <option value="start">Em cima / à esquerda</option>
                 <option value="end">Embaixo / à direita</option>
@@ -76,16 +76,16 @@
     {/if}
     <label class="campo">
         <span>Tamanho da fonte</span>
-        <input type="number" min="10" max="500" step="10" value={ar?.fontSizeRatio ?? 100} on:change={(e) => mudarAr("fontSizeRatio", numero(e, 10, 500))} /> %
+        <input class="edit" type="number" min="10" max="500" step="10" value={ar?.fontSizeRatio ?? 100} on:change={(e) => mudarAr("fontSizeRatio", numero(e, 10, 500))} /> %
     </label>
     <label class="campo">
         <span>Linhas por vez</span>
-        <input type="number" min="0" max="20" value={tela.lines || 0} on:change={(e) => mudarTelaFisica(outputId, { lines: numero(e, 0, 20) || undefined })} />
+        <input class="edit" type="number" min="0" max="20" value={tela.lines || 0} on:change={(e) => mudarTelaFisica(outputId, { lines: numero(e, 0, 20) || undefined })} />
         <small>0 = todas</small>
     </label>
     <label class="campo">
         <span>Vídeos e imagens (padrão)</span>
-        <select value={preencher} data-acao="tela-preencher" on:change={(e) => mudarTelaFisica(outputId, { fit: e.currentTarget.value })}>
+        <select class="edit" value={preencher} data-acao="tela-preencher" on:change={(e) => mudarTelaFisica(outputId, { fit: e.currentTarget.value })}>
             {#each PREENCHER as p}<option value={p.id}>{p.rotulo}</option>{/each}
         </select>
         <small>{PREENCHER.find((p) => p.id === preencher)?.dica || ""}. Vale para o que não tem ajuste na pasta nem no próprio arquivo.</small>

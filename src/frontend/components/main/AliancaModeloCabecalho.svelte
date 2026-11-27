@@ -125,7 +125,7 @@
 </script>
 
 {#if modelo}
-    <input class="nome" value={modelo.name || ""} disabled={soLeitura} aria-label="Nome do modelo" title="Nome do modelo" data-acao="modelo-nome" on:change={renomear} on:keydown|stopPropagation={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+    <input class="nome edit" value={modelo.name || ""} disabled={soLeitura} aria-label="Nome do modelo" title="Nome do modelo" data-acao="modelo-nome" on:change={renomear} on:keydown|stopPropagation={(e) => e.key === "Enter" && e.currentTarget.blur()} />
     <div class="cat" data-acao="modelo-categoria">
         <AliancaEscolha rotulo="Categoria" valor={categoriaAtual} opcoes={opcoesDeCategoria} neutra={{ id: "", nome: "Sem categoria" }} on:escolher={(e) => mudarCategoria(e.detail)} />
     </div>
@@ -147,7 +147,7 @@
         <button bind:this={botao} type="button" class="bt" class:aberto data-acao="modelo-aplicar" title="Copia este modelo para os slides de uma música" on:click={abrir}>Aplicar numa música…</button>
         {#if aberto}
             <div bind:this={pop} class="pop" data-acao="modelo-aplicar-lista">
-                <input bind:this={campo} class="buscaMus" type="search" placeholder="Buscar música" bind:value={busca} on:keydown={tecla} />
+                <input bind:this={campo} class="buscaMus edit" type="search" placeholder="Buscar música" bind:value={busca} on:keydown={tecla} />
                 <div class="lista">
                     {#each achadas as m, i (m.id)}
                         <button type="button" class="op" class:destaque={destaque === i} on:mouseenter={() => (destaque = i)} on:click={() => aplicar(m.id)}>{m.nome}</button>

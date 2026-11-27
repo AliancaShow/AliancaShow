@@ -1,6 +1,12 @@
 const { readdirSync, existsSync, lstatSync, unlinkSync, rmdirSync, readFileSync, writeFileSync, copyFileSync } = require("fs")
 const { join } = require("path")
 
+// AliancaShow (revisao 27/nov): o instalador leva as Biblias de bundled-bibles/ (gitignored). Sem elas o electron-builder gerava o
+// instalador SEM Biblia e sem erro; agora o build para alto.
+const pastaBiblias = join(__dirname, "..", "bundled-bibles")
+const biblias = existsSync(pastaBiblias) ? readdirSync(pastaBiblias).filter((n) => n.toLowerCase().endsWith(".fsb")) : []
+if (!biblias.length) throw new Error("bundled-bibles/ sem nenhum .fsb: copie as Biblias (ARA e NVI) antes de gerar o build do instalador")
+
 // app build file paths
 const buildSveltePath = join(__dirname, "..", "public", "build")
 const buildElectronPath = join(__dirname, "..", "build") // this includes server files

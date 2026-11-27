@@ -118,13 +118,15 @@
         anterior = $activeShow.id
     }
 
+    let desligarSetasDaBiblia: (() => void) | null = null
+    onDestroy(() => desligarSetasDaBiblia?.())
     onMount(() => {
         // Cabine 4: o Spotify para sozinho quando midia com som entra no ar (AliancaTela so existe na janela principal; idempotente, vale em todas as paginas)
         iniciarSpotifyParaComSom()
         // cabine 27/nov: e o contrario: o Spotify comecar a tocar limpa o audio de arquivo (nunca os dois juntos)
         iniciarAudioParaSpotify()
         // cabine 27/nov: com a Biblia no ar, avancar anda o versiculo mesmo com a aba Biblia fechada
-        iniciarSetasDaBiblia()
+        desligarSetasDaBiblia = iniciarSetasDaBiblia()
         // dado salvo antigo ou fora dos limites: preso na carga
         try {
             aliancaTela.set(prender($aliancaTela, { w, h }))
