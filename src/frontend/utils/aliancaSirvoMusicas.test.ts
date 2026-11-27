@@ -298,6 +298,16 @@ describe("música nova: letra e rascunho", () => {
         expect(show.slides.s2.items[0].lines[0].text[0].value).toBe("c")
     })
 
+    it("revisão 27/nov: letra, grupo e nome vindos do Sirvo não viram HTML nem valor dinâmico no rascunho", () => {
+        const show = rascunhoDaLetra('<img src=x onerror="alert(1)">', '[<b onmouseover="x()">]\n<script>roubar()</script> {hora}', 1, "estilo")
+        const valor = show.slides.s1.items[0].lines[0].text[0].value
+        expect(valor).not.toMatch(/[<>{}]/)
+        expect(valor).toContain("&lt;script&gt;")
+        expect(String(show.slides.s1.group)).not.toMatch(/[<>]/)
+        expect(show.name).not.toMatch(/[<>{}]/)
+        expect(show.layouts.default.name).toBe(show.name)
+    })
+
     it("estrofe partida pela quebra automática vira um grupo: pai no layout, pedaços como filhos", () => {
         const show = rascunhoDaLetra("Canção Nova", "[Refrão]\n1\n2\n3\n4\n5\n\nx", 1, "estilo")
         expect(show.layouts.default.slides).toEqual([{ id: "s1" }, { id: "s4" }])

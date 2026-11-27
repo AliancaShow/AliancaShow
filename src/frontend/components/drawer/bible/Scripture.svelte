@@ -11,7 +11,7 @@
     import { marcarBiblia } from "../../../utils/aliancaGaveta"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
     import { bibliaNoRoteiro } from "../../../utils/aliancaBibliaNoCulto"
-    import { registrarAndarDaBiblia } from "../../../utils/aliancaBibliaSetas"
+    import { bibliaNaSaidaDeLeitura, registrarAndarDaBiblia } from "../../../utils/aliancaBibliaSetas"
     import { gavetaNaoToca, podeMarcar } from "../../../utils/aliancaGavetaToque"
     import { cliqueVaiSerEngolido } from "../../../utils/aliancaToque"
     import { wait } from "../../../utils/common"
@@ -29,7 +29,7 @@
     import TextInput from "../../inputs/TextInput.svelte"
     import Loader from "../../main/Loader.svelte"
     import Center from "../../system/Center.svelte"
-    import { createScriptureShow, formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, outputIsScripture, playScripture, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
+    import { createScriptureShow, formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, playScripture, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
 
     export let active: string | null
     export let searchValue: string
@@ -171,7 +171,9 @@
             .filter((v) => v.text)
     }
 
-    $: isActiveInOutput = outputIsScripture($outputs)
+    // revisao 27/nov ("bíblia-só-retorno"): "a Biblia esta no ar" na saida que o avanco le (no modo "so retorno", o retorno), a mesma regra
+    // da guarda do OutputHelper; antes olhava so a 1a saida (o telao) e o atalho da Biblia roubava a seta da musica que estava no retorno
+    $: isActiveInOutput = ($outputs, bibliaNaSaidaDeLeitura())
 
     // Andre, 25/nov ("soltar a Biblia mais rapido"): em Mostrar o DUPLO CLIQUE no versiculo vai ao ar. O 1o clique ja mostra a previa; o 2o (clique
     // repetido) e engolido pela trava de toque, que deixa este duplo clique passar (aliancaToque, VERSICULO_2_CLIQUES). Em Editar nada vai ao ar.

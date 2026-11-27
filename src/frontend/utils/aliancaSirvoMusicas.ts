@@ -1,4 +1,5 @@
 import type { ProjectShowRef } from "../../types/Projects"
+import { textoExternoParaSlide, textoExternoSimples } from "./aliancaTextoExterno"
 
 // ----- AliançaShow · as músicas que o Sirvo escolheu para cada bloco (F3) -----
 //
@@ -357,14 +358,15 @@ export function rascunhoDaLetra(nome: string, letra: string | null | undefined, 
     let pai: string | null = null
     slidesDaMusica.forEach((s, i) => {
         const id = `s${i + 1}`
-        const items = [{ style: estilo, align: "", lines: s.linhas.map((l) => ({ align: "", text: [{ value: l, style: "" }] })) }]
+        // revisao 27/nov ("aprovo segurança-sirvo"): a letra vem do Sirvo (texto de terceiro) e o slide e desenhado como HTML: escapada aqui
+        const items = [{ style: estilo, align: "", lines: s.linhas.map((l) => ({ align: "", text: [{ value: textoExternoParaSlide(l), style: "" }] })) }]
         if (s.continua && pai) {
             slides[id] = { group: null, color: null, settings: {}, notes: "", items }
             slides[pai].children = [...(slides[pai].children || []), id]
             return
         }
         slides[id] = {
-            group: s.grupo || (i === 0 ? "Verso" : ""),
+            group: textoExternoSimples(s.grupo, 30) || (i === 0 ? "Verso" : ""),
             color: null,
             globalGroup: grupoGlobal(s.grupo || (i === 0 ? "Verso" : null)),
             settings: {},
@@ -375,14 +377,14 @@ export function rascunhoDaLetra(nome: string, letra: string | null | undefined, 
         pai = id
     })
     return {
-        name: texto(nome) || "Música nova",
+        name: textoExternoSimples(texto(nome)) || "Música nova",
         category: CATEGORIA_NOVAS,
         settings: { activeLayout: "default", template: "default" },
         timestamps: { created: criado, modified: null, used: null },
         quickAccess: {},
         meta: {},
         slides,
-        layouts: { default: { name: texto(nome) || "Música nova", notes: "Rascunho criado a partir da letra colada no Sirvo. Revise e mude de categoria.", slides: ordem } },
+        layouts: { default: { name: textoExternoSimples(texto(nome)) || "Música nova", notes: "Rascunho criado a partir da letra colada no Sirvo. Revise e mude de categoria.", slides: ordem } },
         media: {}
     }
 }

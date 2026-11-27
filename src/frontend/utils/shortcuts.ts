@@ -34,6 +34,7 @@ import { emEditar, naoEMostrar } from "./aliancaTela"
 import { isOutputWindow, triggerFunction } from "./common"
 import { send } from "./request"
 import { save } from "./save"
+import { ehCampoDeDigitar } from "./aliancaCampoDeTexto"
 
 const ctrlKeys = {
     // com a vista Dividir aberta não há grade: Ctrl+A não seleciona slide escondido atrás dela
@@ -185,7 +186,7 @@ export function keydown(e: KeyboardEvent) {
 
     const isEditingText = () => {
         const activeElem = document.activeElement as HTMLElement | null
-        if (activeElem?.closest(".editItem") || activeElem?.classList?.contains("edit")) return true
+        if (activeElem?.closest(".editItem") || ehCampoDeDigitar(activeElem)) return true
 
         const selection = window.getSelection()
         const anchorElem = (selection?.anchorNode as Element)?.nodeType === Node.ELEMENT_NODE ? (selection?.anchorNode as Element) : selection?.anchorNode?.parentElement
@@ -256,7 +257,9 @@ export function keydown(e: KeyboardEvent) {
         return
     }
 
-    if (document.activeElement?.classList.contains("edit") && e.key !== "Escape") return
+    // AliancaShow (revisao 27/nov, "aprovo teclas-campos"): campo de texto/escolha fica com a tecla mesmo sem a classe `edit`
+    // (regra unica em aliancaCampoDeTexto). Antes, um campo sem `edit` mandava o slide ao telao no espaco e apagava item no Backspace.
+    if (ehCampoDeDigitar(document.activeElement) && e.key !== "Escape") return
 
     if (keys[e.key]) {
         e.preventDefault()

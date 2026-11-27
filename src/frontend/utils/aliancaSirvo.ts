@@ -22,6 +22,9 @@
 import { get, readonly, writable } from "svelte/store"
 import { STAGE } from "../../types/Channels"
 import { Main } from "../../types/IPC/Main"
+import { textoExternoSimples } from "./aliancaTextoExterno"
+import { falhaAlta } from "./aliancaFalha"
+import { roteiroValido } from "./aliancaSirvoValidacao"
 import type { Timer } from "../../types/Show"
 import type { Variable } from "../../types/Main"
 import { requestMain } from "../IPC/main"
@@ -138,16 +141,8 @@ function anunciar() {
     if (get(roteiroAceito) !== roteiro) roteiroAceito.set(roteiro)
 }
 
-/** Texto externo → texto seguro para variável do FreeShow (sem HTML, sem {…}). */
-function limpo(t: string | null | undefined): string {
-    return (t || "")
-        .replace(/</g, "‹")
-        .replace(/>/g, "›")
-        .replace(/\{/g, "(")
-        .replace(/\}/g, ")")
-        .replace(/[\u0000-\u001f\u007f]/g, " ")
-        .slice(0, 200)
-}
+/** Texto externo → texto seguro para variável do FreeShow (sem HTML, sem {…}). A regra mora em aliancaTextoExterno (fonte única). */
+const limpo = (t: string | null | undefined): string => textoExternoSimples(t, 200)
 
 function atualizar(parcial: Partial<EstadoSirvo>) {
     sirvo.update((e) => ({ ...e, ...parcial }))
@@ -246,6 +241,12 @@ async function buscarRoteiro(eventId: string) {
     // trocaram de culto enquanto esta resposta viajava: ela não vale mais
     if (get(sirvo).cultoId !== eventId) return
     if (r.ok) {
+        // revisao 27/nov ("aprovo segurança-sirvo"): resposta fora do formato nao derruba o ciclo; fica o ultimo roteiro bom e a falha aparece
+        if (!roteiroValido(r.dados)) {
+            falhaAlta("sirvo-roteiro", "o Sirvo respondeu o roteiro fora do formato esperado; o roteiro na tela é o último que chegou certo")
+            atualizar({ status: "caido" })
+            return
+        }
         const novo = r.dados as Roteiro
         // duas buscas do mesmo culto podem cruzar (troca de culto + ciclo do rev):
         // a mais velha chegando depois voltaria o palco para trás. O rev só sobe.
@@ -523,9 +524,16 @@ async function ligar() {
     const g = geracao
     atualizar({ status: "conectando" })
     garantirTimerEVariaveis()
-    await cicloCultos()
+    // revisao 27/nov ("aprovo segurança-sirvo"): a 1a busca falhar nao pode deixar o Sirvo sem ciclo para sempre (antes a rejeicao subia
+    // sem catch, os timers nunca eram armados e a pilula seguia "conectado"): a falha aparece e os timers sao armados do mesmo jeito
+    try {
+        await cicloCultos()
+    } catch (erro) {
+        falhaAlta("sirvo-ligar", erro)
+        atualizar({ status: "caido" })
+    }
     if (g !== geracao) return // desligado, religado ou chave recusada no meio
-    timerCultos = setInterval(cicloCultos, 60_000)
+    timerCultos = setInterval(() => cicloCultos().catch((erro) => falhaAlta("sirvo-ciclo", erro)), 60_000)
     timerTick = setInterval(publicar, 1_000)
     timerRev = setTimeout(() => cicloRev(g), intervaloRev())
 }

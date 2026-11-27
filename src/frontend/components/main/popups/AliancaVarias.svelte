@@ -102,7 +102,7 @@
 <div class="varias">
     <div class="lado">
         <label for="alianca-varias-texto">Cole a lista (uma música por linha)</label>
-        <textarea id="alianca-varias-texto" bind:this={campo} bind:value={texto} rows="14" spellcheck="false" placeholder={"1. Ousado Amor - Isaias Saad\n2. Bondade de Deus\n3. Oceanos (Tom: D)"}></textarea>
+        <textarea id="alianca-varias-texto" class="edit" bind:this={campo} bind:value={texto} rows="14" spellcheck="false" placeholder={"1. Ousado Amor - Isaias Saad\n2. Bondade de Deus\n3. Oceanos (Tom: D)"}></textarea>
         <p class="dica">Com número ou sem. Cantor depois de " - ". O que está antes da primeira música numerada (o cabeçalho) é ignorado. Esc ou clique fora fecham sem perder o texto.</p>
         <div class="acoes">
             <MaterialButton variant="outlined" on:click={limpar} disabled={!texto}>Limpar</MaterialButton>
@@ -122,7 +122,7 @@
                             <span class="n">{it.nome}</span>
                             {#if it.cantor}<span class="cantor">{it.cantor}</span>{/if}
                             {#if it.selo === "qual"}
-                                <select class="qual" value={escolhas[it.chave] ?? ""} on:change={(e) => (escolhas = { ...escolhas, [it.chave]: e.currentTarget.value })}>
+                                <select class="qual edit" value={escolhas[it.chave] ?? ""} on:change={(e) => (escolhas = { ...escolhas, [it.chave]: e.currentTarget.value })}>
                                     <option value="">Qual?</option>
                                     {#each it.candidatos as id}
                                         <option value={id}>{rotuloDaMusica(id)}</option>
@@ -130,7 +130,7 @@
                                     <option value="outra">Nenhuma: é outra (entra sem letra)</option>
                                 </select>
                             {:else if it.candidatos.length}
-                                <select class="qual" value={escolhas[it.chave] ?? it.showId ?? "outra"} on:change={(e) => (escolhas = { ...escolhas, [it.chave]: e.currentTarget.value })}>
+                                <select class="qual edit" value={escolhas[it.chave] ?? it.showId ?? "outra"} on:change={(e) => (escolhas = { ...escolhas, [it.chave]: e.currentTarget.value })}>
                                     {#each it.candidatos as id}
                                         <option value={id}>{rotuloDaMusica(id)}</option>
                                     {/each}

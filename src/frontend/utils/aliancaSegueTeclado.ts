@@ -5,6 +5,7 @@
 import { get } from "svelte/store"
 import { activeProject, activeShow, currentWindow, outputs, projects } from "../stores"
 import { telaAtual } from "./aliancaTela"
+import { ehCampoDeDigitar } from "./aliancaCampoDeTexto"
 
 export const TECLAS_DE_AVANCO = ["ArrowRight", "ArrowLeft", " ", "PageDown", "PageUp", "Home", "End"]
 const JANELA_MS = 800
@@ -30,11 +31,8 @@ export function deveAbrir(noAr: NoAr, antes: NoAr, aberto: { id?: string } | nul
     return aberto?.id !== noAr.id
 }
 
-function ehCampo(alvo: any): boolean {
-    if (!alvo || typeof alvo.closest !== "function") return false
-    if (alvo.isContentEditable) return true
-    return !!alvo.closest('input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [contenteditable="true"], .edit')
-}
+// revisao 27/nov: a mesma regra de "a tecla e do campo" do resto do app (aliancaCampoDeTexto), nao uma copia
+const ehCampo = ehCampoDeDigitar
 
 let iniciado = false
 export function iniciarSegueTeclado() {

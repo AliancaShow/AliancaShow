@@ -16,6 +16,26 @@ const ENTRADA = "src/frontend/MainOutput.svelte"
 
 /** excecoes: arquivo do fecho que a pilha de layout PODE mudar, e por que a saida continua igual */
 export const EXCECOES = {
+    "src/frontend/components/edit/values/boxes.ts": {
+        "motivo": "linha-da-cor (aprovado pelo André 27/nov, Aprovo os quatro): a cor do texto saiu da linha da familia e ganhou linha propria com rotulo; nonTextboxTextStyle acha textFit e color pela chave (setBoxInputValue), nao pela posicao. Nenhum valor gravado ou desenho do telao muda",
+        "sha": "c7076565501af04a06643571b8f1f9e0196a1594d7c713b41c1e1132dcddb4be"
+    },
+    "src/frontend/components/main/popups/AliancaVarias.svelte": {
+        "motivo": "teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): class edit no textarea e nos dois select (espaco e Backspace digitam, nao mexem no telao)",
+        "sha": "0bcb7cfa9ad63ded68d0087d2d5f2d221bfa542c2ef7526f2d7c52bbc96072fd"
+    },
+    "src/frontend/utils/aliancaSirvoMaterial.ts": {
+        "motivo": "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): caminhosVivos inclui showsCache e devolve null se algum store nao puder ser lido; a limpeza nao roda nesse caso (antes o erro era engolido e material em uso podia ir para a Lixeira)",
+        "sha": "5759fbd867b5cc353a69412870e59babf0fd401e9ace5e22704bf524306bb9dc"
+    },
+    "src/frontend/utils/aliancaSirvo.ts": {
+        "motivo": "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): limpo() passa a usar aliancaTextoExterno (mesma regra); roteiro fora do formato (roteiroValido) vira falhaAlta e status caido em vez de TypeError; ligar() arma os timers mesmo se a 1a busca falhar e o ciclo de 60 s tem catch",
+        "sha": "4c1f7d25690aee0a832b4c35a2a17a9f9ba43a50d93f9782de8a2cb35fd88379"
+    },
+    "src/frontend/utils/aliancaSirvoMusicas.ts": {
+        "motivo": "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): letra, grupo e nome vindos do Sirvo passam por aliancaTextoExterno ao montar o rascunho (o slide e desenhado como HTML); a regra de leitura da letra (slidesDaLetra, espelho do Sirvo) nao muda",
+        "sha": "f2199415ce53621ebd3a0c1c42292a76e69418a2c09e374ffd1dd7bbb7234742"
+    },
     "src/frontend/components/slide/Zoomed.svelte": {
         "motivo": "teste 13 (\"aprovo posição-sobra\", André 24/nov): \"Posição quando sobra espaço\" (alignPosition) não tinha efeito. O alignStyle passa a vir DEPOIS do bloco de centro no style, e com classe `alinhado` (align fora de center) a .slide perde a margem automática. Com align center (padrão de todas as saídas) o resultado é o mesmo de antes",
         "sha": "e1950c3835d173ec04cc99dd573161bba7b1feaff379cf3cd4b3ea1eeb0113fd"
@@ -69,8 +89,8 @@ export const EXCECOES = {
         "sha": "723d6107e9e8e01133a07e7ed0701a497a09849034055200618bc0c5fb0e6a2f"
     },
     "src/frontend/components/helpers/OutputHelper.ts": {
-        "motivo": "fatia 8b (so retorno, aprovada pelo André 18/nov): setas leem a posicao do retorno no modo; automacao roda na janela propria. Modo desligado: identico | biblia-setas (aprovado pelo André 27/nov, \"Aprovo as duas\"): com a Biblia no ar (slide temp), advanceOutputs nao avanca a musica aberta; dispara o evento alianca:biblia-seta e quem anda o versiculo e a Biblia (janela principal). Sem Biblia no ar: identico",
-        "sha": "211921364ebc57e0bd5b51386bce19e9646b7d6e6f84617aeeec592bad7817d9"
+        "motivo": "fatia 8b (so retorno, aprovada pelo André 18/nov): setas leem a posicao do retorno no modo; automacao roda na janela propria. Modo desligado: identico | biblia-setas (aprovado pelo André 27/nov, \"Aprovo as duas\"): com a Biblia no ar (slide temp), advanceOutputs nao avanca a musica aberta; dispara o evento alianca:biblia-seta e quem anda o versiculo e a Biblia (janela principal). Sem Biblia no ar: identico | biblia-so-retorno (aprovado pelo André 27/nov, Aprovo os quatro): a guarda da Biblia no advanceOutputs olha saidaDeLeitura(id), a mesma saida que o avanco le (no modo so retorno, o retorno)",
+        "sha": "ce84e4812d43f4ff65f2c27cfb7d07581ccb9a77613176e3652db53321f47e76"
     },
     "src/frontend/components/helpers/showActions.ts": {
         "motivo": "fatia 8b (so retorno, aprovada pelo André 18/nov): updateOut/checkActionTrigger retornam cedo no modo; playPdf recusa antes de limpar o fundo. Modo desligado: identico",
@@ -89,8 +109,8 @@ export const EXCECOES = {
         "sha": "5e3617fc792a2748fed3ce97f7f8a5c0620d160a0355dec08ac689666ca1337e"
     },
     "src/frontend/utils/shortcuts.ts": {
-        "motivo": "fatia 8b (so retorno, aprovada pelo André 18/nov): togglePlayingMedia recusa no modo (Espaco/seta nao mexem no video do telao); playFolder herda a janela de automacao. Modo desligado: identico",
-        "sha": "15c2507c81735c878439449294e47379f903e6455988fa3f04a876c8fd9f3de5"
+        "motivo": "fatia 8b (so retorno, aprovada pelo André 18/nov): togglePlayingMedia recusa no modo (Espaco/seta nao mexem no video do telao); playFolder herda a janela de automacao. Modo desligado: identico | teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): a tecla fica com o campo pela regra unica ehCampoDeDigitar (input de texto, textarea, select, contenteditable, .edit), nao so pela classe edit no elemento em foco",
+        "sha": "48e89f278302b9fc235080a6eb92a6320ebaa91e967cb7af78971bf6d86f4007"
     },
     "src/frontend/components/media/video/videoPlayer.ts": {
         "motivo": "fatia 8b (so retorno, aprovada pelo André 18/nov): fim de video de pasta abre iniciarAutomacao() em try/finally; com o modo desligado devolve null e nada muda | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): arquivo que nao existe (locateMediaFile null) mostra aviso (newToast) antes do return false que ja existia; o que toca nao muda | cabine-6 D25 (aprovado pelo André 22/nov, \"aprovo transporte\"): pausa suave: campo `rampa` no estado enviado as saidas (multiplica a velocidade durante a curva de 0,7 s), `sincronizarAgora()` empurra o estado a cada passo, e o volume nao e reposto enquanto a rampa corre. Sem pausa suave `rampa` e undefined e nada muda",
@@ -211,6 +231,18 @@ export const EXCECOES = {
  * Todo arquivo de fecho(HEAD) menos fecho(ancora) tem de estar aqui. `sha` = SHA-256 do conteudo no HEAD com CRLF trocado por LF.
  */
 export const NOVOS_NO_FECHO = {
+    "src/frontend/utils/aliancaCampoDeTexto.ts": {
+        "motivo": "teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): arquivo novo, puro e sem imports: ehCampoDeDigitar, a regra unica de quando a tecla e do campo; com testes. Entra no fecho via shortcuts.ts",
+        "sha": "9f657f588d1a1186ac6ba54cc22265b412e409af05b0a2c58cbb6a0ecd5bb246"
+    },
+    "src/frontend/utils/aliancaSirvoValidacao.ts": {
+        "motivo": "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): arquivo novo, puro e sem imports: roteiroValido (id, rev numerico, blocos); com testes. Entra no fecho via aliancaSirvo",
+        "sha": "f1dff9c0b02aea80f48c9e3f73a674caaa522b0d2e84b84d14d870c42e742769"
+    },
+    "src/frontend/utils/aliancaTextoExterno.ts": {
+        "motivo": "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): arquivo novo, puro e sem imports: textoExternoParaSlide (entidades para & < > e chaves) e textoExternoSimples (troca visual, sem HTML nem chaves); com testes. Entra no fecho via aliancaSirvo/aliancaSirvoMusicas",
+        "sha": "a10c6b8fe64cd7b4e378f1c36bfa83f10b31687eb3ad9043ebd973d9f22a5932"
+    },
     "src/frontend/utils/aliancaTecladoLogica.ts": {
         "motivo": "revisao da fatia 2 (achado 2) + fatia 3: funcao pura `tecladoVivo(tela, campo, tecla)`, importada por aliancaModo.ts; em `mostrar` devolve true (o terceiro argumento so muda o ramo `editar`, que a saida nunca tem)",
         "sha": "ef3200817fe6961538c62f2b685672b5395f8ce47575c20731a9d2e2f27fb057"
@@ -277,8 +309,8 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "2b7295e555bb50691610a154d612cd4ddfa71fe44c33d7cb07012fcdb2118fda"
-export const SHA_NOVOS = "04241b465ab289c9143cc06bed1438f070c1de9f661990fcd7bb4a442fc88877"
+export const SHA_EXCECOES = "6cd552bf9f774ac06e7c0c12b19676279a368097e5ef933514c3d52cd0a3841d"
+export const SHA_NOVOS = "bb20fde7527032fda1d232b7adeaf1797adc23f6ed4af6c1675600a33736bc85"
 export const shaDasExcecoes = () => createHash("sha256").update(JSON.stringify(EXCECOES), "utf8").digest("hex")
 export const shaDosNovos = () => createHash("sha256").update(JSON.stringify(NOVOS_NO_FECHO), "utf8").digest("hex")
 /** SHA-256 do texto com CRLF trocado por LF (o checkout do Windows nao pode mudar o sha) */

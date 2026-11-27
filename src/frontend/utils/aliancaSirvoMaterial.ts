@@ -16,7 +16,8 @@ import type { EstadoMaterial } from "../../electron/sirvo/materialLogica"
 import type { ProjectShowRef } from "../../types/Projects"
 import { Main } from "../../types/IPC/Main"
 import { requestMain } from "../IPC/main"
-import { media, outputs, overlays, playingAudio, projects, shows, special, stageShows, styles, templates, themes } from "../stores"
+import { media, outputs, overlays, playingAudio, projects, shows, showsCache, special, stageShows, styles, templates, themes } from "../stores"
+import { falhaAlta } from "./aliancaFalha"
 import { sirvo } from "./aliancaSirvo"
 import { conciliarMaterial, copiarMidiaDaTroca, extrairCaminhosSirvo, mapaDoRoteiro, marcaDoMaterial, normCam, podeLimparAgora, VERSAO, type Baixado, type MaterialDoRoteiro, type ResultadoMaterial } from "./aliancaSirvoMaterialConta"
 
@@ -83,16 +84,20 @@ export function zerarMaterial() {
 // (cobre o que ainda não foi salvo). Pelo menos 24 h entre uma e outra.
 let limpando = false
 
-/** caminhos sob Online/Sirvo que aparecem nos stores em memória; projetos: só item NÃO marcado */
-function caminhosVivos(): string[] {
+/**
+ * caminhos sob Online/Sirvo que aparecem nos stores em memória (inclui os shows abertos e não salvos: showsCache); projetos: só item NÃO
+ * marcado. Revisão 27/nov ("aprovo segurança-sirvo"): se algum store não puder ser lido, devolve null e a limpeza NÃO roda — antes o erro
+ * era engolido e um material em uso podia ser tratado como sobra e ir para a Lixeira.
+ */
+function caminhosVivos(): string[] | null {
     const textos: string[] = []
-    const seguro = (v: unknown) => {
-        try {
-            textos.push(JSON.stringify(v ?? {}))
-        } catch {}
+    try {
+        for (const proj of Object.values(get(projects) || {}) as any[]) textos.push(JSON.stringify((proj?.shows || []).filter((i: any) => !marcaDoMaterial(i)).map((i: any) => i?.id)))
+        for (const st of [shows, showsCache, overlays, templates, stageShows, themes, styles]) textos.push(JSON.stringify(get(st as any) ?? {}))
+    } catch (erro) {
+        falhaAlta("sirvo-material", erro)
+        return null
     }
-    for (const proj of Object.values(get(projects) || {}) as any[]) seguro((proj?.shows || []).filter((i: any) => !marcaDoMaterial(i)).map((i: any) => i?.id))
-    for (const st of [shows, overlays, templates, stageShows, themes, styles]) seguro(get(st as any))
     const achados = new Set<string>()
     for (const t of textos) for (const c of extrairCaminhosSirvo(t)) achados.add(c)
     return [...achados]
@@ -107,9 +112,11 @@ async function talvezLimpar(g: number) {
     const e = get(sirvoMaterialEstado)
     if (e.habilitado !== true) return
     if (!podeLimparAgora({ roteiroNoAr: get(sirvo).roteiroNoAr, saidasComAlgo: algoNaSaida(), tocando: Object.keys(get(playingAudio) || {}).length, ultimaEm: e.disco.limpeza.em, agora: Date.now() })) return
+    const vivos = caminhosVivos()
+    if (!vivos) return
     limpando = true
     try {
-        const novo = (await requestMain(Main.SIRVO_MATERIAL_LIMPAR, { vivos: caminhosVivos() })) as EstadoMaterial | undefined
+        const novo = (await requestMain(Main.SIRVO_MATERIAL_LIMPAR, { vivos })) as EstadoMaterial | undefined
         if (g === geracaoLocal) aceitar(novo)
     } catch (erro) {
         console.error("Sirvo: falha ao pedir a limpeza do material", erro)

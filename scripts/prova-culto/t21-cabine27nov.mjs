@@ -71,6 +71,28 @@ try {
     const ativo4 = await j.ev(`return [...document.querySelectorAll('[data-regiao=biblioteca] .verse')].findIndex(e=>e.classList.contains("isActive"))`)
     ok("A2 o avancar sem tecla tambem anda o versiculo", ativo4 === 4 && (await slideNoAr())?.id === "temp", "ativo=" + ativo4)
 
+    // A3 ("aprovo bíblia-só-retorno", 27/nov): com o modo "so retorno" ligado, a guarda olha o retorno (a saida que o avanco le)
+    const slideDoRetorno = () => j.ev(`const o=Object.values(get(S.outputs)).find(o=>o.stageOutput&&o.enabled); return o?.out?.slide ? {id:o.out.slide.id} : null`)
+    const temRetorno = await j.ev(`return Object.values(get(S.outputs)).some(o=>o.stageOutput&&o.enabled)`)
+    if (temRetorno) {
+        const lig = await j.ev(`const SR=await import(U("utils/aliancaSoRetorno")); return JSON.stringify(SR.ligarSoRetorno())`)
+        await esperar(800)
+        ok("A3 modo so retorno liga e copia a Biblia para o retorno", (await slideDoRetorno())?.id === "temp", lig + " " + JSON.stringify(await slideDoRetorno()))
+        await j.ev(`document.activeElement?.blur?.(); return 1`)
+        await tecla(j, "ArrowRight")
+        await esperar(1500)
+        const ativo5 = await j.ev(`return [...document.querySelectorAll('[data-regiao=biblioteca] .verse')].findIndex(e=>e.classList.contains("isActive"))`)
+        ok("A3 no modo, a seta anda o versiculo no retorno", ativo5 === 5 && (await slideDoRetorno())?.id === "temp", "ativo=" + ativo5)
+        // musica no retorno com a Biblia parada no telao: a seta anda a MUSICA no retorno, nao a Biblia
+        await j.ev(`const m=await import(U("utils/aliancaTocarNoAr")); await m.tocarShowNoAr(${JSON.stringify(showId)}); await esp(1000); return 1`)
+        const antesRet = await slideDoRetorno()
+        await tecla(j, "ArrowRight")
+        await esperar(1200)
+        const depoisRet = await j.ev(`const o=Object.values(get(S.outputs)).find(o=>o.stageOutput&&o.enabled); return o?.out?.slide ? {id:o.out.slide.id, index:o.out.slide.index} : null`)
+        ok("A3 musica no retorno + Biblia no telao: a seta anda a musica no retorno", antesRet?.id === showId && depoisRet?.id === showId, JSON.stringify(antesRet) + " -> " + JSON.stringify(depoisRet))
+        await j.ev(`const SR=await import(U("utils/aliancaSoRetorno")); SR.desligarSoRetorno(); await esp(400); return 1`)
+    } else console.log("     (perfil sem retorno ligado: A3 pulado)")
+
     // ---- B: "＋ roteiro" da Biblia ----
     const antes = await j.ev(`const p=get(S.projects)[get(S.activeProject)]; return p?.shows?.length ?? -1`)
     const btn = await localizar(j, `document.querySelector('[data-acao=biblia-no-roteiro]')`)

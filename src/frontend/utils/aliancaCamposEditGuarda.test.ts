@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest"
 const COMPONENTES = join(__dirname, "..", "components")
 // do fecho da saida: so mudam com aprovo do dono (pendentes na revisao de 27/nov). Cada entrada e o arquivo e QUANTOS campos faltam:
 // consertar um sem tirar daqui (ou aparecer outro) reprova.
-const PENDENTES_DO_FECHO: { [arquivo: string]: number } = { "main/popups/AliancaVarias.svelte": 3 }
+const PENDENTES_DO_FECHO: { [arquivo: string]: number } = {}
 const SEM_TEXTO = /type\s*=\s*"(checkbox|radio|range|button|file|hidden|submit)"/
 
 function arquivos(dir: string): string[] {

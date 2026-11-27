@@ -23,7 +23,9 @@ export class OutputHelper {
     static advanceOutputs(e: KeyboardEvent | "next" | "previous" = "next") {
         // AliancaShow (cabine 27/nov, "aprovo", Andre): com a Biblia no ar (slide "temp"), avancar anda o versiculo e nunca cai na musica aberta.
         // Quem anda e a Biblia (aliancaBibliaSetas, so na janela principal), por um evento: nenhum import novo entra no fecho.
-        if (getAllActiveOutputIds().some((id) => get(outputs)[id]?.out?.slide?.id === "temp")) {
+        // Revisao 27/nov ("aprovo bíblia-só-retorno"): olha a MESMA saida que o avanco le (saidaDeLeitura): com o modo "so retorno" ligado e o
+        // retorno, e nao o telao; antes a guarda via o telao e a seta podia tocar a musica no retorno ou desviar o versiculo para ele.
+        if (getAllActiveOutputIds().some((id) => get(outputs)[saidaDeLeitura(id)]?.out?.slide?.id === "temp")) {
             const tecla = typeof e === "string" ? (e === "next" ? "ArrowRight" : "ArrowLeft") : e.key
             if (!get(outLocked) && ["ArrowRight", "ArrowLeft", "PageDown", "PageUp", " "].includes(tecla)) window.dispatchEvent(new CustomEvent("alianca:biblia-seta", { detail: { anterior: tecla === "ArrowLeft" || tecla === "PageUp" } }))
             return

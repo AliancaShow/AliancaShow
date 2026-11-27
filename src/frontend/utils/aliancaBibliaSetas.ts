@@ -3,9 +3,20 @@
 // (Scripture.svelte se registra quando esta pronta: montada e com a selecao carregada). Com a aba Biblia fechada, a biblioteca volta para
 // ela (a regra de 26/nov: quando a seta faz algo, tem que aparecer na tela) e os passos pedidos enquanto ela abre sao aplicados em ordem.
 // Se a Biblia nao ficar pronta, a falha e alta: o operador ve que o versiculo nao andou.
-import { activeDrawerTab } from "../stores"
+import { get } from "svelte/store"
+import { getAllActiveOutputIds } from "../components/helpers/output"
+import { activeDrawerTab, outputs } from "../stores"
+import { saidaDeLeitura } from "./aliancaSoRetorno"
 import { falhaAlta } from "./aliancaFalha"
 import { somarPasso, tirarPasso } from "./aliancaBibliaSetasLogica"
+
+/**
+ * A Biblia esta no ar na saida que o avanco le? A MESMA regra da guarda do OutputHelper.advanceOutputs: com o modo "so retorno" ligado, a
+ * saida de leitura e o retorno (a Biblia parada no telao enquanto o retorno mostra a letra NAO conta).
+ */
+export function bibliaNaSaidaDeLeitura(): boolean {
+    return getAllActiveOutputIds().some((id) => get(outputs)[saidaDeLeitura(id)]?.out?.slide?.id === "temp")
+}
 
 /** anda um versiculo; resolve quando o slide novo foi pedido */
 export type Andar = (anterior: boolean) => Promise<void>

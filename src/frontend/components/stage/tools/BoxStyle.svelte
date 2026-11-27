@@ -59,7 +59,8 @@
         // setBoxInputValue(stageSections, "font", "font-weight", "default", "bold")
 
         // allow no color (inherit from slide)
-        if (stageSections.font) stageSections.font.inputs[0][1].values.allowEmpty = true
+        // AliancaShow (revisao 27/nov): pela chave do campo, nao pela posicao (a cor do texto saiu da 1a linha)
+        if (stageSections.font) setBoxInputValue(stageSections, "font", "color", "values", { allowEmpty: true })
     }
 
     $: if (stageSections?.CSS) {

@@ -127,10 +127,9 @@ const alignY = [
 export const textSections: { [key: string]: EditBoxSection } = {
     default: {
         inputs: [
-            [
-                { id: "style", key: "font-family", type: "fontDropdown", value: "CMGSans", styleValue: "", values: { label: "edit.family", style: "flex: 4;max-width: 80%;" } },
-                { id: "style", key: "color", type: "color", value: "#FFFFFF", values: { label: "edit.text_color", allowGradients: true, allowOpacity: true, noLabel: true, style: "flex: 1;" } }
-            ],
+            // AliancaShow (revisao 27/nov, "aprovo linha da cor"): a cor do texto saiu da linha da familia (onde ficava espremida e sem rotulo,
+            // ao lado do estilo da fonte) e ganhou linha propria, como Contorno e Sombra. Quem precisa do campo busca pela chave (setBoxInputValue)
+            [{ id: "style", key: "font-family", type: "fontDropdown", value: "CMGSans", styleValue: "", values: { label: "edit.family", style: "flex: 1;" } }],
             [
                 { id: "style", key: "font-size", type: "number", value: 100, extension: "px", values: { label: "edit.font_size", style: "flex: 1;", step: 2 } },
                 {
@@ -149,6 +148,7 @@ export const textSections: { [key: string]: EditBoxSection } = {
                     }
                 }
             ],
+            [{ id: "style", key: "color", type: "color", value: "#FFFFFF", values: { label: "edit.text_color", allowGradients: true, allowOpacity: true, style: "flex: 1;" } }],
             [
                 { id: "style", key: "font-weight", type: "toggle", value: "bold", values: { label: "edit._title_bold [Ctrl+B]", icon: "bold" } },
                 { id: "style", key: "font-style", type: "toggle", value: "italic", values: { label: "edit._title_italic [Ctrl+I]", icon: "italic" } },
@@ -370,9 +370,18 @@ function eventText(defaultSection: any) {
 
 function nonTextboxTextStyle(defaultSection: EditBoxSection) {
     const defaultTextSection = clone(textSections.default)
-    defaultTextSection.inputs[1][1].value = "growToFit"
-    defaultTextSection.inputs[1][1].values.options.splice(1, 1)
-    defaultTextSection.inputs[0][1].values.allowGradients = false
+    // AliancaShow (revisao 27/nov): pela chave do campo, nunca pela posicao (a cor mudou de linha)
+    const secao = { default: defaultTextSection }
+    const ajusteAuto = defaultTextSection.inputs.flat().find((a) => a.id === "textFit")
+    setBoxInputValue(secao, "default", "textFit", "default", "growToFit")
+    setBoxInputValue(
+        secao,
+        "default",
+        "textFit",
+        "options",
+        (ajusteAuto?.values.options || []).filter((_: unknown, i: number) => i !== 1)
+    )
+    setBoxInputValue(secao, "default", "color", "values", { allowGradients: false })
     // defaultTextSection.inputs[1][0].disabled = "auto"
 
     const letterSpacing = { id: "style", key: "letter-spacing", type: "number", value: 0, values: { label: "edit.letter_spacing", max: 100, min: -300 }, extension: "px" }

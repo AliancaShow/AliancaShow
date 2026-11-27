@@ -26,6 +26,7 @@
     import SlideStyle from "./tools/SlideStyle.svelte"
     import TemplateStyle from "./tools/TemplateStyle.svelte"
     import { itemBoxes } from "./values/boxes"
+    import { ehCampoDeDigitar } from "../../utils/aliancaCampoDeTexto"
 
     let tabs: TabsObj = {
         text: { name: "items.text", icon: "text" },
@@ -343,7 +344,8 @@
     }
 
     function keydown(e: KeyboardEvent) {
-        if (document.activeElement?.closest(".edit")) return
+        // revisao 27/nov: a mesma regra de "a tecla e do campo" do resto do app; antes, setas num campo de numero tambem moviam a caixa
+        if (ehCampoDeDigitar(document.activeElement)) return
 
         // move items with arrow keys
         if (e.key.includes("Arrow") && $activeEdit.items.length) {
