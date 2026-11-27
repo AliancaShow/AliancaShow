@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
     import type { Overlay } from "../../../../types/Show"
-    import { addProjectItem } from "../../../converters/project"
+    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
     import { activeEdit, activePage, activeShow, labelsDisabled, mediaOptions, outLocked, outputs, overlayCategories, overlays, styles, timelineRecordingAction } from "../../../stores"
     import { destinoRecusaTecla, teclaIgnorada } from "../../../utils/aliancaModo"
     import { autorizarAr, gavetaNaoToca } from "../../../utils/aliancaGavetaToque"
@@ -132,7 +132,7 @@
 
             // add to project
             const data = { id: overlay.id, name: overlay.name, type: "overlay" as const }
-            addProjectItem(data)
+            porNoFimDoRoteiro([data])
         }
     }
 </script>
@@ -167,7 +167,7 @@
                                     // Preparar F6: o duplo clique não põe nem abre nada (Overlays não têm marcação)
                                     if (gavetaNaoToca()) return
 
-                                    addProjectItem({ id: overlay.id, name: overlay.name || "", type: "overlay" })
+                                    porNoFimDoRoteiro([{ id: overlay.id, name: overlay.name || "", type: "overlay" }])
                                 }}
                             >
                                 {#if loaded || i < lazyLoader}

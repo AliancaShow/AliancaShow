@@ -4,10 +4,9 @@
     import { gavetaNaoToca, podeMarcar } from "../../../utils/aliancaGavetaToque"
     import { AudioPlayer } from "../../../audio/audioPlayer"
     import { AudioPlaylist } from "../../../audio/audioPlaylist"
-    import { addProjectItem } from "../../../converters/project"
     import { activePlaylist, activeShow, media, outLocked, playingAudio } from "../../../stores"
     import { tela } from "../../../utils/aliancaTela"
-    import { motivoSemCulto } from "../../../utils/aliancaGaveta"
+    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
     import { newToast } from "../../../utils/common"
     import Icon from "../../helpers/Icon.svelte"
     import { joinTime, secondsToTime } from "../../helpers/time"
@@ -29,19 +28,9 @@
     $: estaMarcado = !!marcadoDaGaveta && $chavesMarcadas.has(chaveDe(marcadoDaGaveta))
 
     // leiaute v2 (so em Mostrar, fora de playlist): "＋" poe o audio no fim do roteiro; "▶" poe E toca (o mesmo `AudioPlayer.start` do clique)
-    let ultimoMais = 0
+    // revisao 27/nov (02#3): pela porta unica do "+ roteiro" (antes do rodape do Sirvo, sem abrir, trava de 500 ms e aviso sem culto)
     function noRoteiro(): boolean {
-        const agora = Date.now()
-        if (agora - ultimoMais < 500) return false
-        ultimoMais = agora
-        const motivo = motivoSemCulto()
-        if (motivo) {
-            newToast(`Não entrou no roteiro: ${motivo}`)
-            return false
-        }
-        addProjectItem({ id: path, name, type: "audio" })
-        newToast(`"${name.slice(0, name.lastIndexOf("."))}" entrou no fim do roteiro`)
-        return true
+        return porNoFimDoRoteiro([{ id: path, name, type: "audio" }]).entrou > 0
     }
     function tocarAgora() {
         if ($outLocked) return newToast("o telão está congelado: descongele para tocar")
@@ -81,7 +70,7 @@
                 if (m) duploCliqueDeMarcar(m)
                 return
             }
-            addProjectItem({ id: path, name, type: "audio" })
+            noRoteiro()
         }}
     >
         <span style="max-width: 90%;">

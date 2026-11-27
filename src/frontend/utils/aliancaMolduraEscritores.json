@@ -138,13 +138,6 @@
                 "\"show\", \"voltar-de-pagina\""
             ]
         },
-        "components/settings/tabs/Styles.svelte": {
-            "classe": "gesto: botao de pagina (editar o modelo)",
-            "chamadas": [
-                "\"edit\", \"botao-de-pagina\"",
-                "\"edit\", \"botao-de-pagina\""
-            ]
-        },
         "components/stage/StageLayout.svelte": {
             "classe": "gesto: botao de pagina",
             "chamadas": [

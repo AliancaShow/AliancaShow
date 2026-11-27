@@ -1,7 +1,9 @@
 // Sonda (22/nov): como o telao LED (896x320) desenha o fundo e o modelo da Biblia, e qual proporcao o editor usa.
-//   FS_PERFIL_DIR=/c/prova-perfil-telao; node scripts/prova-culto/sonda-telao.mjs <pasta-dos-prints>
+//   FS_PERFIL_DIR=<perfil de prova com midia/telao-leitura.png> node scripts/prova-culto/sonda-telao.mjs <pasta-dos-prints>
 import { writeFileSync } from "node:fs"
-import { abrir, esperar } from "./lib.mjs"
+import { abrir, esperar, perfilDaProva } from "./lib.mjs"
+
+const FUNDO = perfilDaProva() + "/midia/telao-leitura.png"
 
 const PASTA = process.argv[2] || "."
 const j = await abrir("principal", { buffer: true })
@@ -23,7 +25,7 @@ const medir = `
 await j.ev(`MODO("culto"); return 1`)
 await esperar(800)
 // 1) so o fundo (midia de fundo 896x320) no telao LED
-await j.ev(`const led=${JSON.stringify(info.led)}; S.outputs.update(o=>{o[led].out={background:{path:"C:/prova-perfil-telao/midia/telao-leitura.png", type:"image"}}; return o}); await esp(2500); return 1`)
+await j.ev(`const led=${JSON.stringify(info.led)}; S.outputs.update(o=>{o[led].out={background:{path:${JSON.stringify(FUNDO)}, type:"image"}}; return o}); await esp(2500); return 1`)
 console.log("FUNDO", JSON.stringify(await j.ev(medir)))
 await j.foto(`${PASTA}/1-fundo-led.png`)
 
@@ -38,7 +40,7 @@ console.log("MODELO", JSON.stringify(await j.ev(medir)))
 await j.foto(`${PASTA}/2-modelo-led.png`)
 
 // 3) modelo + fundo juntos
-await j.ev(`const led=${JSON.stringify(info.led)}; S.outputs.update(o=>{o[led].out={...o[led].out, background:{path:"C:/prova-perfil-telao/midia/telao-leitura.png", type:"image"}}; return o}); await esp(2500); return 1`)
+await j.ev(`const led=${JSON.stringify(info.led)}; S.outputs.update(o=>{o[led].out={...o[led].out, background:{path:${JSON.stringify(FUNDO)}, type:"image"}}; return o}); await esp(2500); return 1`)
 console.log("MODELO+FUNDO", JSON.stringify(await j.ev(medir)))
 await j.foto(`${PASTA}/3-modelo-fundo-led.png`)
 process.exit(0)

@@ -5,7 +5,8 @@ import { activeEdit, activePopup, activeProject, activeShow, popupData, projects
 import { emEditar, tela, trocarTela } from "./aliancaTela"
 import { montarApresentacaoDeMidias } from "./aliancaApresentacao"
 import { abaLateral, tipoDaBiblioteca } from "./aliancaBibliotecaEstado"
-import { edicaoDoShow, inserirShowNoFim, itemParaVoltar, toqueRepetido, type ComandoNovo } from "./aliancaBibliotecaLogica"
+import { edicaoDoShow, itemParaVoltar, type ComandoNovo } from "./aliancaBibliotecaLogica"
+import { porNoFimDoRoteiro } from "./aliancaPortaRoteiro"
 import { fecharDividir } from "./aliancaDividir"
 import { motivoSemCulto } from "./aliancaGaveta"
 import { gravarNoDisco } from "./aliancaGravarShow"
@@ -17,8 +18,6 @@ import { getAccess } from "./profile"
 // Só COMPÕE peças que já existem (as da F6). Nenhuma delas vai para o ar. A conta está em aliancaBibliotecaLogica.ts.
 // Sem `.subscribe` no nível do módulo (a janela de saída também importa a árvore de stores).
 
-let ultimoToque: { chave: string; em: number } | null = null
-
 /**
  * O "+" da linha: põe ESTE show no fim do culto aberto (antes do rodapé do Sirvo, se houver). Uma entrada de histórico
  * (`UPDATE`, a mesma de `porNoCulto`): um Ctrl+Z tira. Não abre o show, não mexe nas marcações da gaveta nem no
@@ -29,18 +28,9 @@ export function porShowNoFim(id: string): { entrou: boolean; motivo?: string } {
     if (motivo) return { entrou: false, motivo }
     const show = get(shows)[id]
     if (!show) return { entrou: false, motivo: "esse show não existe mais" }
-
-    // o segundo "+" da mesma linha em menos de 500 ms é duplo clique, não um pedido novo
-    const agora = Date.now()
-    if (toqueRepetido(ultimoToque, id, agora)) return { entrou: false }
-    ultimoToque = { chave: id, em: agora }
-
-    const projetoId = get(activeProject)!
-    const vivos = get(projects)[projetoId]?.shows || []
-    const { lista: nova, jaEstava } = inserirShowNoFim(vivos, id)
-    history({ id: "UPDATE", newData: { key: "shows", data: nova }, oldData: { id: projetoId }, location: { page: "show", id: "project_key" } })
-    newToast(jaEstava ? `"${show.name}" já estava no culto; entrou de novo no fim` : `"${show.name}" entrou no fim do culto`)
-    return { entrou: true }
+    // revisao 27/nov (02#3): a porta unica do "+ roteiro" (posicao, historico, trava de duplo clique e aviso); quem chama avisa o motivo
+    const r = porNoFimDoRoteiro([{ id, type: "show", name: show.name }], { quemAvisa: "chamador" })
+    return { entrou: r.entrou > 0, motivo: r.motivo }
 }
 
 /**

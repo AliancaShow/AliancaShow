@@ -1,7 +1,7 @@
 // T-1a-2: mede os retangulos do seletor Culto | Preparar (so isto), para a referencia (FS_REPO=../ref-f0c) ou o HEAD. Mesmo calculo de t1a-barra.mjs.
-//   T1A_TAG=ref FS_REPO=../ref-f0c node scripts/prova-culto/t1a-seletor-medir.mjs
+//   T1A_TAG=ref FS_REPO=../ref-f0c node scripts/prova-culto/arquivo/t1a-seletor-medir.mjs
 import { writeFileSync } from "node:fs"
-import { abrir, esperar, irParaModo, prepararCulto, recarregar } from "./t1aLib.mjs"
+import { abrir, esperar, irParaModo, prepararCulto, recarregar } from "../t1aLib.mjs"
 const j = await abrir("principal")
 await recarregar(j)
 await prepararCulto(j)

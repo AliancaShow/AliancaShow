@@ -30,7 +30,7 @@ function marcar(chave: string, ligado: boolean) {
 }
 
 /** cancela a pausa suave em curso (o operador deu play ou parou no meio): volta velocidade e volume, e o player segue como estava */
-export function cancelarPausaSuave(chave: string): boolean {
+function cancelarPausaSuave(chave: string): boolean {
     const f = cancelar.get(chave)
     if (!f) return false
     f()

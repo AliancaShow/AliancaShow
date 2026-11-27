@@ -9,7 +9,7 @@ import { mensagemDaCaixa } from "./aliancaMensagemPalcoVista"
 import { sirvoAgora } from "./aliancaSirvo"
 
 /** escreve `texto` em toda variavel da mensagem; so toca a loja se algo mudou; sem variavel nenhuma, cria `sirvo_mensagem` (so quando ha texto) */
-export function escreverMensagemNoPalco(texto: string): void {
+function escreverMensagemNoPalco(texto: string): void {
     const atuais = get(variables) as { [chave: string]: any }
     const chaves = chavesDaMensagem(atuais)
     if (!chaves.length) {

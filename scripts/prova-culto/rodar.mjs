@@ -119,7 +119,15 @@ async function fotoSaida(arquivo) {
     }
     throw new Error("sem print da saida")
 }
-const fim = async () => (await saidaEstavel(), await fimLeitura())
+// o retorno de quieto()/saidaEstavel() NAO e ignorado: sem repouso ou com o telao instavel a leitura nao prova nada, e vira violacao
+// ("sem repouso" / "saida instavel") no passo (ou na secao, no preparo). `anotar` recebe o texto da falha.
+const repouso = async (anotar, max) => {
+    if (!(await quieto(max))) anotar("sem repouso (os dois fluxos nao ficaram 250 ms parados em 6 s)")
+}
+const fim = async (anotar) => {
+    if (!(await saidaEstavel())) anotar("saida instavel (o telao nao parou de mudar em 8 s)")
+    return await fimLeitura()
+}
 const fimLeitura = async () => ({ p: await principal.avaliar("return await window.__provaFim()"), s: await saida.avaliar("return await window.__provaFim()") })
 
 const violacoes = []
@@ -158,16 +166,18 @@ for (const secao of SECOES_RODAR) {
     dbg("secao " + secao.id)
     await principal.ev(PREPARO + secao.preparar)
     dbg("preparo ok")
-    await quieto()
+    const naSecao = (f) => violacoes.push(`${secao.id}-preparo: ${f}`)
+    await repouso(naSecao)
     dbg("quieto ok")
-    await fim()
+    await fim(naSecao)
     hashAnterior = (await saida.avaliar("return await window.__provaFim()")).saida?.hash ?? null
     for (const passo of secao.passos) {
         const falhas = []
         if (passo.antes) {
             await principal.ev(PREPARO + passo.antes)
-            await quieto()
-            const f0 = await fim()
+            const noAntes = (f) => falhas.push(`antes: ${f}`)
+            await repouso(noAntes)
+            const f0 = await fim(noAntes)
             hashAnterior = f0.s.saida?.hash ?? hashAnterior
         }
         const telaoAntes = (await saida.avaliar("return await window.__provaLeitura()")).telao
@@ -205,10 +215,11 @@ for (const secao of SECOES_RODAR) {
             }
         } else if (g.espera) await esperar(g.espera)
         if (MUTAR === "extra-escrita" && passo.id === "A01-clique-slide-1") await principal.ev("S.outputs.update(a=>a); return 1")
-        await quieto()
+        const noPasso = (f) => falhas.push(f)
+        await repouso(noPasso)
         if (MUTAR === `cobrir:${passo.id}`) await principal.ev(`document.getElementById("__cobertura")?.remove(); return 1`)
         if (MUTAR === "sem-limpar-fundo" && passo.id === "B02-limpar-fundo") await principal.ev("window.__mutPular=null; return 1")
-        const r = await fim()
+        const r = await fim(noPasso)
         // efeito minimo (C1)
         const e = passo.efeito
         if (!e && !passo.semEfeito) falhas.push("passo sem efeito declarado e sem semEfeito")

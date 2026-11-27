@@ -14,7 +14,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { abrir, clicarEm, esperar, localizar, mover, tecla } from "./lib.mjs"
+import { abrir, clicarEm, esperar, localizar, mover, perfilDaProva, tecla } from "./lib.mjs"
 
 const saida = process.argv[2] || "prints-v2-7"
 mkdirSync(saida, { recursive: true })
@@ -66,7 +66,7 @@ async function arrastar(sel, de, ate, passos = 6, pausa = 60) {
 }
 
 // arquivos: o video do perfil de teste e um WAV de 12 s gerado aqui (fora do perfil, para nao mexer na biblioteca da prova)
-const PERFIL = process.env.FS_PERFIL_DIR ? process.env.FS_PERFIL_DIR.split("\\").join("/") : "C:/Users/andre.zagato/Documents/ProjetosPessoais/aliancashow/bancada/prova-perfil-9223"
+const PERFIL = perfilDaProva()
 const VIDEO = `${PERFIL}/midia/v1.mp4`
 const WAV = join(tmpdir(), "fs-t8-tom.wav").split("\\").join("/")
 {

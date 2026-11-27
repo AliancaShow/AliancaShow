@@ -49,6 +49,9 @@ function generateProdConfigs() {
 }
 
 // copy the latest version of pdf worker file to ensure it's up to date with the package version
+// AliancaShow (revisao 27/nov, 06#18): public/assets/pdf.worker.min.mjs e copiado aqui (no npm start e no build) do pdfjs-dist
+// instalado. O versionado e a MESMA versao (commitado junto com a do pdfjs-dist), entao a copia nao suja a arvore; ao atualizar o
+// pdfjs-dist, commitar o worker novo junto. A copia falha ALTO: sem o worker o PDF quebra no app sem aviso nenhum.
 function getPdfWorkerFile() {
     const workerName = "pdf.worker.min.mjs"
     const originPath = join(__dirname, "..", "node_modules", "pdfjs-dist", "build", workerName)
@@ -57,7 +60,7 @@ function getPdfWorkerFile() {
     try {
         copyFileSync(originPath, outputPath)
     } catch (err) {
-        console.error("Could not copy PDF worker file:", err)
+        throw new Error(`nao consegui copiar o worker do PDF (${originPath} -> ${outputPath}): rode o npm install. ${err && err.message}`)
     }
 }
 

@@ -173,7 +173,8 @@
 
     // revisao 27/nov ("bíblia-só-retorno"): "a Biblia esta no ar" na saida que o avanco le (no modo "so retorno", o retorno), a mesma regra
     // da guarda do OutputHelper; antes olhava so a 1a saida (o telao) e o atalho da Biblia roubava a seta da musica que estava no retorno
-    $: isActiveInOutput = ($outputs, bibliaNaSaidaDeLeitura())
+    const bibliaNoAr = (..._dependencias: unknown[]) => bibliaNaSaidaDeLeitura()
+    $: isActiveInOutput = bibliaNoAr($outputs)
 
     // Andre, 25/nov ("soltar a Biblia mais rapido"): em Mostrar o DUPLO CLIQUE no versiculo vai ao ar. O 1o clique ja mostra a previa; o 2o (clique
     // repetido) e engolido pela trava de toque, que deixa este duplo clique passar (aliancaToque, VERSICULO_2_CLIQUES). Em Editar nada vai ao ar.

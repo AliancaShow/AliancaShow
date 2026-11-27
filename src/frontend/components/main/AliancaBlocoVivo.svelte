@@ -1,38 +1,42 @@
 <script lang="ts">
     // Leiaute v2, roteiro: a linha do BLOCO AO VIVO (bolinha, nome, regressivo, botao do relogio) e o popover do tempo do bloco:
     // -5 / -1 / +1 / +5 minutos, "Segure pra encerrar o bloco" (inerte 3 s, gesto continuo) e o Desfazer de 30 s depois de encerrar.
-    // As regras sao as de SirvoConduzir / SirvoBlocoConduzir (o Show pede, o Sirvo decide, o resultado chega pelo roteiro). Sem chave que
+    // A regra (encerrar, desfazer, tempo) mora em utils/aliancaSirvoConduzir.ts (+Logica): aqui so desenha. O Show pede, o Sirvo decide, o
+    // resultado chega pelo roteiro. Esta linha e a dona do Encerrar/Desfazer do bloco no ar: a faixa (SirvoConduzir) nao repete. Sem chave que
     // conduz, so o nome e o regressivo aparecem (o botao some). Texto do Sirvo so por interpolacao {...}, nunca {@html}.
     import { onDestroy } from "svelte"
     import { escFechou } from "../../utils/aliancaToque"
-    import { newToast } from "../../utils/common"
-    import { pedirAoSirvo, porQueNaoConduz, sirvo, sirvoAgora, sirvoRoteiro, type FuncaoDeEscrita } from "../../utils/aliancaSirvo"
+    import { porQueNaoConduz, sirvo, sirvoAgora, sirvoRoteiro } from "../../utils/aliancaSirvo"
+    import { ajustarDuracao, blocosVivosNaTela, desfazerUltimo, encerrarBloco, registrarBlocoVivo, ultimoEncerrado } from "../../utils/aliancaSirvoConduzir"
+    import { desfazerVisivel, estourou as estourouTxt, restanteDoBloco } from "../../utils/aliancaSirvoConduzirLogica"
     import SirvoSegurar from "../show/SirvoSegurar.svelte"
-    import { ultimoEncerrado } from "../show/SirvoConduzir.svelte"
 
     export let blocoId: string
     export let nome = ""
 
-    const DESFAZER_MS = 30_000
     let agoraMs = Date.now()
     const relogio = setInterval(() => (agoraMs = Date.now()), 500)
     onDestroy(() => clearInterval(relogio))
 
+    // a linha viva no roteiro e a dona do Encerrar/Desfazer do bloco: a faixa (SirvoConduzir) nao repete (aliancaSirvoConduzir.ts)
+    let soltar = registrarBlocoVivo(blocoId)
+    let registrado = blocoId
+    $: if (blocoId !== registrado) {
+        soltar()
+        soltar = registrarBlocoVivo(blocoId)
+        registrado = blocoId
+    }
+    onDestroy(() => soltar())
+
     $: r = $sirvoRoteiro
     $: motivo = porQueNaoConduz($sirvo)
     $: bloco = r?.blocos.find((b) => b.id === blocoId) || null
-    $: restante = (() => {
-        void agoraMs
-        if (!bloco) return ""
-        const fim = new Date(bloco.fim_previsto).getTime()
-        if (isNaN(fim)) return ""
-        const s = Math.trunc((fim - sirvoAgora()) / 1000)
-        const a = Math.abs(s)
-        const txt = `${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`
-        return s < 0 ? `+${txt}` : txt
-    })()
-    $: estourou = restante.startsWith("+")
-    $: desfazer = $ultimoEncerrado && $ultimoEncerrado.ate > agoraMs && r?.blocos.some((b) => b.id === $ultimoEncerrado!.blocoId && b.concluido_em) ? $ultimoEncerrado : null
+    const restanteAgora = (fim: string, _t: number) => restanteDoBloco(fim, sirvoAgora())
+    $: restante = bloco ? restanteAgora(bloco.fim_previsto, agoraMs) : ""
+    $: estourou = estourouTxt(restante)
+    // um so Desfazer na tela: o da primeira linha viva registrada
+    $: mostraDesfazer = $blocosVivosNaTela[0] === blocoId
+    $: desfazer = mostraDesfazer ? desfazerVisivel($ultimoEncerrado, agoraMs, r) : null
     $: pode = !!r && !!bloco && !motivo && $sirvo.podeConduzir
 
     let aberto = false
@@ -60,36 +64,14 @@
     if (typeof window !== "undefined") window.addEventListener("keydown", tecla, true)
     onDestroy(() => typeof window !== "undefined" && window.removeEventListener("keydown", tecla, true))
 
-    async function pedir(funcao: FuncaoDeEscrita, args: { [key: string]: any }) {
-        const res = await pedirAoSirvo(funcao, args)
-        if (!res.ok) newToast(res.mensagem)
-        return res
-    }
     function ajustar(delta: number) {
         if (!pode || !bloco) return
-        const base = bloco.duracao_min
-        const novo = Math.max(0, Math.min(600, base + delta))
-        if (novo === base) return
-        pedir("show_ajustar_duracao", { p_bloco: blocoId, p_base: base, p_novo: novo })
+        ajustarDuracao(blocoId, bloco.duracao_min, delta)
     }
     async function encerrar() {
-        if (!pode || !r || !bloco) return
-        const res = await pedir("show_avancar", { p_event: r.event_id, p_ao_vivo_esperado: bloco.id })
-        if (!res.ok) return
-        if (res.dados?.ja_estava) {
-            newToast(`${bloco.titulo} já estava encerrado.`)
-            return
-        }
-        ultimoEncerrado.set({ blocoId: bloco.id, titulo: bloco.titulo, ate: Date.now() + DESFAZER_MS })
-        aberto = false
-    }
-    async function desfazerUltimo() {
-        const d = desfazer
-        if (!d || !r || motivo) return
-        const feito = r.blocos.find((b) => b.id === d.blocoId)?.concluido_em
-        ultimoEncerrado.set(null)
-        if (!feito) return
-        await pedir("show_desfazer_bloco", { p_bloco: d.blocoId, p_done_at: feito })
+        if (!pode || !bloco) return
+        // o bloco que o operador VIU, capturado antes do pedido (nunca relido depois do await)
+        if (await encerrarBloco(bloco)) aberto = false
     }
 </script>
 
@@ -122,7 +104,7 @@
 {#if desfazer}
     <div class="desfazer">
         <span>{desfazer.titulo} encerrado.</span>
-        <button class="refaz" tabindex="-1" on:mousedown|preventDefault on:click={desfazerUltimo}>Desfazer</button>
+        <button class="refaz" tabindex="-1" on:mousedown|preventDefault disabled={!!motivo} data-title={motivo} on:click={desfazerUltimo}>Desfazer</button>
     </div>
 {/if}
 
@@ -229,6 +211,10 @@
         padding: 4px 8px;
         font-size: 12px;
         color: var(--luz-mudo);
+    }
+    .refaz:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
     }
     .refaz {
         border: 1px solid var(--luz-borda);

@@ -8,12 +8,15 @@
 import { get } from "svelte/store"
 import { activePopup, categories, shows, showsCache, templates } from "../stores"
 import { loadShows } from "../components/helpers/setShow"
-import { _show } from "../components/helpers/shows"
+import { history } from "../components/helpers/history"
 import { newToast } from "./common"
 import { aceitarCaminhosNaFoto } from "./aliancaConfigRascunho"
 import { falhaAlta } from "./aliancaFalha"
 import { translateText } from "./language"
 import { categoriasComModeloFixo, musicasDaCategoria } from "./aliancaModelosLogica"
+import { pedacoParaColar, perguntaDaCategoria, separarParaColar } from "./aliancaAplicarModeloLogica"
+import { confirmCustom } from "./popup"
+import { getAccess } from "./profile"
 
 /** partida: tira o modelo fixo das categorias (o FreeShow recolava ele em toda abertura). Devolve quantas mudaram. */
 export function soltarModelosDasCategorias(): number {
@@ -28,7 +31,11 @@ export function soltarModelosDasCategorias(): number {
     return ids.length
 }
 
-/** clique direito na categoria > modelo escolhido: cola em todas as musicas dela (cada uma recebe na proxima abertura) */
+/**
+ * clique direito na categoria > modelo escolhido: cola em todas as musicas dela (cada uma recebe na proxima abertura). Pergunta antes na
+ * JanelaConfirmar (confirmCustom), contando so as que vao receber; as trancadas/so leitura ficam como estao. Tudo numa entrada do historico
+ * (SHOWS replace: Ctrl+Z devolve o modelo de antes em todas). Devolve quantas receberam.
+ */
 export async function colarModeloNaCategoria(categoria: string, modeloId: string): Promise<number> {
     try {
         const nomeModelo = (get(templates) as any)[modeloId]?.name || "o modelo"
@@ -39,20 +46,21 @@ export async function colarModeloNaCategoria(categoria: string, modeloId: string
             newToast(`Nenhuma música em ${nomeCategoria}.`)
             return 0
         }
-        const ok = window.confirm(`Aplicar "${nomeModelo}" nas ${ids.length} músicas de ${nomeCategoria}?\n\nCada música recebe o modelo uma vez (na próxima vez que abrir). Depois, mudar o modelo não muda as músicas.`)
-        if (!ok) return 0
-        for (let i = 0; i < ids.length; i += 25) {
-            const lote = ids.slice(i, i + 25)
-            await loadShows(lote)
-            for (const id of lote) {
-                if (!(get(showsCache) as any)[id] || (get(showsCache) as any)[id].locked) continue
-                _show(id).set({ key: "settings.template", value: modeloId })
-                // sem "ja colado": a proxima abertura cola (deveColarModelo)
-                _show(id).set({ key: "settings.aliancaModeloColado", value: "" })
-            }
+        for (let i = 0; i < ids.length; i += 25) await loadShows(ids.slice(i, i + 25))
+        const { aplicar, puladas, faltando } = separarParaColar(ids, get(showsCache) as any, getAccess("shows"))
+        if (faltando.length) falhaAlta("modelo-categoria", `${faltando.length} música(s) de ${nomeCategoria} não carregaram: ${faltando.join(", ")}`)
+        if (!aplicar.length) {
+            newToast(`Nenhuma música de ${nomeCategoria} pode receber o modelo (trancadas ou só leitura).`)
+            return 0
         }
-        newToast(`"${nomeModelo}" aplicado em ${ids.length} músicas de ${nomeCategoria}.`)
-        return ids.length
+        if (!(await confirmCustom(perguntaDaCategoria(nomeModelo, nomeCategoria, aplicar.length, puladas.length)))) return 0
+
+        const cache = get(showsCache) as any
+        const data = aplicar.filter((id) => cache[id]).map((id) => ({ id, show: pedacoParaColar(cache[id], modeloId) }))
+        // sem "ja colado": a proxima abertura cola (deveColarModelo)
+        history({ id: "SHOWS", newData: { data, replace: true }, location: { page: "none" } })
+        newToast(`"${nomeModelo}" aplicado em ${data.length} ${data.length === 1 ? "música" : "músicas"} de ${nomeCategoria}.`)
+        return data.length
     } catch (erro) {
         falhaAlta("modelo-categoria", erro)
         return 0
@@ -67,9 +75,11 @@ export function vigiarModeloDasCategorias(): () => void {
         // o FreeShow grava pelo popup de modelo (trigger sincrono, popup ainda aberto); outra origem (backup, sincronia) so e solta
         const doOperador = get(activePopup) === "select_template"
         const pares = ids.map((id) => [id, String(a[id].template)] as const)
-        setTimeout(() => {
+        setTimeout(async () => {
             soltarModelosDasCategorias()
-            if (doOperador) for (const [id, modelo] of pares) colarModeloNaCategoria(id, modelo)
+            if (!doOperador) return
+            // uma pergunta por vez: a confirmacao e assincrona e duas abertas juntas responderiam com o mesmo clique
+            for (const [id, modelo] of pares) await colarModeloNaCategoria(id, modelo)
         })
     })
 }

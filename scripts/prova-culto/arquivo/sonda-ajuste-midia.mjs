@@ -1,10 +1,10 @@
 // Sonda (22/nov): o ajuste de uma imagem (encaixe, filtro, espelhar) sobrevive a salvar e a reabrir?
-//   node scripts/prova-culto/sonda-ajuste-midia.mjs [fase]   fase: "gravar" (padrao) ou "conferir" (depois de reabrir o app)
+//   node scripts/prova-culto/arquivo/sonda-ajuste-midia.mjs [fase]   fase: "gravar" (padrao) ou "conferir" (depois de reabrir o app)
 import { readFileSync } from "node:fs"
-import { abrir, esperar } from "./lib.mjs"
+import { abrir, esperar, perfilDaProva } from "../lib.mjs"
 
 const fase = process.argv[2] || "gravar"
-const STORE = (process.env.FS_PERFIL_DIR || "C:/prova-perfil-telao") + "/store/media.json"
+const STORE = perfilDaProva() + "/store/media.json"
 const j = await abrir("principal", { buffer: true })
 const CAMINHO = await j.ev(`return Object.values(get(S.mediaFolders))[0].path + "/f1.png"`)
 

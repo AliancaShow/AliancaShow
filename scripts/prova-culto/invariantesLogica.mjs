@@ -34,8 +34,12 @@ export function invariantes(gravacao, permitidos = CANAIS_PERMITIDOS_NO_PREPARAR
         if (pr.outputs?.length) v(1, `principal.outputs tem ${pr.outputs.length} evento(s)`)
         // 2. nenhum canal de saida fora da lista branca
         for (const c of Object.keys(pr.canais || {})) if (ehCanalDeSaida(c) && !permitidos.includes(c)) v(2, `canal ${c} fora de CANAIS_PERMITIDOS_NO_PREPARAR`)
-        // 3. o telao nao mudou
-        if (p.saida?.saida?.hash !== p.antesDoGesto.hash) v(3, `saida.hash ${p.antesDoGesto.hash} -> ${p.saida?.saida?.hash}`)
+        // 3. o telao nao mudou. Hash que nao e texto (undefined/null: a saida nao foi lida) nao prova nada: reprova em vez de passar
+        //    com undefined === undefined.
+        const antes = p.antesDoGesto.hash
+        const agora = p.saida?.saida?.hash
+        if (typeof antes !== "string" || !antes || typeof agora !== "string" || !agora) v(3, `hash do telao nao lido (antes ${JSON.stringify(antes)}, depois ${JSON.stringify(agora)})`)
+        else if (agora !== antes) v(3, `saida.hash ${antes} -> ${agora}`)
         // 4. a pagina em que o passo termina
         if (p.paginaFinal !== undefined && p.paginaFinal !== null && p.paginaFinal !== p.depois.pagina) v(4, `paginaFinal ${JSON.stringify(p.paginaFinal)} != depois.pagina ${JSON.stringify(p.depois.pagina)}`)
     }

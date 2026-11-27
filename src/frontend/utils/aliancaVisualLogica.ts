@@ -72,9 +72,9 @@ const ehObjeto = (v: unknown): v is { [k: string]: any } => !!v && typeof v === 
 // ---------------------------------------------------------------- saidas
 
 /** saida normal (veste conteudo): nao e retorno nem saida-chave */
-export const ehSaidaNormal = (o: any): boolean => ehObjeto(o) && !o.stageOutput && !o.isKeyOutput
+const ehSaidaNormal = (o: any): boolean => ehObjeto(o) && !o.stageOutput && !o.isKeyOutput
 /** saida de retorno (mostra um leiaute de palco) */
-export const ehSaidaDeRetorno = (o: any): boolean => ehObjeto(o) && !!o.stageOutput && !o.isKeyOutput
+const ehSaidaDeRetorno = (o: any): boolean => ehObjeto(o) && !!o.stageOutput && !o.isKeyOutput
 
 export function saidasNormais(outputs: Saidas | null | undefined): { id: string; nome: string; estilo: string }[] {
     return Object.entries(outputs || {})
@@ -200,7 +200,7 @@ export function telaFisicaDe(o: any): Aparencia | null {
 }
 
 /** copia so os campos pedidos que existem em `de` (valor undefined nao conta) */
-export function escolherCampos(de: any, campos: readonly string[]): Aparencia {
+function escolherCampos(de: any, campos: readonly string[]): Aparencia {
     const r: Aparencia = {}
     if (!ehObjeto(de)) return r
     for (const k of campos) if (de[k] !== undefined) r[k] = JSON.parse(JSON.stringify(de[k]))
@@ -394,7 +394,7 @@ export function planoDeEscrita(v: Visual | null, outputs: Saidas, estilos: Estil
 }
 
 /** saidas que dividem o estilo de `outputId` (sem contar ela) */
-export function dividemEstilo(outputs: Saidas, estilos: Estilos, outputId: string): string[] {
+function dividemEstilo(outputs: Saidas, estilos: Estilos, outputId: string): string[] {
     const est = estiloDaSaida(outputs?.[outputId], estilos)
     if (!est) return []
     return saidasNormais(outputs)
@@ -448,7 +448,7 @@ export function identidadeDoSlide(slide: any): string | null {
 export const slideNoAr = (o: any): boolean => ehObjeto(o) && o.enabled !== false && !!identidadeDoSlide(o.out?.slide)
 
 /** as saidas cujo slide decide quando a escrita entra: estilo = as saidas que o usam; retorno = a propria saida */
-export const saidasDaEscrita = (e: Escrita): string[] => (e.tipo === "estilo" ? e.saidas : [e.saida])
+const saidasDaEscrita = (e: Escrita): string[] => (e.tipo === "estilo" ? e.saidas : [e.saida])
 
 type Pendente = {
     escrita: Escrita

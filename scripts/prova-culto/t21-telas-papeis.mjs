@@ -5,7 +5,10 @@
 //   C  Modelos: a aba Retorno abre "Modelos de retorno"; a aba Slides volta para Editar > Modelos; o menu ⋯ nao tem mais "Telas e monitor de retorno"
 //   D  Ajuste na tela: a pasta pede (Preencher), o proprio da midia vence, sem nada vale a Tela
 //   E  limpeza
-import { abrir, clicarEm, esperar, localizar } from "./lib.mjs"
+import { abrir, clicarEm, esperar, localizar, perfilDaProva } from "./lib.mjs"
+
+// chave de midia de mentira (so entra em S.media e sai na limpeza; o arquivo nao precisa existir), dentro do perfil de prova
+const MIDIA_FALSA = perfilDaProva() + "/midia/t21-midia-de-teste.mp4"
 
 const falhas = []
 const ok = (n, c, x = "") => (console.log(`${c ? "ok   " : "FALHA"} ${n}${x ? " :: " + x : ""}`), c || falhas.push(n))
@@ -66,7 +69,7 @@ try {
     // D: ajuste pela pasta e proprio
     const d = await j.ev(`const H=await import(U("components/helpers/media")); const L=await import(U("utils/aliancaPastasMidiaLogica"))
         const tags=get(S.mediaTags); const pid=Object.keys(tags).find(k=>tags[k].aliancaPasta); if(!pid) return {erro:"sem pasta"}
-        const caminho="C:/t21/midia-de-teste.mp4"; S.media.update(m=>{m[caminho]={tags:[pid]}; return m}); await esp(100)
+        const caminho=${JSON.stringify(MIDIA_FALSA)}; S.media.update(m=>{m[caminho]={tags:[pid]}; return m}); await esp(100)
         const estilo={fit:"contain"}
         S.mediaTags.update(t=>{t[pid]={...t[pid], aliancaPasta:{...t[pid].aliancaPasta, ajuste:"cover"}}; return t}); await esp(100)
         const m0=get(S.media)[caminho]; const semProprio={...m0}; delete semProprio.fit

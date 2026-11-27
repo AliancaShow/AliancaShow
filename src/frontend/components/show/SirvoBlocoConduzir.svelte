@@ -17,6 +17,7 @@
     // Texto do Sirvo só por interpolação {…}, nunca {@html}.
     import { newToast } from "../../utils/common"
     import { pedirAoSirvo, porQueNaoConduz, sirvo, sirvoRoteiro, type FuncaoDeEscrita } from "../../utils/aliancaSirvo"
+    import { ajustarDuracao } from "../../utils/aliancaSirvoConduzir"
     import SirvoSegurar from "./SirvoSegurar.svelte"
 
     export let blocoId: string
@@ -49,12 +50,10 @@
         return res
     }
 
+    // a duração usa a mesma regra da linha AO VIVO do roteiro (utils/aliancaSirvoConduzir.ts)
     function duracao(delta: number) {
         if (!bloco || motivo) return
-        const base = bloco.duracao_min
-        const novo = Math.max(0, Math.min(600, base + delta))
-        if (novo === base) return
-        pedir("show_ajustar_duracao", { p_bloco: blocoId, p_base: base, p_novo: novo })
+        ajustarDuracao(blocoId, bloco.duracao_min, delta)
     }
 
     function subir() {

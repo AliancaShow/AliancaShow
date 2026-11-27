@@ -79,6 +79,10 @@ describe("apagar modelo: onde ele esta em uso (André 25/nov)", () => {
         })
         expect(r).toEqual(["estilo “TELÃO LED”", "modelo “Bíblia”", "modelo padrão da Bíblia", "categoria “Louvor”"])
     })
+    it("grupo global com o modelo bloqueia (senao o grupo fica apontando para nada)", () => {
+        expect(usosDoModelo("m1", { grupos: { verse: { name: "Verso", template: "m1" }, chorus: { name: "Refrão", template: "m2" }, bridge: { name: "Ponte" } } })).toEqual(["grupo “Verso”"])
+        expect(usosDoModelo("m1", { grupos: { chorus: { name: "Refrão", template: "m2" } } })).toEqual([])
+    })
     it("a aparencia do Visual nao e coluna de modelo", () => {
         expect(usosDoModelo("m1", { visuais: [{ nome: "X", saidas: { a: { aparencia: "m1" } } }] })).toEqual([])
     })

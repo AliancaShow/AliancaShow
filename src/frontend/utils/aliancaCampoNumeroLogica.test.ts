@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { separarUnidade, fracaoNaRegua, linhaSoDeNumeros, lerNumero, mostrarNumero, mudouDoPadrao, prender, temRegua } from "./aliancaCampoNumeroLogica"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { contaSimples, separarUnidade, fracaoNaRegua, linhaSoDeNumeros, lerNumero, mostrarNumero, mudouDoPadrao, prender, temRegua } from "./aliancaCampoNumeroLogica"
 
 describe("lerNumero", () => {
     it.each([
@@ -12,6 +14,44 @@ describe("lerNumero", () => {
     ])("%s -> %s", (t, v) => expect(lerNumero(t as string)).toBe(v))
     it("lixo e codigo nao passam", () => {
         for (const t of ["", "abc", "alert(1)", "1;2", "process.exit()", "1/0", "NaN"]) expect(lerNumero(t), t).toBeNull()
+    })
+    it.each([
+        ["1,5*2", 3],
+        ["10 / 4", 2.5],
+        ["2+3*4", 14],
+        ["2*(3+4)-1", 13],
+        ["8-2-1", 5],
+        ["12/3/2", 2],
+        ["-(2+3)", -5],
+        ["+7", 7],
+        ["- -5", 5],
+        ["3*-2", -6],
+        [".5", 0.5],
+        ["1.", 1],
+        ["0,25 + 0,5", 0.75],
+        ["((((4))))", 4],
+        ["010", 10]
+    ])("conta %s -> %s", (t, v) => expect(lerNumero(t as string)).toBe(v))
+    it("numero de verdade passa direto; infinito e NaN nao", () => {
+        expect(lerNumero(3.5)).toBe(3.5)
+        expect(lerNumero(Infinity)).toBeNull()
+        expect(lerNumero(NaN)).toBeNull()
+    })
+    it("entradas maliciosas ou malformadas sao recusadas", () => {
+        const ruins = ["constructor.constructor('alert(1)')()", "this", "globalThis", "window.close()", "1+1;alert(1)", "`1`", "1e3", "0x10", "2**3", "1..2", "1,2,3", "1 2", "()", "(1", "1)", ")(", "1+", "*2", "/2", "--", "0/0", "-1/0", "(".repeat(40) + "1" + ")".repeat(40), "-".repeat(40) + "1", "1+".repeat(150) + "1"]
+        for (const t of ruins) expect(lerNumero(t), t).toBeNull()
+    })
+    it("contaSimples sozinha recusa sobra no fim", () => {
+        expect(contaSimples("1+2")).toBe(3)
+        expect(contaSimples("1+2 3")).toBeNull()
+        expect(contaSimples("")).toBeNull()
+    })
+    it("o modulo nao usa new Function nem eval (o CSP nao precisa de unsafe-eval por causa dele)", () => {
+        const fonte = readFileSync(join(__dirname, "aliancaCampoNumeroLogica.ts"), "utf8")
+            .split(/\r?\n/)
+            .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+            .join("\n")
+        expect(fonte).not.toMatch(/new\s+Function|\beval\s*\(/)
     })
 })
 

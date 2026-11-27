@@ -2,7 +2,7 @@
     import { gavetaNaoToca } from "../../../utils/aliancaGavetaToque"
     import { onMount } from "svelte"
     import { activeEdit, activePage, activeShow, effects, mediaOptions, outLocked, outputs, styles } from "../../../stores"
-    import { addProjectItem } from "../../../converters/project"
+    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
     import T from "../../helpers/T.svelte"
     import { clone, keysToID, sortByName } from "../../helpers/array"
     import { findMatchingOut, getResolution, setOutput } from "../../helpers/output"
@@ -79,7 +79,7 @@
                         // Preparar F6: o duplo clique não põe nem abre nada (Efeitos não têm marcação)
                         if (gavetaNaoToca()) return
 
-                        addProjectItem({ id: effect.id, name: effect.name || "", type: "effect" })
+                        porNoFimDoRoteiro([{ id: effect.id, name: effect.name || "", type: "effect" }])
                     }}
                     on:mouseenter={(e) => mouseenter(e, i)}
                     on:mouseleave={() => (hover = null)}

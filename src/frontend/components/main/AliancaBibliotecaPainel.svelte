@@ -33,7 +33,8 @@
 
     export let esq = 280
 
-    let searchValue = ""
+    // revisao 27/nov (02#4): a busca tem UMA fonte, o store `buscaDaBiblioteca` (o mesmo que iniciarEstadoDaBiblioteca zera ao sair do Preparar).
+    // O campo le e escreve nele e o Content recebe o valor dele: nunca mais campo com texto e lista sem filtro
     let firstMatch: null | any = null
     let campo: HTMLInputElement
     let novoAberto = false
@@ -52,13 +53,11 @@
     }
     // funil/＋ (AliancaMidiaBarra) e exibicao (AliancaMidiaControles) da pasta Midia (nao valem nas abas online e de entradas)
     $: emMidia = $activeDrawerTab === "media" && !["online", "inputs"].includes($drawerTabsData.media?.activeSubTab || "")
-    // a busca de Shows e a mesma `buscaDaBiblioteca` da lista; nas outras pastas vale o `searchValue` do Content
-    $: if (emShows) buscaDaBiblioteca.set(searchValue)
     // trocar de pasta zera a busca (a do Content nao carrega de uma pasta para outra)
     let pastaVista = $activeDrawerTab
     $: if ($activeDrawerTab !== pastaVista) {
         pastaVista = $activeDrawerTab
-        searchValue = ""
+        buscaDaBiblioteca.set("")
         soSemLetraNaBiblioteca.set(false)
     }
 
@@ -68,7 +67,7 @@
             e.preventDefault()
             campo?.focus()
         } else if (e.key === "Enter") {
-            if (document.activeElement !== campo || !searchValue.length || !firstMatch || !emShows) return
+            if (document.activeElement !== campo || !$buscaDaBiblioteca.length || !firstMatch || !emShows) return
             const match = firstMatch
             if (e.ctrlKey || e.metaKey) {
                 if (teclaIgnorada()) return
@@ -87,9 +86,9 @@
             const novoIndice = ($activeShow?.index ?? $projects[$activeProject]?.shows?.length - 1) + 1
             if ($activePage === "show") history({ id: "UPDATE", newData: { key: "shows", index: novoIndice, data: { id: match.id } }, oldData: { id: $activeProject }, location: { page: "show", id: "project_ref" } })
             activeShow.set({ ...match, index: novoIndice })
-            searchValue = ""
+            buscaDaBiblioteca.set("")
         } else if (e.key === "Escape") {
-            if (document.activeElement === campo && !searchValue.length) {
+            if (document.activeElement === campo && !$buscaDaBiblioteca.length) {
                 escFechou()
                 campo.blur()
             }
@@ -168,9 +167,9 @@
         {/if}
         <!-- cabine 26/nov: um X para limpar a busca e voltar a mostrar tudo (aparece so com texto) -->
         <div class="buscaCaixa">
-            <input bind:this={campo} class="busca search edit drawer_search" type="text" placeholder="Buscar música, trecho da letra ou versículo" spellcheck="false" autocomplete="off" bind:value={searchValue} />
-            {#if searchValue}
-                <button class="limpar" data-acao="limpar-busca" data-title="Limpar a busca" aria-label="Limpar a busca" tabindex="-1" on:mousedown|preventDefault on:click={() => ((searchValue = ""), campo?.focus())}>✕</button>
+            <input bind:this={campo} class="busca search edit drawer_search" type="text" placeholder="Buscar música, trecho da letra ou versículo" spellcheck="false" autocomplete="off" bind:value={$buscaDaBiblioteca} />
+            {#if $buscaDaBiblioteca}
+                <button class="limpar" data-acao="limpar-busca" data-title="Limpar a busca" aria-label="Limpar a busca" tabindex="-1" on:mousedown|preventDefault on:click={() => (buscaDaBiblioteca.set(""), campo?.focus())}>✕</button>
             {/if}
         </div>
     </div>
@@ -181,7 +180,8 @@
             {#if emShows}
                 <AliancaShowsLista bind:firstMatch />
             {:else}
-                <Content id={$activeDrawerTab} bind:searchValue bind:firstMatch />
+                <!-- o Content (e a Biblia dentro dele) tambem limpa a busca: o bind vai direto ao store, a fonte unica -->
+                <Content id={$activeDrawerTab} bind:searchValue={$buscaDaBiblioteca} bind:firstMatch />
             {/if}
         </div>
     </div>

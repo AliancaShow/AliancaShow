@@ -19,19 +19,16 @@
     import Profiles from "./tabs/Profiles.svelte"
     import ProfilesButtons from "./tabs/ProfilesButtons.svelte"
     import ProfilesTabs from "./tabs/ProfilesTabs.svelte"
-    import Styles from "./tabs/Styles.svelte"
-    import StylesButtons from "./tabs/StylesButtons.svelte"
-    import StylesTabs from "./tabs/StylesTabs.svelte"
     import AliancaVisual from "./AliancaVisual.svelte"
     import Theme from "./tabs/Theme.svelte"
     import ThemeButtons from "./tabs/ThemeButtons.svelte"
     import ThemeTabs from "./tabs/ThemeTabs.svelte"
 
     $: tabId = $settingsTab
-    // cabine 6 (V1): a pagina Visual mora na aba `styles` com a secao "visual"
-    $: ehVisual = tabId === "styles" && $configSecao === "visual"
-    // "aprovo tela-visual" (23/nov): a aba Estilos saiu do menu. Todo atalho antigo que abre "styles" (prévia, modelo, Bíblia, busca) cai no Visual
-    $: if (tabId === "styles" && $configSecao !== "visual") configSecao.set("visual")
+    // cabine 6 (V1): a pagina Visual mora na aba `styles` (o tipo SettingsTabs e do fecho). "aprovo tela-visual" (23/nov): a aba Estilos saiu;
+    // a aba `styles` E o Visual (revisao 27/nov, 05#9: a pagina Estilos antiga foi apagada, nenhum ramo dela sobra). A secao "visual" acende o menu.
+    $: ehVisual = tabId === "styles"
+    $: if (ehVisual && $configSecao !== "visual") configSecao.set("visual")
 
     let scrolled = false
     $: if (tabId === null) scrolled = false
@@ -41,7 +38,6 @@
 
     const hints = {
         display_settings: "settings.outputs_hint",
-        styles: "settings.styles_hint",
         audio: "settings.audio_hint",
         profiles: "profile.profiles_hint"
     }
@@ -51,16 +47,14 @@
 
 <main>
     <div class="title" style={scrolled ? "box-shadow: none;" : ""}>
-        <h2>{((tabId === "connection" && $configSecao) || ehVisual ? ROTULOS_CONFIG[$configSecao] : ROTULOS_CONFIG[tabId]) || translateText(`settings.${tabId}`, $dictionary)}</h2>
+        <h2>{(ehVisual ? ROTULOS_CONFIG.visual : tabId === "connection" && $configSecao ? ROTULOS_CONFIG[$configSecao] : ROTULOS_CONFIG[tabId]) || translateText(`settings.${tabId}`, $dictionary)}</h2>
 
         <div style="display: flex;align-items: center;gap: 8px;">
-            {#if hints[tabId] && !ehVisual}
+            {#if hints[tabId]}
                 <Tip type="info" value={translateText(hints[tabId])} style="opacity: 0.7;" hiddenText white />
             {/if}
 
-            {#if tabId === "styles" && !ehVisual}
-                <StylesButtons />
-            {:else if tabId === "audio"}
+            {#if tabId === "audio"}
                 <MaterialButton title="actions.reset" icon="reset" on:click={resetAudioRouting} />
             {:else if tabId === "profiles"}
                 <ProfilesButtons />
@@ -85,8 +79,6 @@
             {/if}
         {:else if ehVisual}
             <AliancaVisual />
-        {:else if tabId === "styles"}
-            <Styles />
         {:else if tabId === "audio"}
             <AudioRouting />
         {:else if tabId === "connection"}
@@ -106,8 +98,6 @@
         <div class="tabs">
             {#if tabId === "display_settings"}
                 <OutputsTabs />
-            {:else if tabId === "styles" && !ehVisual}
-                <StylesTabs />
             {:else if tabId === "files"}
                 <FilesButtons />
             {:else if tabId === "profiles"}

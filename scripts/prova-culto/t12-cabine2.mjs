@@ -292,7 +292,7 @@ S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.activeDrawerTa
 
     // ---------- D1: Ctrl+K, versiculo: um resultado POR Biblia instalada (a em uso primeiro)
     // o perfil de teste tem so a NVI de 564 bytes: a 2a Biblia (ARA) e gerada AQUI, no perfil da prova (nunca vai para o repo)
-    // o perfil: FS_PERFIL_DIR se vier; senao o do Electron que atende ESTA porta CDP (--user-data-dir=<perfil>/ud na linha de comando dele); so no fim o padrao antigo
+    // o perfil: FS_PERFIL_DIR se vier; senao o do Electron que atende ESTA porta CDP (--user-data-dir=<perfil>/ud na linha de comando dele); sem nenhum dos dois, para ALTO
     const descobrirPerfil = () => {
         if (process.env.FS_PERFIL_DIR) return process.env.FS_PERFIL_DIR
         try {
@@ -303,7 +303,7 @@ S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.activeDrawerTa
             const ud = m && (m[2] || m[3])
             if (ud && /[\\/]ud$/.test(ud)) return ud.replace(/[\\/]ud$/, "")
         } catch {}
-        return "C:/Users/andre.zagato/Documents/ProjetosPessoais/aliancashow/bancada/prova-perfil-9223"
+        throw new Error("t12: perfil de prova desconhecido. Defina FS_PERFIL_DIR (o Electron da porta CDP nao tem --user-data-dir=<perfil>/ud)")
     }
     const PERFIL_DIR = descobrirPerfil().split("\\").join("/")
     console.log("perfil da prova:", PERFIL_DIR)

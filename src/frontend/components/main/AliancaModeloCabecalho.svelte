@@ -3,14 +3,12 @@
     // Nome editavel, categoria e "Aplicar numa musica…" (so aplica quando se pede; depois abre a musica em SLIDES para ver o resultado).
     // Tudo pelo history do FreeShow (Ctrl+Z desfaz). A aplicacao usa o mesmo TEMPLATE da gaveta de modelos do FreeShow.
     import { onDestroy, tick } from "svelte"
-    import { activeEdit, activePopup, activeShow, alertMessage, refreshEditSlide, shows, showsCache, templateCategories, templates } from "../../stores"
-    import { falhaAlta } from "../../utils/aliancaFalha"
+    import { activeEdit, refreshEditSlide, shows, templateCategories, templates } from "../../stores"
+    import { colarModeloNoShow } from "../../utils/aliancaAplicarModelo"
     import { TODOS, SEM_CATEGORIA, categoriasDaLista, musicasDaBusca } from "../../utils/aliancaModelosLogica"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import { history } from "../helpers/history"
-    import { loadShows } from "../helpers/setShow"
-    import { _show } from "../helpers/shows"
     import AliancaEscolha from "../settings/AliancaEscolha.svelte"
     import { mudarVersoesDaBiblia } from "../../utils/aliancaVisualAplicador"
     import { VERSOES_DA_BIBLIA, versoesDoModelo, type QuantasVersoes } from "../../utils/aliancaVisualLogica"
@@ -96,31 +94,14 @@
     }
     onDestroy(fechar)
 
-    function avisar(chave: string) {
-        alertMessage.set(chave)
-        activePopup.set("alert")
-    }
+    // a regra (trancada, perfil, historico) e a da Ficha da musica: utils/aliancaAplicarModelo.ts
     async function aplicar(showId: string) {
         fechar()
-        const modeloId = id
-        try {
-            await loadShows([showId])
-            const show = ($showsCache as any)[showId]
-            if (!show) return falhaAlta("modelo-aplicar", `a musica ${showId} nao carregou`)
-            if (show.locked) return avisar("show.locked")
-            const perfilShows = getAccess("shows")
-            if (perfilShows.global === "read" || perfilShows[show.category || ""] === "read") return avisar("profile.locked")
-
-            // o TEMPLATE do FreeShow le a musica do activeShow na hora: abre ela, aplica e mostra o resultado em SLIDES
-            activeShow.set({ id: showId, type: "show" } as any)
-            history({ id: "TEMPLATE", newData: { id: modeloId, data: { createItems: true } }, location: { page: "none", override: "show#" + showId } })
-            // ja colado: a abertura da musica (show/Slides.svelte) nao recola
-            _show(showId).set({ key: "settings.aliancaModeloColado", value: modeloId })
-            activeEdit.set({ type: "show", slide: 0, items: [], showId } as any)
-            refreshEditSlide.set(true)
-        } catch (erro) {
-            falhaAlta("modelo-aplicar", erro)
-        }
+        const gravou = await colarModeloNoShow(showId, id, "modelo-aplicar")
+        if (!gravou) return
+        // mostra o resultado em SLIDES
+        activeEdit.set({ type: "show", slide: 0, items: [], showId } as any)
+        refreshEditSlide.set(true)
     }
 </script>
 

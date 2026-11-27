@@ -135,7 +135,7 @@ export function podeMover(id: string, saidas: { [id: string]: SaidaDoMapa & { bo
 type SaidaComConteudo = SaidaDoMapa & { out?: { [k: string]: any } | null }
 
 /** a saida esta mostrando alguma coisa agora? (slide, fundo, overlay ou efeito; `refresh` e `transition` nao contam) */
-export function temConteudoNoAr(s: SaidaComConteudo): boolean {
+function temConteudoNoAr(s: SaidaComConteudo): boolean {
     const o = s.out || {}
     return (["background", "slide", "effects", "overlays"] as const).some((k) => (Array.isArray(o[k]) ? o[k].length > 0 : !!o[k]))
 }

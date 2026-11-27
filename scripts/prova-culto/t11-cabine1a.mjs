@@ -8,7 +8,7 @@
 //   A10 a faixa de cima (roteiro/centro) nunca colapsa, nem com a biblioteca pedindo mais altura do que cabe
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { abrir, clicarEm, esperar, localizar, tecla } from "./lib.mjs"
+import { abrir, clicarEm, esperar, localizar, perfilDaProva, tecla } from "./lib.mjs"
 
 const saida = process.argv[2] || "prints-c1a"
 mkdirSync(saida, { recursive: true })
@@ -27,7 +27,7 @@ async function print(nome) {
         console.log("print", nome, "(sem captura: " + String(e && e.message).slice(0, 60) + ")")
     }
 }
-const PERFIL = process.env.FS_PERFIL_DIR ? process.env.FS_PERFIL_DIR.split("\\").join("/") : "C:/Users/andre.zagato/Documents/ProjetosPessoais/aliancashow/bancada/prova-perfil-9223"
+const PERFIL = perfilDaProva()
 const VIDEO = `${PERFIL}/midia/v1.mp4`
 const falhasAcesas = () => dom(`(async()=>{const FA=await import(U("utils/aliancaFalha")); return JSON.stringify(get(FA.falhas).map(f=>f.origem))})()`)
 const limparFalhas = () => j.ev(`const FA=await import(U("utils/aliancaFalha")); FA.falhas.set([]); return 1`)

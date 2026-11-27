@@ -40,7 +40,8 @@
     import { aplicarOrdemSirvo, desligarDoSirvo, dispensarEEstaSirvo, dispensarFaixaSirvo, ligarMusicaSirvo, montarSirvoAqui, sirvoMontagem } from "../../utils/aliancaSirvoMontar"
     import { desfazerDispensasSirvo, responderLoteSirvo, sirvoDispensas } from "../../utils/aliancaSirvoDispensar"
     import { textoDispensas, type ResumoDispensas } from "../../utils/aliancaSirvoDispensas"
-    import SirvoConduzir, { marcarEncerrado } from "./SirvoConduzir.svelte"
+    import { marcarEncerrado } from "../../utils/aliancaSirvoConduzir"
+    import SirvoConduzir from "./SirvoConduzir.svelte"
 
     $: projetoId = $activeProject
     $: projeto = projetoId ? $projects[projetoId] : null

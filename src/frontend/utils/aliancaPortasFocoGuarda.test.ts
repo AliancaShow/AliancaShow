@@ -4,7 +4,7 @@
 //
 // O QUE ESTA GUARDA NAO COBRE: um `focusMode.set(true)` montado por texto (`focusMode["set"](true)`) ou uma variavel intermediaria.
 import { execFileSync } from "child_process"
-import { readFileSync } from "fs"
+import { existsSync, readFileSync } from "fs"
 import { join } from "path"
 import { describe, expect, it } from "vitest"
 
@@ -21,7 +21,8 @@ export function ligaModoFoco(src: string): { linha: number; texto: string }[] {
 
 function arquivosDoFrontend(): string[] {
     const saida = execFileSync("git", ["ls-files", "src/frontend"], { cwd: RAIZ, encoding: "utf8" })
-    return saida.split("\n").filter((f) => /\.(ts|svelte)$/.test(f) && !/\.test\.ts$/.test(f))
+    // existsSync: arquivo apagado na arvore e ainda nao commitado continua no ls-files
+    return saida.split("\n").filter((f) => /\.(ts|svelte)$/.test(f) && !/\.test\.ts$/.test(f) && existsSync(join(RAIZ, f)))
 }
 
 describe("modo foco: as portas (D6)", () => {

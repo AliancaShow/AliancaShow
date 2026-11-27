@@ -2,6 +2,7 @@
     // AliancaShow (26/nov, "janelas nossas"): escolher modelo sem a parede de slides enormes. Grade de 4 por linha (miniatura + nome),
     // em faixas Modelos / Biblia (opcao A, 26/nov). Mesma logica do SelectTemplate do FreeShow (busca, tipos da
     // Biblia 1-4, "Nenhum"/"Padrao", trigger, doubleClick, revert); o SelectTemplate original segue intacto no fecho.
+    import { get } from "svelte/store"
     import { activePopup, activeStyle, drawerTabsData, outputs, popupData, scriptures, special, styles, templates } from "../../../stores"
     import { saidaDoEditor } from "../../../utils/aliancaSaidaDoEditorLogica"
     import { getResolution } from "../../helpers/output"
@@ -77,13 +78,16 @@
         const anterior = valor
         const novo = modelo?.id || ""
         valor = novo
+        // o popupData DESTA janela: a limpeza de 500 ms so apaga se ele ainda estiver la (outra janela aberta nesse intervalo, como a
+        // confirmacao do "modelo na categoria", tem o popupData dela)
+        const meu = $popupData
         setTimeout(() => {
             if ($popupData.trigger) {
                 if (tipo) $popupData.trigger({ value: novo, type: tipo })
                 else $popupData.trigger(novo)
             }
             if ($popupData.doubleClick && !teclado && anterior !== novo) return
-            if (!revert) setTimeout(() => popupData.set({}), 500)
+            if (!revert) setTimeout(() => get(popupData) === meu && popupData.set({}), 500)
             activePopup.set(revert || null)
         })
     }

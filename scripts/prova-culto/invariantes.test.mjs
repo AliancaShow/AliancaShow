@@ -71,6 +71,23 @@ test("MUTACAO telao mudado reprova (regra 3)", () => {
     g.passos[2].saida.saida.hash = "zz"
     assert.deepEqual(regras(g), ["H03:3"])
 })
+test("MUTACAO hash do telao nao lido (undefined/null/vazio) reprova (regra 3): nao passa por undefined === undefined", () => {
+    for (const ruim of [undefined, null, "", 0]) {
+        const a = limpa()
+        a.passos[0].antesDoGesto.hash = ruim
+        a.passos[0].saida.saida.hash = ruim
+        assert.deepEqual(regras(a), ["H01:3"], `os dois ${JSON.stringify(ruim)}`)
+        const b = limpa()
+        b.passos[1].saida.saida.hash = ruim
+        assert.deepEqual(regras(b), ["H02:3"], `depois ${JSON.stringify(ruim)}`)
+        const c = limpa()
+        c.passos[2].antesDoGesto.hash = ruim
+        assert.deepEqual(regras(c), ["H03:3"], `antes ${JSON.stringify(ruim)}`)
+    }
+    const d = limpa()
+    delete d.passos[1].saida.saida
+    assert.deepEqual(regras(d), ["H02:3"], "sem saida.saida")
+})
 test("MUTACAO paginaFinal errado reprova (regra 4)", () => {
     const g = limpa()
     g.passos[2].depois.pagina = "settings"

@@ -18,7 +18,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { conectar, PORTA } from "./cdp.mjs"
-import { abrir, clicarEm, esperar, localizar, RECADOS, tecla } from "./lib.mjs"
+import { abrir, clicarEm, esperar, localizar, perfilDaProva, RECADOS, tecla } from "./lib.mjs"
 
 const saida = process.argv[2] || "prints-v2-8b"
 mkdirSync(saida, { recursive: true })
@@ -45,7 +45,7 @@ const idxRet = () => dom(`get(S.outputs).ret_t10?.out?.slide?.index ?? null`)
 const idxTel = () => dom(`get(S.outputs).default?.out?.slide?.index ?? null`)
 const fonte = () => dom(`get(S.stageShows).L_t10?.settings?.output ?? null`)
 const SHOW = "impulso_aos_teus_pes"
-const PERFIL_DIR = (process.env.FS_PERFIL_DIR || "C:/Users/andre.zagato/Documents/ProjetosPessoais/aliancashow/bancada/prova-perfil-9226").split(String.fromCharCode(92)).join("/")
+const PERFIL_DIR = perfilDaProva()
 const PDF = PERFIL_DIR + "/midia/t10.pdf"
 const PDF_MINIMO = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R 5 0 R]/Count 2>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n5 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%EOF\n"
 

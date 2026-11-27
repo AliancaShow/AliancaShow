@@ -6,7 +6,6 @@
 // Cada layout trocado tem a lista do que SAIU do menu antigo e para onde foi (REMOVIDOS). Um item do layout antigo que nao esta no novo nem na lista
 // acende a faixa de falha na hora (`falhaAlta`): nada some calado quando o upstream do FreeShow acrescenta um item.
 import { get } from "svelte/store"
-import { addProjectItem } from "../../converters/project"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { playScripture } from "../drawer/bible/scripture"
 import { activePopup, activeProject, contextActive, editingProjectTemplate, outLocked, overlays, projects, selected, showsCache } from "../../stores"
@@ -23,8 +22,10 @@ import { history } from "../helpers/history"
 import { loadShows } from "../helpers/setShow"
 import { swichProjectItem } from "../helpers/showActions"
 import { getExtension, getMediaType } from "../helpers/media"
-import { alvosDoMenu } from "../../utils/aliancaPastasMidia"
 import { apagarDoComputador, tirarDaBiblioteca } from "../../utils/aliancaBibliotecaMidia"
+import { caminhosDaSelecao, textoDaConfirmacao } from "../../utils/aliancaDestrutivoLogica"
+import { porNoFimDoRoteiro, type RefDoRoteiro } from "../../utils/aliancaPortaRoteiro"
+import { confirmCustom } from "../../utils/popup"
 import { contextMenuItems, contextMenuLayouts, type ContextMenuItem } from "./contextMenus"
 import { drawerTabsData } from "../../stores"
 import { pastaParaConfigurar } from "../../utils/aliancaPastasMidiaEstado"
@@ -152,7 +153,7 @@ function gravarLista(projetoId: string, nova: any[]) {
     history({ id: "UPDATE", newData: { key: "shows", data: nova }, oldData: { id: projetoId }, location: { page: "show", id: "project_key" } })
 }
 
-/** o item da biblioteca para o roteiro (o mesmo `addProjectItem` do ＋ de cada cartao) */
+/** o item da biblioteca para o roteiro: a porta unica do "+ roteiro" (revisao 27/nov, 02#3), o mesmo caminho do ＋ de cada cartao e da linha */
 function paraORoteiro(classe: string, contextElem: HTMLElement | null, sel: Sel) {
     const motivo = motivoSemCulto()
     if (motivo) return newToast(`Não entrou no roteiro: ${motivo}`)
@@ -166,17 +167,19 @@ function paraORoteiro(classe: string, contextElem: HTMLElement | null, sel: Sel)
     const dados = (sel?.data || []).filter((d) => d !== null && d !== undefined)
     // a selecao e lida na hora do clique no item do menu: se a lista se refez nesse meio tempo nao ha nada selecionado, e isso e normal (achado 10)
     if (!dados.length) return void newToast("A seleção mudou. Abra o menu de novo.")
+    const refs: RefDoRoteiro[] = []
     for (const d of dados) {
         if (classe === "#media_card") {
             const path: string = d.path || ""
-            if (path) addProjectItem({ id: path, name: d.name, type: getMediaType(getExtension(path)) } as any)
+            refs.push({ id: path, name: d.name, type: getMediaType(getExtension(path)) })
         } else if (classe.startsWith("#audio_button")) {
-            if (d.path) addProjectItem({ id: d.path, name: d.name, type: "audio" } as any)
+            refs.push({ id: d.path || "", name: d.name, type: "audio" })
         } else if (classe.startsWith("#overlay_card")) {
-            addProjectItem({ id: d, name: get(overlays)[d]?.name || "", type: "overlay" } as any)
+            refs.push({ id: d, name: get(overlays)[d]?.name || "", type: "overlay" })
         } else return falhaAlta("menu-biblioteca", `${classe}: sem destino para ＋ roteiro`)
     }
-    newToast(dados.length === 1 ? "entrou no fim do roteiro" : `${dados.length} itens entraram no fim do roteiro`)
+    // todos juntos: uma entrada de historico, antes do rodape do Sirvo, sem abrir o ultimo
+    porNoFimDoRoteiro(refs)
 }
 
 /**
@@ -232,18 +235,41 @@ function mostrarAgoraDoItem(contextElem: HTMLElement | null, sel: Sel) {
         // o item do roteiro tem o SEU leiaute gravado e o centro tem que mostrar ESSE item (a mesma musica duas vezes, com arranjos diferentes): aplica o
         // leiaute do item, abre o item e so entao manda ao ar (revisao da fatia 6, achado 11)
         const { indice, item } = r
-        void (async () => {
+        // a promessa e acompanhada (revisao 27/nov, 02#5): o try/catch de `acaoDaBiblioteca` nao alcanca o que falha depois do primeiro await
+        ;(async () => {
             await loadShows([item.id])
             if (get(showsCache)[item.id]) swichProjectItem(indice, item.id)
             abrirItemDoRoteiro(item, indice)
             await tocarShowNoAr(item.id, { entrarNoRoteiro: false })
-        })()
+        })().catch((erro) => {
+            falhaAlta("menu-roteiro", erro)
+            newToast("Não foi ao ar: o item do roteiro falhou ao abrir (veja a faixa de falha)")
+        })
         return
     }
     if (tipo === "audio") return void AudioPlayer.start(r.item.id, { name: r.item.name })
     if (tipo === "video" || tipo === "image") return menuClick("play", false, contextMenuItems.play, contextElem as any, null, { id: "show", data: [{ id: r.item.id, type: tipo, index: r.indice }] } as any)
     falhaAlta("menu-roteiro", `"Mostrar agora" nao existe para itens do tipo ${tipo}`)
     void sel
+}
+
+/**
+ * "Tirar da biblioteca" e "Apagar do computador" (revisao 27/nov, 02#6): so a SELECAO que o operador ve (nunca os marcados de outras categorias
+ * fora da tela, que `alvosDoMenu` junta) e UMA confirmacao com quantos e quais. No "Apagar" de um arquivo so a caixa do Windows (processo
+ * principal) ja e a confirmacao; com varios, esta vem antes e o Windows ainda confirma cada um (a caixa nativa e do processo principal).
+ */
+function destrutivo(acao: "tirar" | "apagar", sel: Sel) {
+    const caminhos = caminhosDaSelecao(sel?.data)
+    if (!caminhos.length) return void newToast("A seleção mudou. Abra o menu de novo.")
+    const pedir = acao === "apagar" && caminhos.length === 1 ? Promise.resolve(true) : confirmCustom(textoDaConfirmacao(acao, caminhos))
+    pedir
+        .then(async (sim) => {
+            if (!sim) return
+            if (acao === "tirar") {
+                if (!tirarDaBiblioteca(caminhos)) newToast("Nada foi tirado: esses arquivos já não estavam na biblioteca")
+            } else await apagarDoComputador(caminhos)
+        })
+        .catch((erro) => falhaAlta("menu-biblioteca", erro))
 }
 
 function mover(contextElem: HTMLElement | null, delta: -1 | 1) {
@@ -282,8 +308,8 @@ const ACOES: { [id: string]: (c: Chamada) => void } = {
     alianca_subir: ({ contextElem }) => mover(contextElem, -1),
     alianca_descer: ({ contextElem }) => mover(contextElem, 1),
     alianca_tirar: ({ contextElem }) => tirar(contextElem),
-    alianca_tirar_bib: ({ sel }) => void tirarDaBiblioteca(alvosDoMenu((sel?.data || []) as any)),
-    alianca_apagar_pc: ({ sel }) => void apagarDoComputador(alvosDoMenu((sel?.data || []) as any)),
+    alianca_tirar_bib: ({ sel }) => destrutivo("tirar", sel),
+    alianca_apagar_pc: ({ sel }) => destrutivo("apagar", sel),
     alianca_apagar_show: ({ contextElem }) => {
         const id = marca(contextElem, "data-show")
         if (!id) return falhaAlta("menu-biblioteca", "a linha de show nao tem data-show")

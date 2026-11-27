@@ -5,7 +5,7 @@
     import { requestMain } from "../../../IPC/main"
     import { AudioPlayer } from "../../../audio/audioPlayer"
     import { AudioPlaylist } from "../../../audio/audioPlaylist"
-    import { addProjectItem } from "../../../converters/project"
+    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
     import { activePlaylist, activePopup, activeRename, audioFolders, audioPlaylists, drawerTabsData, effectsLibrary, labelsDisabled, media, outLocked, selectAllAudio, selected } from "../../../stores"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
     import { translateText } from "../../../utils/language"
@@ -207,7 +207,7 @@
 
             // add to project
             const data = { id: file.path, name: file.name, type: "audio" as const }
-            addProjectItem(data)
+            porNoFimDoRoteiro([data])
             return
         }
 

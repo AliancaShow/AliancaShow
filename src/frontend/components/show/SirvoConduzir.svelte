@@ -1,14 +1,3 @@
-<script context="module" lang="ts">
-    import { writable } from "svelte/store"
-    // o último bloco que ESTE Show encerrou: o "Desfazer" vive 30 s, mesmo se o
-    // operador trocar de projeto e voltar
-    export const ultimoEncerrado = writable<{ blocoId: string; titulo: string; ate: number } | null>(null)
-    /** o avanço sugerido da faixa também oferece o Desfazer (quando encerra um bloco só) */
-    export function marcarEncerrado(blocoId: string, titulo: string) {
-        ultimoEncerrado.set({ blocoId, titulo, ate: Date.now() + 30_000 })
-    }
-</script>
-
 <script lang="ts">
     // Linha de conduzir o culto na faixa do Sirvo (F2, SHOW-DESIGN.md §13.4).
     //
@@ -22,14 +11,15 @@
     // - O Show pede; o Sirvo decide; o resultado chega pelo roteiro. Nada aqui
     //   muda o estado antes da resposta.
     // Texto do Sirvo só por interpolação {…}, nunca {@html}.
+    // Revisão 27/nov (03#10/03#11): a regra (carência, encerrar com o bloco capturado antes do pedido, Desfazer que só some no ok,
+    // tempo) mora em utils/aliancaSirvoConduzir.ts (+Logica); aqui só desenha. Quando a linha AO VIVO do bloco está no roteiro
+    // (AliancaBlocoVivo), ela é a dona do Encerrar/Desfazer do bloco: esta linha não repete (um só Encerrar, um só Desfazer).
     import { onDestroy } from "svelte"
     import { dicaSegura } from "../../utils/aliancaDica"
-    import { newToast } from "../../utils/common"
-    import { pedirAoSirvo, porQueNaoConduz, sirvo, sirvoAgora, sirvoRoteiro, type FuncaoDeEscrita } from "../../utils/aliancaSirvo"
+    import { porQueNaoConduz, sirvo, sirvoAgora, sirvoRoteiro } from "../../utils/aliancaSirvo"
+    import { blocosVivosNaTela, conduzirCulto, desfazerUltimo, encerrarBloco, ultimoEncerrado } from "../../utils/aliancaSirvoConduzir"
+    import { carencia, desfazerVisivel, donoDosControles, estourou as estourouTxt, INERTE_MS, restanteDoBloco, segundosDoDesfazer } from "../../utils/aliancaSirvoConduzirLogica"
     import SirvoSegurar from "./SirvoSegurar.svelte"
-
-    const INERTE_MS = 3000
-    const DESFAZER_MS = 30_000
 
     let agoraMs = Date.now()
     const relogio = setInterval(() => (agoraMs = Date.now()), 500)
@@ -41,71 +31,42 @@
     $: fase = !r ? "nada" : r.encerrado_em ? "encerrado" : !r.iniciado_em ? "antes" : r.bloco_no_ar ? "bloco" : "todos"
     $: idNoAr = r?.bloco_no_ar || null
     $: blocoNoAr = (idNoAr && r?.blocos.find((b) => b.id === idNoAr)) || null
+    $: dono = donoDosControles($blocosVivosNaTela, blocoNoAr?.id || null)
 
     // carência: o rótulo do encerrar mudou -> inerte por 3 s
-    let inerteAte = Date.now() + INERTE_MS
-    let blocoVisto: string | null = null
-    $: if ((blocoNoAr?.id || null) !== blocoVisto) {
-        blocoVisto = blocoNoAr?.id || null
-        inerteAte = Date.now() + INERTE_MS
-    }
-    $: inerte = agoraMs < inerteAte
+    let estadoCarencia = { visto: null as string | null, inerteAte: Date.now() + INERTE_MS }
+    $: estadoCarencia = carencia(estadoCarencia, blocoNoAr?.id || null, Date.now())
+    $: inerte = agoraMs < estadoCarencia.inerteAte
 
-    function restante(fimIso: string, _t: number): string {
-        const fim = new Date(fimIso).getTime()
-        if (isNaN(fim)) return ""
-        const s = Math.trunc((fim - sirvoAgora()) / 1000)
-        const a = Math.abs(s)
-        const txt = `${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}`
-        return s < 0 ? `+${txt}` : txt
-    }
-    $: tempo = blocoNoAr ? restante(blocoNoAr.fim_previsto, agoraMs) : ""
-    $: estourou = tempo.startsWith("+")
+    const restanteAgora = (fim: string, _t: number) => restanteDoBloco(fim, sirvoAgora())
+    $: tempo = blocoNoAr ? restanteAgora(blocoNoAr.fim_previsto, agoraMs) : ""
+    $: estourou = estourouTxt(tempo)
 
-    $: desfazer = $ultimoEncerrado && $ultimoEncerrado.ate > agoraMs && r?.blocos.some((b) => b.id === $ultimoEncerrado!.blocoId && b.concluido_em) ? $ultimoEncerrado : null
+    $: desfazer = dono.faixaDesfaz ? desfazerVisivel($ultimoEncerrado, agoraMs, r) : null
 
-    async function pedir(funcao: FuncaoDeEscrita, args: { [key: string]: any }) {
-        const res = await pedirAoSirvo(funcao, args)
-        if (!res.ok) newToast(res.mensagem)
-        return res
-    }
-
-    async function encerrarBloco() {
-        if (!r || !blocoNoAr || inerte || motivo) return
+    function encerrar() {
+        if (!blocoNoAr || inerte || motivo) return
+        // o bloco que o operador VIU, capturado antes do pedido; o botão volta a ficar inerte enquanto pede
         const bloco = blocoNoAr
-        inerteAte = Date.now() + INERTE_MS
-        const res = await pedir("show_avancar", { p_event: r.event_id, p_ao_vivo_esperado: bloco.id })
-        if (!res.ok) return
-        if (res.dados?.ja_estava) {
-            newToast(`${bloco.titulo} já estava encerrado.`)
-            return
-        }
-        ultimoEncerrado.set({ blocoId: bloco.id, titulo: bloco.titulo, ate: Date.now() + DESFAZER_MS })
-    }
-
-    async function desfazerUltimo() {
-        const d = desfazer
-        if (!d || !r || motivo) return
-        const feito = r.blocos.find((b) => b.id === d.blocoId)?.concluido_em
-        ultimoEncerrado.set(null)
-        if (!feito) return
-        await pedir("show_desfazer_bloco", { p_bloco: d.blocoId, p_done_at: feito })
+        estadoCarencia = { ...estadoCarencia, inerteAte: Date.now() + INERTE_MS }
+        encerrarBloco(bloco)
     }
 
     const culto = (funcao: "show_iniciar" | "show_encerrar" | "show_reabrir") => () => {
         if (!r || motivo) return
-        if (funcao !== "show_reabrir") ultimoEncerrado.set(null)
-        pedir(funcao, { p_event: r.event_id })
+        conduzirCulto(funcao)
     }
 </script>
 
 {#if $sirvo.podeConduzir && r && fase !== "nada"}
     <div class="linha conduzir" class:fora={semConexao}>
-        {#if fase === "bloco" && blocoNoAr}
-            <button class="principal" tabindex="-1" disabled={!!motivo || inerte} data-title={motivo || dicaSegura(`Encerrar ${blocoNoAr.titulo} no Sirvo: o bloco seguinte entra no ar`)} on:mousedown|preventDefault on:click={encerrarBloco}>
+        {#if fase === "bloco" && blocoNoAr && dono.faixaEncerra}
+            <button class="principal" tabindex="-1" disabled={!!motivo || inerte} data-title={motivo || dicaSegura(`Encerrar ${blocoNoAr.titulo} no Sirvo: o bloco seguinte entra no ar`)} on:mousedown|preventDefault on:click={encerrar}>
                 Encerrar <span class="nome">{blocoNoAr.titulo}</span>
             </button>
             <span class="tempo" class:estourou>{tempo}</span>
+        {:else if fase === "bloco"}
+            <span class="texto">Culto em andamento</span>
         {:else if fase === "todos"}
             <span class="texto">Todos os blocos encerrados</span>
         {:else if fase === "antes"}
@@ -120,7 +81,7 @@
             <span class="texto fraco" data-title={motivo}>Sem Sirvo: conduza pela régia</span>
         {:else if desfazer}
             <button class="fraco" tabindex="-1" disabled={!!motivo} data-title={dicaSegura(`Volta ${desfazer.titulo} para o ar`)} on:mousedown|preventDefault on:click={desfazerUltimo}>
-                Desfazer · {Math.max(0, Math.ceil((desfazer.ate - agoraMs) / 1000))}s
+                Desfazer · {segundosDoDesfazer(desfazer, agoraMs)}s
             </button>
         {:else if fase === "antes"}
             <SirvoSegurar rotulo="Iniciar culto" dica="Segure para iniciar o culto no Sirvo. O relógio do primeiro bloco começa a contar." desabilitado={!!motivo} on:feito={culto("show_iniciar")} />
@@ -163,7 +124,7 @@
         opacity: 0.8;
     }
     .tempo.estourou {
-        color: #ff8f97;
+        color: var(--luz-vermelho-claro);
         opacity: 1;
     }
 
@@ -172,7 +133,7 @@
         max-width: 60%;
         padding: 3px 10px;
         border: 0;
-        border-radius: 14px;
+        border-radius: var(--luz-raio);
         font-family: inherit;
         font-size: 12px;
         cursor: pointer;
@@ -181,19 +142,19 @@
         white-space: nowrap;
     }
     .principal {
-        background: rgb(255 128 0 / 0.18);
-        color: #ffb066;
+        background: var(--luz-laranja-lavagem);
+        color: var(--luz-laranja);
         font-weight: 600;
     }
     .principal:hover:not(:disabled) {
-        background: rgb(255 128 0 / 0.3);
+        box-shadow: inset 0 0 0 1px var(--luz-laranja-borda);
     }
     .fraco {
-        background: rgb(255 255 255 / 0.06);
-        color: var(--text);
+        background: var(--luz-campo);
+        color: var(--luz-texto);
     }
     .fraco:hover:not(:disabled) {
-        background: rgb(255 255 255 / 0.12);
+        background: var(--luz-hover);
     }
     button:disabled {
         opacity: 0.4;

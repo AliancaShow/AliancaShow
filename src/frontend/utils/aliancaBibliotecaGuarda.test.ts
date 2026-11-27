@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
@@ -12,7 +12,8 @@ const FRONT = join(__dirname, "..")
 const ler = (rel: string) => readFileSync(join(FRONT, rel), "utf8").replace(/\r\n/g, "\n")
 
 const MODULOS = ["utils/aliancaBiblioteca.ts", "utils/aliancaBibliotecaEstado.ts", "utils/aliancaBibliotecaLogica.ts"]
-const SVELTES = ["components/main/AliancaNovo.svelte"]
+// c e d (tokens com fallback; `:global(` preso a classe) valiam so para AliancaNovo.svelte, o unico .svelte da FV-B: era codigo
+// morto e foi apagado em 27/nov, entao c e d sairam junto. A guarda e impede que o morto volte.
 
 function arquivos(dir: string): string[] {
     const saida: string[] = []
@@ -56,29 +57,6 @@ describe("b: a janela de saída não importa a FV-B", () => {
     })
 })
 
-describe("c: tokens da FV-A com fallback nos .svelte novos", () => {
-    const tokens = ["live-opacity", "live", "sel-wash", "sel-line", "conteudo-acento", "modo-culto-texto", "modo-culto", "modo-prep-texto", "modo-prep-brilho0", "modo-prep-brilho", "modo-prep", "prep-rgb", "prep", "aviso", "sobre-acento"]
-    for (const s of SVELTES) {
-        it(s, () => {
-            const t = ler(s)
-            const re = new RegExp(`var\\(--(${tokens.join("|")})\\s*([,)])`, "g")
-            let m
-            let n = 0
-            while ((m = re.exec(t))) {
-                n++
-                expect(m[2], `${s}: --${m[1]} sem fallback`).toBe(",")
-            }
-            expect(n).toBeGreaterThanOrEqual(0)
-        })
-    }
-})
-
-describe("d: :global( só depois de classe do próprio componente", () => {
-    for (const s of SVELTES) {
-        it(s, () => {
-            const estilo = (ler(s).split("<style>")[1] || "").replace(/\/\*[\s\S]*?\*\//g, "")
-            const seletores = estilo.match(/[^{}]+(?=\{)/g) || []
-            for (const sel of seletores.filter((x) => x.includes(":global("))) expect(sel.trim(), `seletor solto: ${sel.trim()}`).toMatch(/^\.[a-zA-Z]/)
-        })
-    }
+describe("e: AliancaNovo.svelte (morto) continua apagado", () => {
+    it("o arquivo não existe", () => expect(existsSync(join(FRONT, "components/main/AliancaNovo.svelte"))).toBe(false))
 })

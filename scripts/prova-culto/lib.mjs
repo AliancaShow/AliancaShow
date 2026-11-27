@@ -10,6 +10,13 @@ export const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 export const RAIZ_APP = (process.env.FS_REPO ? resolve(process.env.FS_REPO) : RAIZ).split(String.fromCharCode(92)).join("/")
 export const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
 
+/** a pasta do perfil de prova (FS_PERFIL_DIR, com barras /). Sem ela a fumaca para ALTO: nada de caminho de outra maquina como padrao. */
+export function perfilDaProva() {
+    const p = process.env.FS_PERFIL_DIR
+    if (!p) throw new Error("FS_PERFIL_DIR nao definido: aponte para o perfil de prova restaurado (nunca Documentos/AliancaShow nem AppData)")
+    return p.split(String.fromCharCode(92)).join("/")
+}
+
 // Os modulos do app sao os MESMOS que a janela usa (a URL do recurso ja carregado), por isso embrulhar `set`/`update` pega as chamadas reais.
 export const PRE = `
 const BASE=${JSON.stringify("http://localhost:3000/@fs/" + RAIZ_APP + "/src/frontend/")}

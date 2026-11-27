@@ -135,6 +135,8 @@ export function usosDoModelo(
         modelos?: Mapa<{ name?: string; settings?: { firstSlideTemplate?: string; aliancaVersoes?: { [n: string]: string } } | null }> | null
         bibliaPadrao?: string | null
         categoriasDeMusica?: Mapa<{ name?: string; template?: string | null }> | null
+        /** grupos globais ($groups): o modelo do grupo vale nos slides daquele grupo (historyActions/AliancaEditarCentro) */
+        grupos?: Mapa<{ name?: string; template?: string | null }> | null
     }
 ): string[] {
     if (!id) return []
@@ -154,5 +156,6 @@ export function usosDoModelo(
     }
     if (ctx.bibliaPadrao === id) usos.push("modelo padrão da Bíblia")
     for (const c of Object.values(ctx.categoriasDeMusica || {})) if (c?.template === id) usos.push(`categoria “${c?.name || "sem nome"}”`)
+    for (const g of Object.values(ctx.grupos || {})) if (g?.template === id) usos.push(`grupo “${g?.name || "sem nome"}”`)
     return [...new Set(usos)]
 }

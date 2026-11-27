@@ -52,7 +52,6 @@ export const CLASSES: Record<string, string> = {
     "components/main/popups/TemplateStyleOverrides.svelte": "gesto: botao de pagina (popup)",
     "components/output/preview/MultiOutputs.svelte": "gesto, morre com o arquivo",
     "components/settings/SettingsTabs.svelte": "gesto, morre com o arquivo (fatia 4)",
-    "components/settings/tabs/Styles.svelte": "gesto: botao de pagina (editar o modelo)",
     "components/stage/StageLayout.svelte": "gesto: botao de pagina",
     "utils/aliancaChamadas.ts": "gesto: botao Salvar e ajustar da chamada (Chamadas, coluna No ar) abre a sobreposicao no Editar",
     "utils/aliancaBiblioteca.ts": "gesto: Editar da biblioteca",

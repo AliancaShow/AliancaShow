@@ -4,7 +4,7 @@
     // Criar modelo e criar/renomear categoria passam pelo history do FreeShow (Ctrl+Z desfaz). Conta e filtro: utils/aliancaModelosLogica.ts.
     import { tick } from "svelte"
     import { uid } from "uid"
-    import { activeEdit, activeRename, categories, outputs, scriptureSettings, special, styles, templateCategories, templates } from "../../stores"
+    import { activeEdit, activeRename, categories, groups, outputs, scriptureSettings, special, styles, templateCategories, templates } from "../../stores"
     import { categoriaDosModelos, ultimoModelo } from "../../utils/aliancaEditarEstado"
     import { TODOS, categoriaDoNovo, categoriasDaLista, modelosDaLista, nomeLivre, usosDoModelo } from "../../utils/aliancaModelosLogica"
     import { saidaDoEditor } from "../../utils/aliancaSaidaDoEditorLogica"
@@ -92,7 +92,7 @@
         if (soLeitura) return
         apagandoModelo = ""
         emUso = null
-        const usos = usosDoModelo(id, { visuais: lerVisuais($special), estilos: $styles as any, modelos: $templates as any, bibliaPadrao: $scriptureSettings?.template, categoriasDeMusica: $categories as any })
+        const usos = usosDoModelo(id, { visuais: lerVisuais($special), estilos: $styles as any, modelos: $templates as any, bibliaPadrao: $scriptureSettings?.template, categoriasDeMusica: $categories as any, grupos: $groups as any })
         if (usos.length) emUso = { id, usos }
         else apagandoModelo = id
     }

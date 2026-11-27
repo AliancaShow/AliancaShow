@@ -4,15 +4,14 @@
     // do Sirvo, a faixa com "Revisada": a musica sai de Novas do Sirvo para a categoria de musica (a montagem do Sirvo troca o aviso do
     // roteiro pela musica). O titulo se edita no cabecalho do centro (AliancaEditarCentro). Tudo pelo historico (Ctrl+Z desfaz): SHOWS para nome/categoria (o mesmo do ShowButton e do arrastar para a
     // categoria), TEMPLATE para o modelo (o mesmo do "Aplicar" de AliancaModeloCabecalho).
-    import { activeEdit, activeProject, activeShow, categories, projects, refreshEditSlide, shows, showsCache, templates } from "../../stores"
+    import { activeEdit, activeProject, categories, projects, refreshEditSlide, shows, showsCache, templates } from "../../stores"
     import { destinoDaRevisao, ehRascunhoDoSirvo, opcoesDeCategoria, trocarAvisoPelaMusica } from "../../utils/aliancaFichaLogica"
     import { categoriaDeMusicaNova } from "../../utils/aliancaVarias"
-    import { falhaAlta } from "../../utils/aliancaFalha"
+    import { colarModeloNoShow } from "../../utils/aliancaAplicarModelo"
     import { newToast } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { keysToID, sortByName } from "../helpers/array"
     import { history, historyAwait } from "../helpers/history"
-    import { _show } from "../helpers/shows"
     import AliancaEscolha from "../settings/AliancaEscolha.svelte"
 
     export let showId: string
@@ -42,24 +41,13 @@
         if (pid && nova) history({ id: "UPDATE", newData: { key: "shows", data: nova }, oldData: { id: pid }, location: { page: "show", id: "project_key" } })
     }
 
-    // ----- modelo (todos os slides) -----
-    function aplicarModelo(id: string) {
+    // ----- modelo (todos os slides): a mesma regra do "Aplicar numa musica…" do Modelo (utils/aliancaAplicarModelo.ts: trancada, perfil, historico) -----
+    async function aplicarModelo(id: string) {
         if (travado || id === modeloAtual) return
-        try {
-            // o TEMPLATE do FreeShow le a musica do activeShow na hora
-            if ($activeShow?.id !== showId) activeShow.set({ ...($activeShow || {}), id: showId, type: "show" } as any)
-            if (id) {
-                history({ id: "TEMPLATE", newData: { id, data: { createItems: true } }, location: { page: "none", override: "show#" + showId } })
-                _show(showId).set({ key: "settings.aliancaModeloColado", value: id })
-            } else {
-                _show(showId).set({ key: "settings.template", value: null })
-                _show(showId).set({ key: "settings.aliancaModeloColado", value: "" })
-            }
-            activeEdit.set({ ...($activeEdit as any), type: "show", showId, items: [] } as any)
-            refreshEditSlide.set(true)
-        } catch (erro) {
-            falhaAlta("ficha-modelo", erro)
-        }
+        const gravou = await colarModeloNoShow(showId, id || null, "ficha-modelo")
+        if (!gravou) return
+        activeEdit.set({ ...($activeEdit as any), type: "show", showId, items: [] } as any)
+        refreshEditSlide.set(true)
     }
 </script>
 

@@ -7,7 +7,8 @@
     import { Main } from "../../../../types/IPC/Main"
     import type { ClickEvent, FileFolder } from "../../../../types/Main"
     import { requestMain } from "../../../IPC/main"
-    import { addProjectItem } from "../../../converters/project"
+    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
+    import { falhaAlta } from "../../../utils/aliancaFalha"
     import { activeDrawerTab, activeEdit, activeFocus, activeMediaTagFilter, activePopup, activeShow, audioFolders, cloudSyncData, drawerTabsData, focusMode, labelsDisabled, media, mediaFolders, mediaOptions, mediaTags, openedMediaFolders, outLocked, outputs, popupData, providerConnections, selectAllMedia, selected, sorted, special, styles } from "../../../stores"
     import { tela } from "../../../utils/aliancaTela"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
@@ -199,19 +200,30 @@
 
     // a pasta-etiqueta: a lista sai do store `media` (independe de onde o arquivo mora); "Do Sirvo" le a pasta do material
     let cargaPasta = 0
+    // revisao 27/nov (02#11): a leitura do disco da pasta "Do Sirvo" que falhou NAO vira "pasta vazia": falha alta e o texto do erro no lugar da lista
+    let erroDaPasta = ""
     async function carregarPasta() {
         const minha = ++cargaPasta
         let caminhos: string[] = []
+        erroDaPasta = ""
 
         if (active === PASTA_SIRVO) {
-            const raizOnline = ((await requestMain(Main.ALIANCA_PASTA_ONLINE, undefined as any)) || "") as string
-            if (minha !== cargaPasta) return
-            if (raizOnline) {
+            try {
+                const raizOnline = ((await requestMain(Main.ALIANCA_PASTA_ONLINE, undefined as any)) || "") as string
+                if (minha !== cargaPasta) return
+                if (!raizOnline) throw new Error("o programa nao respondeu onde fica a pasta do material do Sirvo")
                 const barra = raizOnline.includes("\\") ? "\\" : "/"
                 const data = await requestMain(Main.READ_FOLDER, { path: raizOnline + barra + "Sirvo", depth: 3 })
-                caminhos = Object.values(data || {})
+                // pasta que ainda nao existe responde {} (vazia de verdade); sem resposta e falha
+                if (!data) throw new Error(`a pasta do Sirvo nao respondeu (disco, rede ou OneDrive?): ${raizOnline + barra + "Sirvo"}`)
+                caminhos = Object.values(data)
                     .filter((a: any) => !a.isFolder)
                     .map((a: any) => a.path)
+            } catch (erro) {
+                if (minha !== cargaPasta) return
+                falhaAlta("pasta-do-sirvo", erro)
+                erroDaPasta = "Não consegui ler a pasta do Sirvo no disco. Veja a faixa de falha e abra a pasta de novo."
+                caminhos = []
             }
         } else {
             // cabine-5: arquivo que sumiu NAO some da lista: o cartao mostra "arquivo nao encontrado" (offline, C1) — decisao do André
@@ -224,6 +236,7 @@
     // cabine-5: a raiz da biblioteca (na biblioteca e sem categoria); offline aparece como C1, nunca some calado
     function carregarRaiz() {
         ++cargaPasta
+        erroDaPasta = ""
         listarCaminhos(caminhosDaRaiz(get(media), get(mediaTags)))
     }
 
@@ -550,9 +563,8 @@
                 return
             }
 
-            // add to project
-            const data = { id: file.path, name: file.name, type: getMediaType(getExtension(file.name)) }
-            addProjectItem(data)
+            // add to project: a porta unica do "+ roteiro" (revisao 27/nov, 02#3)
+            porNoFimDoRoteiro([{ id: file.path, name: file.name, type: getMediaType(getExtension(file.name)) }])
 
             activeFile = searchedFiles.findIndex((a) => a.path === file.path)
             if (activeFile < 0) activeFile = null
@@ -766,6 +778,10 @@
                     {/if}
                 {/key}
             </div>
+        {:else if erroDaPasta && active === PASTA_SIRVO}
+            <Center>
+                <p class="erroDaPasta" role="alert" data-erro-pasta>{erroDaPasta}</p>
+            </Center>
         {:else if !audiosVisiveis.length}
             <div class={specialTabs.includes(active || "") ? "" : "context #media"} style="display: contents;">
                 <Center style="opacity: 0.2;">
@@ -878,6 +894,11 @@
     }
     .pastaNome {
         font-weight: 500;
+    }
+    .erroDaPasta {
+        text-align: center;
+        color: var(--luz-vermelho-claro);
+        padding: 0 16px;
     }
     .pastaResumo {
         opacity: 0.6;

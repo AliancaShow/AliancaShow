@@ -1,10 +1,17 @@
+<script context="module" lang="ts">
+    import { criarGeracao } from "../../../utils/aliancaUltimoClique"
+    // revisao 27/nov (O2): um contador para TODOS os cartoes: o ultimo clique que manda midia ao ar vence (a resposta do disco de um clique antigo e descartada)
+    const geracaoDoAr = criarGeracao()
+</script>
+
 <script lang="ts">
     import { derived, get } from "svelte/store"
     import { soRetornoLigado } from "../../../utils/aliancaSoRetorno"
     import type { ContentFile, ContentProviderId } from "../../../../electron/contentProviders/base/types"
     import type { MediaStyle } from "../../../../types/Main"
     import type { ShowType } from "../../../../types/Show"
-    import { addProjectItem } from "../../../converters/project"
+    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
+    import { falhaAlta } from "../../../utils/aliancaFalha"
     import { activeProject, activeShow, customMessageCredits, media, mediaOptions, mediaTags, outLocked, outputs, photoApiCredits, projects, styles } from "../../../stores"
     import { tela } from "../../../utils/aliancaTela"
     import { chavesMarcadas, cliqueDeMarcar, duploCliqueDeMarcar, marcadoDeArquivo } from "../../../utils/aliancaGaveta"
@@ -24,7 +31,6 @@
     import { clearSlide } from "../../output/clear"
     import SelectElem from "../../system/SelectElem.svelte"
     import Card from "../Card.svelte"
-    import { motivoSemCulto } from "../../../utils/aliancaGaveta"
     import { newToast } from "../../../utils/common"
     import { avisarOffline, conferirNaBiblioteca, decidirAntesDoAr, midiasOffline } from "../../../utils/aliancaMidiaSumida"
     import { formatarData, formatarTamanho, infoDeMidia, pedirInfo } from "../../../utils/aliancaMidiaInfo"
@@ -209,6 +215,8 @@
         const acao = acaoDoClique({ noAr: isActive, falta, tipo: type })
         if (acao === "nada") return
         armarTrava()
+        // este clique passa a ser o mais novo: um pedido anterior que ainda espera o disco nao vai mais ao ar
+        const minha = geracaoDoAr.nova()
         if (acao === "reiniciar") {
             activeOutputs.forEach((output) => {
                 if ((output.out?.background?.path || output.out?.background?.id) !== path) return
@@ -218,13 +226,20 @@
             return
         }
         // cabine 6: o disco e perguntado AGORA (a biblioteca pode ter olhado antes do arquivo sumir). Offline: nada sai, o cartao ganha o X
-        if (!contentProvider) aoArSeExistir(activeOutputs)
+        if (!contentProvider) aoArSeExistir(minha).catch((erro) => falhaAlta("cartao-midia", erro))
         else mandarAoAr(activeOutputs)
     }
 
-    async function aoArSeExistir(activeOutputs: ReturnType<typeof getAllActiveOutputs>) {
+    async function aoArSeExistir(minha: number) {
         if ((await decidirAntesDoAr(path, displayName || name)) === "offline") return
-        mandarAoAr(activeOutputs)
+        // revisao 27/nov (O2): o mundo pode ter mudado durante a pergunta ao disco. Um clique mais novo vence; telao congelado nesse meio tempo
+        // recusa com aviso; as saidas sao as de AGORA (nao as de antes do await)
+        if (!geracaoDoAr.vale(minha)) return
+        if (get(outLocked)) {
+            newToast("o telão está congelado: descongele para mandar ao ar")
+            return
+        }
+        mandarAoAr(getAllActiveOutputs())
     }
 
     function mandarAoAr(activeOutputs: ReturnType<typeof getAllActiveOutputs>) {
@@ -245,18 +260,13 @@
         customMessageCredits.set("")
     }
 
-    // leiaute v2: o "＋" do cartao poe a midia no fim do roteiro (o mesmo `addProjectItem` do duplo clique); 500 ms contra toque duplo
-    let ultimoMais = 0
+    // leiaute v2: o "＋" do cartao poe a midia no fim do roteiro. Revisao 27/nov (02#3): pela porta unica (antes do rodape do Sirvo, sem abrir,
+    // trava de 500 ms contra toque duplo e aviso quando nao ha culto)
+    const refDoRoteiro = () => ({ id: path, name: displayName || name, type: getMediaType(path.slice(path.lastIndexOf(".") + 1, path.length)) })
     function maisNoRoteiro(e: MouseEvent) {
         e.stopPropagation()
         ;(document.activeElement as HTMLElement | null)?.blur?.()
-        const agora = Date.now()
-        if (agora - ultimoMais < 500) return
-        ultimoMais = agora
-        const motivo = motivoSemCulto()
-        if (motivo) return newToast(motivo)
-        addProjectItem({ id: path, name, type: getMediaType(path.slice(path.lastIndexOf(".") + 1, path.length)) })
-        newToast(`"${displayName || name}" entrou no fim do roteiro`)
+        porNoFimDoRoteiro([refDoRoteiro()])
     }
 
     function dblclick(e: any) {
@@ -269,9 +279,8 @@
             return
         }
 
-        // add to project
-        const data = { id: path, name, type: getMediaType(path.slice(path.lastIndexOf(".") + 1, path.length)) }
-        addProjectItem(data)
+        // add to project: a mesma porta do "＋"
+        porNoFimDoRoteiro([refDoRoteiro()])
     }
 
     // Memoized output and style computation
