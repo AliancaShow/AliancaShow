@@ -14,3 +14,24 @@ export { iniciarAbasDoEditor } from "./aliancaAbasEditor"
 export { iniciarTemaAlianca } from "./aliancaTema"
 export { iniciarTelaAlianca } from "./aliancaTelaEfeitos"
 export { configurarRegistroDeFalha } from "./aliancaFalha"
+
+// ---------------------------------------------------------------- ganchos (Onda 3, C3 em diante)
+// Os arquivos do FreeShow do fecho chamam `gancho(nome, reserva)`; a implementacao real e registrada aqui, PRIMEIRA coisa do startupMain.
+import { marcarConferidoSeFicar } from "./aliancaConferir"
+import { registrarGanchos } from "./aliancaGanchos"
+import { registrarRemocaoDeMusicasSirvo } from "./aliancaSirvoDispensar"
+import { copiaSemSirvo } from "./aliancaSirvoMontagem"
+import { cabecalhoTrancado, naoSaiDoProjeto } from "./aliancaSirvoProjeto"
+import { registrarTirados } from "./aliancaTirados"
+
+export function registrarGanchosDaPrincipal(): void {
+    registrarGanchos({
+        // C3: Sirvo e roteiro
+        naoSaiDoProjeto,
+        cabecalhoTrancado,
+        registrarRemocaoDeMusicasSirvo,
+        registrarTirados,
+        copiaSemSirvo,
+        marcarConferidoSeFicar
+    })
+}

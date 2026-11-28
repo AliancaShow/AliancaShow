@@ -206,8 +206,8 @@ export const EXCECOES = {
         sha: "ce84e4812d43f4ff65f2c27cfb7d07581ccb9a77613176e3652db53321f47e76"
     },
     "src/frontend/components/helpers/showActions.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): updateOut/checkActionTrigger retornam cedo no modo; playPdf recusa antes de limpar o fundo. Modo desligado: identico",
-        sha: "5b4be1ecb0288b49fb356bb8f17c69cb80397a95c1cd40b0b07e372c365d7585"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): updateOut/checkActionTrigger retornam cedo no modo; playPdf recusa antes de limpar o fundo. Modo desligado: identico | corte C3 (aprovo corte, André 28/nov): marcarConferidoSeFicar por gancho (reserva: nada)",
+        sha: "b43c83d1ecf25c923f530ab157e95669c9e84a96c5fa38cf1e1b081c238af0e0"
     },
     "src/frontend/components/output/clear.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): limpezas parciais de sobreposicao/efeito fora do desvio. Modo desligado: identico",
@@ -218,8 +218,8 @@ export const EXCECOES = {
         sha: "ee4ba33f1e44e552cc1dddc3ad87a26ff35796ef6ab5395cedebf86f4a54fb78"
     },
     "src/frontend/components/context/menuClick.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): midia nao limpa o telao antes de enviar no modo. Modo desligado: identico | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): acao nova alianca_ajuste (grava o fit proprio pelo ajusteProprio, so fora de Mostrar); nenhuma acao existente muda | ajuste-foto (aprovado pelo André 27/nov, \"Aprovo as duas\"): alianca_ajuste grava o fit proprio tambem em fotos (antes so video)",
-        sha: "5e3617fc792a2748fed3ce97f7f8a5c0620d160a0355dec08ac689666ca1337e"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): midia nao limpa o telao antes de enviar no modo. Modo desligado: identico | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): acao nova alianca_ajuste (grava o fit proprio pelo ajusteProprio, so fora de Mostrar); nenhuma acao existente muda | ajuste-foto (aprovado pelo André 27/nov, \"Aprovo as duas\"): alianca_ajuste grava o fit proprio tambem em fotos (antes so video) | corte C3 (aprovo corte, André 28/nov): copiaSemSirvo por gancho (reserva: a copia como esta)",
+        sha: "32eb3383a1e544cef91bd173738134d71d2049c985599c5ac85b465ab7f71080"
     },
     "src/frontend/utils/shortcuts.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): togglePlayingMedia recusa no modo (Espaco/seta nao mexem no video do telao); playFolder herda a janela de automacao. Modo desligado: identico | teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): a tecla fica com o campo pela regra unica ehCampoDeDigitar (input de texto, textarea, select, contenteditable, .edit), nao so pela classe edit no elemento em foco",
@@ -366,8 +366,8 @@ export const EXCECOES = {
         sha: "9d47ab11cb543d103b522c2fbba996e631739f3412ad9062f7ca0ff82fe0e1c8"
     },
     "src/frontend/utils/startup.ts": {
-        motivo: "corte C1 (aprovo corte, André 28/nov): os 9 imports de modulos do AliancaShow viram UM import de utils/aliancaPrincipal.ts (podado), na mesma ordem; nenhuma chamada muda",
-        sha: "5a9a8faa615ba3e1a6926b648c2f6cfd69f122419b95b998b129555f8498980a"
+        motivo: "corte C1 (aprovo corte, André 28/nov): os 9 imports de modulos do AliancaShow viram UM import de utils/aliancaPrincipal.ts (podado), na mesma ordem; nenhuma chamada muda | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal() e a primeira linha do startupMain (so a janela principal)",
+        sha: "043e116e1910f5f20aee1fb816af9ff6bfa663433d6492200c693835df059e12"
     },
     "src/frontend/audio/audioPlayer.ts": {
         motivo: "corte C2 (aprovo corte, André 28/nov): audioRepete passa a vir de aliancaMidiaNaSaidaLogica (mesma funcao, so muda o caminho)",
@@ -380,6 +380,18 @@ export const EXCECOES = {
     "src/frontend/utils/aliancaTiradosLogica.ts": {
         motivo: "corte C2 (aprovo corte, André 28/nov): durante/desfazendoAgora foram para aliancaDesfazendoLogica, sem mudar o corpo; aqui ficam reexportadas",
         sha: "43059314e414d37e5f00f9f704733bcdb82c3b28073149f22357a593f0293d94"
+    },
+    "src/frontend/components/helpers/clipboard.ts": {
+        motivo: "corte C3 (aprovo corte, André 28/nov): naoSaiDoProjeto, registrarRemocaoDeMusicasSirvo, registrarTirados e copiaSemSirvo por gancho (aliancaGanchos), com a reserva do FreeShow; a janela principal registra as mesmas funcoes",
+        sha: "43ee1b63861a8d6ce1a057da69f0fa8e4e7cae7bf48dee367280903b5be78575"
+    },
+    "src/frontend/components/main/popups/Color.svelte": {
+        motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow)",
+        sha: "5866cff9a55ec1ccca2fcbc8b043804af2aa60d8898ef7f586d353d70ad7f532"
+    },
+    "src/frontend/components/helpers/dropActions.ts": {
+        motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow)",
+        sha: "ef6ee019c22a4ce11cd4b1c3a60b43ce5f4dc4479b2ce7204f7e76d233c53101"
     }
 }
 
@@ -549,8 +561,8 @@ export const NOVOS_NO_FECHO = {
         sha: "4822e4b0def98396c3ce33ce35b05f08974e05df02117472208bd5d3e02875c8"
     },
     "src/frontend/utils/aliancaPrincipal.ts": {
-        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora",
-        sha: "4439016fed0a73426d2cc59ca6e9c084e1cc036a4d1d7de64e1a8a2ade51a680"
+        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3",
+        sha: "d2e6f641da236b7cec5bf02b6d986bf756e7afbd0883897280a6e81449479a1d"
     },
     "src/frontend/utils/aliancaMidiaNaSaidaLogica.ts": {
         motivo: "corte C2 (aprovo corte, André 28/nov): arquivo novo, puro: a conta de pasta de midia que a saida usa, movida de aliancaPastasMidiaLogica sem mudar o corpo",
@@ -559,11 +571,15 @@ export const NOVOS_NO_FECHO = {
     "src/frontend/utils/aliancaDesfazendoLogica.ts": {
         motivo: "corte C2 (aprovo corte, André 28/nov): arquivo novo, puro: a marca do Ctrl+Z (durante/desfazendoAgora), movida de aliancaTiradosLogica sem mudar o corpo",
         sha: "39ca9cebec4656a556cf7eed77cd040a9cc2f635b131195c68a964a5bb080f3a"
+    },
+    "src/frontend/utils/aliancaGanchos.ts": {
+        motivo: "corte C3 (aprovo corte, André 28/nov): arquivo novo: o registro de ganchos. So import type dos modulos do AliancaShow (nenhuma aresta no fecho) e falhaAlta; gancho sem registro avisa alto e roda a reserva do FreeShow",
+        sha: "1b0b866c6719f99a057a7cd79fc23916b48f07ffda926d4cc0e3764e115b1ce1"
     }
 }
 
-export const SHA_EXCECOES = "e41b02f5883162bc758e89b0b504656adc7913c8a2b77b7bb38c00a59fac9d0e"
-export const SHA_NOVOS = "364ddec4fb30f5c1fa52a21e4fceb19f38cefa188547e3c67eb08866ca93c40d"
+export const SHA_EXCECOES = "a1e5616dfa0ab69baf3ebf6f345ec51ae52374ceaf6c0317d6cc9800abca2472"
+export const SHA_NOVOS = "bf56b2a315afca33082d9ef0f0494109f6d11888cf93c40e240522e1c9c27b80"
 export const SHA_TRAVADOS = "6ef2c3540ea574625538d6cc02e33af904603444e41d7b916a9b39e4f285eccb"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")

@@ -27,7 +27,8 @@ import { addToPos, getIndexes, mover } from "./mover"
 import { getLayoutRef } from "./show"
 import { getVariableNameId } from "./showActions"
 import { _show } from "./shows"
-import { cabecalhoTrancado } from "../../utils/aliancaSirvoProjeto"
+// AliancaShow (Onda 3, C3): o cabecalho do Sirvo trancado por gancho (registrado pela janela principal)
+import { gancho } from "../../utils/aliancaGanchos"
 import { cargaDoDropNoCulto, marcadoDoArrasto } from "../../utils/aliancaGaveta"
 import { moverArrastados } from "../../utils/aliancaPastasMidia"
 
@@ -286,7 +287,7 @@ export const dropActions = {
         } else {
             if (drag.id === "show") {
                 // AliançaShow: com vários itens selecionados (Ctrl+A), o cabeçalho trancado do Sirvo fica onde está
-                const indexes = getIndexes(data).filter((i) => isTemplate || !cabecalhoTrancado(currentProject, projectShows[i]))
+                const indexes = getIndexes(data).filter((i) => isTemplate || !gancho("cabecalhoTrancado", () => false)(currentProject, projectShows[i]))
                 if (!indexes.length) return
                 h.newData.data = mover(projectShows, indexes, drop.index)
             } else h.newData.data = addToPos(projectShows, data, drop.index)

@@ -119,7 +119,8 @@ import { juntarFotos } from "../../utils/aliancaGaveta"
 import { ajusteProprio, alvosDoMenu, moverArrastados } from "../../utils/aliancaPastasMidia"
 import { cortarAoMeio, juntarSelecao } from "../../utils/aliancaTesoura"
 import type { ContextMenuItem } from "./contextMenus"
-import { copiaSemSirvo } from "../../utils/aliancaSirvoMontagem"
+// AliancaShow (Onda 3, C3): a copia do culto sem o Sirvo por gancho (registrado pela janela principal)
+import { gancho } from "../../utils/aliancaGanchos"
 
 interface ObjData {
     sel: Selected | null
@@ -1131,7 +1132,7 @@ const clickActions = {
 
         project = { name: project.name, parent: "/", shows: project.shows, created: 0 }
         // AliançaShow: o modelo não é do culto (cabeçalhos do Sirvo viram seções comuns)
-        copiaSemSirvo(project, () => uid(5))
+        gancho("copiaSemSirvo", (copia) => copia)(project, () => uid(5))
 
         let id = uid()
 

@@ -76,10 +76,8 @@ import { loadShows } from "./setShow"
 import { checkName, getLayoutRef, removeTemplatesFromShow } from "./show"
 import { _show } from "./shows"
 import { removeOutputAudioChannel } from "../../audio/routing/audioRoutingInit"
-import { registrarRemocaoDeMusicasSirvo } from "../../utils/aliancaSirvoDispensar"
-import { copiaSemSirvo } from "../../utils/aliancaSirvoMontagem"
-import { naoSaiDoProjeto } from "../../utils/aliancaSirvoProjeto"
-import { registrarTirados } from "../../utils/aliancaTirados"
+// AliancaShow (Onda 3, C3): Sirvo e roteiro por gancho (registrado pela janela principal); a reserva e o comportamento do FreeShow
+import { gancho } from "../../utils/aliancaGanchos"
 
 export function copy(clip: Clipboard | null = null, getData = true, shouldDuplicate = false) {
     let copyData: Clipboard | null = clip
@@ -931,7 +929,7 @@ const deleteActions = {
             if (!projectRef) return
 
             // AliançaShow: o cabeçalho de um bloco do Sirvo e o rodapé "Fora do roteiro" não saem à mão (nem pelo Ctrl+A + Delete)
-            if (!isTemplate && naoSaiDoProjeto(currentProject, projectRef)) {
+            if (!isTemplate && gancho("naoSaiDoProjeto", () => false)(currentProject, projectRef)) {
                 trancados++
                 return
             }
@@ -949,7 +947,7 @@ const deleteActions = {
         // AliançaShow (F3): música que o Sirvo pôs e o OPERADOR tirou (Delete, Ctrl+X, Remover):
         // o Show respeita (não repõe) e avisa o Sirvo. Só aqui conta como "o operador tirou".
         if (!isTemplate && currentProject.sirvo?.eventId)
-            registrarRemocaoDeMusicasSirvo(
+            gancho("registrarRemocaoDeMusicasSirvo", () => {})(
                 currentProject.sirvo.eventId,
                 indexes.map((i) => projectItems[i])
             )
@@ -957,7 +955,7 @@ const deleteActions = {
         // AliançaShow (Preparar F3): o item que sai fica riscado na lista ("tirado") com Desfazer; e o que está no ar
         // aponta por POSIÇÃO: quem leva o ponteiro junto com a lista é aliancaPonteiros.ts (por id, em qualquer mudança). O rastro mora só na memória da janela, nunca em `projects`.
         if (!isTemplate) {
-            registrarTirados(projectId || "", projectItems, indexes)
+            gancho("registrarTirados", () => {})(projectId || "", projectItems, indexes)
         }
 
         if (get(activeShow)?.index !== undefined && indexes.includes(get(activeShow)!.index!)) {
@@ -1227,7 +1225,7 @@ const duplicateActions = {
             const project = clone(get(projects)[selData.id])
             if (!project) return
             // AliançaShow: a cópia não é do culto (sem ligação, cabeçalhos viram seções comuns)
-            copiaSemSirvo(project, () => uid(5))
+            gancho("copiaSemSirvo", (copia) => copia)(project, () => uid(5))
 
             const id = uid()
             history({ id: "UPDATE", newData: { data: project, replace: { name: project.name + " 2" } }, oldData: { id }, location: { page: "show", id: "project" } })

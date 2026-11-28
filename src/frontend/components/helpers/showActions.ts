@@ -67,7 +67,8 @@ import { getSetChars } from "./randomValue"
 import { loadShows } from "./setShow"
 import { getCustomMetadata, getGroupName, getLayoutRef } from "./show"
 import { _show } from "./shows"
-import { marcarConferidoSeFicar } from "../../utils/aliancaConferir"
+// AliancaShow (Onda 3, C3): o "conferido" do roteiro por gancho (registrado pela janela principal)
+import { gancho } from "../../utils/aliancaGanchos"
 import { recusarNoModo, soRetornoLigado } from "../../utils/aliancaSoRetorno"
 import { addZero, getMonthName, getWeekday, joinTime, joinTimeBig, secondsToTime } from "./time"
 import { stopTimers } from "./timerTick"
@@ -99,7 +100,7 @@ export function checkInput(e: any) {
     const selectItem: "next" | "previous" = e.key === "ArrowDown" ? "next" : "previous"
     selectProjectShow(selectItem)
     // AliançaShow (Preparar F3): ↑/↓ só conta como "conferido" se o item ficar aberto um instante (aqui, nunca no Remote/API)
-    if (!get(focusMode)) marcarConferidoSeFicar(() => get(activeShow)?.index)
+    if (!get(focusMode)) gancho("marcarConferidoSeFicar", () => {})(() => get(activeShow)?.index)
 }
 
 export function selectProjectShow(select: number | "next" | "previous") {

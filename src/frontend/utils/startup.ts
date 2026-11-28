@@ -17,7 +17,7 @@ import { receiveOUTPUTasOUTPUT, remoteListen, setupMainReceivers } from "./recei
 import { destroy, receive, send } from "./request"
 import { save, unsavedUpdater } from "./save"
 // AliancaShow (Onda 3, C1): os modulos do AliancaShow que so a janela principal liga entram por UMA porta, podada na ancora
-import { configurarRegistroDeFalha, entrarSalvo, iniciarAbasDoEditor, iniciarCatalogoSirvo, iniciarMontagemSirvo, iniciarPonteiros, iniciarSirvo, iniciarTelaAlianca, iniciarTemaAlianca } from "./aliancaPrincipal"
+import { configurarRegistroDeFalha, entrarSalvo, iniciarAbasDoEditor, iniciarCatalogoSirvo, iniciarMontagemSirvo, iniciarPonteiros, iniciarSirvo, iniciarTelaAlianca, iniciarTemaAlianca, registrarGanchosDaPrincipal } from "./aliancaPrincipal"
 
 let initialized = false
 let startupProfile = ""
@@ -56,6 +56,8 @@ export async function startup() {
 }
 
 async function startupMain() {
+    // Onda 3 (C3): as implementacoes dos ganchos do AliancaShow (os arquivos do FreeShow do fecho chamam por gancho). Antes de tudo
+    registrarGanchosDaPrincipal()
     // FV-A: laranja e fontes do Preparar (só a janela principal passa por aqui). Antes do primeiro desenho, para não piscar vermelho
     iniciarTemaAlianca()
     // 0b: atributos data-tela/pagina no body e saneamento da pasta de midia ao chegar em Mostrar (so a janela principal)
