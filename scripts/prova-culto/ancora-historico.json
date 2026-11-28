@@ -1,0 +1,61 @@
+{
+    "leia": "entradas que sairam de EXCECOES/NOVOS_NO_FECHO de scripts/prova-culto/ancora.mjs (a ancora reprova entrada que sobra). So registro: a ancora nao le este arquivo",
+    "saidas": [
+        {
+            "lista": "EXCECOES",
+            "caminho": "src/electron/IPC/responsesMain.ts",
+            "motivo": "fatia 4 (aprovada 18/nov): novo canal `TOGGLE_DEVTOOLS` (sem efeito em producao; em dev abre o DevTools da janela principal). Nenhuma resposta existente muda | Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): READ_BIBLES_FOLDER devolve embutida/legado por Biblia | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): canal novo ALIANCA_LIXEIRA (Apagar do computador da biblioteca de midia: caixa nativa + shell.trashItem + confere). Nenhuma resposta existente muda; a saida nao chama",
+            "sha": "6d3796b36e5bc3d9e3d7a3ec4ecbd547785383d8abbfc7489cfcb394d2b83f40",
+            "saiu": "2026-11-28, Onda 3 (aprovo âncora): ancora com as raizes reais e `import type` ignorado; o arquivo deixou de ser vigiado"
+        },
+        {
+            "lista": "EXCECOES",
+            "caminho": "src/electron/utils/menuTemplate.ts",
+            "motivo": "fatia 4 (aprovada 18/nov): tira `quick_start_guide` do menu (macOS); nada da saida usa",
+            "sha": "9ffaa005809bbc29f23e7e8777b840462f2dc40d570f9b85388611c6cc0c787f",
+            "saiu": "2026-11-28, Onda 3 (aprovo âncora): ancora com as raizes reais e `import type` ignorado; o arquivo deixou de ser vigiado"
+        },
+        {
+            "lista": "EXCECOES",
+            "caminho": "src/electron/data/defaults.ts",
+            "motivo": "Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): default de scriptures fica vazio (o nvi/'NVI' nao casava com o arquivo); nada da saida le scriptures",
+            "sha": "34deed63a1dc16ae1a01542894e36a7ec664f64f2cda4236387f214bad885818",
+            "saiu": "2026-11-28, Onda 3 (aprovo âncora): ancora com as raizes reais e `import type` ignorado; o arquivo deixou de ser vigiado"
+        },
+        {
+            "lista": "EXCECOES",
+            "caminho": "src/electron/utils/files.ts",
+            "motivo": "Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): bundledBiblesFolder() exportado (resources/bibles ou bundled-bibles/); a copia na partida ja existia | cantor-na-lista (aprovado pelo André 27/nov, \"Aprovo o cantor\"): entrada do cache de shows sem quickAccess.artista e relida uma vez do arquivo (para trazer o cantor); o resto da leitura e identico | dados-atomicos (aprovado pelo André 28/nov, Aprovo todos): writeFile/writeFileAsync gravam num temporario da mesma pasta (nome sem .show) e renomeiam por cima; rename falho grava direto com aviso no console. Nenhuma leitura muda",
+            "sha": "31d126d8a16c9cb5939349f0203e43118b21d60796a62f298b6d10bef7945533",
+            "saiu": "2026-11-28, Onda 3 (aprovo âncora): ancora com as raizes reais e `import type` ignorado; o arquivo deixou de ser vigiado (segue travado em DADOS_TRAVADOS)"
+        },
+        {
+            "lista": "EXCECOES",
+            "caminho": "src/electron/utils/shows.ts",
+            "motivo": "cantor-na-lista (aprovado pelo André 27/nov, \"Aprovo o cantor\"): trimShow poe o cantor (meta.artist) em quickAccess.artista na lista leve de shows, para a biblioteca mostrar Nome · Cantor. A janela de saida nao le essa chave | dados-atomicos (aprovado pelo André 28/nov, Aprovo todos): saveShowFile usa basename no nome e nao sobrescreve arquivo que guarda OUTRA musica (manda ToMain.SHOW2 outro_id, que vira erro na linha de avisos)",
+            "sha": "9b07addcaa3f228fab91750eb695a515c3f3f2e94b42ea6f6ae2d83b641fdd6f",
+            "saiu": "2026-11-28, Onda 3 (aprovo âncora): ancora com as raizes reais e `import type` ignorado; o arquivo deixou de ser vigiado (segue travado em DADOS_TRAVADOS)"
+        },
+        {
+            "lista": "EXCECOES",
+            "caminho": "src/electron/data/backup.ts",
+            "motivo": "cabine-6 (aprovado pelo André 25/nov, \"aprovo backup-settings\"): restaurar um backup mandava SYNCED_SETTINGS.json para o store SETTINGS (o teste de nome casava as duas) e sobrescrevia as configuracoes locais; a condicao do SETTINGS passa a excluir SYNCED_SETTINGS. Teste em backup.test.ts. Nada do que a saida desenha muda",
+            "sha": "470fdf98a8c47c8a7d530c5896f5456b7aa9b098e92e340e0b9218af201a7389",
+            "saiu": "2026-11-28, Onda 3 (aprovo âncora): ancora com as raizes reais e `import type` ignorado; o arquivo deixou de ser vigiado (segue travado em DADOS_TRAVADOS)"
+        },
+        {
+            "lista": "EXCECOES",
+            "caminho": "src/electron/utils/LyricSearch.ts",
+            "motivo": "letra-da-web (aprovado pelo André 26/nov, \"Aprovo os dois\"): Letras.mus.br pelo mesmo net.fetch do Ultimate Guitar (axios levava 403 sem tratamento e a janela girava para sempre); get() sempre responde em ate 8 s; cada fonte da busca tem ate 5 s; acentos &iacute; etc. decodificados. So roda no processo principal ao buscar letra; a saida nao usa",
+            "sha": "f6f1667f2159a1de699151f4e9e8d8603d50402ff1371b8a15d1775a8ba48df1",
+            "saiu": "2026-11-28, Onda 3 (aprovo âncora): ancora com as raizes reais e `import type` ignorado; o arquivo deixou de ser vigiado"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/types/aliancaMonitorCanais.ts",
+            "motivo": "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo: so tipos e nomes dos canais ALIANCA_MONITOR_REGISTRO / ALIANCA_MONITOR_AVISO",
+            "sha": "f778032e020fefc1f9f92c794d1ea7bfb69502f8b29a8279f61d64a83715c170",
+            "saiu": "2026-11-28, Onda 3 (aprovo âncora): ancora com as raizes reais e `import type` ignorado; o arquivo deixou de ser vigiado"
+        }
+    ]
+}
