@@ -59,8 +59,8 @@ describe("C1: o clique no thumb", () => {
         expect(TRAVA_CARTAO_MS).toBe(CLIQUE_MIDIA_MS)
         expect(CLIQUE_REPETIDO_MS).toBeLessThan(TRAVA_CARTAO_MS)
     })
-    it("a barra que enche na tela dura o mesmo que a trava (token --luz-trava no global.css, lido pelo cartao)", () => {
-        const css = readFileSync(join(__dirname, "../../../public/global.css"), "utf8")
+    it("a barra que enche na tela dura o mesmo que a trava (token --luz-trava no luz.css, lido pelo cartao)", () => {
+        const css = readFileSync(join(__dirname, "../../../public/luz.css"), "utf8")
         const m = /--luz-trava: *([0-9]+)ms/.exec(css)
         expect(Number(m?.[1])).toBe(TRAVA_CARTAO_MS)
         expect(readFileSync(join(__dirname, "../components/drawer/media/MediaCard.svelte"), "utf8")).toContain("animation: encherTrava var(--luz-trava)")

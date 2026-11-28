@@ -231,6 +231,10 @@ export const EXCECOES = {
     "src/frontend/utils/aliancaVarias.ts": {
         "motivo": "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): o 'depois do item aberto' so usa o indice do activeShow se ele aponta para este culto (id na posicao); senao entra no fim",
         "sha": "cfd2add444931231be0825e32ac15a2ce8ee78797a16443fec8e9207dea55889"
+    },
+    "src/frontend/utils/aliancaTema.ts": {
+        "motivo": "css-base (aprovado pelo André 28/nov, Aprovo todos): a pele Luz saiu do global.css para public/luz.css; aplicarTemaAlianca poe o <link> dela logo depois do global.css, so na janela principal (iniciarTemaAlianca ja saia cedo em toda outra janela), com falhaAlta se nao carregar. A saida passa a carregar so a base do global.css, identica a da ancora",
+        "sha": "9d41ac70dd9cc8a893e31e7e77336e40c6d230510b1caa4638f14918a1daf3f7"
     }
 }
 
@@ -317,7 +321,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "09f6ab2518888917088243aed995aa4abce17503178f55dc1f035771a01c6882"
+export const SHA_EXCECOES = "d4d443869e9b73632f4226c5a1583b1084606ea48f28aefb98c042a0d3f9a800"
 export const SHA_NOVOS = "b38cbf478f3cd1917b3b4dc0abdf641d369813c88023e7b7a7b795e8657e90c9"
 export const shaDasExcecoes = () => createHash("sha256").update(JSON.stringify(EXCECOES), "utf8").digest("hex")
 export const shaDosNovos = () => createHash("sha256").update(JSON.stringify(NOVOS_NO_FECHO), "utf8").digest("hex")

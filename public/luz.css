@@ -1,0 +1,822 @@
+/* AliancaShow (revisao 27/nov, "aprovo css-base"): a pele Luz de Projecao, so da JANELA PRINCIPAL. Saiu de public/global.css (a base que
+   toda janela carrega, identica a da ancora) e e injetada por utils/aliancaTema.ts logo depois do global.css, so na principal. Mexer aqui
+   nao muda a saida, a miniatura nem a exportacao: nenhuma delas carrega este arquivo. */
+/* LUZ:INICIO */
+/* AliancaShow, leiaute v2 ("Luz de Projecao"). Todo seletor comeca por body[data-tema="luz"]: o atributo so e escrito pela
+   janela principal (utils/aliancaTema.ts); na saida, na miniatura e na exportacao nada daqui existe.
+   Archivo variavel (largura 62-125, peso 300-800), embutida, licenca OFL (Archivo-OFL.txt). Familia privada: um slide que
+   peca "Archivo" continua usando a do sistema. Montserrat (slide) ja esta acima. */
+@font-face {
+    font-family: "AliancaUI Archivo";
+    src: url("./fonts/Archivo-latin-ext-wdth.woff2") format("woff2");
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+    font-family: "AliancaUI Archivo";
+    src: url("./fonts/Archivo-latin-wdth.woff2") format("woff2");
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+    font-style: normal;
+    font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+body[data-tema="luz"] {
+    --luz-fundo: #0d0d0f;
+    --luz-painel: rgba(19, 19, 21, 0.62);
+    --luz-painel-opaco: #131315;
+    --luz-pop-opaco: #1c1c1f;
+    /* D16 (vidro): o desfoque NAO foi medido na cabine (scripts/prova-culto/vidro.mjs exige a saida real com video 1080p) e o plano manda
+       o caminho seguro: popover opaco, sem backdrop-filter. Para ligar o vidro, depois de a medicao passar, so estas duas linhas mudam:
+       --luz-pop: rgba(28, 28, 31, 0.82);  --luz-vidro: blur(22px) saturate(150%); */
+    --luz-pop: var(--luz-pop-opaco);
+    --luz-vidro: none;
+    --luz-texto: #f8f8f0;
+    --luz-mudo: rgba(248, 248, 240, 0.5);
+    --luz-fraco: rgba(248, 248, 240, 0.3);
+    --luz-linha: rgba(248, 248, 240, 0.075);
+    --luz-borda: rgba(248, 248, 240, 0.13);
+    --luz-borda-forte: rgba(248, 248, 240, 0.3);
+    --luz-campo: rgba(248, 248, 240, 0.06);
+    --luz-hover: rgba(248, 248, 240, 0.1);
+    --luz-trilho: rgba(0, 0, 0, 0.28);
+    --luz-vermelho: #f21a27;
+    --luz-verde: #5ec48d;
+    --luz-ambar: #f1d278;
+    --luz-laranja: #eba640;
+    --luz-tinta: #161616;
+    /* fatia 9: as lavagens e a sombra de popover que se repetiam soltas nos componentes */
+    --luz-vermelho-lavagem: rgba(242, 26, 39, 0.12);
+    --luz-vermelho-claro: #ff9aa0;
+    --luz-verde-lavagem: rgba(94, 196, 141, 0.14);
+    --luz-laranja-lavagem: rgba(235, 166, 64, 0.14);
+    /* cabine 6 (23/nov): telao CONGELADO (saida travada). Cor propria, longe do vermelho do "no ar" e do laranja de problema */
+    --luz-gelo: #7cc8ff;
+    --luz-gelo-lavagem: rgba(124, 200, 255, 0.16);
+    --luz-sombra-pop: 0 18px 40px rgba(0, 0, 0, 0.5);
+    /* rodada da cabine (18/nov): selos sobre imagem (duracao, dica, etiqueta de saida) e o branco do que fica sobre o vermelho */
+    --luz-branco: #fff;
+    --luz-selo: rgba(0, 0, 0, 0.72);
+    --luz-selo-forte: rgba(13, 13, 15, 0.86);
+    --luz-thumb: #000;
+    --luz-anel: rgba(248, 248, 240, 0.85);
+    --luz-branco-suave: rgba(255, 255, 255, 0.85);
+    --luz-verde-borda: rgba(94, 196, 141, 0.5);
+    --luz-laranja-borda: rgba(235, 166, 64, 0.55);
+    --luz-raio-cartao: 8px;
+    --luz-raio-botao: 6px;
+    --luz-raio-thumb: 5px;
+    --luz-raio-selo: 4px;
+    --luz-raio-menu: 12px;
+    --luz-raio-item: 7px;
+    /* cartao de midia (C1): escala de texto e medidas do board, em um lugar so */
+    --luz-fs-micro: 10px;
+    --luz-fs-selo: 11px;
+    --luz-fs-nome: 12px;
+    --luz-fs-mais: 15px;
+    --luz-tracking-micro: 0.04em;
+    --luz-respiro-cartao: 5px;
+    --luz-selo-h: 18px;
+    --luz-dica-h: 20px;
+    --luz-rodape-h: 30px;
+    --luz-eng: 24px;
+    --luz-mais-i: 26px;
+    --luz-alvo-mais: 38px;
+    --luz-trava: 700ms;
+    /* transporte (C2): contraste baixo de proposito, o telao continua a coisa mais forte da coluna */
+    --luz-texto-60: rgba(248, 248, 240, 0.6);
+    --luz-texto-80: rgba(248, 248, 240, 0.8);
+    --luz-texto-85: rgba(248, 248, 240, 0.85);
+    --luz-barra-fundo: rgba(248, 248, 240, 0.12);
+    --luz-barra-cheio: rgba(248, 248, 240, 0.5);
+    --luz-raio: 14px;
+    /* C4: campos e botoes das telas de configuracao */
+    --luz-raio-campo: 6px;
+    --luz-raio-acao: 8px;
+    --luz-halo-foco: rgba(248, 248, 240, 0.12);
+    --luz-campo-h: 44px;
+    --luz-botao-h: 36px;
+    --luz-raio-chave: 11px;
+    --luz-raio-seg: 10px;
+    --luz-fonte: "AliancaUI Archivo", "Segoe UI", system-ui, sans-serif;
+
+    background: var(--luz-fundo);
+    color: var(--luz-texto);
+    --font-family: var(--luz-fonte);
+    font-family: var(--luz-fonte);
+    font-variation-settings: "wdth" 96;
+    -webkit-font-smoothing: antialiased;
+}
+body[data-tema="luz"] ::-webkit-scrollbar-thumb {
+    background-color: rgba(248, 248, 240, 0.12);
+    border-radius: 10px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    min-height: 32px;
+}
+body[data-tema="luz"] :hover::-webkit-scrollbar-thumb {
+    background-color: rgba(248, 248, 240, 0.22);
+}
+body[data-tema="luz"] ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(248, 248, 240, 0.4);
+}
+@keyframes luz-surgir {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes luz-descer {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+/* ===== C4 (cabine 18/nov): pele Luz das pecas de entrada (inputs/Material*) em Configuracoes, propriedades do Editar e popups =====
+   So CSS, so aqui: os Material*.svelte estao no fecho da janela de saida e nao podem mudar. O escopo e a classe `.luz-pele` (posta nas
+   cascas da janela PRINCIPAL), sob body[data-tema="luz"]: a saida nunca recebe o atributo, entao nada disto existe la. Cores e raios so por token. */
+/* as variaveis do FreeShow viram tokens Luz dentro da casca: toda peca que le --secondary/--primary herda o creme, sem vermelho */
+body[data-tema="luz"] .luz-pele {
+    --primary: var(--luz-painel-opaco);
+    --primary-darker: var(--luz-tinta);
+    --primary-darkest: var(--luz-campo);
+    --primary-lighter: var(--luz-borda);
+    --secondary: var(--luz-texto);
+    --secondary-text: var(--luz-tinta);
+    --secondary-opacity: var(--luz-mudo);
+    --text: var(--luz-texto);
+    --hover: var(--luz-hover);
+    --focus: var(--luz-hover);
+    font-family: var(--luz-fonte);
+}
+/* campo: 44 px, rotulo dentro em cima (10,5 mudo), valor 13, fundo campo, borda 1 px, raio 6, sem sublinhado animado */
+body[data-tema="luz"] .luz-pele .textfield {
+    height: var(--luz-campo-h);
+    min-height: var(--luz-campo-h);
+    margin-bottom: 8px;
+    border: 1px solid var(--luz-borda);
+    border-radius: var(--luz-raio-campo);
+    background: var(--luz-campo);
+    color: var(--luz-texto);
+    box-sizing: border-box;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+body[data-tema="luz"] .luz-pele .textfield:focus-within {
+    border-color: var(--luz-texto);
+    box-shadow: 0 0 0 3px var(--luz-halo-foco);
+}
+body[data-tema="luz"] .luz-pele .textfield .background,
+body[data-tema="luz"] .luz-pele .textfield .underline,
+body[data-tema="luz"] .luz-pele .togglefield .underline,
+body[data-tema="luz"] .luz-pele .checkboxfield .underline,
+body[data-tema="luz"] .luz-pele .togglefield .background,
+body[data-tema="luz"] .luz-pele .checkboxfield .background {
+    display: none;
+}
+/* rotulo: sem valor, e o proprio texto do campo (13, centrado); com valor ou em foco, sobe para o canto (10,5 mudo) */
+body[data-tema="luz"] .luz-pele .textfield > label {
+    left: 10px;
+    top: 13px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--luz-mudo);
+    opacity: 1;
+    line-height: 18px;
+    transition: none;
+}
+body[data-tema="luz"] .luz-pele .textfield .input:focus + label,
+body[data-tema="luz"] .luz-pele .textfield .input:not(:placeholder-shown) + label,
+body[data-tema="luz"] .luz-pele .textfield > label.selected,
+body[data-tema="luz"] .luz-pele .textfield > label.value-filled,
+body[data-tema="luz"] .luz-pele .textfield:has(input:focus) > label,
+body[data-tema="luz"] .luz-pele .textfield:focus-within > label {
+    top: 5px;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    line-height: 13px;
+    color: var(--luz-mudo);
+    opacity: 1;
+}
+body[data-tema="luz"] .luz-pele .textfield .input,
+body[data-tema="luz"] .luz-pele .textfield .dropdown-trigger {
+    box-sizing: border-box;
+    height: 100%;
+    padding: 20px 10px 0;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    color: var(--luz-texto);
+    border-radius: var(--luz-raio-campo);
+    background: transparent;
+}
+body[data-tema="luz"] .luz-pele .textfield .input.numberfield,
+body[data-tema="luz"] .luz-pele .textfield input.input {
+    padding-right: 32px;
+}
+body[data-tema="luz"] .luz-pele .textfield:not(:has(.input:focus)):not(:has(.remove:hover)) .input:not(:disabled):hover {
+    background: var(--luz-hover);
+}
+body[data-tema="luz"] .luz-pele .textfield .arrow {
+    transform: translateY(-8px);
+    color: var(--luz-mudo);
+}
+body[data-tema="luz"] .luz-pele .textfield .arrow.open {
+    transform: translateY(-8px) rotate(180deg);
+}
+body[data-tema="luz"] .luz-pele .textfield.disabled {
+    opacity: 0.4;
+}
+body[data-tema="luz"] .luz-pele .textfield.disabled label {
+    opacity: 1;
+}
+/* lista aberta do seletor: o pop opaco do tema */
+body[data-tema="luz"] .luz-pele .textfield .dropdown {
+    background: var(--luz-pop-opaco);
+    border: 0;
+    border-radius: var(--luz-raio-menu);
+    box-shadow: inset 0 0 0 1px var(--luz-borda), var(--luz-sombra-pop);
+    padding: 6px;
+    margin-top: 4px;
+}
+body[data-tema="luz"] .luz-pele .textfield .dropdown li {
+    border-radius: var(--luz-raio-item);
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 500;
+}
+body[data-tema="luz"] .luz-pele .textfield .dropdown li.selected {
+    color: var(--luz-texto);
+    background: var(--luz-hover);
+    font-weight: 600;
+}
+/* chave: ligada = creme com miolo escuro (o "ativo" das abas); nunca vermelha */
+body[data-tema="luz"] .luz-pele .togglefield:not(.small) {
+    height: var(--luz-campo-h);
+    margin-bottom: 8px;
+    padding: 0 10px;
+    border: 1px solid var(--luz-borda);
+    border-radius: var(--luz-raio-campo);
+    background: var(--luz-campo);
+    box-sizing: border-box;
+}
+body[data-tema="luz"] .luz-pele .togglefield:not(.small) .toggle-label {
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 1;
+    color: var(--luz-texto);
+}
+body[data-tema="luz"] .luz-pele .togglefield .switch {
+    width: 38px;
+    height: 22px;
+    border-radius: var(--luz-raio-chave);
+    background: var(--luz-barra-fundo);
+}
+body[data-tema="luz"] .luz-pele .togglefield .thumb {
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    background: var(--luz-texto-60);
+}
+body[data-tema="luz"] .luz-pele .togglefield:has(.hidden-input:checked) .switch {
+    background: var(--luz-texto);
+}
+body[data-tema="luz"] .luz-pele .togglefield:has(.hidden-input:checked) .switch .thumb {
+    transform: translateX(16px);
+    background: var(--luz-tinta);
+}
+body[data-tema="luz"] .luz-pele .togglefield:not(.disabled):hover .hover,
+body[data-tema="luz"] .luz-pele .checkboxfield:not(.disabled):hover .hover {
+    background: var(--luz-hover);
+    border-radius: var(--luz-raio-campo);
+}
+body[data-tema="luz"] .luz-pele .togglefield:focus-visible,
+body[data-tema="luz"] .luz-pele .checkboxfield:focus-visible {
+    border-color: var(--luz-texto);
+    box-shadow: 0 0 0 3px var(--luz-halo-foco);
+}
+/* caixa de marcar: 18 px, raio 4, borda forte; marcada = creme */
+body[data-tema="luz"] .luz-pele .checkboxfield .custom-checkbox {
+    width: 18px;
+    height: 18px;
+    border-radius: var(--luz-raio-selo);
+    border: 1px solid var(--luz-borda-forte);
+    background: transparent;
+}
+body[data-tema="luz"] .luz-pele .checkboxfield:has(.hidden-input:checked) .custom-checkbox {
+    background: var(--luz-texto);
+    border-color: var(--luz-texto);
+    color: var(--luz-tinta);
+}
+body[data-tema="luz"] .luz-pele .checkboxfield .custom-checkbox .checkmark {
+    color: var(--luz-tinta);
+}
+body[data-tema="luz"] .luz-pele .checkboxfield .label-text {
+    font-size: 13px;
+    font-weight: 500;
+}
+/* linhas de campos: respiro de 8 px entre eles (a anatomia de campo vizinho colado era do FreeShow) */
+body[data-tema="luz"] .luz-pele div:has(> .textfield) {
+    gap: 8px;
+}
+body[data-tema="luz"] .luz-pele div:has(> .togglefield) {
+    gap: 8px;
+}
+body[data-tema="luz"] .luz-pele.luz-pele .textfield:not(:first-child),
+body[data-tema="luz"] .luz-pele.luz-pele .togglefield:not(:first-child),
+body[data-tema="luz"] .luz-pele.luz-pele .checkboxfield:not(:first-child) {
+    border-left: 1px solid var(--luz-borda) !important;
+}
+/* botoes: 36 px, raio 8; o unico primario (contained) e creme com tinta */
+body[data-tema="luz"] .luz-pele button.contained,
+body[data-tema="luz"] .luz-pele button.outlined {
+    border-radius: var(--luz-raio-acao);
+    font-size: 13px;
+    font-weight: 600;
+    min-height: var(--luz-botao-h);
+    padding: 0 14px;
+    border: 1px solid var(--luz-borda);
+    box-shadow: none;
+    filter: none;
+}
+body[data-tema="luz"] .luz-pele button.outlined {
+    background: var(--luz-campo) !important;
+    color: var(--luz-texto);
+}
+body[data-tema="luz"] .luz-pele button.contained {
+    background: var(--luz-texto) !important;
+    color: var(--luz-tinta);
+    border-color: var(--luz-texto);
+}
+body[data-tema="luz"] .luz-pele button.outlined:hover:not(:disabled):not(.isActive) {
+    background: var(--luz-hover) !important;
+    border-color: var(--luz-borda-forte);
+}
+body[data-tema="luz"] .luz-pele button.isActive {
+    border-bottom: 1px solid var(--luz-texto) !important;
+}
+body[data-tema="luz"] .luz-pele button:hover:not(:disabled) {
+    box-shadow: none;
+}
+body[data-tema="luz"] .luz-pele button:focus-visible:not(:disabled) {
+    outline: 2px solid var(--luz-anel);
+    outline-offset: 2px;
+}
+body[data-tema="luz"] .luz-pele button .ripple {
+    display: none;
+}
+/* grupos de botoes (B I U S, alinhamento): uma pastilha so, ativo = creme */
+body[data-tema="luz"] .luz-pele .toggles > label {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--luz-mudo);
+}
+
+/* secao: rotulo de 12 px em caixa alta + fio; a rara nasce recolhida e mostra o resumo do que tem dentro */
+body[data-tema="luz"] .luz-pele .luz-sec {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin: 22px 0 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: var(--luz-fonte);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+    color: var(--luz-mudo);
+}
+body[data-tema="luz"] .luz-pele .luz-sec::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--luz-linha);
+}
+body[data-tema="luz"] .luz-pele .luz-sec.dob {
+    cursor: pointer;
+}
+body[data-tema="luz"] .luz-pele .luz-sec.dob:hover {
+    color: var(--luz-texto);
+}
+body[data-tema="luz"] .luz-pele .luz-sec small {
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--luz-fraco);
+}
+body[data-tema="luz"] .luz-pele .luz-sec svg {
+    flex-shrink: 0;
+}
+body[data-tema="luz"] .luz-pele h3.luz-sec svg {
+    display: none;
+}
+/* pecas pequenas: abas (seg), botao (bt), selo NOVO */
+body[data-tema="luz"] .luz-pele .luz-seg {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--luz-trilho);
+    box-shadow: inset 0 0 0 1px var(--luz-linha);
+    border-radius: var(--luz-raio-seg);
+    max-width: 100%;
+    overflow-x: auto;
+}
+body[data-tema="luz"] .luz-pele .luz-seg button {
+    height: 30px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--luz-raio-item);
+    background: transparent;
+    color: var(--luz-mudo);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+body[data-tema="luz"] .luz-pele .luz-seg button:hover:not(.a) {
+    color: var(--luz-texto);
+}
+body[data-tema="luz"] .luz-pele .luz-seg button.a {
+    background: var(--luz-texto);
+    color: var(--luz-tinta);
+}
+body[data-tema="luz"] .luz-pele .luz-tag-novo {
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: var(--luz-raio-selo);
+    padding: 2px 6px;
+    line-height: 14px;
+    background: var(--luz-ambar);
+    color: var(--luz-tinta);
+}
+body[data-tema="luz"] .luz-pele .luz-bt {
+    height: var(--luz-botao-h);
+    padding: 0 14px;
+    border: 1px solid var(--luz-borda);
+    border-radius: var(--luz-raio-acao);
+    background: var(--luz-campo);
+    color: var(--luz-texto);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+body[data-tema="luz"] .luz-pele .luz-bt:hover {
+    background: var(--luz-hover);
+    border-color: var(--luz-borda-forte);
+}
+body[data-tema="luz"] .luz-pele .luz-bt.fan {
+    background: transparent;
+    border-color: transparent;
+    color: var(--luz-mudo);
+}
+body[data-tema="luz"] .luz-pele .luz-bt.fan:hover {
+    color: var(--luz-texto);
+}
+body[data-tema="luz"] .luz-pele .luz-sec:disabled {
+    opacity: 1;
+    cursor: default;
+}
+body[data-tema="luz"] .luz-pele .luz-sec > button {
+    order: 3;
+}
+/* grupos de botoes alternaveis (B I U S, alinhamento): uma pastilha so, ativo = creme com tinta (o .highlight do FreeShow some) */
+body[data-tema="luz"] .luz-pele div:has(> button > .highlight) {
+    gap: 0;
+    height: var(--luz-botao-h);
+    margin-bottom: 8px;
+    border: 1px solid var(--luz-borda);
+    border-radius: var(--luz-raio-campo);
+    overflow: hidden;
+    background: var(--luz-campo);
+    box-sizing: border-box;
+}
+body[data-tema="luz"] .luz-pele div:has(> button > .highlight) > button {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    padding: 0;
+    border: 0 !important;
+    border-right: 1px solid var(--luz-borda) !important;
+    border-radius: 0;
+    background: transparent !important;
+    color: var(--luz-mudo);
+}
+body[data-tema="luz"] .luz-pele div:has(> button > .highlight) > button:last-child {
+    border-right: 0 !important;
+}
+body[data-tema="luz"] .luz-pele div:has(> button > .highlight) > button:has(.highlight.active) {
+    background: var(--luz-texto) !important;
+    color: var(--luz-tinta);
+}
+body[data-tema="luz"] .luz-pele div:has(> button > .highlight) > button:has(.highlight.active) svg,
+body[data-tema="luz"] .luz-pele div:has(> button > .highlight) > button:has(.highlight.active) svg path:not([fill="none"]) {
+    fill: var(--luz-tinta);
+}
+body[data-tema="luz"] .luz-pele .highlight {
+    display: none;
+}
+/* propriedades do Editar: o painel e estreito, entao as secoes ficam mais juntas */
+body[data-tema="luz"] .luz-pele[data-acao="editar-ferramentas"] .luz-sec {
+    margin: 14px 0 6px;
+}
+/* dica (i) de cada pagina: neutra, sem o azul do FreeShow */
+body[data-tema="luz"] .luz-pele .tip svg g {
+    fill: var(--luz-mudo) !important;
+}
+/* cabine 19/nov (C4, pedido 2): a GRADE do miolo das propriedades do Editar. Toda linha de campos e um .luz-lin: respiro de 8 px entre campos e
+   entre linhas, campo de 44 px, pastilha de 36 px; cada bloco (.luz-bloco) e rotulo + fio e abre/recolhe. Todo campo proprio tem a moldura .luz-moldura (44 px, rotulo em cima, ponto de "voltar ao padrao");
+   numero com regua = .luz-num (AliancaCampoNumero), cor = .luz-cor (AliancaCampoCor) */
+body[data-tema="luz"] .luz-pele .luz-lin {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+body[data-tema="luz"] .luz-pele .luz-lin > .textfield,
+body[data-tema="luz"] .luz-pele .luz-lin > .togglefield,
+body[data-tema="luz"] .luz-pele .luz-lin > .checkboxfield,
+body[data-tema="luz"] .luz-pele .luz-lin > .luz-moldura {
+    margin-bottom: 0;
+}
+body[data-tema="luz"] .luz-pele .luz-lin > .textfield,
+body[data-tema="luz"] .luz-pele .luz-lin > .luz-moldura {
+    flex: 1 1 0;
+    min-width: 0;
+}
+body[data-tema="luz"] .luz-pele .luz-lin.so-numeros > .luz-num.regua {
+    flex: 1 1 100%;
+}
+body[data-tema="luz"] .luz-pele .luz-bloco {
+    margin-bottom: 0;
+}
+body[data-tema="luz"] .luz-pele .luz-bloco > .luz-corpo {
+    padding-bottom: 2px;
+}
+body[data-tema="luz"] .luz-pele .luz-moldura {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    height: var(--luz-campo-h);
+    min-height: var(--luz-campo-h);
+    padding: 20px 10px 0;
+    border: 1px solid var(--luz-borda);
+    border-radius: var(--luz-raio-campo);
+    background: var(--luz-campo);
+    color: var(--luz-texto);
+    box-sizing: border-box;
+    font-size: 13px;
+    font-weight: 500;
+    min-width: 0;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+body[data-tema="luz"] .luz-pele .luz-moldura:focus-within {
+    border-color: var(--luz-texto);
+    box-shadow: 0 0 0 3px var(--luz-halo-foco);
+}
+body[data-tema="luz"] .luz-pele .luz-moldura.disabled {
+    opacity: 0.4;
+}
+body[data-tema="luz"] .luz-pele .luz-moldura > label {
+    position: absolute;
+    left: 10px;
+    top: 5px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    max-width: calc(100% - 20px);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    line-height: 13px;
+    color: var(--luz-mudo);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+body[data-tema="luz"] .luz-pele .luz-moldura .ponto {
+    width: 5px;
+    height: 5px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--luz-raio-selo);
+    background: var(--luz-texto);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+body[data-tema="luz"] .luz-pele .luz-num {
+    --luz-reg: 0%;
+}
+body[data-tema="luz"] .luz-pele .luz-num .v {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    line-height: 18px;
+}
+body[data-tema="luz"] .luz-pele .luz-num .v input {
+    height: 18px;
+    min-width: 1ch;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--luz-texto);
+    font: inherit;
+    line-height: 18px;
+}
+body[data-tema="luz"] .luz-pele .luz-num .v i {
+    margin-left: 4px;
+    font-style: normal;
+    font-weight: 400;
+    color: var(--luz-mudo);
+}
+body[data-tema="luz"] .luz-pele .luz-num .dir {
+    position: absolute;
+    right: 4px;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 0;
+}
+body[data-tema="luz"] .luz-pele .luz-num .q {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--luz-raio-botao);
+    background: transparent;
+    color: var(--luz-mudo);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+body[data-tema="luz"] .luz-pele .luz-num .q:hover:not(:disabled) {
+    background: var(--luz-hover);
+    color: var(--luz-texto);
+}
+body[data-tema="luz"] .luz-pele .luz-num .reg {
+    position: absolute;
+    right: 52px;
+    top: 14px;
+    width: 84px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+}
+body[data-tema="luz"] .luz-pele .luz-num .reg::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: var(--luz-raio-selo);
+    background: linear-gradient(to right, var(--luz-texto-60) var(--luz-reg), var(--luz-trilho) var(--luz-reg));
+}
+body[data-tema="luz"] .luz-pele .luz-num .reg::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--luz-texto);
+    border: 0;
+}
+/* campo de cor (AliancaCampoCor, cabine 27/nov): moldura .luz-moldura; embaixo do rotulo, a pastilha e a cor escrita. O campo inteiro abre a paleta */
+body[data-tema="luz"] .luz-pele .luz-cor {
+    /* a cor de cada campo vem no style do elemento (AliancaCampoCor); este e o padrao */
+    --luz-cor-valor: transparent;
+    padding: 0;
+}
+body[data-tema="luz"] .luz-pele .luz-cor > .v {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    padding: 18px 10px 0;
+    border: 0;
+    border-radius: var(--luz-raio-campo);
+    background: transparent;
+    color: var(--luz-texto);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+body[data-tema="luz"] .luz-pele .luz-cor > .v:disabled {
+    cursor: default;
+}
+body[data-tema="luz"] .luz-pele .luz-cor:not(.disabled):hover,
+body[data-tema="luz"] .luz-pele .luz-cor.aberto {
+    border-color: var(--luz-borda-forte);
+}
+body[data-tema="luz"] .luz-pele .luz-cor .pastilha {
+    flex: none;
+    width: 28px;
+    height: 14px;
+    border-radius: var(--luz-raio-selo);
+    background: var(--luz-cor-valor);
+    box-shadow: inset 0 0 0 1px var(--luz-borda-forte);
+}
+body[data-tema="luz"] .luz-pele .luz-cor .pastilha.vazia {
+    background: linear-gradient(135deg, transparent 46%, var(--luz-mudo) 46% 54%, transparent 54%);
+}
+body[data-tema="luz"] .luz-pele .luz-cor .txt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* a paleta (MaterialColorInput "sempre visivel") dentro da AliancaJanelinha, que mora no <body> */
+body[data-tema="luz"] .luz-cor-paleta {
+    width: 248px;
+}
+/* revisao do PR #42 (achado 11): cor, caixa de marcar e seletor com a MESMA pele do campo (44 px, rotulo em cima, borda 1 px, raio de campo) */
+body[data-tema="luz"] .luz-pele .textfield:has(> .color-display) > label {
+    top: 5px;
+    font-size: 10.5px;
+    line-height: 13px;
+}
+body[data-tema="luz"] .luz-pele .textfield > .color-display {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    width: 48px;
+    height: 22px;
+    margin: 0;
+    transform: translateY(-50%);
+    border: 1px solid var(--luz-borda-forte);
+    border-radius: var(--luz-raio-selo);
+    box-sizing: border-box;
+}
+/* cabine 27/nov ("quando clica na cor, ela fica fora de posicao"): a pastilha mora na DIREITA do campo, mas o popover do MaterialColorInput
+   (fecho: so muda por CSS) abria ancorado na esquerda ou no meio do campo. Agora abre 6 px abaixo, alinhado a direita da pastilha, crescendo para a esquerda. */
+body[data-tema="luz"] .luz-pele .textfield > .picker:not(.alwaysVisible) {
+    top: calc(100% + 6px);
+    left: auto !important;
+    right: 0;
+    transform: none !important;
+    max-width: calc(100vw - 24px);
+    z-index: 30;
+}
+body[data-tema="luz"] .luz-pele .textfield > .color-display[style*="background:transparent"] {
+    background-image: linear-gradient(135deg, transparent 46%, var(--luz-mudo) 46% 54%, transparent 54%) !important;
+}
+body[data-tema="luz"] .luz-pele[data-acao="editar-ferramentas"] .luz-lin > .checkboxfield {
+    flex: 1 1 100%;
+    height: var(--luz-campo-h);
+    padding: 0 10px;
+    border: 1px solid var(--luz-borda);
+    border-radius: var(--luz-raio-campo);
+    background: var(--luz-campo);
+    box-sizing: border-box;
+    align-items: center;
+}
+/* Mais e Avancado sao o nivel ACIMA dos blocos que guardam: titulo mais forte (creme, negrito) e os blocos de dentro recuados com um fio */
+body[data-tema="luz"] .luz-pele[data-acao="editar-ferramentas"] .luz-sec[data-acao="editar-grupo"] {
+    margin-top: 22px;
+    font-weight: 700;
+    color: var(--luz-texto);
+}
+body[data-tema="luz"] .luz-pele[data-acao="editar-ferramentas"] .luz-sec[data-acao="editar-grupo"]::after {
+    background: var(--luz-borda);
+}
+body[data-tema="luz"] .luz-pele[data-acao="editar-ferramentas"] .luz-bloco.filho {
+    margin-left: 6px;
+    padding-left: 12px;
+    border-left: 1px solid var(--luz-borda);
+}
+/* a regua mora a direita do campo: o rotulo de campo com regua nao passa por baixo dela */
+body[data-tema="luz"] .luz-pele .luz-num.regua > label {
+    max-width: calc(100% - 156px);
+}
+/* LUZ:FIM */

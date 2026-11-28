@@ -1,4 +1,4 @@
-// Prova "tema nao vaza" (parte estatica): todo seletor do bloco LUZ de public/global.css comeca por body[data-tema="luz"],
+// Prova "tema nao vaza" (parte estatica): todo seletor do bloco LUZ (public/luz.css, so a janela principal carrega) comeca por body[data-tema="luz"],
 // e so utils/aliancaTema.ts escreve data-tema. A saida nunca recebe o atributo, entao nada do bloco existe la.
 import { execFileSync } from "child_process"
 import { readFileSync } from "fs"
@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest"
 const RAIZ = join(__dirname, "..", "..", "..")
 
 function blocoLuz(): string {
-    const css = readFileSync(join(RAIZ, "public", "global.css"), "utf8")
+    const css = readFileSync(join(RAIZ, "public", "luz.css"), "utf8")
     const i = css.indexOf("/* LUZ:INICIO */")
     const f = css.indexOf("/* LUZ:FIM */")
     expect(i).toBeGreaterThan(-1)

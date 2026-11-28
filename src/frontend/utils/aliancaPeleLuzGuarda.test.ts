@@ -19,7 +19,7 @@ const lerArq = (rel: string): string | null => {
         return null
     }
 }
-const css = lerArq("public/global.css") as string
+const css = lerArq("public/luz.css") as string
 const INI = "/* ===== C4 (cabine 18/nov)"
 const blocoC4 = css.slice(css.indexOf(INI), css.indexOf("/* LUZ:FIM */"))
 
