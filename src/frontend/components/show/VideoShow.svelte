@@ -10,7 +10,7 @@
     import { translateText } from "../../utils/language"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
-    import { resolverFim } from "../../utils/aliancaPastasMidiaLogica"
+    import { resolverFim } from "../../utils/aliancaMidiaNaSaidaLogica"
     import { getExtension, getFileName, getMediaLayerType, removeExtension } from "../helpers/media"
     import { getFirstActiveOutput, setOutput } from "../helpers/output"
     import { joinTime, secondsToTime } from "../helpers/time"

@@ -235,18 +235,5 @@ export function indiceAposRepor(i: number, pos: number): number {
     return pos <= i ? i + 1 : i
 }
 
-// ---------------------------------------------------------------- "ainda no ar" e flag do Ctrl+Z
-
-let emDesfazerRefazer = false
-
-/** history.ts liga em volta de `history(lastUndo, true)` e do refazer: a escrita em `projects` é síncrona */
-export function durante<T>(fn: () => T): T {
-    const antes = emDesfazerRefazer
-    emDesfazerRefazer = true
-    try {
-        return fn()
-    } finally {
-        emDesfazerRefazer = antes
-    }
-}
-export const desfazendoAgora = () => emDesfazerRefazer
+// Onda 3, C2: a marca do Ctrl+Z mora em aliancaDesfazendoLogica.ts (o history.ts do fecho importa de la)
+export { desfazendoAgora, durante } from "./aliancaDesfazendoLogica"

@@ -1,19 +1,13 @@
-import type { AjusteMidia, AliancaFimMidia, AliancaPasta, Tag } from "../../types/Show"
+import type { AliancaPasta, Tag } from "../../types/Show"
+// Onda 3, C2: a parte que a janela de saida usa mora em aliancaMidiaNaSaidaLogica.ts (reexportada aqui; quem usa nao muda)
+import { ehPasta, pastaDaMidia, type MidiaDaPasta, type TagsDeMidia } from "./aliancaMidiaNaSaidaLogica"
+export { AJUSTES, ajusteDaPasta, audioRepete, camadaNaHora, ehPasta, pastaDaMidia, resolverFim } from "./aliancaMidiaNaSaidaLogica"
+export type { FimResolvido, MidiaDaPasta, OrigemDoFim, TagsDeMidia } from "./aliancaMidiaNaSaidaLogica"
 
 // ----- AliançaShow · Preparar, fatia 7: pastas de mídia (etiquetas) -----
 //
 // Uma pasta é uma etiqueta de mídia (`mediaTags`) com `aliancaPasta`. O arquivo nunca sai do lugar no disco.
 // Aqui só mora a conta (sem stores, sem tela), para testar.
-
-export type TagsDeMidia = { [id: string]: Tag }
-
-export type MidiaDaPasta = {
-    tags?: string[]
-    videoType?: string
-    loop?: boolean
-    aliancaFim?: AliancaFimMidia
-    fit?: string
-}
 
 export const PASTA_RAIZ = "pasta:raiz"
 export const PASTA_SIRVO = "pasta:sirvo"
@@ -31,8 +25,6 @@ export function idDaAba(aba: string | null | undefined): string | null {
 }
 export const ehAbaDePasta = (aba: string | null | undefined) => !!aba && aba.startsWith(PREFIXO_PASTA)
 
-export const ehPasta = (tag: Tag | undefined | null): boolean => !!tag?.aliancaPasta
-
 /** as pastas, na ordem de `ordem` (depois por nome) */
 export function listarPastas(mediaTags: TagsDeMidia): { id: string; tag: Tag; pasta: AliancaPasta }[] {
     return Object.entries(mediaTags || {})
@@ -46,12 +38,6 @@ export function etiquetasComuns(mediaTags: TagsDeMidia): TagsDeMidia {
     const r: TagsDeMidia = {}
     for (const [id, tag] of Object.entries(mediaTags || {})) if (!ehPasta(tag)) r[id] = tag
     return r
-}
-
-/** a pasta (id) da mídia: se houver mais de uma, vale a primeira; null se não tem */
-export function pastaDaMidia(tags: string[] | undefined, mediaTags: TagsDeMidia): string | null {
-    for (const id of tags || []) if (ehPasta(mediaTags?.[id])) return id
-    return null
 }
 
 /** as etiquetas da mídia depois de mover para a pasta (ou para a raiz, `null`): só troca a etiqueta-pasta, mantém as comuns */
@@ -73,60 +59,6 @@ export function membrosPorPasta(media: { [caminho: string]: MidiaDaPasta }, medi
         r[id].push(caminho)
     }
     return r
-}
-
-/**
- * 25/nov ("aprovo ajuste-pasta", André: "não tentar adivinhar"): o ajuste (encaixar/preencher/esticar/desfocado) que a PASTA da mídia pede.
- * null = a pasta não pede (ou a mídia não está em pasta): vale a Tela da saída. O ajuste próprio da mídia (`fit`) vence este (getMediaStyle).
- */
-export const AJUSTES: AjusteMidia[] = ["contain", "cover", "fill", "blur"]
-export function ajusteDaPasta(midia: MidiaDaPasta | undefined, mediaTags: TagsDeMidia): AjusteMidia | null {
-    const id = pastaDaMidia(midia?.tags, mediaTags)
-    const a = id ? mediaTags[id]?.aliancaPasta?.ajuste : undefined
-    return a && AJUSTES.includes(a) ? a : null
-}
-
-/** a camada na hora de tocar: a própria da mídia, depois a da pasta; null = vale o disco ou o padrão de hoje */
-export function camadaNaHora(midia: MidiaDaPasta | undefined, mediaTags: TagsDeMidia): "background" | "foreground" | null {
-    if (midia?.videoType === "background" || midia?.videoType === "foreground") return midia.videoType
-    const id = pastaDaMidia(midia?.tags, mediaTags)
-    if (!id) return null
-    return mediaTags[id].aliancaPasta!.camada === "frente" ? "foreground" : "background"
-}
-
-export type OrigemDoFim = "proprio" | "item" | "pasta" | "pedido" | "hoje"
-export type FimResolvido = {
-    loop: boolean | undefined
-    origem: OrigemDoFim
-    /** no fim do vídeo sem repetir, para no último quadro em vez de limpar o fundo */
-    podeCongelar: boolean
-}
-
-/**
- * O fim do vídeo, resolvido NA HORA de tocar. Precedência (decisão do André, 14/nov):
- *   ajuste próprio (`aliancaFim`, ou o `loop` que o FreeShow já tinha) > "repetir" do item do culto > pasta > o que quem chamou pediu > padrão de hoje.
- * `semPasta`: as portas que não seguem a pasta (pasta aberta no centro, timeline, API, Bíblia) pulam o passo da pasta.
- * `podeCongelar`: a mídia mora numa pasta (ou tem ajuste de fim próprio); sem repetir, ela para no último quadro.
- */
-export function resolverFim(o: { midia?: MidiaDaPasta; mediaTags: TagsDeMidia; loopDoItem?: boolean; loopPedido?: boolean; semPasta?: boolean }): FimResolvido {
-    const { midia, mediaTags } = o
-    const pastaId = o.semPasta ? null : pastaDaMidia(midia?.tags, mediaTags)
-    const podeCongelar = !!pastaId || (!o.semPasta && !!midia?.aliancaFim)
-
-    if (midia?.aliancaFim) return { loop: midia.aliancaFim === "repetir", origem: "proprio", podeCongelar }
-    if (typeof midia?.loop === "boolean") return { loop: midia.loop, origem: "proprio", podeCongelar }
-    if (typeof o.loopDoItem === "boolean") return { loop: o.loopDoItem, origem: "item", podeCongelar }
-    if (pastaId) return { loop: mediaTags[pastaId].aliancaPasta!.fim === "repetir", origem: "pasta", podeCongelar }
-    if (typeof o.loopPedido === "boolean") return { loop: o.loopPedido, origem: "pedido", podeCongelar: false }
-    return { loop: undefined, origem: "hoje", podeCongelar: false }
-}
-
-/** o áudio: o `loop` próprio que já existia vale; a pasta só manda repetir se `repetirAudio` foi ligado de propósito */
-export function audioRepete(midia: MidiaDaPasta | undefined, mediaTags: TagsDeMidia): boolean | undefined {
-    if (typeof midia?.loop === "boolean") return midia.loop
-    const id = pastaDaMidia(midia?.tags, mediaTags)
-    if (id && mediaTags[id].aliancaPasta!.repetirAudio) return true
-    return undefined
 }
 
 // ---------------------------------------------------------------- o estado que o histórico guarda

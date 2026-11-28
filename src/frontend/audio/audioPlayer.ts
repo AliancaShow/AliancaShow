@@ -1,7 +1,7 @@
 // const captureFrameRate = 24
 
 import { get } from "svelte/store"
-import { audioRepete } from "../utils/aliancaPastasMidiaLogica"
+import { audioRepete } from "../utils/aliancaMidiaNaSaidaLogica"
 import { Main } from "../../types/IPC/Main"
 import { customActionActivation } from "../components/actions/actions"
 import { encodeFilePath, getFileName, locateMediaFile, removeExtension } from "../components/helpers/media"

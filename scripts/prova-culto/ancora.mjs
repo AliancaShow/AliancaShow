@@ -198,8 +198,8 @@ export const EXCECOES = {
         sha: "d8ea6859563eb19ea94aa9c71de9cf7fc102fd02aa84e1eadf98cdd815b3c31c"
     },
     "src/frontend/components/helpers/output.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): ponto unico do desvio em setOutput; recusa o que nao e letra; expiracao de sobreposicao em semDesvio. Modo desligado: identico. + \"aprovo caixa-da-letra\" (André 24/nov): mergeWithTemplate poe a letra na 1a caixa LIVRE do modelo (ordemDaLetra: livre > forma > ligada) e as caixas que sobram guardam a camada do modelo; modelo cuja 1a caixa e livre: identico; Biblia: identico",
-        sha: "723d6107e9e8e01133a07e7ed0701a497a09849034055200618bc0c5fb0e6a2f"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): ponto unico do desvio em setOutput; recusa o que nao e letra; expiracao de sobreposicao em semDesvio. Modo desligado: identico. + \"aprovo caixa-da-letra\" (André 24/nov): mergeWithTemplate poe a letra na 1a caixa LIVRE do modelo (ordemDaLetra: livre > forma > ligada) e as caixas que sobram guardam a camada do modelo; modelo cuja 1a caixa e livre: identico; Biblia: identico | corte C2 (aprovo corte, André 28/nov): resolverFim passa a vir de aliancaMidiaNaSaidaLogica (mesma funcao, so muda o caminho)",
+        sha: "96f7e68fff8d6b49548d4e4080152112de5a4df27f7b4f8b23e63f61cb971cd8"
     },
     "src/frontend/components/helpers/OutputHelper.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): setas leem a posicao do retorno no modo; automacao roda na janela propria. Modo desligado: identico | biblia-setas (aprovado pelo André 27/nov, \"Aprovo as duas\"): com a Biblia no ar (slide temp), advanceOutputs nao avanca a musica aberta; dispara o evento alianca:biblia-seta e quem anda o versiculo e a Biblia (janela principal). Sem Biblia no ar: identico | biblia-so-retorno (aprovado pelo André 27/nov, Aprovo os quatro): a guarda da Biblia no advanceOutputs olha saidaDeLeitura(id), a mesma saida que o avanco le (no modo so retorno, o retorno)",
@@ -286,16 +286,16 @@ export const EXCECOES = {
         sha: "e8964c8e6e7de8b9f3d099ba8aeb8d4ba31ec29774e22f55adebdaf2f2c74e30"
     },
     "src/frontend/components/helpers/media.ts": {
-        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): getMediaStyle aplica o ajuste da PASTA da midia (ajusteDaPasta) antes do ajuste proprio (fit), que continua vencendo; sem pasta pedindo, vale o fit do estilo como antes. Na janela de saida o fit ja chega resolvido no fundo que a janela principal mandou (as etiquetas podem nao existir ali)",
-        sha: "d6605a4c7f3a23c6c9b68ec72566adcd1f0388ce9fe7e56aed45f8a51312424f"
+        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): getMediaStyle aplica o ajuste da PASTA da midia (ajusteDaPasta) antes do ajuste proprio (fit), que continua vencendo; sem pasta pedindo, vale o fit do estilo como antes. Na janela de saida o fit ja chega resolvido no fundo que a janela principal mandou (as etiquetas podem nao existir ali) | corte C2 (aprovo corte, André 28/nov): ajusteDaPasta e camadaNaHora passam a vir de aliancaMidiaNaSaidaLogica (mesmas funcoes, so muda o caminho)",
+        sha: "ebc647135626e975d37ad9fcdaa708148da3c74a312c3a28c5dc0904da819d54"
     },
     "src/frontend/utils/aliancaPastasMidia.ts": {
         motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): ajusteProprio aceita fit (o \"Ajuste na tela\" do botao direito); temAjuste e \"Voltar todas pra pasta\" contam/soltam o fit. So a janela principal chama",
         sha: "9ff98ca1652e439f49c54691909dbb296d0d3e8cd3758162c1f5ecb7b518f7fe"
     },
     "src/frontend/utils/aliancaPastasMidiaLogica.ts": {
-        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): funcao pura nova ajusteDaPasta (+ AJUSTES); MidiaDaPasta ganha fit; CAMPOS_DO_AJUSTE ganha fit (o Ctrl+Z desfaz o ajuste proprio). Nada existente muda de comportamento",
-        sha: "5f2030289afc12d99b08b7e4b16473503c23c929785704e6dc5686c262bc3fc8"
+        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): funcao pura nova ajusteDaPasta (+ AJUSTES); MidiaDaPasta ganha fit; CAMPOS_DO_AJUSTE ganha fit (o Ctrl+Z desfaz o ajuste proprio). Nada existente muda de comportamento | corte C2 (aprovo corte, André 28/nov): a parte que a saida usa (pastaDaMidia, ajuste, camada, fim, audio) foi para aliancaMidiaNaSaidaLogica, sem mudar o corpo; aqui fica reexportada",
+        sha: "f2708c157f03100267b324dfc10a2ce288ffc7675d341f1752d6ecc70568978f"
     },
     "src/types/Show.ts": {
         motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): so tipos: AliancaPasta.ajuste opcional e o tipo AjusteMidia",
@@ -368,6 +368,18 @@ export const EXCECOES = {
     "src/frontend/utils/startup.ts": {
         motivo: "corte C1 (aprovo corte, André 28/nov): os 9 imports de modulos do AliancaShow viram UM import de utils/aliancaPrincipal.ts (podado), na mesma ordem; nenhuma chamada muda",
         sha: "5a9a8faa615ba3e1a6926b648c2f6cfd69f122419b95b998b129555f8498980a"
+    },
+    "src/frontend/audio/audioPlayer.ts": {
+        motivo: "corte C2 (aprovo corte, André 28/nov): audioRepete passa a vir de aliancaMidiaNaSaidaLogica (mesma funcao, so muda o caminho)",
+        sha: "944765bd40efe9e7a04180932c789ef3c3028ad53f9783ed3f22b87a2f1012b2"
+    },
+    "src/frontend/components/helpers/history.ts": {
+        motivo: "corte C2 (aprovo corte, André 28/nov): durante passa a vir de aliancaDesfazendoLogica (mesma funcao, so muda o caminho)",
+        sha: "9c01e251dc2aca99ad97cb749f42a51320b9505871997385dbc220eb5bdd35f5"
+    },
+    "src/frontend/utils/aliancaTiradosLogica.ts": {
+        motivo: "corte C2 (aprovo corte, André 28/nov): durante/desfazendoAgora foram para aliancaDesfazendoLogica, sem mudar o corpo; aqui ficam reexportadas",
+        sha: "43059314e414d37e5f00f9f704733bcdb82c3b28073149f22357a593f0293d94"
     }
 }
 
@@ -539,11 +551,19 @@ export const NOVOS_NO_FECHO = {
     "src/frontend/utils/aliancaPrincipal.ts": {
         motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora",
         sha: "4439016fed0a73426d2cc59ca6e9c084e1cc036a4d1d7de64e1a8a2ade51a680"
+    },
+    "src/frontend/utils/aliancaMidiaNaSaidaLogica.ts": {
+        motivo: "corte C2 (aprovo corte, André 28/nov): arquivo novo, puro: a conta de pasta de midia que a saida usa, movida de aliancaPastasMidiaLogica sem mudar o corpo",
+        sha: "723839fa4c75dd67a09895220f389207b59793d9d38e00411b9821ca3d15655f"
+    },
+    "src/frontend/utils/aliancaDesfazendoLogica.ts": {
+        motivo: "corte C2 (aprovo corte, André 28/nov): arquivo novo, puro: a marca do Ctrl+Z (durante/desfazendoAgora), movida de aliancaTiradosLogica sem mudar o corpo",
+        sha: "39ca9cebec4656a556cf7eed77cd040a9cc2f635b131195c68a964a5bb080f3a"
     }
 }
 
-export const SHA_EXCECOES = "47dda8a0a9b9e3b199dd7468156768e363718487c9f9583b1952dc0baafdcb69"
-export const SHA_NOVOS = "fb49a7b569d75dc21441755831fb52ff9e267f88d92412739706da899ced4c59"
+export const SHA_EXCECOES = "e41b02f5883162bc758e89b0b504656adc7913c8a2b77b7bb38c00a59fac9d0e"
+export const SHA_NOVOS = "364ddec4fb30f5c1fa52a21e4fceb19f38cefa188547e3c67eb08866ca93c40d"
 export const SHA_TRAVADOS = "6ef2c3540ea574625538d6cc02e33af904603444e41d7b916a9b39e4f285eccb"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")

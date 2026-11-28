@@ -14,7 +14,7 @@ import { indiceDaFoto, mesmoSlideDaFoto, podeTerFoto, tirarFoto } from "../../ut
 import { destinoRecusaTecla } from "../../utils/aliancaModo"
 import { destinoDoEnvio, recusarNoModo, semDesvio } from "../../utils/aliancaSoRetorno"
 import { aceitaNoModo, oQueRecusou } from "../../utils/aliancaSoRetornoLogica"
-import { resolverFim } from "../../utils/aliancaPastasMidiaLogica"
+import { resolverFim } from "../../utils/aliancaMidiaNaSaidaLogica"
 import { translateText } from "../../utils/language"
 import { confirmCustom } from "../../utils/popup"
 import { send } from "../../utils/request"

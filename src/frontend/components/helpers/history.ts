@@ -9,7 +9,7 @@ import { deselect } from "./select"
 import { loadShows } from "./setShow"
 import { removeTemplatesFromShow } from "./show"
 import { _show } from "./shows"
-import { durante } from "../../utils/aliancaTiradosLogica"
+import { durante } from "../../utils/aliancaDesfazendoLogica"
 
 // override previous history
 const override = ["textAlign", "textStyle", "deleteItem", "setItems", "setStyle", "slideStyle", "STAGE"]
