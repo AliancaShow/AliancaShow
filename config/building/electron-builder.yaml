@@ -129,6 +129,10 @@ mac:
 
 afterSign: scripts/macos/notarize.js
 
+# AliancaShow (Onda 3, "aprovo âncora"): o empacotamento so segue com o selo do portao do instalador (arvore limpa + ancora ok +
+# Biblias), gravado para o HEAD atual. Gere o instalador com: npm run instalador
+beforePack: scripts/prova-culto/portao-beforePack.js
+
 dmg:
     background: build/public/dmg.png
     sign: false
