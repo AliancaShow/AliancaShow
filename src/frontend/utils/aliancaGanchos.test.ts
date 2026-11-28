@@ -41,8 +41,8 @@ export function nomesDoTipo(texto: string): string[] {
     return [...bloco.matchAll(/^\s+(\w+): typeof /gm)].map((m) => m[1])
 }
 export function nomesRegistrados(texto: string): string[] {
-    const i = texto.indexOf("registrarGanchos({")
-    const bloco = texto.slice(i, texto.indexOf("})", i))
+    const i = texto.indexOf("const todos: Ganchos = {")
+    const bloco = texto.slice(i, texto.indexOf("\n    }", i))
     return [...bloco.matchAll(/^\s+(\w+),?\s*$/gm)].map((m) => m[1])
 }
 describe("guarda dos ganchos", () => {
@@ -55,8 +55,18 @@ describe("guarda dos ganchos", () => {
         const valores = [...ler("aliancaGanchos.ts").matchAll(/^import (?!type )[^\n]*from "([^"]+)"/gm)].map((m) => m[1])
         expect(valores).toEqual(["./aliancaFalha"])
     })
+    it("as acoes dos menus nossos so tem ids alianca_* (o ContextItem so chama o gancho para eles; o 'fechar' da saida nunca passa)", () => {
+        for (const arq of ["../components/context/aliancaMenusEditar.ts", "../components/context/aliancaMenusBiblioteca.ts"]) {
+            const t = ler(arq)
+            const i = t.indexOf("const ACOES")
+            const bloco = t.slice(i, t.indexOf("\n}", i))
+            const ids = [...bloco.matchAll(/^ {4}"?(\w+)"?:/gm)].map((m) => m[1])
+            expect(ids.length).toBeGreaterThan(2)
+            expect(ids.filter((id) => !id.startsWith("alianca_"))).toEqual([])
+        }
+    })
     it("mutacao: um gancho declarado sem registro e acusado", () => {
         expect(nomesDoTipo("export type Ganchos = {\n    a: typeof x\n    b: typeof y\n}")).toEqual(["a", "b"])
-        expect(nomesRegistrados("registrarGanchos({\n        a,\n        // c\n    })")).toEqual(["a"])
+        expect(nomesRegistrados("const todos: Ganchos = {\n        a,\n        // c\n    }")).toEqual(["a"])
     })
 })

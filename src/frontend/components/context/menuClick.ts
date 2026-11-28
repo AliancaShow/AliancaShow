@@ -118,9 +118,6 @@ import { trocarTela } from "../../utils/aliancaTela"
 import type { ContextMenuItem } from "./contextMenus"
 // AliancaShow (Onda 3, C3, C4 e C6): copia do culto sem o Sirvo, juntar fotos, pastas de midia e tesoura por gancho (registrado pela janela principal)
 import { gancho } from "../../utils/aliancaGanchos"
-// reserva do gancho alvosDoMenu: so a selecao (o FreeShow nao tem as marcadas de outras categorias)
-const alvosDaSelecao = (sel: { path?: string; id?: string }[], so: "video" | "midia" = "midia"): string[] =>
-    sel.map((a) => a.path || a.id || "").filter((c) => !!c && (so !== "video" || getMediaType(getExtension(c)) === "video"))
 
 interface ObjData {
     sel: Selected | null
@@ -274,19 +271,19 @@ const clickActions = {
     alianca_fim: (obj: ObjData) => {
         if (!naoEMostrar() || !obj.sel) return
         const id = obj.menu.id
-        gancho("ajusteProprio", () => {})(gancho("alvosDoMenu", alvosDaSelecao)(obj.sel.data, "video"), { aliancaFim: id === "repetir" ? "repetir" : id === "parar" ? "parar" : null })
+        gancho("ajusteProprio", () => {})(gancho("alvosDoMenu", () => [])(obj.sel.data, "video"), { aliancaFim: id === "repetir" ? "repetir" : id === "parar" ? "parar" : null })
     },
     alianca_ajuste: (obj: ObjData) => {
         if (!naoEMostrar() || !obj.sel) return
         const id = obj.menu.id || ""
         // cabine 27/nov ("aprovo", Andre): o ajuste na tela vale para foto tambem (Ao terminar e Camada continuam so para video)
-        const alvos = gancho("alvosDoMenu", alvosDaSelecao)(obj.sel.data).filter((c) => ["video", "image"].includes(getMediaType(getExtension(c))))
+        const alvos = gancho("alvosDoMenu", () => [])(obj.sel.data).filter((c) => ["video", "image"].includes(getMediaType(getExtension(c))))
         gancho("ajusteProprio", () => {})(alvos, { fit: ["contain", "cover", "fill", "blur"].includes(id) ? id : null })
     },
     alianca_camada: (obj: ObjData) => {
         if (!naoEMostrar() || !obj.sel) return
         const id = obj.menu.id
-        gancho("ajusteProprio", () => {})(gancho("alvosDoMenu", alvosDaSelecao)(obj.sel.data, "video"), { videoType: id === "fundo" ? "background" : id === "frente" ? "foreground" : null })
+        gancho("ajusteProprio", () => {})(gancho("alvosDoMenu", () => [])(obj.sel.data, "video"), { videoType: id === "fundo" ? "background" : id === "frente" ? "foreground" : null })
     },
     media_view: (obj: ObjData) => {
         mediaOptions.update((a) => ({ ...a, view: obj.menu.id as any }))

@@ -28,14 +28,15 @@ import { cargaDoDropNoCulto, juntarFotos, marcadoDoArrasto } from "./aliancaGave
 import { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
 import { ajusteProprio, alvosDoMenu, moverArrastados } from "./aliancaPastasMidia"
 import { aplicarNosStores } from "./aliancaPastasMidiaEstado"
-import { registrarGanchos } from "./aliancaGanchos"
+import { registrarGanchos, type Ganchos } from "./aliancaGanchos"
 import { registrarRemocaoDeMusicasSirvo } from "./aliancaSirvoDispensar"
 import { copiaSemSirvo } from "./aliancaSirvoMontagem"
 import { cabecalhoTrancado, naoSaiDoProjeto } from "./aliancaSirvoProjeto"
 import { registrarTirados } from "./aliancaTirados"
 
 export function registrarGanchosDaPrincipal(): void {
-    registrarGanchos({
+    // `Ganchos` inteiro (nao Partial): o compilador reprova gancho declarado e nao registrado
+    const todos: Ganchos = {
         // C3: Sirvo e roteiro
         naoSaiDoProjeto,
         cabecalhoTrancado,
@@ -69,5 +70,6 @@ export function registrarGanchosDaPrincipal(): void {
         cortarAoMeio,
         juntarSelecao,
         chaveDeMusica
-    })
+    }
+    registrarGanchos(todos)
 }

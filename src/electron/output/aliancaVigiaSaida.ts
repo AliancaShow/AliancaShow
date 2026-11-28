@@ -187,8 +187,10 @@ export function vigiarSaida(janela: BrowserWindow, outputId: string, nomeInicial
         const { ms, registro } = concluirRecuperacao(registros.get(outputId), Date.now())
         registros.set(outputId, registro)
         caidas.delete(outputId)
-        foras.delete(outputId)
-        if (ms !== null) avisar(outputId, nome(), "voltou", "a tela foi recriada", ms)
+        // revisao do Fable (28/nov): a saida dada como "fora" que carrega tarde (depois das duas recargas) tambem avisa "voltou"; sem isso a
+        // linha fixa "fora do ar" ficava para sempre com a previa ja ao vivo
+        const estavaFora = foras.delete(outputId)
+        if (ms !== null || estavaFora) avisar(outputId, nome(), "voltou", "a tela foi recriada", ms ?? undefined)
     })
 
     janela.on("closed", () => {

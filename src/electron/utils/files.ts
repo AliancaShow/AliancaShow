@@ -154,8 +154,13 @@ async function readFolderWithTypesAsync(folderPath: string): Promise<fs.Dirent[]
 // AliancaShow (revisao 27/nov, D4): gravacao atomica. Grava num temporario da MESMA pasta e renomeia por cima (no NTFS o rename troca o
 // arquivo de uma vez): uma queda de luz no meio deixa o arquivo antigo inteiro, nunca um .show pela metade. O nome do temporario NAO leva o
 // nome do arquivo: as leituras da pasta de shows aceitam qualquer nome que contenha ".show", e um temporario que sobrasse de uma queda viraria
-// musica. Se o rename falhar (arquivo preso por outro processo), grava direto e avisa alto no console: a gravacao nao se perde.
+// musica. O temporario vai ao DISCO (fsync) antes do rename: sem isso o NTFS registra o rename no journal com os dados ainda no cache, e uma
+// queda logo depois deixaria o arquivo novo zerado (revisao do Fable, "aprovo" do André 28/nov). Rename preso (antivirus ou indexador
+// segurando o arquivo: EPERM/EBUSY/EACCES): tenta de novo algumas vezes; so entao grava direto, avisa alto no console e apaga o temporario
+// DEPOIS da gravacao direta dar certo (se ela falhar, o temporario completo fica no disco e a gravacao nao se perde).
 let contadorTemporario = 0
+const TENTATIVAS_RENAME = 4
+const PAUSA_RENAME_MS = 40
 function caminhoTemporario(filePath: string) {
     return join(path.dirname(filePath), `~aliancashow-gravando-${process.pid}-${Date.now().toString(36)}-${++contadorTemporario}.tmp`)
 }
@@ -166,37 +171,70 @@ function apagarTemporario(tmp: string) {
         console.error("[gravacao atomica] temporario ficou para tras:", tmp, err)
     }
 }
+const renameRepetivel = (err: unknown) => ["EPERM", "EBUSY", "EACCES"].includes((err as NodeJS.ErrnoException)?.code || "")
+function pausaSincrona(ms: number) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+function gravarTemporarioNoDisco(tmp: string, content: string | NodeJS.ArrayBufferView) {
+    const fd = fs.openSync(tmp, "w")
+    try {
+        fs.writeFileSync(fd, content)
+        fs.fsyncSync(fd)
+    } finally {
+        fs.closeSync(fd)
+    }
+}
 function gravarAtomico(filePath: string, content: string | NodeJS.ArrayBufferView) {
     const tmp = caminhoTemporario(filePath)
     try {
-        fs.writeFileSync(tmp, content)
+        gravarTemporarioNoDisco(tmp, content)
     } catch (err) {
         apagarTemporario(tmp)
         throw err
     }
-    try {
-        fs.renameSync(tmp, filePath)
-    } catch (err) {
-        console.error("[gravacao atomica] rename falhou, gravando direto:", filePath, err)
-        apagarTemporario(tmp)
-        fs.writeFileSync(filePath, content)
+    let ultimo: unknown = null
+    for (let t = 1; t <= TENTATIVAS_RENAME; t++) {
+        try {
+            fs.renameSync(tmp, filePath)
+            return
+        } catch (err) {
+            ultimo = err
+            if (!renameRepetivel(err) || t === TENTATIVAS_RENAME) break
+            pausaSincrona(PAUSA_RENAME_MS)
+        }
     }
+    console.error("[gravacao atomica] rename falhou, gravando direto:", filePath, ultimo)
+    fs.writeFileSync(filePath, content)
+    apagarTemporario(tmp)
 }
 async function gravarAtomicoAsync(filePath: string, content: string | NodeJS.ArrayBufferView) {
     const tmp = caminhoTemporario(filePath)
     try {
-        await fs.promises.writeFile(tmp, content)
+        const fh = await fs.promises.open(tmp, "w")
+        try {
+            await fh.writeFile(typeof content === "string" ? content : new Uint8Array(content.buffer, content.byteOffset, content.byteLength))
+            await fh.sync()
+        } finally {
+            await fh.close()
+        }
     } catch (err) {
         apagarTemporario(tmp)
         throw err
     }
-    try {
-        await fs.promises.rename(tmp, filePath)
-    } catch (err) {
-        console.error("[gravacao atomica] rename falhou, gravando direto:", filePath, err)
-        apagarTemporario(tmp)
-        await fs.promises.writeFile(filePath, content)
+    let ultimo: unknown = null
+    for (let t = 1; t <= TENTATIVAS_RENAME; t++) {
+        try {
+            await fs.promises.rename(tmp, filePath)
+            return
+        } catch (err) {
+            ultimo = err
+            if (!renameRepetivel(err) || t === TENTATIVAS_RENAME) break
+            await new Promise((r) => setTimeout(r, PAUSA_RENAME_MS))
+        }
     }
+    console.error("[gravacao atomica] rename falhou, gravando direto:", filePath, ultimo)
+    await fs.promises.writeFile(filePath, content)
+    apagarTemporario(tmp)
 }
 
 export async function writeFileAsync(filePath: string, content: string | NodeJS.ArrayBufferView, id = ""): Promise<boolean> {

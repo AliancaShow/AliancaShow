@@ -123,8 +123,8 @@ export const TOPO_FORA_DO_FECHO = {
  */
 export const DADOS_TRAVADOS = {
     "src/electron/utils/files.ts": {
-        motivo: "DADOS_TRAVADOS (aprovo âncora, André 28/nov): leitura e gravacao dos arquivos da igreja (writeFile/writeFileAsync atomicos, cache de shows, Biblias embutidas). Conteudo no sha de 28/nov (as mudancas aprovadas estao no historico de EXCECOES)",
-        sha: "31d126d8a16c9cb5939349f0203e43118b21d60796a62f298b6d10bef7945533"
+        motivo: "DADOS_TRAVADOS (aprovo âncora, André 28/nov): leitura e gravacao dos arquivos da igreja (writeFile/writeFileAsync atomicos, cache de shows, Biblias embutidas). Conteudo no sha de 28/nov (as mudancas aprovadas estao no historico de EXCECOES) | revisao do Fable (\"Aprovo os quatro\", André 28/nov): o temporario vai ao disco (fsync) antes do rename; rename preso por EPERM/EBUSY/EACCES tenta 4 vezes; na reserva o temporario so e apagado depois da gravacao direta dar certo",
+        sha: "ffce25ece931d53c8b69c22b7ae82566546d9bea762b48dbc04117c6532df819"
     },
     "src/electron/utils/shows.ts": {
         motivo: "DADOS_TRAVADOS (aprovo âncora, André 28/nov): gravacao dos shows (saveShowFile) e a lista leve (trimShow). Conteudo no sha de 28/nov (as mudancas aprovadas estao no historico de EXCECOES)",
@@ -218,8 +218,8 @@ export const EXCECOES = {
         sha: "ee4ba33f1e44e552cc1dddc3ad87a26ff35796ef6ab5395cedebf86f4a54fb78"
     },
     "src/frontend/components/context/menuClick.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): midia nao limpa o telao antes de enviar no modo. Modo desligado: identico | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): acao nova alianca_ajuste (grava o fit proprio pelo ajusteProprio, so fora de Mostrar); nenhuma acao existente muda | ajuste-foto (aprovado pelo André 27/nov, \"Aprovo as duas\"): alianca_ajuste grava o fit proprio tambem em fotos (antes so video) | corte C3 (aprovo corte, André 28/nov): copiaSemSirvo por gancho (reserva: a copia como esta) | corte C4 (aprovo corte, André 28/nov): juntarFotos, moverArrastados, ajusteProprio e alvosDoMenu por gancho (reserva de alvosDoMenu: so a selecao) | corte C6 (aprovo corte, André 28/nov): cortarAoMeio e juntarSelecao por gancho (reservas: nao corta, nao junta)",
-        sha: "b8bdc9ac11f7695efc08c01c699dff59749cc5cea47466aa0d78ae85a721384b"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): midia nao limpa o telao antes de enviar no modo. Modo desligado: identico | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): acao nova alianca_ajuste (grava o fit proprio pelo ajusteProprio, so fora de Mostrar); nenhuma acao existente muda | ajuste-foto (aprovado pelo André 27/nov, \"Aprovo as duas\"): alianca_ajuste grava o fit proprio tambem em fotos (antes so video) | corte C3 (aprovo corte, André 28/nov): copiaSemSirvo por gancho (reserva: a copia como esta) | corte C4 (aprovo corte, André 28/nov): juntarFotos, moverArrastados, ajusteProprio e alvosDoMenu por gancho (reserva de alvosDoMenu: so a selecao) | corte C6 (aprovo corte, André 28/nov): cortarAoMeio e juntarSelecao por gancho (reservas: nao corta, nao junta) | revisao do Fable 28/nov (dentro do aprovo corte): a reserva do gancho alvosDoMenu vira () => [] (sem registro o ajusteProprio tambem nao roda; a reserva longa era logica morta)",
+        sha: "18cd4abf85c79b2a2ccf53d4842693c6d8770e4d498c3f09ee6bd9dae2e0c310"
     },
     "src/frontend/utils/shortcuts.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): togglePlayingMedia recusa no modo (Espaco/seta nao mexem no video do telao); playFolder herda a janela de automacao. Modo desligado: identico | teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): a tecla fica com o campo pela regra unica ehCampoDeDigitar (input de texto, textarea, select, contenteditable, .edit), nao so pela classe edit no elemento em foco | corte C5 (aprovo corte, André 28/nov): vista Dividir, lista da gaveta e abas escondidas do editor por gancho (utils/aliancaAtalhos.ts); reservas: fechado/nada, como o FreeShow. aliancaDividir, aliancaGavetaEstado e aliancaAbasEditor saem do fecho",
@@ -453,8 +453,8 @@ export const NOVOS_NO_FECHO = {
         sha: "af93a72e08ee365908069f93a313c9cce1339b1bd98872abe2079bfc477148c4"
     },
     "src/electron/output/aliancaVigiaSaida.ts": {
-        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): vigia de queda/travamento das janelas de saida (processo principal); recarrega e avisa a principal | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): guarda as saidas 'fora' (o vigia desistiu) e responde fora na fonte; repassa ALIANCA_FALHA_NA_SAIDA da janela de saida para a principal",
-        sha: "41349ce4f29cc83100a5115ad432b2524ec907b95ed729a737540dcd9602a3f6"
+        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): vigia de queda/travamento das janelas de saida (processo principal); recarrega e avisa a principal | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): guarda as saidas 'fora' (o vigia desistiu) e responde fora na fonte; repassa ALIANCA_FALHA_NA_SAIDA da janela de saida para a principal | revisao do Fable 28/nov (dentro do aprovo saida-falhas): a saida dada como fora que carrega tarde tambem avisa voltou (a linha fora do ar nao fica presa)",
+        sha: "b593711052c8daf0f872f4d59b146ab25806201798f967d1de8f177203180cef"
     },
     "src/electron/output/aliancaVigiaLogica.ts": {
         motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): logica pura do vigia (quedas deduplicadas; 3 em 60 s = fora do ar)",
@@ -489,8 +489,8 @@ export const NOVOS_NO_FECHO = {
         sha: "4822e4b0def98396c3ce33ce35b05f08974e05df02117472208bd5d3e02875c8"
     },
     "src/frontend/utils/aliancaPrincipal.ts": {
-        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3 | corte C4 (aprovo corte, André 28/nov): registra os 13 ganchos do C4 | corte C5 (aprovo corte, André 28/nov): registra os 4 ganchos de atalho | corte C6 (aprovo corte, André 28/nov): registra os 6 ganchos do C6 e importa o aliancaMenusEditar (efeito de topo)",
-        sha: "fe922ffeb387c8bf5bfe894b16078da27707c650561126e1bed81957972e9c42"
+        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3 | corte C4 (aprovo corte, André 28/nov): registra os 13 ganchos do C4 | corte C5 (aprovo corte, André 28/nov): registra os 4 ganchos de atalho | corte C6 (aprovo corte, André 28/nov): registra os 6 ganchos do C6 e importa o aliancaMenusEditar (efeito de topo) | revisao do Fable 28/nov (dentro do aprovo corte): os ganchos sao montados como `Ganchos` inteiro (o compilador reprova gancho nao registrado)",
+        sha: "3ed4b8fd3cb4f15e48d4083a66d7922cf88f519d561dd3d0dc53213e392e3b01"
     },
     "src/frontend/utils/aliancaMidiaNaSaidaLogica.ts": {
         motivo: "corte C2 (aprovo corte, André 28/nov): arquivo novo, puro: a conta de pasta de midia que a saida usa, movida de aliancaPastasMidiaLogica sem mudar o corpo",
@@ -506,9 +506,9 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "c126442994f20affd87113c80c760718635e28c673bc0d4f2eafd7d05ea5870e"
-export const SHA_NOVOS = "cd6b3521d9a0caa882db1786a067bb67f60be5e5870424031a019d0057ab7d28"
-export const SHA_TRAVADOS = "6ef2c3540ea574625538d6cc02e33af904603444e41d7b916a9b39e4f285eccb"
+export const SHA_EXCECOES = "08ca59a87c6f0a637ddfba6cc63d07c1cb833d24008e972853bb091fbcfe8852"
+export const SHA_NOVOS = "98c4dfaaa60df1d97e778fa72c9b3afd21ffad54ef2e6fa90a30943806f0f393"
+export const SHA_TRAVADOS = "da5eaba1600bffaf63ab4d26367017e0a7debe7c7e851f6dc7d83a593690ef4d"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
 export const shaDasExcecoes = () => shaJson(EXCECOES)
