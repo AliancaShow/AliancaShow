@@ -73,7 +73,7 @@ export const SECOES = [
         titulo: "Gaveta (Midia, abas, busca)",
         preparar: ABRE_SHOW,
         passos: [
-            { id: "C01-aba-midia", alvo: `document.querySelector('[data-acao="arvore"] [data-no="media"]')`, gesto: { clique: true }, efeito: { fluxo: "estado", n: 0 }, semEfeito: "a aba ativa nao e um fluxo gravado: o efeito esta nos sinais (abaAtiva), comparados a parte" },
+            { id: "C01-aba-midia", alvo: `document.querySelector('[data-acao="biblioteca"] [role="tab"][data-aba="media"]')`, gesto: { clique: true }, efeito: { fluxo: "estado", n: 0 }, semEfeito: "a aba ativa nao e um fluxo gravado: o efeito esta nos sinais (abaAtiva), comparados a parte" },
             { id: "C02-ctrl-2-aba", gesto: { tecla: "2", mods: { ctrl: true } }, semEfeito: "so troca a aba da gaveta (sinais)" },
             { id: "C03-ctrl-1-aba", gesto: { tecla: "1", mods: { ctrl: true } }, semEfeito: "so troca a aba da gaveta (sinais)" },
             { id: "C04-ctrl-f", gesto: { tecla: "f", mods: { ctrl: true } }, semEfeito: "abre a busca/localizar, sem escrever no telao" }

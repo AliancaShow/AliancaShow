@@ -5,16 +5,15 @@ AQUI="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$AQUI/../.." && pwd)"
 if [ "${FS_LAYOUT+definida}" = "definida" ]; then echo "o leiaute classico nao existe mais: tire FS_LAYOUT do ambiente" >&2; exit 2; fi
 PERFIL="${FS_PERFIL_DIR:-$REPO/../prova-perfil}"
+# revisao 27/nov: esta maquina e a de producao. Nunca apagar store/data/midia numa pasta de dados real da igreja (Documentos/AliancaShow,
+# AppData/Roaming/aliancashow) nem em qualquer pasta dentro de Documentos/AppData. A conferencia vem ANTES de criar a pasta.
+# (28/nov: a versao de 27/nov desta linha perdeu as barras invertidas ao ser escrita por heredoc e o script nao rodava mais.)
+PERFIL_M="$(cygpath -m "$PERFIL" 2>/dev/null || echo "$PERFIL")"
+if echo "$PERFIL_M" | grep -qiE '/(documents|documentos)(/|$)|/appdata/|/aliancashow(/|$)'; then
+    echo "recusado: $PERFIL_M parece pasta de dados real (Documentos/AppData/AliancaShow). Use um perfil de teste fora delas." >&2
+    exit 3
+fi
 mkdir -p "$PERFIL"; PERFIL="$(cygpath -m "$PERFIL" 2>/dev/null || (cd "$PERFIL" && pwd))"
-# revisao 27/nov: esta maquina e a de producao. Nunca apagar store/data/midia numa pasta de dados real da igreja (DocumentosAliancaShow,
-# %APPDATA%aliancashow) nem em qualquer pasta dentro de Documentos/AppData.
-if echo "$PERFIL" | grep -qiE '/(documents|documentos)(/|$)|/appdata/|aliancashowfor p in $(powershell -c "Get-CimInstance Win32_Process | Where {\$_.Name -eq 'electron.exe' -and \$_.CommandLine -match 'prova-perfil|perfil.ud' -and \$_.CommandLine -notmatch '--type='} | % {\$_.ProcessId}" 2>/dev/null); do taskkill //PID $p //T //F >/dev/null 2>&1; done
-sleep 3
-rm -rf "$PERFIL/store" "$PERFIL/data" "$PERFIL/midia"
-cp -r "$AQUI/perfil/store" "$PERFIL/store"; cp -r "$AQUI/perfil/data" "$PERFIL/data"; cp -r "$AQUI/perfil/midia" "$PERFIL/midia"
-for f in "$PERFIL"/store/*.json "$PERFIL"/data/Shows/*.show; do [ -f "$f" ] && sed -i "s#__PERFIL__#$PERFIL#g" "$f"; done
-echo "perfil restaurado em $PERFIL (FS_FUNDO=$PERFIL/midia/f1.png)"
-; then echo "recusado: $PERFIL parece pasta de dados real (Documentos/AppData/AliancaShow). Use um perfil de teste fora delas." >&2; exit 3; fi
 for p in $(powershell -c "Get-CimInstance Win32_Process | Where {\$_.Name -eq 'electron.exe' -and \$_.CommandLine -match 'prova-perfil|perfil.ud' -and \$_.CommandLine -notmatch '--type='} | % {\$_.ProcessId}" 2>/dev/null); do taskkill //PID $p //T //F >/dev/null 2>&1; done
 sleep 3
 rm -rf "$PERFIL/store" "$PERFIL/data" "$PERFIL/midia"
