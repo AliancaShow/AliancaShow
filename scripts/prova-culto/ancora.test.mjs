@@ -121,7 +121,7 @@ test("raizes reais: index.html -> global.css (+ fontes do url()) -> main.ts -> A
 })
 test("MUTACAO PODAS em qualquer ponto do fecho: o modulo podado fica vigiado (conteudo travado), os filhos saem; poda que nao existe e so aviso", () => {
     const arqs = pagina({ "src/frontend/utils/aliancaPrincipal.ts": `import "./soStartupMain"`, "src/frontend/utils/soStartupMain.ts": "" })
-    const sem = calcularVigiado(leitorFalso(arqs))
+    const sem = calcularVigiado(leitorFalso(arqs), { podas: {} })
     assert.ok(sem.arquivos.has("src/frontend/utils/soStartupMain.ts"))
     const podas = { "src/frontend/components/main/Popup.svelte": "x", "src/frontend/utils/aliancaPrincipal.ts": "C1: so startupMain chama", "src/frontend/utils/aliancaGanchos.ts": "ainda nao existe" }
     const com = calcularVigiado(leitorFalso(arqs), { podas })

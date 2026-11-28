@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { arvoreSuja, bibliasEmbutidas, caminhoDoSelo, conferirSelo } from "./portao-instalador.mjs"
+import { arvoreSuja, bibliasEmbutidas, buildDepoisDoSelo, caminhoDoSelo, conferirSelo } from "./portao-instalador.mjs"
 
 const INDEX = `<html><head>\n<link rel="stylesheet" href="./global.css" />\n<script type="module" src="/src/frontend/main.ts"></script>\n</head></html>\n`
 function repo() {
@@ -88,4 +88,13 @@ test("MUTACAO selo: ausente, de outro commit, Biblia trocada ou arvore mexida de
     } finally {
         r.fim()
     }
+})
+
+test("revisao do Fable (28/nov): o beforePack recusa build velho ou ausente (o selo nao cobre build/ nem public/build/)", () => {
+    const selo = "2026-11-28T12:00:00.000Z"
+    const t = Date.parse(selo)
+    assert.deepEqual(buildDepoisDoSelo("R", selo, () => t + 1000), [])
+    assert.equal(buildDepoisDoSelo("R", selo, () => t - 1000).length, 2)
+    assert.equal(buildDepoisDoSelo("R", selo, () => { throw new Error("ENOENT") }).filter((e) => /nao existe/.test(e)).length, 2)
+    assert.equal(buildDepoisDoSelo("R", "", () => t).length, 1)
 })

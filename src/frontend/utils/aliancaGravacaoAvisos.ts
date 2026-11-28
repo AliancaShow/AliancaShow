@@ -11,8 +11,9 @@ import { textoDaGravacao } from "./aliancaGravacaoAvisosLogica"
 
 export function ligarGravacaoNosAvisos(): () => void {
     const ouvinte = receiveToMain(ToMain.SHOW2, (dados) => {
-        const nome = get(shows)[dados?.id]?.name || ""
-        avisar(textoDaGravacao(dados?.error, nome), "erro", "gravar-musica:" + (dados?.id || ""), { soma: false, unicoNoHistorico: true })
+        // o SHOW2 "no_write" tambem vem da gravacao da Biblia (save.ts) e da nuvem (drive.ts): id fora de `shows` = arquivo de dados
+        const show = get(shows)[dados?.id]
+        avisar(textoDaGravacao(dados?.error, show?.name || "", !show), "erro", "gravar-musica:" + (dados?.id || ""), { soma: false, unicoNoHistorico: true })
     })
     return () => destroyMain(ouvinte)
 }

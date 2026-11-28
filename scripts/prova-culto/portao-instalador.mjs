@@ -17,7 +17,7 @@
 // git as vezes o lista como modificado, mas o conteudo e o mesmo e o portao nao recusa. Nenhum .gitattributes foi mexido.
 import { createHash } from "node:crypto"
 import { execFileSync, spawnSync } from "node:child_process"
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import { dirname, isAbsolute, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { lerLoteBuf, shaDoConteudo } from "./ancora.mjs"
@@ -107,6 +107,28 @@ export function conferirSelo(raiz) {
     return erros
 }
 
+/**
+ * Revisao do Fable (28/nov): o selo amarra HEAD + arvore, mas `build/` e `public/build/` sao ignorados pelo git. Sem isto, portao ok +
+ * esquecer o `npm run build` empacotaria um build VELHO. Os artefatos do build tem de existir e ser mais novos que o selo.
+ */
+export const ARTEFATOS_DO_BUILD = ["public/build/bundle.js", "build/electron/index.js"]
+export function buildDepoisDoSelo(raiz, dataDoSelo, mtime = (p) => statSync(p).mtimeMs) {
+    const desde = Date.parse(dataDoSelo || "")
+    if (!Number.isFinite(desde)) return ["selo sem data: rode o portao de novo"]
+    const erros = []
+    for (const a of ARTEFATOS_DO_BUILD) {
+        let m
+        try {
+            m = mtime(join(raiz, a))
+        } catch {
+            erros.push(`${a} nao existe: rode o "npm run build" depois do portao`)
+            continue
+        }
+        if (m < desde) erros.push(`${a} e anterior ao selo (build velho): rode o "npm run build" depois do portao`)
+    }
+    return erros
+}
+
 const sh = (cmd, raiz) => spawnSync(cmd, { cwd: raiz, stdio: "inherit", shell: true }).status
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -114,6 +136,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const args = process.argv.slice(2)
     if (args.includes("--conferir-selo")) {
         const erros = conferirSelo(raiz)
+        if (!erros.length) erros.push(...buildDepoisDoSelo(raiz, JSON.parse(readFileSync(caminhoDoSelo(raiz), "utf8")).data))
         if (erros.length) {
             console.error(`PORTAO (beforePack): instalador RECUSADO\n${erros.map((e) => "  - " + e).join("\n")}`)
             process.exit(1)
