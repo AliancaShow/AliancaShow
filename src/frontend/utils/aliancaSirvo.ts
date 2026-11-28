@@ -260,7 +260,7 @@ async function buscarRoteiro(eventId: string) {
         try {
             processarAvisos(roteiro)
         } catch (erro) {
-            console.error("Sirvo: falha ao montar o aviso de mudança", erro)
+            falhaAlta("sirvo-aviso-mudanca", erro)
         }
         anunciar()
     } else if (r.codigo === "culto_inexistente") {
@@ -307,7 +307,7 @@ async function cicloRev(g: number) {
             }
         }
     } catch (erro) {
-        console.error("Sirvo: falha no ciclo do roteiro", erro)
+        falhaAlta("sirvo-ciclo-roteiro", erro)
     } finally {
         // SEMPRE reagenda: sem isto, um erro qualquer congelava o roteiro até o fim do culto
         if (g === geracao) timerRev = setTimeout(() => cicloRev(g), intervaloRev())

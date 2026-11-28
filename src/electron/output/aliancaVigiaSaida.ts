@@ -7,7 +7,7 @@
 //      dela. Nunca pelo titulo. Usada pelas previas da janela principal e pelo espelho "saida atual" do retorno.
 import { app, ipcMain, type BrowserWindow, type IpcMainEvent } from "electron"
 import { toApp } from ".."
-import { ALIANCA_FONTE_SAIDA, ALIANCA_QUEDA_SAIDA, type EstadoQueda, type FonteSaida, type QuedaSaida } from "../../types/aliancaSaidaCanais"
+import { ALIANCA_FALHA_NA_SAIDA, ALIANCA_FONTE_SAIDA, ALIANCA_QUEDA_SAIDA, type EstadoQueda, type FalhaNaSaida, type FonteSaida, type QuedaSaida } from "../../types/aliancaSaidaCanais"
 import { BATIDA_LIMITE_MS, BATIDA_MS, concluirRecuperacao, decidirQueda, quedaDeVerdade, RECARGA_MS, TRAVA_MS, type RegistroQueda } from "./aliancaVigiaLogica"
 
 type Janelas = { janelaDe: (outputId: string) => BrowserWindow | null | undefined }
@@ -16,11 +16,14 @@ const registros = new Map<string, RegistroQueda>()
 const travas = new Map<string, NodeJS.Timeout>()
 const recargas = new Map<string, NodeJS.Timeout>()
 const caidas = new Set<string>()
+/** revisao 27/nov: saidas que o vigia desistiu de recriar ("fora"); sai so quando a pagina carrega de novo ou a janela fecha */
+const foras = new Set<string>()
 let encerrando = false
 let ligado = false
 
 function avisar(outputId: string, nome: string, estado: EstadoQueda, motivo: string, ms?: number) {
     const aviso: QuedaSaida = { outputId, nome, estado, motivo, em: Date.now(), ...(ms === undefined ? {} : { ms }) }
+    if (estado === "fora") foras.add(outputId)
     if (estado === "caiu" || estado === "travou" || estado === "fora") console.error("[AliancaShow] saida", nome, estado, motivo)
     else console.info("[AliancaShow] saida", nome, estado, motivo, ms ?? "")
     toApp(ALIANCA_QUEDA_SAIDA, aviso)
@@ -48,9 +51,18 @@ export function ligarVigia(janelas: Janelas) {
             existe: viva,
             visivel: viva && janela!.isVisible(),
             minimizada: viva && janela!.isMinimized(),
-            caida: caidas.has(outputId)
+            caida: caidas.has(outputId),
+            fora: foras.has(outputId)
         }
         if (!e.sender.isDestroyed()) e.reply(ALIANCA_FONTE_SAIDA, resposta, listenerId)
+    })
+
+    // revisao 27/nov ("aprovo saida-falhas"): falha alta na janela de uma saida -> janela principal (so repassa; o texto e montado la)
+    ipcMain.on(ALIANCA_FALHA_NA_SAIDA, (_e: IpcMainEvent, data: FalhaNaSaida | undefined) => {
+        if (!data || typeof data.origem !== "string") return
+        const falha: FalhaNaSaida = { outputId: String(data.outputId || ""), origem: data.origem.slice(0, 80), mensagem: String(data.mensagem || "").slice(0, 500) }
+        console.error("[AliancaShow] falha na janela da saida", falha.outputId, falha.origem, falha.mensagem)
+        toApp(ALIANCA_FALHA_NA_SAIDA, falha)
     })
 }
 
@@ -175,6 +187,7 @@ export function vigiarSaida(janela: BrowserWindow, outputId: string, nomeInicial
         const { ms, registro } = concluirRecuperacao(registros.get(outputId), Date.now())
         registros.set(outputId, registro)
         caidas.delete(outputId)
+        foras.delete(outputId)
         if (ms !== null) avisar(outputId, nome(), "voltou", "a tela foi recriada", ms)
     })
 
@@ -184,5 +197,6 @@ export function vigiarSaida(janela: BrowserWindow, outputId: string, nomeInicial
         soltarRecarga()
         registros.delete(outputId)
         caidas.delete(outputId)
+        foras.delete(outputId)
     })
 }

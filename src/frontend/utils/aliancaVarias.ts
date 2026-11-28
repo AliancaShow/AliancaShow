@@ -117,7 +117,11 @@ export function confirmarVarias(itens: ItemConfirmado[], onde: "fim" | "depois")
         return { colocadas: 0, criadas: aCriar.length, foraDoCulto: true }
     }
 
-    const pos = posicaoDeEntrada(projeto.shows.length, onde, get(activeShow)?.index)
+    // revisao 27/nov (03#19): o indice do item aberto so vale se ele aponta para ESTE culto (o item aberto pode ser de outro projeto ou da
+    // biblioteca): confere o id na posicao; senao, entra no fim
+    const aberto = get(activeShow)
+    const indiceAqui = aberto?.index !== undefined && projeto.shows[aberto.index]?.id === aberto.id ? aberto.index : undefined
+    const pos = posicaoDeEntrada(projeto.shows.length, onde, indiceAqui)
     const novos: ProjectShowRef[] = ids.map((id) => ({ id, type: "show" }) as ProjectShowRef)
     const lista = [...projeto.shows.slice(0, pos), ...novos, ...projeto.shows.slice(pos)]
 

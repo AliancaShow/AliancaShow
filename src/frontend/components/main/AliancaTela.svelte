@@ -43,6 +43,7 @@
     import AnteparoDeModo from "./AnteparoDeModo.svelte"
     import AliancaAvisos from "./AliancaAvisos.svelte"
     import { ligarFalhasNosAvisos } from "../../utils/aliancaAvisos"
+    import { ligarGravacaoNosAvisos } from "../../utils/aliancaGravacaoAvisos"
     import ProfileChangerMenu from "./ProfileChangerMenu.svelte"
 
     // as duas travas de gesto da fatia 2 (Esc que fechou algo segura o seguinte 700 ms; clique repetido no mesmo item < 700 ms e engolido). Ligadas
@@ -70,6 +71,8 @@
     // cabine 6 (Andre, 23/nov: "tem 2 barras de alerta"): cada falha alta vira ERRO na mesma linha de avisos. Agora, na criacao; as falhas de antes
     // (a partida) estao guardadas em `falhas` e chegam todas na assinatura
     onDestroy(ligarFalhasNosAvisos())
+    // revisao 27/nov ("aprovo dados-atomicos"): musica que nao foi gravada (disco, ou nome de outra musica) vira ERRO na mesma linha
+    onDestroy(ligarGravacaoNosAvisos())
 
     $: pagina = $activePage
     $: paginaCorpo = (pagina === "stage" || pagina === "draw" ? pagina : "settings") as "settings" | "stage" | "draw"

@@ -347,7 +347,7 @@ function escrever(projetoId: string, antes: ProjectShowRef[], depois: ProjectSho
     try {
         estruturaDoProjetoMudou()
     } catch (erro) {
-        console.error("Sirvo: falha ao avisar o celular da ordem nova", erro)
+        falhaAlta("sirvo-avisar-ordem", erro)
     }
 }
 
@@ -377,7 +377,7 @@ function podeEscrever() {
     escritasSeguidas = agora - ultimaEscrita < 3_000 ? escritasSeguidas + 1 : 1
     ultimaEscrita = agora
     if (escritasSeguidas <= 5) return true
-    if (escritasSeguidas === 6) console.error("Sirvo: o projeto do culto mudou a cada passada; paro de escrever até ele ficar quieto")
+    if (escritasSeguidas === 6) falhaAlta("sirvo-trava-laco", "o projeto do culto mudou a cada passada; o Sirvo parou de escrever até ele ficar quieto")
     return false
 }
 
@@ -453,7 +453,7 @@ function atualizarLigado(projetoId: string, r: Roteiro, forcar: boolean, forcarM
         try {
             material = prepararMaterial(projetoId, r, itens, { ativos: ativosNo(projetoId), ativosNoAr: noArNo(projetoId), protegido: prot, congelarRemocao: !aberto && prot && saidaComPosicao(), forcar: forcarMaterial })
         } catch (erro) {
-            console.error("Sirvo: falha ao conciliar o material", erro)
+            falhaAlta("sirvo-material", erro)
         }
         if (material) depois = material.itens
         // o material que entraria (ou mudaria de bloco) alcança um ponteiro vivo: espera o "Aplicar", como a ordem das músicas
@@ -501,7 +501,7 @@ function passada(pedido: Pedido = {}): string | null {
         try {
             criarRascunhos(r)
         } catch (erro) {
-            console.error("Sirvo: falha ao criar o rascunho de uma música nova", erro)
+            falhaAlta("sirvo-rascunho", erro)
         }
     }
     const base: EstadoMontagem = { ...VAZIO, eventId: r.event_id, titulo: r.titulo || e.cultoTitulo || "", blocos: r.blocos.length, eEsta: primeiraEEsta(r) }
@@ -594,7 +594,7 @@ function agendar(atraso: number) {
         try {
             passada()
         } catch (erro) {
-            console.error("Sirvo: falha ao montar o projeto do culto", erro)
+            falhaAlta("sirvo-montar-projeto", erro)
         }
     }, atraso)
 }
@@ -610,7 +610,7 @@ export function iniciarMontagemSirvo() {
         try {
             agendar(atraso)
         } catch (erro) {
-            console.error("Sirvo: falha ao agendar a montagem", erro)
+            falhaAlta("sirvo-agendar", erro)
         }
     }
     sirvoRoteiro.subscribe(seguro(0))
@@ -630,7 +630,7 @@ export function iniciarMontagemSirvo() {
         try {
             if (get(sirvoMontagem).pendente === "no_ar") agendar(1_000)
         } catch (erro) {
-            console.error("Sirvo: falha ao agendar a montagem", erro)
+            falhaAlta("sirvo-agendar", erro)
         }
     })
 
@@ -655,7 +655,7 @@ export function montarSirvoAqui(projetoId: string): string | null {
     try {
         return passada({ montar: projetoId })
     } catch (erro) {
-        console.error("Sirvo: falha ao montar", erro)
+        falhaAlta("sirvo-montar", erro)
         return "Não consegui montar os blocos."
     }
 }
@@ -671,7 +671,7 @@ export function aplicarOrdemSirvo(projetoId: string): string | null {
     try {
         return passada({ forcar: projetoId })
     } catch (erro) {
-        console.error("Sirvo: falha ao aplicar a ordem", erro)
+        falhaAlta("sirvo-aplicar-ordem", erro)
         return "Não consegui aplicar a ordem nova."
     }
 }

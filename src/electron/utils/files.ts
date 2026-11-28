@@ -151,17 +151,66 @@ async function readFolderWithTypesAsync(folderPath: string): Promise<fs.Dirent[]
     })
 }
 
+// AliancaShow (revisao 27/nov, D4): gravacao atomica. Grava num temporario da MESMA pasta e renomeia por cima (no NTFS o rename troca o
+// arquivo de uma vez): uma queda de luz no meio deixa o arquivo antigo inteiro, nunca um .show pela metade. O nome do temporario NAO leva o
+// nome do arquivo: as leituras da pasta de shows aceitam qualquer nome que contenha ".show", e um temporario que sobrasse de uma queda viraria
+// musica. Se o rename falhar (arquivo preso por outro processo), grava direto e avisa alto no console: a gravacao nao se perde.
+let contadorTemporario = 0
+function caminhoTemporario(filePath: string) {
+    return join(path.dirname(filePath), `~aliancashow-gravando-${process.pid}-${Date.now().toString(36)}-${++contadorTemporario}.tmp`)
+}
+function apagarTemporario(tmp: string) {
+    try {
+        if (fs.existsSync(tmp)) fs.unlinkSync(tmp)
+    } catch (err) {
+        console.error("[gravacao atomica] temporario ficou para tras:", tmp, err)
+    }
+}
+function gravarAtomico(filePath: string, content: string | NodeJS.ArrayBufferView) {
+    const tmp = caminhoTemporario(filePath)
+    try {
+        fs.writeFileSync(tmp, content)
+    } catch (err) {
+        apagarTemporario(tmp)
+        throw err
+    }
+    try {
+        fs.renameSync(tmp, filePath)
+    } catch (err) {
+        console.error("[gravacao atomica] rename falhou, gravando direto:", filePath, err)
+        apagarTemporario(tmp)
+        fs.writeFileSync(filePath, content)
+    }
+}
+async function gravarAtomicoAsync(filePath: string, content: string | NodeJS.ArrayBufferView) {
+    const tmp = caminhoTemporario(filePath)
+    try {
+        await fs.promises.writeFile(tmp, content)
+    } catch (err) {
+        apagarTemporario(tmp)
+        throw err
+    }
+    try {
+        await fs.promises.rename(tmp, filePath)
+    } catch (err) {
+        console.error("[gravacao atomica] rename falhou, gravando direto:", filePath, err)
+        apagarTemporario(tmp)
+        await fs.promises.writeFile(filePath, content)
+    }
+}
+
 export async function writeFileAsync(filePath: string, content: string | NodeJS.ArrayBufferView, id = ""): Promise<boolean> {
     // don't know if it's necessary to check the file
     if (await fileContentMatchesAsync(content, filePath)) return false
 
-    return new Promise((resolve) => {
-        fs.writeFile(filePath, content, (err) => {
-            actionComplete(err, "Error when writing to file")
-            if (err && id) sendToMain(ToMain.SHOW2, { error: "no_write", err, id })
-            resolve(!err)
-        })
-    })
+    try {
+        await gravarAtomicoAsync(filePath, content)
+        return true
+    } catch (err) {
+        actionComplete(err as Error, "Error when writing to file")
+        if (id) sendToMain(ToMain.SHOW2, { error: "no_write", err: err as Error, id })
+        return false
+    }
 }
 
 export function writeFile(filePath: string, content: string | NodeJS.ArrayBufferView, id = "") {
@@ -169,7 +218,7 @@ export function writeFile(filePath: string, content: string | NodeJS.ArrayBuffer
     if (fileContentMatches(content, filePath)) return false
 
     try {
-        fs.writeFileSync(filePath, content)
+        gravarAtomico(filePath, content)
         return true
     } catch (err) {
         actionComplete(err as Error, "Error when writing to file")

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { FonteSaida } from "../../types/aliancaSaidaCanais"
 import { capturaContinua, espelhoDeSiMesmo, estadoDaFonte, limitesDaCaptura, mostraSelo, motivoDesenhavel, proximoDesenho, textoParado } from "./aliancaCapturaLogica"
 
-const f = (o: Partial<FonteSaida> = {}): FonteSaida => ({ outputId: "a", fonteId: "window:123:0", existe: true, visivel: true, minimizada: false, caida: false, ...o })
+const f = (o: Partial<FonteSaida> = {}): FonteSaida => ({ outputId: "a", fonteId: "window:123:0", existe: true, visivel: true, minimizada: false, caida: false, fora: false, ...o })
 
 describe("previa por captura (fatia A)", () => {
     it("janela visivel: ao vivo com a fonte DA JANELA (id vindo do processo principal)", () => {
@@ -17,6 +17,12 @@ describe("previa por captura (fatia A)", () => {
     })
     it("queda vence os outros estados", () => {
         expect(estadoDaFonte(f({ caida: true, visivel: false, minimizada: true }))).toEqual({ aoVivo: false, motivo: "caida" })
+    })
+    it("revisao 27/nov: o vigia desistiu -> fora (vence a queda, que continua marcada); texto vermelho, nunca 'recriando'", () => {
+        expect(estadoDaFonte(f({ caida: true, fora: true }))).toEqual({ aoVivo: false, motivo: "fora" })
+        expect(textoParado("fora", "Telão").tom).toBe("queda")
+        expect(textoParado("fora", "Telão").texto).not.toContain("recriando")
+        expect(motivoDesenhavel("fora")).toBe(false)
     })
     it("so reabre a captura quando a janela mudou ou a trilha morreu", () => {
         const vivo = estadoDaFonte(f())

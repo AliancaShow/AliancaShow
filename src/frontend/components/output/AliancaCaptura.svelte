@@ -7,8 +7,8 @@
     // DESENHA o slide com o video em miniatura parada; sem slot (espelho do retorno), quadro parado + selo. Minimizada, caida ou sem resposta:
     // ultimo quadro + selo laranja/vermelho. Nunca decodifica o arquivo (regra do dono: sem caminho de reserva calado).
     import { onDestroy, onMount } from "svelte"
-    import { allOutputs, livePrepare, outputDisplay, outputs, outputState } from "../../stores"
-    import { abrirCaptura, fecharCaptura, pedirFonte } from "../../utils/aliancaCaptura"
+    import { allOutputs, currentWindow, livePrepare, outputDisplay, outputs, outputState } from "../../stores"
+    import { abrirCaptura, avisarFalhaNaPrincipal, fecharCaptura, pedirFonte } from "../../utils/aliancaCaptura"
     import { CONFERIR_MS, capturaContinua, estadoDaFonte, mostraSelo, proximoDesenho, textoParado, type MotivoParada } from "../../utils/aliancaCapturaLogica"
     import { falhaAlta } from "../../utils/aliancaFalha"
 
@@ -30,6 +30,13 @@
     let deNovo = false
     let errosSeguidos = 0
 
+    // revisao 27/nov ("aprovo saida-falhas"): na janela de saida (espelho do retorno) o falhaAlta so chega ao console dela; a falha tambem vai a
+    // linha de avisos da janela principal. A janela de saida tem uma saida so (a primeira de $outputs, convencao do FreeShow)
+    function falha(origem: string, e: unknown) {
+        falhaAlta(origem, e)
+        if ($currentWindow === "output") avisarFalhaNaPrincipal(Object.keys($outputs)[0] || outputId, origem + ":" + nome, e)
+    }
+
     $: parado = motivo ? textoParado(motivo, nome, !!saida?.invisible) : null
 
     // camada desenhada (slot): liga na hora em que a saida desliga; desliga so no 1o quadro da captura (sem piscar)
@@ -47,7 +54,7 @@
             quadro.height = video.videoHeight
             quadro.getContext("2d")?.drawImage(video, 0, 0)
         } catch (e) {
-            falhaAlta("captura-congelar", e)
+            falha("captura-congelar", e)
         }
     }
 
@@ -87,7 +94,7 @@
             video.srcObject = novo
             // AbortError = o srcObject trocou antes do play terminar (a conferencia seguinte resolve); o resto sobe alto
             await video.play().catch((e) => {
-                if (e?.name !== "AbortError") falhaAlta("captura-play", e)
+                if (e?.name !== "AbortError") falha("captura-play", e)
             })
             motivo = null
             const v = video as any
@@ -99,7 +106,7 @@
             motivo = "erro"
             errosSeguidos++
             // a captura da janela da saida nao abriu: sobe na faixa de falha (alto), e o selo laranja fica na previa
-            if (errosSeguidos === 1 || errosSeguidos % 20 === 0) falhaAlta("captura-saida", e)
+            if (errosSeguidos === 1 || errosSeguidos % 20 === 0) falha("captura-saida", e)
         } finally {
             ocupado = false
             if (deNovo && !destruido) {

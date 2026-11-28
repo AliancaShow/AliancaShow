@@ -2,6 +2,7 @@ import { derived, get, writable } from "svelte/store"
 import { activeEdit, activeStage, outputs, slideNotesActive, special } from "../stores"
 import { modoDaTela, notasLigadas, timelineLigada } from "./aliancaEditorLogica"
 import { naoEMostrar, telaAtual, tela } from "./aliancaTela"
+import { ehCampoDeDigitar } from "./aliancaCampoDeTexto"
 import { tecladoVivo } from "./aliancaTecladoLogica"
 
 // Regra unica da TELA (fatia 2; antes Modo Culto | Preparar).
@@ -10,7 +11,7 @@ import { tecladoVivo } from "./aliancaTecladoLogica"
 
 /** Uma unica regra: o teclado so mexe na saida em Mostrar (regra A do plano). */
 export function tecladoPodeMexerNaSaida(alvo?: any, tecla?: string): boolean {
-    return tecladoVivo(telaAtual(), ehCampoDeTexto(alvo), tecla)
+    return tecladoVivo(telaAtual(), ehCampoDeDigitar(alvo), tecla)
 }
 
 /**
@@ -50,7 +51,7 @@ function teclaMexeriaNaSaida(e: { key: string; ctrlKey?: boolean; metaKey?: bool
     // Esc tem funcao propria no Preparar (fecha/volta): bloqueado no Preview, mas sem aviso
     if (key === "Escape") return false
     if (/^F[1-5]$/.test(key) || key === ".") return algoNoAr()
-    if (ehCampoDeTexto(e.target)) return false
+    if (ehCampoDeDigitar(e.target)) return false
     if ([" ", "PageUp", "PageDown", "Home", "End"].includes(key)) return true
     if (key === "ArrowRight" || key === "ArrowLeft") return !(get(activeEdit)?.items?.length || get(activeStage)?.items?.length)
     return false
@@ -61,12 +62,6 @@ function teclaMexeriaNaSaida(e: { key: string; ctrlKey?: boolean; metaKey?: bool
 let teclaEmCurso = false
 let liberarTimer: ReturnType<typeof setTimeout> | undefined
 let iniciado = false
-
-function ehCampoDeTexto(alvo: any): boolean {
-    if (!alvo || typeof alvo.closest !== "function") return false
-    if (alvo.isContentEditable) return true
-    return !!alvo.closest('input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [contenteditable="true"], .edit')
-}
 
 /**
  * Listener de captura (App.svelte): marca "tecla em curso" de keydown ate um instante depois do keyup.
@@ -90,7 +85,7 @@ export function iniciarMarcaDeTecla() {
         "keydown",
         (e: KeyboardEvent) => {
             if (["Control", "Shift", "Alt", "Meta", "AltGraph", "CapsLock"].includes(e.key)) return
-            if (ehCampoDeTexto(e.target)) return
+            if (ehCampoDeDigitar(e.target)) return
             // fatia 3: o Esc e a unica tecla que limpa o telao em Editar; nao conta como "tecla em curso" (senao o proprio destino o recusaria)
             if (e.key === "Escape") return
             clearTimeout(liberarTimer)

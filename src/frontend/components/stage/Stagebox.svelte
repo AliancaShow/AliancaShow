@@ -3,6 +3,7 @@
     import type { StageItem, StageLayout as TStageLayout } from "../../../types/Stage"
     import { activePopup, activeStage, activeTimers, allOutputs, currentWindow, dictionary, outputs, outputSlideCache, refreshEditSlide, stageShows, timers, variables } from "../../stores"
     import { espelhoDeSiMesmo } from "../../utils/aliancaCapturaLogica"
+    import { previaSemVideo } from "../../utils/aliancaPreviaSemVideo"
     import { startResizing } from "../../utils/cursor"
     import { translateText } from "../../utils/language"
     import { sendBackgroundToStage } from "../../utils/stageTalk"
@@ -43,6 +44,10 @@
     $: slideOffset = item?.type ? Number(item.slideOffset || 0) : id.includes("next") ? 1 : 0
 
     export let mouse: any = null
+
+    // revisao 27/nov ("aprovo saida-falhas", 01#5): dentro da previa DESENHADA da janela principal (saida desligada, AliancaPreviaDesenhada) o item
+    // "saida atual" abria uma captura 1080p da janela da saida dentro de uma previa pequena. La ele vira um quadro fixo; fora dela, nada muda
+    const semVideo = previaSemVideo()
     function mousedown(e: any) {
         if (!edit) return
 
@@ -395,6 +400,8 @@
                         {/if}
                     {:else if espelhoDeSiMesmo(outputWindowId, $currentWindow === "output" ? Object.keys($outputs)[0] : null)}
                         <Output outputId={outputWindowId} mirror style="width: 100%; height: 100%;" />
+                    {:else if semVideo}
+                        <div class="alianca-quadro-fixo">{($outputs[outputWindowId] || $allOutputs[outputWindowId])?.name || "Saída atual"}</div>
                     {:else}
                         <!-- cabine 6 (fatia A): captura ao vivo da janela da saida em vez de decodificar o video de novo; a propria janela (so retorno) desenha o conteudo -->
                         <AliancaCaptura outputId={outputWindowId} uso="espelho" />
@@ -468,6 +475,20 @@
 </div>
 
 <style>
+    /* revisao 27/nov: o item "saida atual" dentro da previa desenhada (sem captura) */
+    .alianca-quadro-fixo {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #000;
+        color: rgba(255, 255, 255, 0.5);
+        font-size: 40px;
+        border: 2px dashed rgba(255, 255, 255, 0.25);
+        box-sizing: border-box;
+    }
+
     .stage_item {
         /* inital values */
         font-family: Arial, Helvetica, sans-serif;

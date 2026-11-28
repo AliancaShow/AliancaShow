@@ -7,13 +7,15 @@
 // quadro + selo laranja/vermelho.
 import type { FonteSaida } from "../../types/aliancaSaidaCanais"
 
-export type MotivoParada = "carregando" | "sem-janela" | "desligada" | "minimizada" | "caida" | "erro"
+export type MotivoParada = "carregando" | "sem-janela" | "desligada" | "minimizada" | "caida" | "fora" | "erro"
 
 export type EstadoPrevia = { aoVivo: true; fonteId: string } | { aoVivo: false; motivo: MotivoParada }
 
 /** `fonte` = resposta do processo principal (null = nao respondeu no prazo) */
 export function estadoDaFonte(fonte: FonteSaida | null | undefined): EstadoPrevia {
     if (!fonte) return { aoVivo: false, motivo: "erro" }
+    // revisao 27/nov: o vigia desistiu de recriar. Vem antes de "caida" (a saida fora continua marcada como caida no processo principal)
+    if (fonte.fora) return { aoVivo: false, motivo: "fora" }
     if (fonte.caida) return { aoVivo: false, motivo: "caida" }
     if (!fonte.existe || !fonte.fonteId) return { aoVivo: false, motivo: "sem-janela" }
     if (fonte.minimizada) return { aoVivo: false, motivo: "minimizada" }
@@ -42,6 +44,8 @@ export function textoParado(motivo: MotivoParada, nome: string, invisivel = fals
             return { texto: `${n} minimizado · sem imagem ao vivo`, tom: "alerta" }
         case "caida":
             return { texto: `${n} caiu · recriando`, tom: "queda" }
+        case "fora":
+            return { texto: `${n} fora do ar · não recria mais sozinho (reabra a saída)`, tom: "queda" }
         case "erro":
             return { texto: `Sem imagem de ${n} · tentando de novo`, tom: "alerta" }
     }

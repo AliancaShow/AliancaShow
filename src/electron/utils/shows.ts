@@ -143,7 +143,7 @@ export function saveShowFile({ id, show, apagarNome }: { id: string; show?: Show
     if (!show) {
         // desfazer a criacao: tira o arquivo gravado na hora (senao o observador da pasta traria a musica de volta)
         marcarGravacaoPropria()
-        const arquivo: string = path.join(getDataFolderPath("shows"), String(apagarNome || id) + ".show")
+        const arquivo: string = path.join(getDataFolderPath("shows"), path.basename(String(apagarNome || id)) + ".show")
         if (parseShow(readFile(arquivo) || "{}")?.[0] === id) deleteFile(arquivo)
         return
     }
@@ -152,8 +152,16 @@ export function saveShowFile({ id, show, apagarNome }: { id: string; show?: Show
     } catch {
         return
     }
+    // AliancaShow (revisao 27/nov, D5): o nome vira so nome de arquivo (basename: nada de gravar fora da pasta) e um arquivo que ja guarda
+    // OUTRA musica nunca e sobrescrito (no Windows "saudade" e "Saudade.show" sao o mesmo arquivo). A recusa chega a janela principal.
+    const filePath: string = path.join(getDataFolderPath("shows"), path.basename(String(show.name || id)) + ".show")
+    const idNoArquivo = fs.existsSync(filePath) ? parseShow(readFile(filePath, "utf8", true) || "{}")?.[0] : null
+    if (idNoArquivo && idNoArquivo !== id) {
+        console.error("[saveShowFile] recusado: o arquivo ja guarda outra musica", filePath, idNoArquivo, id)
+        sendToMain(ToMain.SHOW2, { error: "outro_id", id })
+        return
+    }
     marcarGravacaoPropria()
-    const filePath: string = path.join(getDataFolderPath("shows"), String(show.name || id) + ".show")
     writeFile(filePath, JSON.stringify([id, show]), id)
 }
 

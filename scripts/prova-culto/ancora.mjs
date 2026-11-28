@@ -29,8 +29,8 @@ export const EXCECOES = {
         "sha": "5759fbd867b5cc353a69412870e59babf0fd401e9ace5e22704bf524306bb9dc"
     },
     "src/frontend/utils/aliancaSirvo.ts": {
-        "motivo": "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): limpo() passa a usar aliancaTextoExterno (mesma regra); roteiro fora do formato (roteiroValido) vira falhaAlta e status caido em vez de TypeError; ligar() arma os timers mesmo se a 1a busca falhar e o ciclo de 60 s tem catch",
-        "sha": "4c1f7d25690aee0a832b4c35a2a17a9f9ba43a50d93f9782de8a2cb35fd88379"
+        "motivo": "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): limpo() passa a usar aliancaTextoExterno (mesma regra); roteiro fora do formato (roteiroValido) vira falhaAlta e status caido em vez de TypeError; ligar() arma os timers mesmo se a 1a busca falhar e o ciclo de 60 s tem catch | sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): falha do ciclo do roteiro e do aviso de mudanca viram falhaAlta (antes so console)",
+        "sha": "3e12097417240c528eb9ded68f9d8b34a1347410c51ac0885688c0712e3081d8"
     },
     "src/frontend/utils/aliancaSirvoMusicas.ts": {
         "motivo": "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): letra, grupo e nome vindos do Sirvo passam por aliancaTextoExterno ao montar o rascunho (o slide e desenhado como HTML); a regra de leitura da letra (slidesDaLetra, espelho do Sirvo) nao muda",
@@ -45,8 +45,8 @@ export const EXCECOES = {
         "sha": "fd746e6f21ff4c7fc67a9ab5e9dd1e0bfb405bf5aa9867e9fd2f7a6fa70bdd47"
     },
     "src/frontend/utils/aliancaModo.ts": {
-        "motivo": "revisao da fatia 2 (achado 2) + fatia 3: `tecladoPodeMexerNaSaida(alvo, tecla)` consulta `tecladoVivo(tela, campoDeTexto, tecla)` (em Editar so o Esc passa) e a marca de tecla em curso nao conta o Esc; na saida a tela e `mostrar` e a funcao devolve true como antes",
-        "sha": "78f5a520f89be3540ccfede738033a357fe3904e25aea8db3fd29aba99d0c4e6"
+        "motivo": "revisao da fatia 2 (achado 2) + fatia 3: `tecladoPodeMexerNaSaida(alvo, tecla)` consulta `tecladoVivo(tela, campoDeTexto, tecla)` (em Editar so o Esc passa) e a marca de tecla em curso nao conta o Esc; na saida a tela e `mostrar` e a funcao devolve true como antes | teclas-campos 2 (aprovado pelo André 28/nov, Aprovo todos): a copia local ehCampoDeTexto sai; usa ehCampoDeDigitar (a regra unica, ja no fecho)",
+        "sha": "6fd4dbb93ec535fe9abd338788448f68fba0c82e6128c3ae0f800eba4cdd2dc4"
     },
     "src/frontend/utils/aliancaBibliotecaEstado.ts": {
         "motivo": "revisao da fatia 2 (achado 2.1): so zera a biblioteca ao chegar em Mostrar vindo de Editar; assinante da `tela` so montado pela janela principal (iniciarEstadoDaBiblioteca nao roda na saida)",
@@ -125,8 +125,8 @@ export const EXCECOES = {
         "sha": "fb5b607e4f98f7623a7b710cc3199d22477e8dcd29933acdbec6544c2401b3c2"
     },
     "src/frontend/components/stage/Stagebox.svelte": {
-        "motivo": "rodada da cabine (A4/A5, aprovada pelo André 18/nov): item 'saida atual' sem fonte explicita mostra o conteudo da saida em vez de desenhar o proprio retorno dentro dele (recursao no modo so retorno). Com fonte explicita: identico | cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): o item \"saida atual\" mostra a captura ao vivo da janela da saida (AliancaCaptura) em vez de decodificar o video de novo; quando mira a propria janela (so retorno) continua com <Output mirror>",
-        "sha": "2735e739240fa8e1b590c4602a67ab4e37ea0ae757778c9d372a9b20f61b9dbb"
+        "motivo": "rodada da cabine (A4/A5, aprovada pelo André 18/nov): item 'saida atual' sem fonte explicita mostra o conteudo da saida em vez de desenhar o proprio retorno dentro dele (recursao no modo so retorno). Com fonte explicita: identico | cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): o item \"saida atual\" mostra a captura ao vivo da janela da saida (AliancaCaptura) em vez de decodificar o video de novo; quando mira a propria janela (so retorno) continua com <Output mirror> | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): dentro da previa desenhada da janela principal (previaSemVideo) o item saida atual vira quadro fixo, sem captura 1080p; na janela de saida nada muda",
+        "sha": "946159f4d35ada6627845032df80c6d37be96ea8389e018b76a7c70cca7b99ee"
     },
     "src/frontend/components/slide/Textbox.svelte": {
         "motivo": "rodada da cabine (A4/A5, aprovada pelo André 18/nov): autosize de PALCO nao mede nem usa cache com caixa escondida/0x0 (cache envenenado a 800 px). Slides do telao nao passam pela guarda",
@@ -137,12 +137,12 @@ export const EXCECOES = {
         "sha": "34deed63a1dc16ae1a01542894e36a7ec664f64f2cda4236387f214bad885818"
     },
     "src/electron/utils/files.ts": {
-        "motivo": "Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): bundledBiblesFolder() exportado (resources/bibles ou bundled-bibles/); a copia na partida ja existia | cantor-na-lista (aprovado pelo André 27/nov, \"Aprovo o cantor\"): entrada do cache de shows sem quickAccess.artista e relida uma vez do arquivo (para trazer o cantor); o resto da leitura e identico",
-        "sha": "63c66e839bb522a240fcb2a53dae7303a24c53d8d9b7cdf6ec50e59d83119060"
+        "motivo": "Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): bundledBiblesFolder() exportado (resources/bibles ou bundled-bibles/); a copia na partida ja existia | cantor-na-lista (aprovado pelo André 27/nov, \"Aprovo o cantor\"): entrada do cache de shows sem quickAccess.artista e relida uma vez do arquivo (para trazer o cantor); o resto da leitura e identico | dados-atomicos (aprovado pelo André 28/nov, Aprovo todos): writeFile/writeFileAsync gravam num temporario da mesma pasta (nome sem .show) e renomeiam por cima; rename falho grava direto com aviso no console. Nenhuma leitura muda",
+        "sha": "31d126d8a16c9cb5939349f0203e43118b21d60796a62f298b6d10bef7945533"
     },
     "src/electron/utils/shows.ts": {
-        "motivo": "cantor-na-lista (aprovado pelo André 27/nov, \"Aprovo o cantor\"): trimShow poe o cantor (meta.artist) em quickAccess.artista na lista leve de shows, para a biblioteca mostrar Nome · Cantor. A janela de saida nao le essa chave",
-        "sha": "3dc50f8a3ac1ab539b55431a0a2cb5d58fa46b4d94cd4d064b9bf586bb631b74"
+        "motivo": "cantor-na-lista (aprovado pelo André 27/nov, \"Aprovo o cantor\"): trimShow poe o cantor (meta.artist) em quickAccess.artista na lista leve de shows, para a biblioteca mostrar Nome · Cantor. A janela de saida nao le essa chave | dados-atomicos (aprovado pelo André 28/nov, Aprovo todos): saveShowFile usa basename no nome e nao sobrescreve arquivo que guarda OUTRA musica (manda ToMain.SHOW2 outro_id, que vira erro na linha de avisos)",
+        "sha": "9b07addcaa3f228fab91750eb695a515c3f3f2e94b42ea6f6ae2d83b641fdd6f"
     },
     "src/frontend/utils/bibliasEmbutidas.ts": {
         "motivo": "Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): registra cada .fsb embutida sem duplicar NVI/ARA, corrige registro antigo e alerta alto quando falta arquivo; so roda na janela principal (updateSyncedSettings)",
@@ -223,6 +223,14 @@ export const EXCECOES = {
     "src/frontend/components/main/popups/AliancaLetra.svelte": {
         "motivo": "letra-da-web (aprovado pelo André 26/nov, \"Aprovo os dois\"): o botao discreto \"Mais opcoes\" da Nova musica virou \"Buscar <nome> na internet\" (abre o Novo Show ja buscando). So na janela principal | Nova musica (aprovado pelo André 26/nov, \"Aprovo\"): Nome, Cantor, letra e \"a cada N\" com class \"edit\" (espaco e Backspace digitam em vez de avancar slide / apagar)",
         "sha": "5cd0b69959005405da1b78ada71f7a1599905d2ffe336792d0cd4a5a27b8f9cf"
+    },
+    "src/frontend/utils/aliancaSirvoMontar.ts": {
+        "motivo": "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): a trava anti-laco e as falhas de montar/material/rascunho/agendar/aplicar viram falhaAlta (antes so console). Nenhuma decisao muda",
+        "sha": "dd02b6e4b43fff36853c6e062d460d98243d91d89bff050107f40754ccc23a51"
+    },
+    "src/frontend/utils/aliancaVarias.ts": {
+        "motivo": "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): o 'depois do item aberto' so usa o indice do activeShow se ele aponta para este culto (id na posicao); senao entra no fim",
+        "sha": "cfd2add444931231be0825e32ac15a2ce8ee78797a16443fec8e9207dea55889"
     }
 }
 
@@ -260,24 +268,24 @@ export const NOVOS_NO_FECHO = {
         "sha": "63db7ef3fe23133f6e4f21f83dd4fa34fc857399291413469ca970c5c7cff2d5"
     },
     "src/frontend/components/output/AliancaCaptura.svelte": {
-        "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): captura ao vivo da janela de uma saida (getUserMedia desktop pelo id da janela), com selo de estado; na saida so e usada pelo Stagebox \"saida atual\"",
-        "sha": "6c809bab3ad80a065db9bf0760eb2c416bc167176787e7e82a9b816d065ec4e1"
+        "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): captura ao vivo da janela de uma saida (getUserMedia desktop pelo id da janela), com selo de estado; na saida so e usada pelo Stagebox \"saida atual\" | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): na janela de saida a falha da captura tambem vai a janela principal",
+        "sha": "03ade016d71488a3d26f966a438c5927dd3fcca37bbe33a00650c5a3fe7d6072"
     },
     "src/frontend/utils/aliancaCaptura.ts": {
-        "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): pede a fonte de captura da janela por id de saida (canal ALIANCA_FONTE_SAIDA) e gerencia as trilhas",
-        "sha": "9f5e5ffab06c88bae27d0b290c65dc9a457fe2bf53566f97a5ef97870a9cc9de"
+        "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): pede a fonte de captura da janela por id de saida (canal ALIANCA_FONTE_SAIDA) e gerencia as trilhas | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): avisarFalhaNaPrincipal (manda a falha da janela de saida pelo canal novo)",
+        "sha": "efda4d709f8b9c254bc1414e4853cb86d4907ff9abb36ef05604618e6f599e0b"
     },
     "src/frontend/utils/aliancaCapturaLogica.ts": {
-        "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): logica pura da captura (estado da saida -> captura, quadro parado ou selo; espelhoDeSiMesmo)",
-        "sha": "7fbc9ddcb824306a5e385f509220f3d4e8d35e2a02cbe86b5a3bbf2d6c5bc8c5"
+        "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): logica pura da captura (estado da saida -> captura, quadro parado ou selo; espelhoDeSiMesmo) | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): motivo 'fora' (vence 'caida'), texto 'fora do ar · nao recria mais sozinho'",
+        "sha": "5062a755d2f975148a550df51a982e19845433cda01706df09d32f8d19661ae8"
     },
     "src/types/aliancaSaidaCanais.ts": {
-        "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): tipos do canal ALIANCA_FONTE_SAIDA e do aviso de queda; so acrescenta",
-        "sha": "2a34f0214e8ae805ce233d7b46a5ff5aed37ef84c8e51b9feaed7beb169f3a22"
+        "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): tipos do canal ALIANCA_FONTE_SAIDA e do aviso de queda; so acrescenta | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): FonteSaida.fora; canal e tipo ALIANCA_FALHA_NA_SAIDA",
+        "sha": "af93a72e08ee365908069f93a313c9cce1339b1bd98872abe2079bfc477148c4"
     },
     "src/electron/output/aliancaVigiaSaida.ts": {
-        "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): vigia de queda/travamento das janelas de saida (processo principal); recarrega e avisa a principal",
-        "sha": "a3721b8dc174ce6e1167c5ba3918cee3caf6cf1b04e6f33cf84034d50c3b2e6b"
+        "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): vigia de queda/travamento das janelas de saida (processo principal); recarrega e avisa a principal | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): guarda as saidas 'fora' (o vigia desistiu) e responde fora na fonte; repassa ALIANCA_FALHA_NA_SAIDA da janela de saida para a principal",
+        "sha": "41349ce4f29cc83100a5115ad432b2524ec907b95ed729a737540dcd9602a3f6"
     },
     "src/electron/output/aliancaVigiaLogica.ts": {
         "motivo": "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): logica pura do vigia (quedas deduplicadas; 3 em 60 s = fora do ar)",
@@ -309,8 +317,8 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "6cd552bf9f774ac06e7c0c12b19676279a368097e5ef933514c3d52cd0a3841d"
-export const SHA_NOVOS = "bb20fde7527032fda1d232b7adeaf1797adc23f6ed4af6c1675600a33736bc85"
+export const SHA_EXCECOES = "09f6ab2518888917088243aed995aa4abce17503178f55dc1f035771a01c6882"
+export const SHA_NOVOS = "b38cbf478f3cd1917b3b4dc0abdf641d369813c88023e7b7a7b795e8657e90c9"
 export const shaDasExcecoes = () => createHash("sha256").update(JSON.stringify(EXCECOES), "utf8").digest("hex")
 export const shaDosNovos = () => createHash("sha256").update(JSON.stringify(NOVOS_NO_FECHO), "utf8").digest("hex")
 /** SHA-256 do texto com CRLF trocado por LF (o checkout do Windows nao pode mudar o sha) */
