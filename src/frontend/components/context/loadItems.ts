@@ -1,17 +1,9 @@
 import { get } from "svelte/store"
 import type { Media } from "../../../types/Show"
 import { actions, actionTags, activeActionTagFilter, activeEdit, activeMediaTagFilter, activePlayerTagFilter, activeTagFilter, activeTimerTagFilter, activeVariableTagFilter, contextData, drawerTabsData, globalTags, groups, media, mediaOptions, mediaTags, outputs, overlays, playerTags, playerVideos, selected, shows, sorted, timers, timerTags, variables, variableTags } from "../../stores"
-import { saidasDoMenu } from "../../utils/aliancaEditarAcoes"
-import { mediaTagsComuns, pastas as pastasDaGaveta } from "../../utils/aliancaPastasMidiaEstado"
-import { PASTA_RAIZ, abaDaPasta, pastaDaMidia } from "../../utils/aliancaPastasMidiaLogica"
-import { alvosDoMenu } from "../../utils/aliancaPastasMidia"
+// AliancaShow (Onda 3, C4): itens e etiquetas dos menus nossos por gancho (registrado pela janela principal)
+import { gancho } from "../../utils/aliancaGanchos"
 
-// cabine 27/nov: o check dos ajustes vale para TODOS os alvos do menu (selecao ou marcadas), nao so o primeiro; valores diferentes = nenhum marcado
-const MISTO = "__misto__"
-function valorComum(ler: (m: any) => string): string {
-    const vals = new Set(alvosDoMenu(get(selected).data || []).map((c) => ler(get(media)[c]) || ""))
-    return vals.size === 1 ? [...vals][0] : vals.size ? MISTO : ""
-}
 import { translateText } from "../../utils/language"
 import { isGroupHidden } from "../../utils/profile"
 import { drawerTabs } from "../../values/tabs"
@@ -51,10 +43,10 @@ const loadActions = {
     },
     media_tag_set: () => {
         const selectedTags = getSelectedTagIds<{ path?: string }>(get(selected), (item) => get(media)[item.path || ""]?.tags)
-        return createTagItems(mediaTagsComuns, selectedTags, true)
+        return createTagItems(gancho("tagsDeMidiaDoMenu", () => mediaTags)(), selectedTags, true)
     },
     media_tag_filter: () => {
-        const sortedTags = createTagItems(mediaTagsComuns, get(activeMediaTagFilter))
+        const sortedTags = createTagItems(gancho("tagsDeMidiaDoMenu", () => mediaTags)(), get(activeMediaTagFilter))
         setContextData("media_tags", sortedTags.length)
         return sortedTags
     },
@@ -104,39 +96,12 @@ const loadActions = {
     sort_shows: (items: ContextMenuItem[]) => sortItems(items, "shows"),
     sort_projects: (items: ContextMenuItem[]) => sortItems(items, "projects"),
     sort_media: (items: ContextMenuItem[]) => sortItems(items, "media"),
-    // AliancaShow F7: o menu "Mover para" / "Ao terminar" / "Camada" do card de midia (so Preparar)
-    alianca_mover: () => {
-        const caminho = get(selected).data[0]?.path || ""
-        const atual = pastaDaMidia(get(media)[caminho]?.tags, get(mediaTags))
-        return [{ label: "Mídias", icon: "media", id: PASTA_RAIZ, enabled: !atual, translate: false }, ...get(pastasDaGaveta).map((p) => ({ label: p.tag.name, icon: "folder", id: abaDaPasta(p.id), enabled: atual === p.id, translate: false }))]
-    },
-    alianca_fim: () => {
-        const proprio = valorComum((m) => m?.aliancaFim || (typeof m?.loop === "boolean" ? (m.loop ? "repetir" : "parar") : ""))
-        return [
-            { label: "Seguir a pasta", id: "seguir", enabled: !proprio, translate: false },
-            { label: "Repetir", id: "repetir", enabled: proprio === "repetir", translate: false },
-            { label: "Parar (último quadro)", id: "parar", enabled: proprio === "parar", translate: false }
-        ]
-    },
-    alianca_so: () => saidasDoMenu().map((s) => ({ label: s.nome, icon: "play", id: s.id, translate: false })),
-    alianca_ajuste: () => {
-        const fit = valorComum((m) => m?.fit)
-        return [
-            { label: "Seguir a pasta", id: "seguir", enabled: !fit, translate: false },
-            { label: "Encaixar (imagem inteira)", id: "contain", enabled: fit === "contain", translate: false },
-            { label: "Preencher (corta o que passar)", id: "cover", enabled: fit === "cover", translate: false },
-            { label: "Esticar", id: "fill", enabled: fit === "fill", translate: false },
-            { label: "Encaixar com fundo desfocado", id: "blur", enabled: fit === "blur", translate: false }
-        ]
-    },
-    alianca_camada: () => {
-        const vt = valorComum((m) => m?.videoType)
-        return [
-            { label: "Seguir a pasta", id: "seguir", enabled: !vt, translate: false },
-            { label: "Fundo (sem som)", id: "fundo", enabled: vt === "background", translate: false },
-            { label: "Frente (com som, limpa os slides)", id: "frente", enabled: vt === "foreground", translate: false }
-        ]
-    },
+    // AliancaShow (Onda 3, C4): os submenus do AliancaShow vem da janela principal por gancho (components/context/aliancaMenusItens.ts)
+    alianca_mover: () => gancho("itensDoMenuAlianca", () => [])("alianca_mover"),
+    alianca_fim: () => gancho("itensDoMenuAlianca", () => [])("alianca_fim"),
+    alianca_so: () => gancho("itensDoMenuAlianca", () => [])("alianca_so"),
+    alianca_ajuste: () => gancho("itensDoMenuAlianca", () => [])("alianca_ajuste"),
+    alianca_camada: () => gancho("itensDoMenuAlianca", () => [])("alianca_camada"),
     media_view: () => {
         const view = get(mediaOptions).view || "all"
         return [

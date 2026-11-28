@@ -2,9 +2,8 @@
     import { fade } from "svelte/transition"
     import { selected } from "../../stores"
     import "./aliancaMenusEditar" // registra os itens de Editar nos mapas de contextMenus.ts
-    import "./aliancaMenusBiblioteca" // fatia 6: biblioteca e roteiro
-    import { saidasDoMenu } from "../../utils/aliancaEditarAcoes"
-    import { mostrarMandarSo } from "../../utils/aliancaEditarSaidas"
+    // AliancaShow (Onda 3, C4): os menus da biblioteca (aliancaMenusBiblioteca) entram pela janela principal (aliancaPrincipal), e o "Mandar so para" vem por gancho
+    import { gancho } from "../../utils/aliancaGanchos"
     import { tela } from "../../utils/aliancaTela"
     import { getExtension, getMediaType } from "../helpers/media"
     import { activePage, activePopup, companion, contextActive, contextData, currentWindow, dictionary, localeDirection, os, special, spellcheck, theme, themes } from "../../stores"
@@ -163,7 +162,7 @@
         // cabine-5: tirar da biblioteca so no Preparar (no culto o botao direito nao mexe na biblioteca)
         if (id === "alianca_tirar_bib" || id === "alianca_apagar_pc") return $tela !== "mostrar"
         // Editar: "Mandar so para" so com duas telas ou mais (com uma, seria o mesmo que "Mandar pro ar")
-        if (id === "alianca_so") return mostrarMandarSo(saidasDoMenu())
+        if (id === "alianca_so") return gancho("mostrarMandarSoNoMenu", () => false)()
         // cabine 27/nov: o "Ajuste na tela" do arquivo segue a mesma regra (no Mostrar e em foto o clique nao gravava nada e o check ficava em "Seguir a pasta")
         if (id === "alianca_ajuste") return $tela !== "mostrar" && ["video", "image"].includes(getMediaType(getExtension($selected.data?.[0]?.path || $selected.data?.[0]?.id || "")))
         if (id === "alianca_fim" || id === "alianca_camada") return $tela !== "mostrar" && getMediaType(getExtension($selected.data?.[0]?.path || $selected.data?.[0]?.id || "")) === "video"

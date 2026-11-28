@@ -56,6 +56,118 @@
             "motivo": "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo: so tipos e nomes dos canais ALIANCA_MONITOR_REGISTRO / ALIANCA_MONITOR_AVISO",
             "sha": "f778032e020fefc1f9f92c794d1ea7bfb69502f8b29a8279f61d64a83715c170",
             "saiu": "2026-11-28, Onda 3 (aprovo âncora): ancora com as raizes reais e `import type` ignorado; o arquivo deixou de ser vigiado"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaSirvoValidacao.ts",
+            "motivo": "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): arquivo novo, puro e sem imports: roteiroValido (id, rev numerico, blocos); com testes. Entra no fecho via aliancaSirvo",
+            "sha": "f1dff9c0b02aea80f48c9e3f73a674caaa522b0d2e84b84d14d870c42e742769",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/components/context/aliancaMenusBiblioteca.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): registro do botao direito da biblioteca e do roteiro (efeito de topo), via ContextMenu/loadItems; so a janela principal abre esses menus. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "d8f651c51cf5b3b937ff55b439fa0540800fdecb515863e57db92eda68c90ebe",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaBiblioteca.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): acoes da biblioteca (abrir show, historico), via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "f7e1181a5ea01015f010b989060dfdd77de0b647a919df0cce2a9db68f32a042",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaGavetaToque.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): regra do clique na biblioteca (seleciona; vai ao ar pelo play), via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "a7d95572819f2bdc2d16ad26e075cab91c31a8d965d96666de9f1dba0cb07d11",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaMenusBibliotecaLogica.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura do botao direito da biblioteca e do roteiro, via aliancaMenusBiblioteca. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "2a2939353c37c693c77a518185295bcaf776722ec0d098f69dbd5fa17d9645b3",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaRoteiroClique.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): clique num item do roteiro, via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "ae073628ed242af1d9f85cf9cb618e7a86b8df69fe559ff8f6e3021387b5618e",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaTocarNoAr.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): botao play da linha da biblioteca, via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "bdb072221b5fd061a1195b7a1b9c093b0aa2c10292178dcf605bc5a2671a8132",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaBibliotecaMidia.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): biblioteca de midia (stores, IPC, historico), via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "dde2e12bdf40d586bc9e3d1b01555a5134935c57fae48cb2b5ac7a61bcc61720",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaDestrutivoLogica.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura de 'Tirar da biblioteca'/'Apagar do computador', via aliancaMenusBiblioteca. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "76ce012a2c5a474a4f0ed2006cb8c9f15bb52b3950f5552b1a91d8f7cbe4ded9",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaPortaRoteiro.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a porta unica do '+ roteiro', via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "b7dcf5568ae94d8417b01194db7b934878aafc445531ad4971709c83460d77ad",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/components/context/aliancaMenusBibliotecaLayouts.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): dados dos layouts novos do botao direito da biblioteca, via aliancaMenusBiblioteca. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "cd309774314dd3175eaa634cfd4148d37e7b2f0c051dbd9224d1efd7f2971d84",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaConfigRascunho.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): foto das configuracoes e 'Descartar', via o fecho do startup; so a pagina de Configuracoes (janela principal) usa. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "e83ba732c209eedf5fd4948d152e31692eb39f699bb8bd155a6d52371c8c8faf",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaBibliotecaMidiaLogica.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura da biblioteca de midia, via aliancaBibliotecaMidia. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "0606f6e0b4d37f35688daf2794ef20ebe17992af1807330bceacab6a825c20b6",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaDica.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): texto de fora dentro de uma dica (data-title), via o fecho da biblioteca; puro.",
+            "sha": "8b774d63e979b710c30df273cd8bb77d48d4f1dc068730535d57fb87897cf6bb",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaPortaRoteiroLogica.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura da porta unica do '+ roteiro', via aliancaPortaRoteiro. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "db799b2b467a3fee267bfdbc439dc45bb49346c9d0c4d8be4d7ef7db027480d9",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaConfigRascunhoLogica.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura do 'N alteracoes nao salvas', via aliancaConfigRascunho. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "ecf8c4d0bd458ecd5e85be6ffffdd62c602b9db28f59d7e7724731be861f551d",
+            "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
         }
     ]
 }

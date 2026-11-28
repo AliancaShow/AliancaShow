@@ -11,8 +11,8 @@
     import { _show } from "../helpers/shows"
     import T from "../helpers/T.svelte"
     import { type ContextMenuItem, contextMenuItems } from "./contextMenus"
-    import { acaoDeEditar } from "./aliancaMenusEditar"
-    import { acaoDaBiblioteca } from "./aliancaMenusBiblioteca"
+    // AliancaShow (Onda 3, C4): as acoes `alianca_*` do menu por gancho (registrado pela janela principal); o "fechar" da saida nunca passa por ele
+    import { gancho } from "../../utils/aliancaGanchos"
     import { menuClick } from "./menuClick"
 
     export let contextElem: HTMLDivElement | null = null
@@ -422,7 +422,7 @@
 
         // Leiaute v2, fatia 3: os itens de Editar ficam fora de menuClick.ts (fecho da janela de saida); o resto segue o fluxo de sempre
         // fatia 6: os itens do botao direito da biblioteca e do roteiro tambem ficam fora de menuClick.ts
-        if (!acaoDeEditar({ id, menu, contextElem, sel }) && !acaoDaBiblioteca({ id, menu, contextElem, sel })) menuClick(id, enabled, menu, contextElem, actionItem, sel)
+        if (!(id.startsWith("alianca_") && gancho("acaoDoMenuAlianca", () => false)({ id, menu, contextElem, sel }))) menuClick(id, enabled, menu, contextElem, actionItem, sel)
 
         // don't hide context menu
         const keepOpen = ["uppercase", "lowercase", "capitalize", "trim"] // "dynamic_values" (caret position is lost)

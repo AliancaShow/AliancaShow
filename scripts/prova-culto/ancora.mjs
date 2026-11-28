@@ -218,8 +218,8 @@ export const EXCECOES = {
         sha: "ee4ba33f1e44e552cc1dddc3ad87a26ff35796ef6ab5395cedebf86f4a54fb78"
     },
     "src/frontend/components/context/menuClick.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): midia nao limpa o telao antes de enviar no modo. Modo desligado: identico | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): acao nova alianca_ajuste (grava o fit proprio pelo ajusteProprio, so fora de Mostrar); nenhuma acao existente muda | ajuste-foto (aprovado pelo André 27/nov, \"Aprovo as duas\"): alianca_ajuste grava o fit proprio tambem em fotos (antes so video) | corte C3 (aprovo corte, André 28/nov): copiaSemSirvo por gancho (reserva: a copia como esta)",
-        sha: "32eb3383a1e544cef91bd173738134d71d2049c985599c5ac85b465ab7f71080"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): midia nao limpa o telao antes de enviar no modo. Modo desligado: identico | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): acao nova alianca_ajuste (grava o fit proprio pelo ajusteProprio, so fora de Mostrar); nenhuma acao existente muda | ajuste-foto (aprovado pelo André 27/nov, \"Aprovo as duas\"): alianca_ajuste grava o fit proprio tambem em fotos (antes so video) | corte C3 (aprovo corte, André 28/nov): copiaSemSirvo por gancho (reserva: a copia como esta) | corte C4 (aprovo corte, André 28/nov): juntarFotos, moverArrastados, ajusteProprio e alvosDoMenu por gancho (reserva de alvosDoMenu: so a selecao)",
+        sha: "a87f010f9c4b199b1f9e2dafba247e265b0ad09ea7bbce77ef40bc8b17f6f893"
     },
     "src/frontend/utils/shortcuts.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): togglePlayingMedia recusa no modo (Espaco/seta nao mexem no video do telao); playFolder herda a janela de automacao. Modo desligado: identico | teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): a tecla fica com o campo pela regra unica ehCampoDeDigitar (input de texto, textarea, select, contenteditable, .edit), nao so pela classe edit no elemento em foco",
@@ -330,16 +330,16 @@ export const EXCECOES = {
         sha: "2f67f1d4ae35e99803a475d04c55173fb95ed5a13d839886750142135f849ad7"
     },
     "src/frontend/components/context/ContextMenu.svelte": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): o menu de contexto, montado pelo App nas duas janelas (na saida o menu so tem 'close'). Mudou nas fatias 3/6 do leiaute v2: os itens de Editar e da biblioteca vao para acaoDeEditar/acaoDaBiblioteca antes do menuClick, e o estilo Luz com fallback para as cores antigas",
-        sha: "08141f91d320d4cb25a7c721020f432444937a03b9d989c0b6f480ae5d805fab"
+        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): o menu de contexto, montado pelo App nas duas janelas (na saida o menu so tem 'close'). Mudou nas fatias 3/6 do leiaute v2: os itens de Editar e da biblioteca vao para acaoDeEditar/acaoDaBiblioteca antes do menuClick, e o estilo Luz com fallback para as cores antigas | corte C4 (aprovo corte, André 28/nov): o import de efeito do aliancaMenusBiblioteca saiu (entra pela janela principal) e o 'Mandar so para' vem por gancho (reserva: nao mostra)",
+        sha: "de765a5f9e964b42779c0630784346deec7a035456b9f524888fd4aa290d7056"
     },
     "src/frontend/components/context/ContextItem.svelte": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): item do menu de contexto (via ContextMenu): titulo do menu, regras de habilitar dos itens novos (alianca_*) e estilo Luz com fallback; os itens do FreeShow seguem iguais",
-        sha: "9a8146c258fb2d96e572b50161cdceed52ca1dae39bd5a882c82cc4fd1ead9ee"
+        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): item do menu de contexto (via ContextMenu): titulo do menu, regras de habilitar dos itens novos (alianca_*) e estilo Luz com fallback; os itens do FreeShow seguem iguais | corte C4 (aprovo corte, André 28/nov): as acoes alianca_* do menu por gancho, so para ids alianca_* (reserva: segue para o menuClick, como o FreeShow); o 'fechar' da saida nunca chama o gancho",
+        sha: "28ca251639bd1dfbd19409ac34979bb7b6b84bf2bf41ac2a064233ff6b7f8170"
     },
     "src/frontend/components/context/loadItems.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): carrega itens dinamicos do menu de contexto (via ContextMenu): importa aliancaMenusEditar/aliancaMenusBiblioteca para registrar os itens novos (efeito de topo) e saidasDoMenu para o 'Mandar so para'. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "7e8d2e0d986e309affa885f0cc3764ae7da312d249e1b01df77c0cab78e9d578"
+        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): carrega itens dinamicos do menu de contexto (via ContextMenu): importa aliancaMenusEditar/aliancaMenusBiblioteca para registrar os itens novos (efeito de topo) e saidasDoMenu para o 'Mandar so para'. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte) | corte C4 (aprovo corte, André 28/nov): os submenus alianca_* e as etiquetas de midia sem pastas vem por gancho (components/context/aliancaMenusItens.ts, corpo sem mudar); reservas: submenu vazio e todas as etiquetas",
+        sha: "8721baf2d3129d974468859cd7ea70917f547a0db3c600b3b5d783709dbfa725"
     },
     "public/global.css": {
         motivo: "css-base (aprovado pelo André 28/nov, Aprovo todos): o bloco LUZ saiu para public/luz.css (so a janela principal o carrega, por utils/aliancaTema.ts); o que fica sao as 256 primeiras linhas do global.css da ancora, byte a byte",
@@ -390,8 +390,12 @@ export const EXCECOES = {
         sha: "5866cff9a55ec1ccca2fcbc8b043804af2aa60d8898ef7f586d353d70ad7f532"
     },
     "src/frontend/components/helpers/dropActions.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow)",
-        sha: "ef6ee019c22a4ce11cd4b1c3a60b43ce5f4dc4479b2ce7204f7e76d233c53101"
+        motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow) | corte C4 (aprovo corte, André 28/nov): marcadoDoArrasto, cargaDoDropNoCulto e moverArrastados por gancho (reserva: sem marcados, nao move)",
+        sha: "1bdc16b9fa637e23124d9336eaf96f130e34c8d5fcc74160c1d47b46f9372643"
+    },
+    "src/frontend/components/helpers/historyActions.ts": {
+        motivo: "corte C4 (aprovo corte, André 28/nov): aplicarNosStores, apagarDoDiscoSeGravado e regravarSeGravado por gancho (reserva: nada, como o FreeShow)",
+        sha: "ef0854b04dbdc4f31a9927e4f5038264760e44b964892f2e2ff8d4fcac553c6d"
     }
 }
 
@@ -403,10 +407,6 @@ export const NOVOS_NO_FECHO = {
     "src/frontend/utils/aliancaCampoDeTexto.ts": {
         motivo: "teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): arquivo novo, puro e sem imports: ehCampoDeDigitar, a regra unica de quando a tecla e do campo; com testes. Entra no fecho via shortcuts.ts",
         sha: "9f657f588d1a1186ac6ba54cc22265b412e409af05b0a2c58cbb6a0ecd5bb246"
-    },
-    "src/frontend/utils/aliancaSirvoValidacao.ts": {
-        motivo: "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): arquivo novo, puro e sem imports: roteiroValido (id, rev numerico, blocos); com testes. Entra no fecho via aliancaSirvo",
-        sha: "f1dff9c0b02aea80f48c9e3f73a674caaa522b0d2e84b84d14d870c42e742769"
     },
     "src/frontend/utils/aliancaTextoExterno.ts": {
         motivo: "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): arquivo novo, puro e sem imports: textoExternoParaSlide (entidades para & < > e chaves) e textoExternoSimples (troca visual, sem HTML nem chaves); com testes. Entra no fecho via aliancaSirvo/aliancaSirvoMusicas",
@@ -480,10 +480,6 @@ export const NOVOS_NO_FECHO = {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): registro dos itens de Editar do menu de contexto (efeito de topo), via ContextMenu/loadItems; so a janela principal abre esses menus. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
         sha: "1829f6bd2d0415869316a915b3ed7f41776010f3c558221015070b2d1dd1c5aa"
     },
-    "src/frontend/components/context/aliancaMenusBiblioteca.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): registro do botao direito da biblioteca e do roteiro (efeito de topo), via ContextMenu/loadItems; so a janela principal abre esses menus. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "d8f651c51cf5b3b937ff55b439fa0540800fdecb515863e57db92eda68c90ebe"
-    },
     "src/frontend/utils/aliancaEditarAcoes.ts": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): acoes do menu de Editar (Mandar pro ar, Mandar so para), via loadItems/aliancaMenusEditar; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
         sha: "0af4da909c0841e7c4a7070e007992945314e44364bb890de7ae70a72656c081"
@@ -491,42 +487,6 @@ export const NOVOS_NO_FECHO = {
     "src/frontend/utils/aliancaEditarSaidas.ts": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura de quais saidas o 'Mandar so para' lista, via loadItems/ContextItem. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
         sha: "8c471b796816ad3552da119bed3c159ff426962ce4371b15b3f0ab7baa3b233f"
-    },
-    "src/frontend/utils/aliancaBiblioteca.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): acoes da biblioteca (abrir show, historico), via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "f7e1181a5ea01015f010b989060dfdd77de0b647a919df0cce2a9db68f32a042"
-    },
-    "src/frontend/utils/aliancaGavetaToque.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): regra do clique na biblioteca (seleciona; vai ao ar pelo play), via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "a7d95572819f2bdc2d16ad26e075cab91c31a8d965d96666de9f1dba0cb07d11"
-    },
-    "src/frontend/utils/aliancaMenusBibliotecaLogica.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura do botao direito da biblioteca e do roteiro, via aliancaMenusBiblioteca. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "2a2939353c37c693c77a518185295bcaf776722ec0d098f69dbd5fa17d9645b3"
-    },
-    "src/frontend/utils/aliancaRoteiroClique.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): clique num item do roteiro, via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "ae073628ed242af1d9f85cf9cb618e7a86b8df69fe559ff8f6e3021387b5618e"
-    },
-    "src/frontend/utils/aliancaTocarNoAr.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): botao play da linha da biblioteca, via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "bdb072221b5fd061a1195b7a1b9c093b0aa2c10292178dcf605bc5a2671a8132"
-    },
-    "src/frontend/utils/aliancaBibliotecaMidia.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): biblioteca de midia (stores, IPC, historico), via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "dde2e12bdf40d586bc9e3d1b01555a5134935c57fae48cb2b5ac7a61bcc61720"
-    },
-    "src/frontend/utils/aliancaDestrutivoLogica.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura de 'Tirar da biblioteca'/'Apagar do computador', via aliancaMenusBiblioteca. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "76ce012a2c5a474a4f0ed2006cb8c9f15bb52b3950f5552b1a91d8f7cbe4ded9"
-    },
-    "src/frontend/utils/aliancaPortaRoteiro.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a porta unica do '+ roteiro', via aliancaMenusBiblioteca; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "b7dcf5568ae94d8417b01194db7b934878aafc445531ad4971709c83460d77ad"
-    },
-    "src/frontend/components/context/aliancaMenusBibliotecaLayouts.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): dados dos layouts novos do botao direito da biblioteca, via aliancaMenusBiblioteca. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "cd309774314dd3175eaa634cfd4148d37e7b2f0c051dbd9224d1efd7f2971d84"
     },
     "src/frontend/utils/aliancaEditarLogica.ts": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura de Editar (leiaute v2), via aliancaEditarAcoes. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
@@ -536,33 +496,13 @@ export const NOVOS_NO_FECHO = {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): 'mandar de novo' so para algumas saidas, via aliancaEditarAcoes; so a janela principal chama. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
         sha: "b49014469158a4be545fa841af326e8352cf77f8d52a4216905423e6eca6a004"
     },
-    "src/frontend/utils/aliancaConfigRascunho.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): foto das configuracoes e 'Descartar', via o fecho do startup; so a pagina de Configuracoes (janela principal) usa. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "e83ba732c209eedf5fd4948d152e31692eb39f699bb8bd155a6d52371c8c8faf"
-    },
-    "src/frontend/utils/aliancaBibliotecaMidiaLogica.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura da biblioteca de midia, via aliancaBibliotecaMidia. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "0606f6e0b4d37f35688daf2794ef20ebe17992af1807330bceacab6a825c20b6"
-    },
-    "src/frontend/utils/aliancaDica.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): texto de fora dentro de uma dica (data-title), via o fecho da biblioteca; puro.",
-        sha: "8b774d63e979b710c30df273cd8bb77d48d4f1dc068730535d57fb87897cf6bb"
-    },
-    "src/frontend/utils/aliancaPortaRoteiroLogica.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura da porta unica do '+ roteiro', via aliancaPortaRoteiro. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "db799b2b467a3fee267bfdbc439dc45bb49346c9d0c4d8be4d7ef7db027480d9"
-    },
-    "src/frontend/utils/aliancaConfigRascunhoLogica.ts": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura do 'N alteracoes nao salvas', via aliancaConfigRascunho. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
-        sha: "ecf8c4d0bd458ecd5e85be6ffffdd62c602b9db28f59d7e7724731be861f551d"
-    },
     "src/frontend/components/main/AliancaSpotlight.svelte": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a busca rapida da janela principal (o App a monta em {:else if $loaded}). Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta)",
         sha: "4822e4b0def98396c3ce33ce35b05f08974e05df02117472208bd5d3e02875c8"
     },
     "src/frontend/utils/aliancaPrincipal.ts": {
-        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3",
-        sha: "d2e6f641da236b7cec5bf02b6d986bf756e7afbd0883897280a6e81449479a1d"
+        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3 | corte C4 (aprovo corte, André 28/nov): registra os 13 ganchos do C4",
+        sha: "3aacf32bf5271a205fa2877a858d80e25783edbe7ccfbe0bb56fa8c3ed397e8a"
     },
     "src/frontend/utils/aliancaMidiaNaSaidaLogica.ts": {
         motivo: "corte C2 (aprovo corte, André 28/nov): arquivo novo, puro: a conta de pasta de midia que a saida usa, movida de aliancaPastasMidiaLogica sem mudar o corpo",
@@ -573,13 +513,13 @@ export const NOVOS_NO_FECHO = {
         sha: "39ca9cebec4656a556cf7eed77cd040a9cc2f635b131195c68a964a5bb080f3a"
     },
     "src/frontend/utils/aliancaGanchos.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): arquivo novo: o registro de ganchos. So import type dos modulos do AliancaShow (nenhuma aresta no fecho) e falhaAlta; gancho sem registro avisa alto e roda a reserva do FreeShow",
-        sha: "1b0b866c6719f99a057a7cd79fc23916b48f07ffda926d4cc0e3764e115b1ce1"
+        motivo: "corte C3 (aprovo corte, André 28/nov): arquivo novo: o registro de ganchos. So import type dos modulos do AliancaShow (nenhuma aresta no fecho) e falhaAlta; gancho sem registro avisa alto e roda a reserva do FreeShow | corte C4 (aprovo corte, André 28/nov): os 13 ganchos do C4 (so tipos)",
+        sha: "6d73679f67d6e46fb167d98fbd40667a2e07823d8aaf89fb655ed6d1e31901e2"
     }
 }
 
-export const SHA_EXCECOES = "a1e5616dfa0ab69baf3ebf6f345ec51ae52374ceaf6c0317d6cc9800abca2472"
-export const SHA_NOVOS = "bf56b2a315afca33082d9ef0f0494109f6d11888cf93c40e240522e1c9c27b80"
+export const SHA_EXCECOES = "de339731204a1ca954fc1425c4c1162709c110f9c09cf225fb79cb158b9291bb"
+export const SHA_NOVOS = "e61d52c25ad5dc374a348262fbd2eb496633d05c4492a596455b77b551fcf2ae"
 export const SHA_TRAVADOS = "6ef2c3540ea574625538d6cc02e33af904603444e41d7b916a9b39e4f285eccb"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")

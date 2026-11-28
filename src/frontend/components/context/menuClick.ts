@@ -115,12 +115,13 @@ import { defaultThemes } from "../settings/tabs/defaultThemes"
 import { activeProject } from "./../../stores"
 import { emEditar, naoEMostrar } from "../../utils/aliancaTela"
 import { trocarTela } from "../../utils/aliancaTela"
-import { juntarFotos } from "../../utils/aliancaGaveta"
-import { ajusteProprio, alvosDoMenu, moverArrastados } from "../../utils/aliancaPastasMidia"
 import { cortarAoMeio, juntarSelecao } from "../../utils/aliancaTesoura"
 import type { ContextMenuItem } from "./contextMenus"
-// AliancaShow (Onda 3, C3): a copia do culto sem o Sirvo por gancho (registrado pela janela principal)
+// AliancaShow (Onda 3, C3 e C4): copia do culto sem o Sirvo, juntar fotos e pastas de midia por gancho (registrado pela janela principal)
 import { gancho } from "../../utils/aliancaGanchos"
+// reserva do gancho alvosDoMenu: so a selecao (o FreeShow nao tem as marcadas de outras categorias)
+const alvosDaSelecao = (sel: { path?: string; id?: string }[], so: "video" | "midia" = "midia"): string[] =>
+    sel.map((a) => a.path || a.id || "").filter((c) => !!c && (so !== "video" || getMediaType(getExtension(c)) === "video"))
 
 interface ObjData {
     sel: Selected | null
@@ -269,24 +270,24 @@ const clickActions = {
     // AliancaShow F7 (so Preparar): mover para pasta, e o ajuste proprio de fim/camada de video
     alianca_mover: (obj: ObjData) => {
         if (!naoEMostrar() || !obj.sel) return
-        moverArrastados(obj.sel.data, obj.menu.id || "")
+        gancho("moverArrastados", () => false)(obj.sel.data, obj.menu.id || "")
     },
     alianca_fim: (obj: ObjData) => {
         if (!naoEMostrar() || !obj.sel) return
         const id = obj.menu.id
-        ajusteProprio(alvosDoMenu(obj.sel.data, "video"), { aliancaFim: id === "repetir" ? "repetir" : id === "parar" ? "parar" : null })
+        gancho("ajusteProprio", () => {})(gancho("alvosDoMenu", alvosDaSelecao)(obj.sel.data, "video"), { aliancaFim: id === "repetir" ? "repetir" : id === "parar" ? "parar" : null })
     },
     alianca_ajuste: (obj: ObjData) => {
         if (!naoEMostrar() || !obj.sel) return
         const id = obj.menu.id || ""
         // cabine 27/nov ("aprovo", Andre): o ajuste na tela vale para foto tambem (Ao terminar e Camada continuam so para video)
-        const alvos = alvosDoMenu(obj.sel.data).filter((c) => ["video", "image"].includes(getMediaType(getExtension(c))))
-        ajusteProprio(alvos, { fit: ["contain", "cover", "fill", "blur"].includes(id) ? id : null })
+        const alvos = gancho("alvosDoMenu", alvosDaSelecao)(obj.sel.data).filter((c) => ["video", "image"].includes(getMediaType(getExtension(c))))
+        gancho("ajusteProprio", () => {})(alvos, { fit: ["contain", "cover", "fill", "blur"].includes(id) ? id : null })
     },
     alianca_camada: (obj: ObjData) => {
         if (!naoEMostrar() || !obj.sel) return
         const id = obj.menu.id
-        ajusteProprio(alvosDoMenu(obj.sel.data, "video"), { videoType: id === "fundo" ? "background" : id === "frente" ? "foreground" : null })
+        gancho("ajusteProprio", () => {})(gancho("alvosDoMenu", alvosDaSelecao)(obj.sel.data, "video"), { videoType: id === "fundo" ? "background" : id === "frente" ? "foreground" : null })
     },
     media_view: (obj: ObjData) => {
         mediaOptions.update((a) => ({ ...a, view: obj.menu.id as any }))
@@ -747,7 +748,7 @@ const clickActions = {
         const data = obj.sel?.data || []
         // AliançaShow (Preparar F6): no Preparar o "Criar apresentação" é o "Juntar fotos": avanço manual, sem abrir o show
         if (naoEMostrar()) {
-            juntarFotos(data.filter((a) => a && (a.path || a.id)))
+            gancho("juntarFotos", () => null)(data.filter((a) => a && (a.path || a.id)))
             return
         }
         const slides = data.map((a) => ({ group: removeExtension(a.name || a.path || ""), color: null, settings: {}, notes: "", items: [] }))

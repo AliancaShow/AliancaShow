@@ -9,7 +9,12 @@
 //   - Gancho chamado SEM registro (janela de saida, ou antes da partida) nunca lanca: avisa ALTO (falhaAlta, uma origem por gancho) e roda a
 //     RESERVA que quem chama passou: o comportamento do FreeShow sem o AliancaShow naquele ponto (mesma assinatura da funcao real).
 //   - Registrar o mesmo gancho duas vezes e erro (falhaAlta): uma implementacao so.
+import type { acaoDoMenuAlianca, itensDoMenuAlianca, mostrarMandarSoNoMenu, tagsDeMidiaDoMenu } from "../components/context/aliancaMenusItens"
 import type { marcarConferidoSeFicar } from "./aliancaConferir"
+import type { cargaDoDropNoCulto, juntarFotos, marcadoDoArrasto } from "./aliancaGaveta"
+import type { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
+import type { ajusteProprio, alvosDoMenu, moverArrastados } from "./aliancaPastasMidia"
+import type { aplicarNosStores } from "./aliancaPastasMidiaEstado"
 import type { registrarRemocaoDeMusicasSirvo } from "./aliancaSirvoDispensar"
 import type { copiaSemSirvo } from "./aliancaSirvoMontagem"
 import type { cabecalhoTrancado, naoSaiDoProjeto } from "./aliancaSirvoProjeto"
@@ -25,6 +30,20 @@ export type Ganchos = {
     registrarTirados: typeof registrarTirados
     copiaSemSirvo: typeof copiaSemSirvo
     marcarConferidoSeFicar: typeof marcarConferidoSeFicar
+    // C4: biblioteca, gaveta e menus
+    itensDoMenuAlianca: typeof itensDoMenuAlianca
+    tagsDeMidiaDoMenu: typeof tagsDeMidiaDoMenu
+    mostrarMandarSoNoMenu: typeof mostrarMandarSoNoMenu
+    acaoDoMenuAlianca: typeof acaoDoMenuAlianca
+    juntarFotos: typeof juntarFotos
+    marcadoDoArrasto: typeof marcadoDoArrasto
+    cargaDoDropNoCulto: typeof cargaDoDropNoCulto
+    moverArrastados: typeof moverArrastados
+    ajusteProprio: typeof ajusteProprio
+    alvosDoMenu: typeof alvosDoMenu
+    aplicarNosStores: typeof aplicarNosStores
+    apagarDoDiscoSeGravado: typeof apagarDoDiscoSeGravado
+    regravarSeGravado: typeof regravarSeGravado
 }
 export type NomeDoGancho = keyof Ganchos
 

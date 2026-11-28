@@ -27,10 +27,8 @@ import { addToPos, getIndexes, mover } from "./mover"
 import { getLayoutRef } from "./show"
 import { getVariableNameId } from "./showActions"
 import { _show } from "./shows"
-// AliancaShow (Onda 3, C3): o cabecalho do Sirvo trancado por gancho (registrado pela janela principal)
+// AliancaShow (Onda 3, C3 e C4): cabecalho do Sirvo, marcados da gaveta e pastas de midia por gancho (registrado pela janela principal)
 import { gancho } from "../../utils/aliancaGanchos"
-import { cargaDoDropNoCulto, marcadoDoArrasto } from "../../utils/aliancaGaveta"
-import { moverArrastados } from "../../utils/aliancaPastasMidia"
 
 function getId(drag: Selected): string {
     const id = ""
@@ -157,8 +155,8 @@ export const dropActions = {
         }
 
         // AliançaShow (Preparar F6): arrastar um item MARCADO leva todos os marcados do mesmo tipo (os de outro tipo continuam marcados)
-        const arrastado = marcadoDoArrasto(drag.id, drag.data?.[0])
-        const carga = arrastado ? cargaDoDropNoCulto(arrastado) : null
+        const arrastado = gancho("marcadoDoArrasto", () => null)(drag.id, drag.data?.[0])
+        const carga = arrastado ? gancho("cargaDoDropNoCulto", () => null)(arrastado) : null
         if (carga) drag = { ...drag, data: carga.map((m) => m.dado) }
 
         if (drop.index === undefined) drop.index = projectShows.length
@@ -418,7 +416,7 @@ export const dropActions = {
 
         // AliancaShow F7: soltar um card (ou audio) numa PASTA de midia move a midia (so a etiqueta; so no Preparar, no Culto as pastas sao so para ver)
         if (typeof drop.data === "string" && drop.data.startsWith("pasta:") && (drag.id === "media" || drag.id === "audio")) {
-            if (naoEMostrar()) moverArrastados(drag.data, drop.data)
+            if (naoEMostrar()) gancho("moverArrastados", () => false)(drag.data, drop.data)
             return
         }
 
