@@ -18,6 +18,7 @@ export { configurarRegistroDeFalha } from "./aliancaFalha"
 // ---------------------------------------------------------------- ganchos (Onda 3, C3 em diante)
 // Os arquivos do FreeShow do fecho chamam `gancho(nome, reserva)`; a implementacao real e registrada aqui, PRIMEIRA coisa do startupMain.
 import { acaoDoMenuAlianca, itensDoMenuAlianca, mostrarMandarSoNoMenu, tagsDeMidiaDoMenu } from "../components/context/aliancaMenusItens"
+import { abaEscondidaNaContagem, dividirAbertoAgora, fecharDividirOuLista, listaDaGavetaAberta } from "./aliancaAtalhos"
 import { marcarConferidoSeFicar } from "./aliancaConferir"
 import { cargaDoDropNoCulto, juntarFotos, marcadoDoArrasto } from "./aliancaGaveta"
 import { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
@@ -51,6 +52,11 @@ export function registrarGanchosDaPrincipal(): void {
         alvosDoMenu,
         aplicarNosStores,
         apagarDoDiscoSeGravado,
-        regravarSeGravado
+        regravarSeGravado,
+        // C5: atalhos de teclado
+        dividirAbertoAgora,
+        listaDaGavetaAberta,
+        fecharDividirOuLista,
+        abaEscondidaNaContagem
     })
 }

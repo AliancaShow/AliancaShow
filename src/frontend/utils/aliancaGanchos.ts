@@ -10,6 +10,7 @@
 //     RESERVA que quem chama passou: o comportamento do FreeShow sem o AliancaShow naquele ponto (mesma assinatura da funcao real).
 //   - Registrar o mesmo gancho duas vezes e erro (falhaAlta): uma implementacao so.
 import type { acaoDoMenuAlianca, itensDoMenuAlianca, mostrarMandarSoNoMenu, tagsDeMidiaDoMenu } from "../components/context/aliancaMenusItens"
+import type { abaEscondidaNaContagem, dividirAbertoAgora, fecharDividirOuLista, listaDaGavetaAberta } from "./aliancaAtalhos"
 import type { marcarConferidoSeFicar } from "./aliancaConferir"
 import type { cargaDoDropNoCulto, juntarFotos, marcadoDoArrasto } from "./aliancaGaveta"
 import type { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
@@ -44,6 +45,11 @@ export type Ganchos = {
     aplicarNosStores: typeof aplicarNosStores
     apagarDoDiscoSeGravado: typeof apagarDoDiscoSeGravado
     regravarSeGravado: typeof regravarSeGravado
+    // C5: atalhos de teclado
+    dividirAbertoAgora: typeof dividirAbertoAgora
+    listaDaGavetaAberta: typeof listaDaGavetaAberta
+    fecharDividirOuLista: typeof fecharDividirOuLista
+    abaEscondidaNaContagem: typeof abaEscondidaNaContagem
 }
 export type NomeDoGancho = keyof Ganchos
 

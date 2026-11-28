@@ -222,8 +222,8 @@ export const EXCECOES = {
         sha: "a87f010f9c4b199b1f9e2dafba247e265b0ad09ea7bbce77ef40bc8b17f6f893"
     },
     "src/frontend/utils/shortcuts.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): togglePlayingMedia recusa no modo (Espaco/seta nao mexem no video do telao); playFolder herda a janela de automacao. Modo desligado: identico | teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): a tecla fica com o campo pela regra unica ehCampoDeDigitar (input de texto, textarea, select, contenteditable, .edit), nao so pela classe edit no elemento em foco",
-        sha: "48e89f278302b9fc235080a6eb92a6320ebaa91e967cb7af78971bf6d86f4007"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): togglePlayingMedia recusa no modo (Espaco/seta nao mexem no video do telao); playFolder herda a janela de automacao. Modo desligado: identico | teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): a tecla fica com o campo pela regra unica ehCampoDeDigitar (input de texto, textarea, select, contenteditable, .edit), nao so pela classe edit no elemento em foco | corte C5 (aprovo corte, André 28/nov): vista Dividir, lista da gaveta e abas escondidas do editor por gancho (utils/aliancaAtalhos.ts); reservas: fechado/nada, como o FreeShow. aliancaDividir, aliancaGavetaEstado e aliancaAbasEditor saem do fecho",
+        sha: "d8fb259f6cb00af518e4a7149dea81a2e151fe4280ef4f857e3312d9a07f4c14"
     },
     "src/frontend/components/media/video/videoPlayer.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): fim de video de pasta abre iniciarAutomacao() em try/finally; com o modo desligado devolve null e nada muda | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): arquivo que nao existe (locateMediaFile null) mostra aviso (newToast) antes do return false que ja existia; o que toca nao muda | cabine-6 D25 (aprovado pelo André 22/nov, \"aprovo transporte\"): pausa suave: campo `rampa` no estado enviado as saidas (multiplica a velocidade durante a curva de 0,7 s), `sincronizarAgora()` empurra o estado a cada passo, e o volume nao e reposto enquanto a rampa corre. Sem pausa suave `rampa` e undefined e nada muda",
@@ -501,8 +501,8 @@ export const NOVOS_NO_FECHO = {
         sha: "4822e4b0def98396c3ce33ce35b05f08974e05df02117472208bd5d3e02875c8"
     },
     "src/frontend/utils/aliancaPrincipal.ts": {
-        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3 | corte C4 (aprovo corte, André 28/nov): registra os 13 ganchos do C4",
-        sha: "3aacf32bf5271a205fa2877a858d80e25783edbe7ccfbe0bb56fa8c3ed397e8a"
+        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3 | corte C4 (aprovo corte, André 28/nov): registra os 13 ganchos do C4 | corte C5 (aprovo corte, André 28/nov): registra os 4 ganchos de atalho",
+        sha: "c47be13c9296443cc34ed543fd0e1b3af03d8c6f5b4e3b9d3cd16ee1118a9bf7"
     },
     "src/frontend/utils/aliancaMidiaNaSaidaLogica.ts": {
         motivo: "corte C2 (aprovo corte, André 28/nov): arquivo novo, puro: a conta de pasta de midia que a saida usa, movida de aliancaPastasMidiaLogica sem mudar o corpo",
@@ -513,13 +513,13 @@ export const NOVOS_NO_FECHO = {
         sha: "39ca9cebec4656a556cf7eed77cd040a9cc2f635b131195c68a964a5bb080f3a"
     },
     "src/frontend/utils/aliancaGanchos.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): arquivo novo: o registro de ganchos. So import type dos modulos do AliancaShow (nenhuma aresta no fecho) e falhaAlta; gancho sem registro avisa alto e roda a reserva do FreeShow | corte C4 (aprovo corte, André 28/nov): os 13 ganchos do C4 (so tipos)",
-        sha: "6d73679f67d6e46fb167d98fbd40667a2e07823d8aaf89fb655ed6d1e31901e2"
+        motivo: "corte C3 (aprovo corte, André 28/nov): arquivo novo: o registro de ganchos. So import type dos modulos do AliancaShow (nenhuma aresta no fecho) e falhaAlta; gancho sem registro avisa alto e roda a reserva do FreeShow | corte C4 (aprovo corte, André 28/nov): os 13 ganchos do C4 (so tipos) | corte C5 (aprovo corte, André 28/nov): os 4 ganchos de atalho (so tipos)",
+        sha: "ce73eb1a3676d78c6911bc626deb8fe1221264c0176952cb513191fa1c8fdf1c"
     }
 }
 
-export const SHA_EXCECOES = "de339731204a1ca954fc1425c4c1162709c110f9c09cf225fb79cb158b9291bb"
-export const SHA_NOVOS = "e61d52c25ad5dc374a348262fbd2eb496633d05c4492a596455b77b551fcf2ae"
+export const SHA_EXCECOES = "b5a948627128ca8c3e830d2bceaeaaa56c908ef3ac334afa86295e1378e2371b"
+export const SHA_NOVOS = "e9c7bbc6918a3c2da24befbe855be9e1197364135531008d00a8bb288c670752"
 export const SHA_TRAVADOS = "6ef2c3540ea574625538d6cc02e33af904603444e41d7b916a9b39e4f285eccb"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")

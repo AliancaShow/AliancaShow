@@ -26,9 +26,8 @@ import { activeDrawerTab, activeEdit, activeFocus, activePage, activePopup, acti
 import { audioExtensions, imageExtensions, videoExtensions } from "../values/extensions"
 import { drawerTabs } from "../values/tabs"
 import { activeShow } from "./../stores"
-import { abaEscondidaNoEditor } from "./aliancaAbasEditor"
-import { dividirAberto } from "./aliancaDividir"
-import { listaAberta } from "./aliancaGavetaEstado"
+// AliancaShow (Onda 3, C5): vista Dividir, lista da gaveta e abas escondidas do editor por gancho (registrado pela janela principal)
+import { gancho } from "./aliancaGanchos"
 import { teclaIgnorada, timelineAtiva } from "./aliancaModo"
 import { emEditar, naoEMostrar } from "./aliancaTela"
 import { isOutputWindow, triggerFunction } from "./common"
@@ -38,7 +37,7 @@ import { ehCampoDeDigitar } from "./aliancaCampoDeTexto"
 
 const ctrlKeys = {
     // com a vista Dividir aberta não há grade: Ctrl+A não seleciona slide escondido atrás dela
-    a: () => (get(dividirAberto) ? null : selectAll()),
+    a: () => (gancho("dividirAbertoAgora", () => false)() ? null : selectAll()),
     c: () => copy(),
     f: () => (shouldOpenReplace() ? activePopup.set("find_replace") : null),
     v: () => paste(),
@@ -126,19 +125,16 @@ const keys = {
         if (popupId === "alert" && get(alertMessage) === "actions.closing") return
 
         // AliancaShow (Preparar): Esc fecha/volta e nunca limpa o telao. Decide AGORA (o Editbox limpa os itens num timeout)
-        const fecharDividir = !popupId && !get(selected).id && !!get(dividirAberto)
+        const fecharDividir = !popupId && !get(selected).id && gancho("dividirAbertoAgora", () => false)()
         // F6: a lista das marcações da gaveta fecha antes da gaveta (e não depende da altura dela); o Esc nunca limpa as marcações
-        const fecharLista = !popupId && !get(selected).id && !fecharDividir && get(listaAberta)
+        const fecharLista = !popupId && !get(selected).id && !fecharDividir && gancho("listaDaGavetaAberta", () => false)()
         // leiaute v2: nao existe mais gaveta, editor nem moldura para "voltar": sair de Editar e das paginas e pelo segmentado do topo (P10)
 
         // give time so output don't clear also
         setTimeout(() => {
             if (popupId) activePopup.set(null)
             else if (get(selected).id) selected.set({ id: null, data: [] })
-            else if (emEditar()) {
-                if (fecharDividir) dividirAberto.set(null)
-                else if (fecharLista) listaAberta.set(false)
-            }
+            else if (emEditar()) gancho("fecharDividirOuLista", () => {})(fecharDividir, fecharLista)
         }, 20)
     },
     Enter: () => {
@@ -195,7 +191,7 @@ export function keydown(e: KeyboardEvent) {
 
     if (e.ctrlKey || e.metaKey) {
         // Preparar F6: no editor de um show as abas escondidas da gaveta ficam fora da contagem do Ctrl+1..8
-        const drawerMenus = (Object.keys(drawerTabs) as DrawerTabIds[]).filter((id) => !abaEscondidaNoEditor(id))
+        const drawerMenus = (Object.keys(drawerTabs) as DrawerTabIds[]).filter((id) => !gancho("abaEscondidaNaContagem", () => false)(id))
         if (document.activeElement === document.body && Object.keys(drawerMenus).includes((Number(e.key) - 1).toString())) {
             activeDrawerTab.set(drawerMenus[Number(e.key) - 1])
             return
