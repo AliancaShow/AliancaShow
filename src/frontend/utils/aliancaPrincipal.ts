@@ -1,0 +1,16 @@
+// AliancaShow (Onda 3, corte C1, "aprovo corte" 28/nov): a UNICA porta do startup.ts (fecho) para os modulos do AliancaShow que so a janela
+// PRINCIPAL liga. So o `startupMain` chama o que esta aqui; a janela de saida passa por `startupOutput` e nunca chama nada daqui.
+// Por isso a ancora poda este arquivo (PODAS): o que ele importa nao entra no fecho da saida. O efeito de TOPO desses modulos (o pacote de
+// producao e um arquivo so, o topo de todo modulo roda em toda janela) e vigiado a parte, na lista TOPO_FORA_DO_FECHO da ancora.
+//
+// A ORDEM dos reexports e a ordem dos imports antigos do startup.ts: a ordem de avaliacao dos modulos no pacote fica a mesma.
+// Regra: nada aqui roda no topo; nada de logica. So reexporta e, a partir do C3, registra os ganchos (aliancaGanchos) no comeco do startupMain.
+export { entrarSalvo } from "./aliancaRemote"
+export { iniciarSirvo } from "./aliancaSirvo"
+export { iniciarCatalogoSirvo } from "./aliancaSirvoCatalogo"
+export { iniciarMontagemSirvo } from "./aliancaSirvoMontar"
+export { iniciarPonteiros } from "./aliancaPonteiros"
+export { iniciarAbasDoEditor } from "./aliancaAbasEditor"
+export { iniciarTemaAlianca } from "./aliancaTema"
+export { iniciarTelaAlianca } from "./aliancaTelaEfeitos"
+export { configurarRegistroDeFalha } from "./aliancaFalha"

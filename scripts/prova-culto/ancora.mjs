@@ -71,7 +71,8 @@ export const PODAS = {
     "src/frontend/components/main/Popup.svelte": "popups da janela principal ({:else if $loaded} do App)",
     "src/frontend/components/main/ProfileSelector.svelte": "escolha de perfil da janela principal ({:else if $loaded} do App)",
     "src/frontend/components/main/Toast.svelte": "avisos da janela principal ({:else if $loaded} do App)",
-    "src/frontend/components/main/AliancaSpotlight.svelte": "busca rapida da janela principal ({:else if $loaded} do App)"
+    "src/frontend/components/main/AliancaSpotlight.svelte": "busca rapida da janela principal ({:else if $loaded} do App)",
+    "src/frontend/utils/aliancaPrincipal.ts": "corte C1 (aprovo corte, André 28/nov): a porta unica do startup.ts para os modulos que so a janela principal liga; so o startupMain chama (a saida passa por startupOutput)"
 }
 /** arquivos vigiados por conteudo sem seguir os imports (`/**` = a pasta inteira, menos *.test.ts) */
 export const RAIZES_TRAVADAS = [INDEX_HTML, GLOBAL_CSS, "src/electron/preload.ts", "src/electron/utils/windowOptions.ts", "src/electron/index.ts", "src/electron/output/**"]
@@ -157,7 +158,7 @@ export const EXCECOES = {
         sha: "f2199415ce53621ebd3a0c1c42292a76e69418a2c09e374ffd1dd7bbb7234742"
     },
     "src/frontend/components/slide/Zoomed.svelte": {
-        motivo: 'teste 13 ("aprovo posição-sobra", André 24/nov): "Posição quando sobra espaço" (alignPosition) não tinha efeito. O alignStyle passa a vir DEPOIS do bloco de centro no style, e com classe `alinhado` (align fora de center) a .slide perde a margem automática. Com align center (padrão de todas as saídas) o resultado é o mesmo de antes',
+        motivo: "teste 13 (\"aprovo posição-sobra\", André 24/nov): \"Posição quando sobra espaço\" (alignPosition) não tinha efeito. O alignStyle passa a vir DEPOIS do bloco de centro no style, e com classe `alinhado` (align fora de center) a .slide perde a margem automática. Com align center (padrão de todas as saídas) o resultado é o mesmo de antes",
         sha: "e1950c3835d173ec04cc99dd573161bba7b1feaff379cf3cd4b3ea1eeb0113fd"
     },
     "src/frontend/utils/aliancaTela.ts": {
@@ -181,11 +182,11 @@ export const EXCECOES = {
         sha: "bf96cef8c00bec3e925bd74935e159bba906200eb46851c534480c123b640616"
     },
     "src/types/IPC/Main.ts": {
-        motivo: 'fatia 4 (aprovada 18/nov): tipo do canal novo `TOGGLE_DEVTOOLS`; so acrescenta | Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): READ_BIBLES_FOLDER devolve embutida/legado por Biblia | cabine-5 (aprovado pelo André 19/nov, "aprovo 1, 2B e 3"): tipo do canal novo ALIANCA_LIXEIRA; so acrescenta',
+        motivo: "fatia 4 (aprovada 18/nov): tipo do canal novo `TOGGLE_DEVTOOLS`; so acrescenta | Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): READ_BIBLES_FOLDER devolve embutida/legado por Biblia | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): tipo do canal novo ALIANCA_LIXEIRA; so acrescenta",
         sha: "e194d4d53011ca5a4c6e90084551ff62d4b2115f014c4245b54b65085e0d7117"
     },
     "src/frontend/components/context/contextMenus.ts": {
-        motivo: 'fatia 4 (aprovada 18/nov): apaga os layouts `file/edit/view/help` da barra de menus que saiu (MenuBar.svelte apagado); nenhum outro layout muda. cabine-6 (aprovado pelo André 25/nov, "aprovo estilo-menus"): output_preview perde change_style/edit_style (o estilo virou resultado de Tela + Visual) | ajuste-pasta (aprovado pelo André 25/nov, "aprovo ajuste-pasta"): item novo alianca_ajuste ("Ajuste na tela", submenu LOAD_alianca_ajuste); nenhum layout existente muda (o media_card novo mora em aliancaMenusBibliotecaLayouts)',
+        motivo: "fatia 4 (aprovada 18/nov): apaga os layouts `file/edit/view/help` da barra de menus que saiu (MenuBar.svelte apagado); nenhum outro layout muda. cabine-6 (aprovado pelo André 25/nov, \"aprovo estilo-menus\"): output_preview perde change_style/edit_style (o estilo virou resultado de Tela + Visual) | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): item novo alianca_ajuste (\"Ajuste na tela\", submenu LOAD_alianca_ajuste); nenhum layout existente muda (o media_card novo mora em aliancaMenusBibliotecaLayouts)",
         sha: "3e9a01000f429bac612389b74e81961af88c2e275ea336d95f8bc689e6a215bb"
     },
     "src/frontend/utils/common.ts": {
@@ -197,11 +198,11 @@ export const EXCECOES = {
         sha: "d8ea6859563eb19ea94aa9c71de9cf7fc102fd02aa84e1eadf98cdd815b3c31c"
     },
     "src/frontend/components/helpers/output.ts": {
-        motivo: 'fatia 8b (so retorno, aprovada pelo André 18/nov): ponto unico do desvio em setOutput; recusa o que nao e letra; expiracao de sobreposicao em semDesvio. Modo desligado: identico. + "aprovo caixa-da-letra" (André 24/nov): mergeWithTemplate poe a letra na 1a caixa LIVRE do modelo (ordemDaLetra: livre > forma > ligada) e as caixas que sobram guardam a camada do modelo; modelo cuja 1a caixa e livre: identico; Biblia: identico',
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): ponto unico do desvio em setOutput; recusa o que nao e letra; expiracao de sobreposicao em semDesvio. Modo desligado: identico. + \"aprovo caixa-da-letra\" (André 24/nov): mergeWithTemplate poe a letra na 1a caixa LIVRE do modelo (ordemDaLetra: livre > forma > ligada) e as caixas que sobram guardam a camada do modelo; modelo cuja 1a caixa e livre: identico; Biblia: identico",
         sha: "723d6107e9e8e01133a07e7ed0701a497a09849034055200618bc0c5fb0e6a2f"
     },
     "src/frontend/components/helpers/OutputHelper.ts": {
-        motivo: 'fatia 8b (so retorno, aprovada pelo André 18/nov): setas leem a posicao do retorno no modo; automacao roda na janela propria. Modo desligado: identico | biblia-setas (aprovado pelo André 27/nov, "Aprovo as duas"): com a Biblia no ar (slide temp), advanceOutputs nao avanca a musica aberta; dispara o evento alianca:biblia-seta e quem anda o versiculo e a Biblia (janela principal). Sem Biblia no ar: identico | biblia-so-retorno (aprovado pelo André 27/nov, Aprovo os quatro): a guarda da Biblia no advanceOutputs olha saidaDeLeitura(id), a mesma saida que o avanco le (no modo so retorno, o retorno)',
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): setas leem a posicao do retorno no modo; automacao roda na janela propria. Modo desligado: identico | biblia-setas (aprovado pelo André 27/nov, \"Aprovo as duas\"): com a Biblia no ar (slide temp), advanceOutputs nao avanca a musica aberta; dispara o evento alianca:biblia-seta e quem anda o versiculo e a Biblia (janela principal). Sem Biblia no ar: identico | biblia-so-retorno (aprovado pelo André 27/nov, Aprovo os quatro): a guarda da Biblia no advanceOutputs olha saidaDeLeitura(id), a mesma saida que o avanco le (no modo so retorno, o retorno)",
         sha: "ce84e4812d43f4ff65f2c27cfb7d07581ccb9a77613176e3652db53321f47e76"
     },
     "src/frontend/components/helpers/showActions.ts": {
@@ -217,7 +218,7 @@ export const EXCECOES = {
         sha: "ee4ba33f1e44e552cc1dddc3ad87a26ff35796ef6ab5395cedebf86f4a54fb78"
     },
     "src/frontend/components/context/menuClick.ts": {
-        motivo: 'fatia 8b (so retorno, aprovada pelo André 18/nov): midia nao limpa o telao antes de enviar no modo. Modo desligado: identico | ajuste-pasta (aprovado pelo André 25/nov, "aprovo ajuste-pasta"): acao nova alianca_ajuste (grava o fit proprio pelo ajusteProprio, so fora de Mostrar); nenhuma acao existente muda | ajuste-foto (aprovado pelo André 27/nov, "Aprovo as duas"): alianca_ajuste grava o fit proprio tambem em fotos (antes so video)',
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): midia nao limpa o telao antes de enviar no modo. Modo desligado: identico | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): acao nova alianca_ajuste (grava o fit proprio pelo ajusteProprio, so fora de Mostrar); nenhuma acao existente muda | ajuste-foto (aprovado pelo André 27/nov, \"Aprovo as duas\"): alianca_ajuste grava o fit proprio tambem em fotos (antes so video)",
         sha: "5e3617fc792a2748fed3ce97f7f8a5c0620d160a0355dec08ac689666ca1337e"
     },
     "src/frontend/utils/shortcuts.ts": {
@@ -225,7 +226,7 @@ export const EXCECOES = {
         sha: "48e89f278302b9fc235080a6eb92a6320ebaa91e967cb7af78971bf6d86f4007"
     },
     "src/frontend/components/media/video/videoPlayer.ts": {
-        motivo: 'fatia 8b (so retorno, aprovada pelo André 18/nov): fim de video de pasta abre iniciarAutomacao() em try/finally; com o modo desligado devolve null e nada muda | cabine-5 (aprovado pelo André 19/nov, "aprovo 1, 2B e 3"): arquivo que nao existe (locateMediaFile null) mostra aviso (newToast) antes do return false que ja existia; o que toca nao muda | cabine-6 D25 (aprovado pelo André 22/nov, "aprovo transporte"): pausa suave: campo `rampa` no estado enviado as saidas (multiplica a velocidade durante a curva de 0,7 s), `sincronizarAgora()` empurra o estado a cada passo, e o volume nao e reposto enquanto a rampa corre. Sem pausa suave `rampa` e undefined e nada muda',
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): fim de video de pasta abre iniciarAutomacao() em try/finally; com o modo desligado devolve null e nada muda | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): arquivo que nao existe (locateMediaFile null) mostra aviso (newToast) antes do return false que ja existia; o que toca nao muda | cabine-6 D25 (aprovado pelo André 22/nov, \"aprovo transporte\"): pausa suave: campo `rampa` no estado enviado as saidas (multiplica a velocidade durante a curva de 0,7 s), `sincronizarAgora()` empurra o estado a cada passo, e o volume nao e reposto enquanto a rampa corre. Sem pausa suave `rampa` e undefined e nada muda",
         sha: "c6968e50a7987273f751c7e44e7389a3be088692e1c28576df3e449d3a083fc3"
     },
     "src/frontend/components/timeline/ShowTimeline.ts": {
@@ -237,7 +238,7 @@ export const EXCECOES = {
         sha: "fb5b607e4f98f7623a7b710cc3199d22477e8dcd29933acdbec6544c2401b3c2"
     },
     "src/frontend/components/stage/Stagebox.svelte": {
-        motivo: 'rodada da cabine (A4/A5, aprovada pelo André 18/nov): item \'saida atual\' sem fonte explicita mostra o conteudo da saida em vez de desenhar o proprio retorno dentro dele (recursao no modo so retorno). Com fonte explicita: identico | cabine-6 fatia A (aprovado pelo André 22/nov, "aprovo previas"): o item "saida atual" mostra a captura ao vivo da janela da saida (AliancaCaptura) em vez de decodificar o video de novo; quando mira a propria janela (so retorno) continua com <Output mirror> | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): dentro da previa desenhada da janela principal (previaSemVideo) o item saida atual vira quadro fixo, sem captura 1080p; na janela de saida nada muda',
+        motivo: "rodada da cabine (A4/A5, aprovada pelo André 18/nov): item 'saida atual' sem fonte explicita mostra o conteudo da saida em vez de desenhar o proprio retorno dentro dele (recursao no modo so retorno). Com fonte explicita: identico | cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): o item \"saida atual\" mostra a captura ao vivo da janela da saida (AliancaCaptura) em vez de decodificar o video de novo; quando mira a propria janela (so retorno) continua com <Output mirror> | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): dentro da previa desenhada da janela principal (previaSemVideo) o item saida atual vira quadro fixo, sem captura 1080p; na janela de saida nada muda",
         sha: "946159f4d35ada6627845032df80c6d37be96ea8389e018b76a7c70cca7b99ee"
     },
     "src/frontend/components/slide/Textbox.svelte": {
@@ -249,71 +250,71 @@ export const EXCECOES = {
         sha: "9a11d8d01cf6312e4639768b765c5904ecb88c9c161e8428f1d97ce5fb29a824"
     },
     "src/frontend/audio/audioFading.ts": {
-        motivo: 'cabine-6 D11 (aprovado pelo André 22/nov, "aprovo Fading"): regra "nada volta sozinho": audio derrubado pelo video pausa de verdade (AudioPlayer.pause) e fadeinAllPlayingAudio nao religa mais. So a janela principal toca audio; a saida nao chama estas funcoes',
+        motivo: "cabine-6 D11 (aprovado pelo André 22/nov, \"aprovo Fading\"): regra \"nada volta sozinho\": audio derrubado pelo video pausa de verdade (AudioPlayer.pause) e fadeinAllPlayingAudio nao religa mais. So a janela principal toca audio; a saida nao chama estas funcoes",
         sha: "45bb774c8372658b97a61ba7f8d2c307a223a106bb368f9295c898a9e318484b"
     },
     "src/electron/output/helpers/OutputLifecycle.ts": {
-        motivo: 'cabine-6 1a (aprovado pelo André 22/nov, "aprovo resize"): o handler de `resize` da janela de saida tinha a condicao invertida (veio assim do FreeShow 1.6.5): com mover desligado, todo resize feito pelo Windows (LED perde/volta sinal, DPI) gravava os limites. Agora espelha o `move`: so grava quando o operador esta movendo. Nada do que a saida desenha muda | cabine-6 fatia A (aprovado pelo André 22/nov, "aprovo previas"): liga o vigia de queda/travamento das saidas (aliancaVigiaSaida: render-process-gone, unresponsive e batimento de 1 s; recarrega a janela e avisa alto na principal) e cria a janela opaca (`transparent: !!output.transparent`) para renderer morto nunca mostrar a area de trabalho',
+        motivo: "cabine-6 1a (aprovado pelo André 22/nov, \"aprovo resize\"): o handler de `resize` da janela de saida tinha a condicao invertida (veio assim do FreeShow 1.6.5): com mover desligado, todo resize feito pelo Windows (LED perde/volta sinal, DPI) gravava os limites. Agora espelha o `move`: so grava quando o operador esta movendo. Nada do que a saida desenha muda | cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): liga o vigia de queda/travamento das saidas (aliancaVigiaSaida: render-process-gone, unresponsive e batimento de 1 s; recarrega a janela e avisa alto na principal) e cria a janela opaca (`transparent: !!output.transparent`) para renderer morto nunca mostrar a area de trabalho",
         sha: "6a44a17bfd6d784424f205ae8a84aa7d8a6a0188b0074a382dafa612c3c43541"
     },
     "src/frontend/components/media/Video.svelte": {
-        motivo: 'cabine-6 D25 (aprovado pelo André 22/nov, "aprovo transporte"): a velocidade alvo do sync passa a ser `targetPlaybackRate * (data.rampa ?? 1)`, para cada saida desacelerar junto com o relogio na pausa suave. Sem pausa suave `rampa` e undefined e o resultado e o mesmo de antes',
+        motivo: "cabine-6 D25 (aprovado pelo André 22/nov, \"aprovo transporte\"): a velocidade alvo do sync passa a ser `targetPlaybackRate * (data.rampa ?? 1)`, para cada saida desacelerar junto com o relogio na pausa suave. Sem pausa suave `rampa` e undefined e o resultado e o mesmo de antes",
         sha: "462281eb6952cbe9beb8c96354cf347bbc030dd4e87a6804ba3627a279383177"
     },
     "src/frontend/components/output/layers/Media.svelte": {
-        motivo: 'cabine-6 fatia A (aprovado pelo André 22/nov, "aprovo previas"): com o contexto previaSemVideo (so a previa desenhada da janela principal liga) o video vira miniatura parada (AliancaMiniaturaVideo); na janela de saida o contexto nunca existe e o ramo e o mesmo de antes',
+        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): com o contexto previaSemVideo (so a previa desenhada da janela principal liga) o video vira miniatura parada (AliancaMiniaturaVideo); na janela de saida o contexto nunca existe e o ramo e o mesmo de antes",
         sha: "3550c45e1f197549a567f0c2ee85b0305918cbbc8812ffe187bd2befacd74b6d"
     },
     "src/frontend/components/slide/views/MediaItem.svelte": {
-        motivo: 'cabine-6 fatia A (aprovado pelo André 22/nov, "aprovo previas"): mesma regra para video dentro do slide: miniatura parada so na previa desenhada da janela principal; na saida o ramo original fica igual',
+        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): mesma regra para video dentro do slide: miniatura parada so na previa desenhada da janela principal; na saida o ramo original fica igual",
         sha: "af0ba9c1200de72bba4738b4008dd0503b3a312346f2e5d580182148e40dca0b"
     },
     "src/electron/output/helpers/OutputVisibility.ts": {
-        motivo: 'cabine-6 (aprovado pelo André 23/nov no PC da igreja, "aprovo monitor-desconectado"): a saida presa ao MONITOR. `resolveOutputBounds` consulta o registro da saida (aliancaMonitorSaida): screen = monitor inteiro, aliancaMonitor = tamanho proprio dentro do monitor; monitor ausente nao move (antes caia calado nas coordenadas soltas e a janela ia para o monitor que o Windows pos no lugar). `toggleOutput` com o monitor ausente esconde a janela, mantem a saida ligada e avisa (vale com force). Config antiga (sem screen e sem aliancaMonitor) segue o caminho de sempre. Nada do que a saida desenha muda',
+        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): a saida presa ao MONITOR. `resolveOutputBounds` consulta o registro da saida (aliancaMonitorSaida): screen = monitor inteiro, aliancaMonitor = tamanho proprio dentro do monitor; monitor ausente nao move (antes caia calado nas coordenadas soltas e a janela ia para o monitor que o Windows pos no lugar). `toggleOutput` com o monitor ausente esconde a janela, mantem a saida ligada e avisa (vale com force). Config antiga (sem screen e sem aliancaMonitor) segue o caminho de sempre. Nada do que a saida desenha muda",
         sha: "96205aa9f9e300eaaf976148d4025163a126745c5e611bb1fd0d14ba56dce600"
     },
     "src/frontend/IPC/responsesMain.ts": {
-        motivo: 'cabine-6 (aprovado pelo André 25/nov, "aprovo selecionar-tela"): ToMain.ALERT ignora "error.display" (a janela que bloqueia quando o telao nao liga); o aviso de saida fora do ar no pe ja diz qual saida caiu. Uma linha; nada do que a saida desenha muda',
+        motivo: "cabine-6 (aprovado pelo André 25/nov, \"aprovo selecionar-tela\"): ToMain.ALERT ignora \"error.display\" (a janela que bloqueia quando o telao nao liga); o aviso de saida fora do ar no pe ja diz qual saida caiu. Uma linha; nada do que a saida desenha muda",
         sha: "c7f10aaf51d9abe6c4523a584e83082c3ea94f075849954398a240fdc1ad778d"
     },
     "src/frontend/components/main/popups/TemplateInfo.svelte": {
-        motivo: 'cabine-6 (aprovado pelo André 25/nov, "aprovo estilo-menus"): so textos do popup de informacoes do modelo (fala em Visual; o botao diz "Abrir o Visual"); a acao do botao e a mesma',
+        motivo: "cabine-6 (aprovado pelo André 25/nov, \"aprovo estilo-menus\"): so textos do popup de informacoes do modelo (fala em Visual; o botao diz \"Abrir o Visual\"); a acao do botao e a mesma",
         sha: "543fde66a7b0a4d2a8e62b163ec3bce171b97bdb807c27567ccfefb462e72687"
     },
     "src/frontend/components/drawer/pages/TemplateSlide.svelte": {
-        motivo: 'editor-telao (aprovado pelo André 25/nov, "aprovo editor-telao"): a proporcao do desenho do modelo passa a vir de saidaDoEditor($outputs) (a tela principal da coluna No ar) em vez da primeira saida ativa em ordem alfabetica. So o editor de modelo, a lista de modelos e o popup de escolher modelo desenham este componente; a janela de saida nao o monta | papeis-saida (aprovado pelo André 25/nov, "aprovo papeis-saida"): a proporcao passa a escolha de Telas (saidaDoEditor($outputs, $special?.aliancaSaidaPrincipal)); a janela de saida nao monta este componente',
+        motivo: "editor-telao (aprovado pelo André 25/nov, \"aprovo editor-telao\"): a proporcao do desenho do modelo passa a vir de saidaDoEditor($outputs) (a tela principal da coluna No ar) em vez da primeira saida ativa em ordem alfabetica. So o editor de modelo, a lista de modelos e o popup de escolher modelo desenham este componente; a janela de saida nao o monta | papeis-saida (aprovado pelo André 25/nov, \"aprovo papeis-saida\"): a proporcao passa a escolha de Telas (saidaDoEditor($outputs, $special?.aliancaSaidaPrincipal)); a janela de saida nao monta este componente",
         sha: "e8964c8e6e7de8b9f3d099ba8aeb8d4ba31ec29774e22f55adebdaf2f2c74e30"
     },
     "src/frontend/components/helpers/media.ts": {
-        motivo: 'ajuste-pasta (aprovado pelo André 25/nov, "aprovo ajuste-pasta"): getMediaStyle aplica o ajuste da PASTA da midia (ajusteDaPasta) antes do ajuste proprio (fit), que continua vencendo; sem pasta pedindo, vale o fit do estilo como antes. Na janela de saida o fit ja chega resolvido no fundo que a janela principal mandou (as etiquetas podem nao existir ali)',
+        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): getMediaStyle aplica o ajuste da PASTA da midia (ajusteDaPasta) antes do ajuste proprio (fit), que continua vencendo; sem pasta pedindo, vale o fit do estilo como antes. Na janela de saida o fit ja chega resolvido no fundo que a janela principal mandou (as etiquetas podem nao existir ali)",
         sha: "d6605a4c7f3a23c6c9b68ec72566adcd1f0388ce9fe7e56aed45f8a51312424f"
     },
     "src/frontend/utils/aliancaPastasMidia.ts": {
-        motivo: 'ajuste-pasta (aprovado pelo André 25/nov, "aprovo ajuste-pasta"): ajusteProprio aceita fit (o "Ajuste na tela" do botao direito); temAjuste e "Voltar todas pra pasta" contam/soltam o fit. So a janela principal chama',
+        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): ajusteProprio aceita fit (o \"Ajuste na tela\" do botao direito); temAjuste e \"Voltar todas pra pasta\" contam/soltam o fit. So a janela principal chama",
         sha: "9ff98ca1652e439f49c54691909dbb296d0d3e8cd3758162c1f5ecb7b518f7fe"
     },
     "src/frontend/utils/aliancaPastasMidiaLogica.ts": {
-        motivo: 'ajuste-pasta (aprovado pelo André 25/nov, "aprovo ajuste-pasta"): funcao pura nova ajusteDaPasta (+ AJUSTES); MidiaDaPasta ganha fit; CAMPOS_DO_AJUSTE ganha fit (o Ctrl+Z desfaz o ajuste proprio). Nada existente muda de comportamento',
+        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): funcao pura nova ajusteDaPasta (+ AJUSTES); MidiaDaPasta ganha fit; CAMPOS_DO_AJUSTE ganha fit (o Ctrl+Z desfaz o ajuste proprio). Nada existente muda de comportamento",
         sha: "5f2030289afc12d99b08b7e4b16473503c23c929785704e6dc5686c262bc3fc8"
     },
     "src/types/Show.ts": {
-        motivo: 'ajuste-pasta (aprovado pelo André 25/nov, "aprovo ajuste-pasta"): so tipos: AliancaPasta.ajuste opcional e o tipo AjusteMidia',
+        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): so tipos: AliancaPasta.ajuste opcional e o tipo AjusteMidia",
         sha: "3dec292a0b5102fef26664ec30bb2d167e2c6371e4ebf3ab096e2be1ee20f050"
     },
     "src/frontend/components/edit/editbox/Editbox.svelte": {
-        motivo: 'editor-caixas (aprovado pelo André 25/nov, "aprovo editor-caixas"): o editor desenha, grava (Snaplines) e posiciona (autoPosition) as caixas pela tela principal (saidaDoEditor), a mesma do quadro do editor; antes era a 1a saida em ordem alfabetica (NDI 16:9) e o telao 896x320 recebia caixas achatadas. So roda no editor da janela principal; na janela de saida nada muda',
+        motivo: "editor-caixas (aprovado pelo André 25/nov, \"aprovo editor-caixas\"): o editor desenha, grava (Snaplines) e posiciona (autoPosition) as caixas pela tela principal (saidaDoEditor), a mesma do quadro do editor; antes era a 1a saida em ordem alfabetica (NDI 16:9) e o telao 896x320 recebia caixas achatadas. So roda no editor da janela principal; na janela de saida nada muda",
         sha: "cb258b1d4e406b59b78a018178efdc343d8574b87dcf7afbf4ec35348bc4465d"
     },
     "src/frontend/components/system/Snaplines.svelte": {
-        motivo: 'editor-caixas (aprovado pelo André 25/nov, "aprovo editor-caixas"): o editor desenha, grava (Snaplines) e posiciona (autoPosition) as caixas pela tela principal (saidaDoEditor), a mesma do quadro do editor; antes era a 1a saida em ordem alfabetica (NDI 16:9) e o telao 896x320 recebia caixas achatadas. So roda no editor da janela principal; na janela de saida nada muda',
+        motivo: "editor-caixas (aprovado pelo André 25/nov, \"aprovo editor-caixas\"): o editor desenha, grava (Snaplines) e posiciona (autoPosition) as caixas pela tela principal (saidaDoEditor), a mesma do quadro do editor; antes era a 1a saida em ordem alfabetica (NDI 16:9) e o telao 896x320 recebia caixas achatadas. So roda no editor da janela principal; na janela de saida nada muda",
         sha: "3593427ac823bfd34889429c790b66c43e92103e45bed00ff8bc115ef793d2eb"
     },
     "src/frontend/components/edit/scripts/autoPosition.ts": {
-        motivo: 'editor-caixas (aprovado pelo André 25/nov, "aprovo editor-caixas"): o editor desenha, grava (Snaplines) e posiciona (autoPosition) as caixas pela tela principal (saidaDoEditor), a mesma do quadro do editor; antes era a 1a saida em ordem alfabetica (NDI 16:9) e o telao 896x320 recebia caixas achatadas. So roda no editor da janela principal; na janela de saida nada muda',
+        motivo: "editor-caixas (aprovado pelo André 25/nov, \"aprovo editor-caixas\"): o editor desenha, grava (Snaplines) e posiciona (autoPosition) as caixas pela tela principal (saidaDoEditor), a mesma do quadro do editor; antes era a 1a saida em ordem alfabetica (NDI 16:9) e o telao 896x320 recebia caixas achatadas. So roda no editor da janela principal; na janela de saida nada muda",
         sha: "cd9f3e374d1a8fc5678d8d9024e6f3d207b11ec7f75b4b6782264934383fb9a4"
     },
     "src/frontend/components/main/popups/AliancaLetra.svelte": {
-        motivo: 'letra-da-web (aprovado pelo André 26/nov, "Aprovo os dois"): o botao discreto "Mais opcoes" da Nova musica virou "Buscar <nome> na internet" (abre o Novo Show ja buscando). So na janela principal | Nova musica (aprovado pelo André 26/nov, "Aprovo"): Nome, Cantor, letra e "a cada N" com class "edit" (espaco e Backspace digitam em vez de avancar slide / apagar)',
+        motivo: "letra-da-web (aprovado pelo André 26/nov, \"Aprovo os dois\"): o botao discreto \"Mais opcoes\" da Nova musica virou \"Buscar <nome> na internet\" (abre o Novo Show ja buscando). So na janela principal | Nova musica (aprovado pelo André 26/nov, \"Aprovo\"): Nome, Cantor, letra e \"a cada N\" com class \"edit\" (espaco e Backspace digitam em vez de avancar slide / apagar)",
         sha: "5cd0b69959005405da1b78ada71f7a1599905d2ffe336792d0cd4a5a27b8f9cf"
     },
     "src/frontend/utils/aliancaSirvoMontar.ts": {
@@ -363,6 +364,10 @@ export const EXCECOES = {
     "src/frontend/components/main/Toast.svelte": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): os avisos da janela principal (o App os monta em {:else if $loaded}); mudou nas fatias ja aprovadas. Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta)",
         sha: "9d47ab11cb543d103b522c2fbba996e631739f3412ad9062f7ca0ff82fe0e1c8"
+    },
+    "src/frontend/utils/startup.ts": {
+        motivo: "corte C1 (aprovo corte, André 28/nov): os 9 imports de modulos do AliancaShow viram UM import de utils/aliancaPrincipal.ts (podado), na mesma ordem; nenhuma chamada muda",
+        sha: "5a9a8faa615ba3e1a6926b648c2f6cfd69f122419b95b998b129555f8498980a"
     }
 }
 
@@ -392,7 +397,7 @@ export const NOVOS_NO_FECHO = {
         sha: "277556209cdaed9a0daf779564f94d3dec590e84ee305558b9b04d7c857f7221"
     },
     "src/frontend/utils/aliancaSoRetornoLogica.ts": {
-        motivo: 'fatia 8b (so retorno, aprovada pelo André 18/nov): arquivo novo: parte pura (aceitaNoModo, oQueRecusou, motivoDaRecusa) | papeis-saida (aprovado pelo André 25/nov, "aprovo papeis-saida"): so o texto do motivo "nenhum monitor de retorno ligado" aponta para Configuracoes > Telas (a pagina "Telas e monitor de retorno" saiu do menu)',
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): arquivo novo: parte pura (aceitaNoModo, oQueRecusou, motivoDaRecusa) | papeis-saida (aprovado pelo André 25/nov, \"aprovo papeis-saida\"): so o texto do motivo \"nenhum monitor de retorno ligado\" aponta para Configuracoes > Telas (a pagina \"Telas e monitor de retorno\" saiu do menu)",
         sha: "8ee76eec07399accd061f19f1099f029c4a1235e0bc7320e51df321b1fc09070"
     },
     "src/frontend/utils/bibliasEmbutidasLogica.ts": {
@@ -400,11 +405,11 @@ export const NOVOS_NO_FECHO = {
         sha: "63db7ef3fe23133f6e4f21f83dd4fa34fc857399291413469ca970c5c7cff2d5"
     },
     "src/frontend/components/output/AliancaCaptura.svelte": {
-        motivo: 'cabine-6 fatia A (aprovado pelo André 22/nov, "aprovo previas"): captura ao vivo da janela de uma saida (getUserMedia desktop pelo id da janela), com selo de estado; na saida so e usada pelo Stagebox "saida atual" | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): na janela de saida a falha da captura tambem vai a janela principal',
+        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): captura ao vivo da janela de uma saida (getUserMedia desktop pelo id da janela), com selo de estado; na saida so e usada pelo Stagebox \"saida atual\" | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): na janela de saida a falha da captura tambem vai a janela principal",
         sha: "03ade016d71488a3d26f966a438c5927dd3fcca37bbe33a00650c5a3fe7d6072"
     },
     "src/frontend/utils/aliancaCaptura.ts": {
-        motivo: 'cabine-6 fatia A (aprovado pelo André 22/nov, "aprovo previas"): pede a fonte de captura da janela por id de saida (canal ALIANCA_FONTE_SAIDA) e gerencia as trilhas | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): avisarFalhaNaPrincipal (manda a falha da janela de saida pelo canal novo)',
+        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): pede a fonte de captura da janela por id de saida (canal ALIANCA_FONTE_SAIDA) e gerencia as trilhas | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): avisarFalhaNaPrincipal (manda a falha da janela de saida pelo canal novo)",
         sha: "efda4d709f8b9c254bc1414e4853cb86d4907ff9abb36ef05604618e6f599e0b"
     },
     "src/frontend/utils/aliancaCapturaLogica.ts": {
@@ -412,7 +417,7 @@ export const NOVOS_NO_FECHO = {
         sha: "5062a755d2f975148a550df51a982e19845433cda01706df09d32f8d19661ae8"
     },
     "src/types/aliancaSaidaCanais.ts": {
-        motivo: 'cabine-6 fatia A (aprovado pelo André 22/nov, "aprovo previas"): tipos do canal ALIANCA_FONTE_SAIDA e do aviso de queda; so acrescenta | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): FonteSaida.fora; canal e tipo ALIANCA_FALHA_NA_SAIDA',
+        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): tipos do canal ALIANCA_FONTE_SAIDA e do aviso de queda; so acrescenta | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): FonteSaida.fora; canal e tipo ALIANCA_FALHA_NA_SAIDA",
         sha: "af93a72e08ee365908069f93a313c9cce1339b1bd98872abe2079bfc477148c4"
     },
     "src/electron/output/aliancaVigiaSaida.ts": {
@@ -420,27 +425,27 @@ export const NOVOS_NO_FECHO = {
         sha: "41349ce4f29cc83100a5115ad432b2524ec907b95ed729a737540dcd9602a3f6"
     },
     "src/electron/output/aliancaVigiaLogica.ts": {
-        motivo: 'cabine-6 fatia A (aprovado pelo André 22/nov, "aprovo previas"): logica pura do vigia (quedas deduplicadas; 3 em 60 s = fora do ar)',
+        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): logica pura do vigia (quedas deduplicadas; 3 em 60 s = fora do ar)",
         sha: "5103b1c1a0ea40a7a70ddbdf39f96ca9e61e32da84064fae488a4ad8c69c4028"
     },
     "src/frontend/utils/aliancaPreviaSemVideo.ts": {
-        motivo: 'cabine-6 fatia A (aprovado pelo André 22/nov, "aprovo previas"): contexto Svelte que so a previa desenhada da janela principal liga; na janela de saida devolve sempre false',
+        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): contexto Svelte que so a previa desenhada da janela principal liga; na janela de saida devolve sempre false",
         sha: "ad0f56cf34132b44df395a414642ecbc71122c4589199a556fc9d0597b93aad4"
     },
     "src/frontend/components/media/AliancaMiniaturaVideo.svelte": {
-        motivo: 'cabine-6 fatia A (aprovado pelo André 22/nov, "aprovo previas"): miniatura parada do video (mesmo encaixe), usada so com previaSemVideo ligado',
+        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): miniatura parada do video (mesmo encaixe), usada so com previaSemVideo ligado",
         sha: "04922194a3ab7c1baca3ccf0e3934775d3f9b3d3640e0c560945ef655c4da25a"
     },
     "src/electron/output/aliancaMonitorSaida.ts": {
-        motivo: 'cabine-6 (aprovado pelo André 23/nov no PC da igreja, "aprovo monitor-desconectado"): arquivo novo (processo principal): registro por saida, estado DESCONECTADO, escutadores de monitor e o canal com a janela principal',
+        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo (processo principal): registro por saida, estado DESCONECTADO, escutadores de monitor e o canal com a janela principal",
         sha: "9d5834bc58a84d6807ca8d5e5daa1587603bd652355389c9f46d1df94538efc0"
     },
     "src/electron/output/aliancaMonitorLogica.ts": {
-        motivo: 'cabine-6 (aprovado pelo André 23/nov no PC da igreja, "aprovo monitor-desconectado"): arquivo novo: logica pura (destinoDaSaida, monitorDaJanela), com testes',
+        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo: logica pura (destinoDaSaida, monitorDaJanela), com testes",
         sha: "d39857da5afd882fd52bafe273752d011d08385f0ea25c277a1d3d1b95c8512f"
     },
     "src/frontend/utils/aliancaSaidaDoEditorLogica.ts": {
-        motivo: 'editor-telao (aprovado pelo André 25/nov, "aprovo editor-telao"): arquivo novo: funcao pura saidaDoEditor (qual saida da a proporcao do editor), com testes; entra no fecho via TemplateSlide.svelte | papeis-saida (aprovado pelo André 25/nov, "aprovo papeis-saida"): vira a regra unica telaPrincipal (escolhida em Telas, senao a primeira de slides com janela, retorno nunca); sem imports (aliancaTransporteLogica saiu do fecho)',
+        motivo: "editor-telao (aprovado pelo André 25/nov, \"aprovo editor-telao\"): arquivo novo: funcao pura saidaDoEditor (qual saida da a proporcao do editor), com testes; entra no fecho via TemplateSlide.svelte | papeis-saida (aprovado pelo André 25/nov, \"aprovo papeis-saida\"): vira a regra unica telaPrincipal (escolhida em Telas, senao a primeira de slides com janela, retorno nunca); sem imports (aliancaTransporteLogica saiu do fecho)",
         sha: "aff3963c079dae19ad65f09fb575d6e86a05667f9ffe52000da68ea3cef82844"
     },
     "src/frontend/utils/aliancaSegueTeclado.ts": {
@@ -530,13 +535,17 @@ export const NOVOS_NO_FECHO = {
     "src/frontend/components/main/AliancaSpotlight.svelte": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a busca rapida da janela principal (o App a monta em {:else if $loaded}). Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta)",
         sha: "4822e4b0def98396c3ce33ce35b05f08974e05df02117472208bd5d3e02875c8"
+    },
+    "src/frontend/utils/aliancaPrincipal.ts": {
+        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora",
+        sha: "4439016fed0a73426d2cc59ca6e9c084e1cc036a4d1d7de64e1a8a2ade51a680"
     }
 }
 
-export const SHA_EXCECOES = "e3e31119e933adb60b418ef7aa5be3c681c7deb75a0e0bf97d99ea212936b2bf"
-export const SHA_NOVOS = "706e6cbd8726cc00abf4ab282cb56de040964ee68730dae76d64d959b3f4ea91"
+export const SHA_EXCECOES = "47dda8a0a9b9e3b199dd7468156768e363718487c9f9583b1952dc0baafdcb69"
+export const SHA_NOVOS = "fb49a7b569d75dc21441755831fb52ff9e267f88d92412739706da899ced4c59"
 export const SHA_TRAVADOS = "6ef2c3540ea574625538d6cc02e33af904603444e41d7b916a9b39e4f285eccb"
-export const SHA_RAIZES = "19879a2dbd0efee79a1cc35b70221df5ec567ded1107135173df9842abbde9ef"
+export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
 export const shaDasExcecoes = () => shaJson(EXCECOES)
 export const shaDosNovos = () => shaJson(NOVOS_NO_FECHO)

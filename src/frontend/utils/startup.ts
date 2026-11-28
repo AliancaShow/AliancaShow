@@ -16,15 +16,8 @@ import { autoOpenLastUsedProfile, openProfileByName } from "./profile"
 import { receiveOUTPUTasOUTPUT, remoteListen, setupMainReceivers } from "./receivers"
 import { destroy, receive, send } from "./request"
 import { save, unsavedUpdater } from "./save"
-import { entrarSalvo } from "./aliancaRemote"
-import { iniciarSirvo } from "./aliancaSirvo"
-import { iniciarCatalogoSirvo } from "./aliancaSirvoCatalogo"
-import { iniciarMontagemSirvo } from "./aliancaSirvoMontar"
-import { iniciarPonteiros } from "./aliancaPonteiros"
-import { iniciarAbasDoEditor } from "./aliancaAbasEditor"
-import { iniciarTemaAlianca } from "./aliancaTema"
-import { iniciarTelaAlianca } from "./aliancaTelaEfeitos"
-import { configurarRegistroDeFalha } from "./aliancaFalha"
+// AliancaShow (Onda 3, C1): os modulos do AliancaShow que so a janela principal liga entram por UMA porta, podada na ancora
+import { configurarRegistroDeFalha, entrarSalvo, iniciarAbasDoEditor, iniciarCatalogoSirvo, iniciarMontagemSirvo, iniciarPonteiros, iniciarSirvo, iniciarTelaAlianca, iniciarTemaAlianca } from "./aliancaPrincipal"
 
 let initialized = false
 let startupProfile = ""
