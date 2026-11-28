@@ -1,4 +1,16 @@
-# AliançaShow: passagem entre computadores (atualizado em 27/nov)
+# AliançaShow: passagem entre computadores (atualizado em 28/nov)
+
+> **Atualização 28/nov: revisão geral, Ondas 2 e 3 ("Aprovo todos").**
+> - **Âncora** (`scripts/prova-culto/ancora.mjs`), reescrita:
+>   - lê a ÁRVORE de trabalho, não só o HEAD;
+>   - parte das raízes reais (`index.html` → `global.css` → `main.ts` → `App.svelte`) e ignora `import type`;
+>   - tem PODAS (arquivos só da janela principal), TOPO_FORA_DO_FECHO e DADOS_TRAVADOS (`files.ts`, `shows.ts`, `backup.ts`);
+>   - `--relatorio` imprime as entradas a pôr e a tirar; o que sai vai para `ancora-historico.json`.
+> - **Pele Luz:** mora em `public/luz.css`, que só a janela principal carrega.
+> - **Ganchos:** os arquivos do FreeShow do fecho chamam o AliançaShow por `utils/aliancaGanchos.ts`. A `utils/aliancaPrincipal.ts` registra os ganchos no começo do `startupMain`. Gancho novo = declarar o tipo lá e registrar aqui; o compilador e a guarda cobram.
+> - **Prova do Culto:** compara com `gravacoes/gravacao-onda3-antes2.json`. A única diferença aceita é o ruído de partida: id de estilo e de Visual gerados na carga, e a hora do backup.
+> - **Instalador:** só pelo portão (`npm run instalador`, seção Instalador).
+> - **Relatórios e desenho:** `referencia/revisao-geral-27nov/`.
 
 > **Atualização 27/nov: leia primeiro `referencia/passagem-27nov.md`** — versões 1.9.2 a 1.9.9 (HEAD `56b86bc`, enviado), o perfil de teste `C:perfil-teste-igreja`, as exceções de fecho aprovadas e a lista atual de pendências e roadmap.
 
@@ -64,8 +76,7 @@ O que a cabine 5 já fez está nos commits da `feat/cabine-5` e nas anotações 
 
 Rode com o clone limpo e `bundled-bibles\` presente:
 ```
-npm run build
-$env:CSC_IDENTITY_AUTO_DISCOVERY='false'; npx electron-builder --config config/building/electron-builder.yaml --win nsis --x64 --publish never
+$env:CSC_IDENTITY_AUTO_DISCOVERY='false'; npm run instalador
 ```
 O `.exe` sai em `dist\`. Confira que `dist\win-unpacked\resources\bibles` tem os 2 `.fsb`.
 
