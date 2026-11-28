@@ -168,6 +168,48 @@
             "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura do 'N alteracoes nao salvas', via aliancaConfigRascunho. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
             "sha": "ecf8c4d0bd458ecd5e85be6ffffdd62c602b9db28f59d7e7724731be861f551d",
             "saiu": "28/nov, corte C4 (aprovo corte): os menus, a gaveta e as pastas de midia passaram a ser chamados por gancho; o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaTextoExterno.ts",
+            "motivo": "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): arquivo novo, puro e sem imports: textoExternoParaSlide (entidades para & < > e chaves) e textoExternoSimples (troca visual, sem HTML nem chaves); com testes. Entra no fecho via aliancaSirvo/aliancaSirvoMusicas",
+            "sha": "a10c6b8fe64cd7b4e378f1c36bfa83f10b31687eb3ad9043ebd973d9f22a5932",
+            "saiu": "28/nov, corte C6 (aprovo corte): as janelas Varias musicas e Colar letra, a tesoura e o nome de musica passaram a entrar pela janela principal (nativas do Popup.svelte e ganchos); o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/components/context/aliancaMenusEditar.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): registro dos itens de Editar do menu de contexto (efeito de topo), via ContextMenu/loadItems; so a janela principal abre esses menus. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "1829f6bd2d0415869316a915b3ed7f41776010f3c558221015070b2d1dd1c5aa",
+            "saiu": "28/nov, corte C6 (aprovo corte): as janelas Varias musicas e Colar letra, a tesoura e o nome de musica passaram a entrar pela janela principal (nativas do Popup.svelte e ganchos); o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaEditarAcoes.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): acoes do menu de Editar (Mandar pro ar, Mandar so para), via loadItems/aliancaMenusEditar; so a janela principal. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "0af4da909c0841e7c4a7070e007992945314e44364bb890de7ae70a72656c081",
+            "saiu": "28/nov, corte C6 (aprovo corte): as janelas Varias musicas e Colar letra, a tesoura e o nome de musica passaram a entrar pela janela principal (nativas do Popup.svelte e ganchos); o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaEditarSaidas.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura de quais saidas o 'Mandar so para' lista, via loadItems/ContextItem. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "8c471b796816ad3552da119bed3c159ff426962ce4371b15b3f0ab7baa3b233f",
+            "saiu": "28/nov, corte C6 (aprovo corte): as janelas Varias musicas e Colar letra, a tesoura e o nome de musica passaram a entrar pela janela principal (nativas do Popup.svelte e ganchos); o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaEditarLogica.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): conta pura de Editar (leiaute v2), via aliancaEditarAcoes. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "ace6ae465d5ac877a468e985e2cd5b70fe7717fcc8f3d1cbcb69680b19d2b74e",
+            "saiu": "28/nov, corte C6 (aprovo corte): as janelas Varias musicas e Colar letra, a tesoura e o nome de musica passaram a entrar pela janela principal (nativas do Popup.svelte e ganchos); o arquivo nao e mais alcancado pela saida"
+        },
+        {
+            "lista": "NOVOS_NO_FECHO",
+            "caminho": "src/frontend/utils/aliancaRefotografar.ts",
+            "motivo": "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): 'mandar de novo' so para algumas saidas, via aliancaEditarAcoes; so a janela principal chama. Temporaria: sai com os cortes C1-C6 da Onda 3 (aprovo corte)",
+            "sha": "b49014469158a4be545fa841af326e8352cf77f8d52a4216905423e6eca6a004",
+            "saiu": "28/nov, corte C6 (aprovo corte): as janelas Varias musicas e Colar letra, a tesoura e o nome de musica passaram a entrar pela janela principal (nativas do Popup.svelte e ganchos); o arquivo nao e mais alcancado pela saida"
         }
     ]
 }

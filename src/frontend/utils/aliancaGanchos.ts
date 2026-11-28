@@ -12,6 +12,8 @@
 import type { acaoDoMenuAlianca, itensDoMenuAlianca, mostrarMandarSoNoMenu, tagsDeMidiaDoMenu } from "../components/context/aliancaMenusItens"
 import type { abaEscondidaNaContagem, dividirAbertoAgora, fecharDividirOuLista, listaDaGavetaAberta } from "./aliancaAtalhos"
 import type { marcarConferidoSeFicar } from "./aliancaConferir"
+import type { chaveDeMusica } from "./aliancaLista"
+import type { cancelarEdicao, cortarAoMeio, cortarNoCursor, guardarRetrato, juntarSelecao } from "./aliancaTesoura"
 import type { cargaDoDropNoCulto, juntarFotos, marcadoDoArrasto } from "./aliancaGaveta"
 import type { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
 import type { ajusteProprio, alvosDoMenu, moverArrastados } from "./aliancaPastasMidia"
@@ -50,6 +52,13 @@ export type Ganchos = {
     listaDaGavetaAberta: typeof listaDaGavetaAberta
     fecharDividirOuLista: typeof fecharDividirOuLista
     abaEscondidaNaContagem: typeof abaEscondidaNaContagem
+    // C6: tesoura do Preparar e nome de musica
+    cortarNoCursor: typeof cortarNoCursor
+    guardarRetrato: typeof guardarRetrato
+    cancelarEdicao: typeof cancelarEdicao
+    cortarAoMeio: typeof cortarAoMeio
+    juntarSelecao: typeof juntarSelecao
+    chaveDeMusica: typeof chaveDeMusica
 }
 export type NomeDoGancho = keyof Ganchos
 

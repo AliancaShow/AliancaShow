@@ -64,8 +64,6 @@ import NextTimer from "../components/main/popups/NextTimer.svelte"
 import NowPlaying from "../components/main/popups/NowPlaying.svelte"
 import OutputSelector from "../components/main/popups/OutputSelector.svelte"
 import PcoServicePicker from "../components/main/popups/PcoServicePicker.svelte"
-import AliancaVarias from "../components/main/popups/AliancaVarias.svelte"
-import AliancaLetra from "../components/main/popups/AliancaLetra.svelte"
 import RegexManager from "../components/main/popups/RegexManager.svelte"
 import Rename from "../components/main/popups/Rename.svelte"
 import ResetAll from "../components/main/popups/ResetAll.svelte"
@@ -91,7 +89,8 @@ import Variable from "../components/main/popups/Variable.svelte"
 import NodeOptions from "../components/main/popups/NodeOptions.svelte"
 import { activePopup, popupData } from "../stores"
 
-export const popups: { [key in Popups]: ComponentType } = {
+// AliancaShow (Onda 3, C6): "alianca_varias" e "alianca_letra" sao janelas nativas da moldura (components/main/Popup.svelte, so a janela principal)
+export const popups: { [key in Exclude<Popups, "alianca_varias" | "alianca_letra">]: ComponentType } = {
     initialize: Initialize,
     confirm: Confirm,
     custom_text: CustomText,
@@ -176,8 +175,6 @@ export const popups: { [key in Popups]: ComponentType } = {
     template_info: TemplateInfo,
     cleaning_utility: CleaningUtility,
     pco_picker: PcoServicePicker,
-    alianca_varias: AliancaVarias,
-    alianca_letra: AliancaLetra,
     sync_folders: SyncFolders,
     node_options: NodeOptions
 }

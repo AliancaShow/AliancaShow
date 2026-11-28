@@ -3,7 +3,9 @@
     import { ShowObj } from "../../../../classes/Show"
     import { convertText, getQuickExample, trimNameFromString } from "../../../../converters/txt"
     import { activePopup, activeProject, activeShow, categories, drawerTabsData, formatNewShow, quickTextCache, shows, special, splitLines } from "../../../../stores"
-    import { chaveDeMusica } from "../../../../utils/aliancaLista"
+    // AliancaShow (Onda 3, C6): a chave de musica (aviso de nome repetido) por gancho; reserva: sem chave, sem aviso (FreeShow)
+    import { gancho } from "../../../../utils/aliancaGanchos"
+    const chaveDeMusica = (nome: string | null | undefined) => gancho("chaveDeMusica", () => "")(nome)
     import { newToast } from "../../../../utils/common"
     import { translateText } from "../../../../utils/language"
     import { customIconsColors } from "../../../../values/customIcons"

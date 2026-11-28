@@ -1,7 +1,6 @@
 <script lang="ts">
     import { fade } from "svelte/transition"
     import { selected } from "../../stores"
-    import "./aliancaMenusEditar" // registra os itens de Editar nos mapas de contextMenus.ts
     // AliancaShow (Onda 3, C4): os menus da biblioteca (aliancaMenusBiblioteca) entram pela janela principal (aliancaPrincipal), e o "Mandar so para" vem por gancho
     import { gancho } from "../../utils/aliancaGanchos"
     import { tela } from "../../utils/aliancaTela"

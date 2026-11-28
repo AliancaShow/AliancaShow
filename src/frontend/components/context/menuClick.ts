@@ -115,9 +115,8 @@ import { defaultThemes } from "../settings/tabs/defaultThemes"
 import { activeProject } from "./../../stores"
 import { emEditar, naoEMostrar } from "../../utils/aliancaTela"
 import { trocarTela } from "../../utils/aliancaTela"
-import { cortarAoMeio, juntarSelecao } from "../../utils/aliancaTesoura"
 import type { ContextMenuItem } from "./contextMenus"
-// AliancaShow (Onda 3, C3 e C4): copia do culto sem o Sirvo, juntar fotos e pastas de midia por gancho (registrado pela janela principal)
+// AliancaShow (Onda 3, C3, C4 e C6): copia do culto sem o Sirvo, juntar fotos, pastas de midia e tesoura por gancho (registrado pela janela principal)
 import { gancho } from "../../utils/aliancaGanchos"
 // reserva do gancho alvosDoMenu: so a selecao (o FreeShow nao tem as marcadas de outras categorias)
 const alvosDaSelecao = (sel: { path?: string; id?: string }[], so: "video" | "midia" = "midia"): string[] =>
@@ -1951,7 +1950,7 @@ const clickActions = {
             if (emEditar()) {
                 const showId = get(activeShow)?.id
                 const ref = getLayoutRef()
-                if (showId) cortarAoMeio(showId, obj.sel.data.map(({ index }) => ref[index]?.id).filter(Boolean))
+                if (showId) gancho("cortarAoMeio", () => 0)(showId, obj.sel.data.map(({ index }) => ref[index]?.id).filter(Boolean))
                 return
             }
 
@@ -2003,7 +2002,7 @@ const clickActions = {
             if (emEditar()) {
                 const showId = get(activeShow)?.id
                 const ref = getLayoutRef()
-                if (showId && selectedSlides?.length) juntarSelecao(showId, selectedSlides.map(({ index }) => ref[index]?.id).filter(Boolean))
+                if (showId && selectedSlides?.length) gancho("juntarSelecao", () => false)(showId, selectedSlides.map(({ index }) => ref[index]?.id).filter(Boolean))
                 return
             }
             if (selectedSlides.length > 1) mergeSlides(selectedSlides)

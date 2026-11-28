@@ -5,7 +5,8 @@
     import { splitCustomDynamicValues } from "../../../show/slides"
     import { activeEdit, activePopup, activeShow, activeStage, contextActive, overlays, quickSearchActive, redoHistory, refreshListBoxes, showsCache, special, stageShows, templates, topContextActive } from "../../../stores"
     import { tela } from "../../../utils/aliancaTela"
-    import { cancelarEdicao, cortarNoCursor, guardarRetrato } from "../../../utils/aliancaTesoura"
+    // AliancaShow (Onda 3, C6): a tesoura do Preparar por gancho (registrado pela janela principal); reservas: nao corta, nada, nao cancela
+    import { gancho } from "../../../utils/aliancaGanchos"
     import { newToast } from "../../../utils/common"
     import { getNormalizedKey, isComposing, isFormattingKey } from "../../../utils/shortcuts"
     import T from "../../helpers/T.svelte"
@@ -296,7 +297,7 @@
         if (!slideRef || !showId) return
 
         segurarAtualizacaoAte = Date.now() + 200
-        const novoId = cortarNoCursor(showId, ref.id, editItemIndex, firstLines, secondLines)
+        const novoId = gancho("cortarNoCursor", () => null)(showId, ref.id, editItemIndex, firstLines, secondLines)
         if (!novoId) return
 
         // o histórico trocou o texto do slide: o DOM ainda tem o de antes (B3)
@@ -324,12 +325,12 @@
     // AliançaShow (Preparar F5): só a edição rápida da lista guarda o retrato e aceita o Esc que desfaz
     const ehEdicaoRapida = () => $tela === "editar" && plain && (ref.type || "show") === "show" && !!textElem?.closest(".quickEdit")
     function aoFocar() {
-        if (ehEdicaoRapida()) guardarRetrato(ref.showId || $activeShow?.id || "", ref.id, index)
+        if (ehEdicaoRapida()) gancho("guardarRetrato", () => {})(ref.showId || $activeShow?.id || "", ref.id, index)
     }
     async function escCancela(e: KeyboardEvent) {
         if (e.key !== "Escape" || e.isComposing || !ehEdicaoRapida()) return
         if ($contextActive || $topContextActive || $quickSearchActive || $activePopup) return
-        if (!cancelarEdicao(ref.showId || $activeShow?.id || "", ref.id, index)) return
+        if (!gancho("cancelarEdicao", () => false)(ref.showId || $activeShow?.id || "", ref.id, index)) return
         segurarAtualizacaoAte = Date.now() + 200
         newToast("Edição desfeita · Ctrl+Z devolve")
         await tick()

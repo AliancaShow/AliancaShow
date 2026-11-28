@@ -20,6 +20,10 @@ export { configurarRegistroDeFalha } from "./aliancaFalha"
 import { acaoDoMenuAlianca, itensDoMenuAlianca, mostrarMandarSoNoMenu, tagsDeMidiaDoMenu } from "../components/context/aliancaMenusItens"
 import { abaEscondidaNaContagem, dividirAbertoAgora, fecharDividirOuLista, listaDaGavetaAberta } from "./aliancaAtalhos"
 import { marcarConferidoSeFicar } from "./aliancaConferir"
+import { chaveDeMusica } from "./aliancaLista"
+import { cancelarEdicao, cortarAoMeio, cortarNoCursor, guardarRetrato, juntarSelecao } from "./aliancaTesoura"
+// efeito de topo (TOPO_FORA_DO_FECHO): os itens de Editar nos mapas de contextMenus.ts (antes o ContextMenu.svelte importava; C6)
+import "../components/context/aliancaMenusEditar"
 import { cargaDoDropNoCulto, juntarFotos, marcadoDoArrasto } from "./aliancaGaveta"
 import { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
 import { ajusteProprio, alvosDoMenu, moverArrastados } from "./aliancaPastasMidia"
@@ -57,6 +61,13 @@ export function registrarGanchosDaPrincipal(): void {
         dividirAbertoAgora,
         listaDaGavetaAberta,
         fecharDividirOuLista,
-        abaEscondidaNaContagem
+        abaEscondidaNaContagem,
+        // C6: tesoura do Preparar e nome de musica
+        cortarNoCursor,
+        guardarRetrato,
+        cancelarEdicao,
+        cortarAoMeio,
+        juntarSelecao,
+        chaveDeMusica
     })
 }

@@ -15,6 +15,8 @@
     import JanelaMonitor from "./janelas/JanelaMonitor.svelte"
     import JanelaNovoShow from "./janelas/JanelaNovoShow.svelte"
     import JanelaSair from "./janelas/JanelaSair.svelte"
+    import AliancaLetra from "./popups/AliancaLetra.svelte"
+    import AliancaVarias from "./popups/AliancaVarias.svelte"
 
     function mousedown(e: any) {
         // same logic for Escape in shortcuts.ts
@@ -55,10 +57,13 @@
 
     // 26/nov ("ousar mais"): as janelas mais vistas deixam de ser o miolo do FreeShow vestido; viram janelas nossas (components/main/janelas),
     // com a mesma logica. Os originais continuam no registro (utils/popup.ts, fecho) e nao mudam: so a moldura escolhe qual desenhar.
-    const NATIVAS: { [id: string]: any } = { unsaved: JanelaSair, confirm: JanelaConfirmar, alert: JanelaAviso, show: JanelaNovoShow, select_template: JanelaModelos, choose_screen: JanelaMonitor, import: JanelaImportar, delete_show: JanelaApagarShow }
+    // Onda 3 (C6): "Varias musicas" e "Colar letra" saem do registro do fecho (utils/popup.ts) e moram aqui
+    const NATIVAS: { [id: string]: any } = { alianca_varias: AliancaVarias, alianca_letra: AliancaLetra, unsaved: JanelaSair, confirm: JanelaConfirmar, alert: JanelaAviso, show: JanelaNovoShow, select_template: JanelaModelos, choose_screen: JanelaMonitor, import: JanelaImportar, delete_show: JanelaApagarShow }
     // perguntas curtas e a barra de comando nao tem faixa de titulo: o proprio conteudo diz o que e
     const SEM_CABECALHO = ["unsaved", "confirm", "alert", "show", "choose_screen", "delete_show"]
     $: nativa = popupId ? NATIVAS[popupId] || null : null
+    // o registro do FreeShow (utils/popup.ts) nao tem as nativas acima; a busca e por id de texto
+    const doRegistro = (id: string) => (popups as { [id: string]: any })[id] || null
     $: semCabecalho = !!popupId && SEM_CABECALHO.includes(popupId)
     $: barraDeComando = popupId === "show"
 </script>
@@ -94,7 +99,7 @@
                 {/if}
                 <div class="scroll" on:scroll={scroll}>
                     <div class="body">
-                        <svelte:component this={nativa || popups[popupId]} />
+                        <svelte:component this={nativa || doRegistro(popupId)} />
                     </div>
                 </div>
             </div>
