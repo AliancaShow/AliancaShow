@@ -174,7 +174,7 @@ export const EXCECOES = {
         sha: "cd5ff071b766caf8aa58acb27731a66a6ff64d3fe5860e7eb422816363d0f116"
     },
     "src/frontend/utils/aliancaBibliotecaLogica.ts": {
-        motivo: "revisao da fatia 2 (achado 2.1): acrescenta a funcao pura `chegadaZeraBiblioteca`; nada existente muda | aprovo 1 (aprovo André 30/nov, Aprovo 1 a 5): o menu do + da biblioteca sai de uma lista so, com Varias musicas depois de Nova musica",
+        motivo: "revisao da fatia 2 (achado 2.1): acrescenta a funcao pura `chegadaZeraBiblioteca`; nada existente muda | aprovo 1 (aprovo André 30/nov, Aprovo 1 a 5): o menu do + da biblioteca sai de uma lista so (com icone, sem separadores), com Varias musicas depois de Nova musica; rotulos Nova musica e Nova apresentacao",
         sha: "e3c862b4a6471054d29708ddfaec22154ac643304d80f8a7e6cc8adbd5c25f00"
     },
     "src/electron/index.ts": {
@@ -424,6 +424,10 @@ export const EXCECOES = {
     "src/frontend/utils/aliancaLista.ts": {
         motivo: "aprovo 1 (aprovo André 30/nov, Aprovo 1 a 5): sai posicaoDeEntrada (o no fim depois do rodape), sem quem a chame",
         sha: "ede0869000279ce9845f70141ec2f89776bc35cd8339818c937a1973bd4a9958"
+    },
+    "src/frontend/utils/aliancaGaveta.ts": {
+        motivo: "aprovo André 30/nov (Aprovo, depois do Aprovo 1 a 5): o Por no culto das marcacoes monta a Biblia com um versiculo por slide (getScriptureShow(m.dado, true)), como o + roteiro",
+        sha: "8eb4378bc0c96d8822dce552a08383b44da979e021405c78122e4eb38fc1aac4"
     }
 }
 
@@ -522,7 +526,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "6c5fc6a43d3389b779d4805695a682d84d8d4e5d9ba3b4811017fcca8a5a79ae"
+export const SHA_EXCECOES = "6467571388c5eff937f69d026fd3d690608ce6bbae81ba6074229bc58e49693f"
 export const SHA_NOVOS = "98c4dfaaa60df1d97e778fa72c9b3afd21ffad54ef2e6fa90a30943806f0f393"
 export const SHA_TRAVADOS = "cbdc8799f8567694b1e0e300ae2356e5ca998c4d1f506eb5c2aea2add7fc5b0e"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
