@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import type { ProjectShowRef } from "../../types/Projects"
 import { PRAZO_TIRADO_MS, linhasPorPosicao, linhasTiradas, nomeDoItem, restante, segundosRestantes } from "./aliancaTiradoPrazoLogica"
@@ -84,8 +85,14 @@ describe("linhasTiradas", () => {
         const rs = tirar(antes, [0], 1000)
         expect(linhasPorPosicao(linhasTiradas("p1", { shows: [show("b"), show("c")] }, { p1: rs }, {}, false, 1000)).get(0)?.length).toBe(1)
     })
-    it("regressao: projeto ligado ao Sirvo nao ganha linha sintetica (nada volta depois de reabrir o app)", () => {
-        const projeto = { shows: [show("a")], sirvo: { eventId: "e1" } }
-        expect(linhasTiradas("p1", projeto, {}, {}, false, 1000)).toEqual([])
-    })
+})
+
+// Regressao: o roteiro so mostra o que o operador acabou de tirar. As linhas sinteticas do Sirvo (dispensas guardadas) faziam
+// itens tirados voltarem depois de reabrir o app; o AliancaRoteiro nao pode voltar a montar a lista por esse caminho.
+describe("guarda: AliancaRoteiro nao usa mais as linhas sinteticas do Sirvo", () => {
+    const fonte = readFileSync("src/frontend/components/main/AliancaRoteiro.svelte", "utf8")
+    it("usa linhasTiradas", () => expect(fonte).toMatch(/\blinhasTiradas\b/))
+    for (const nome of ["lerDispensas", "sinteticosDoSirvo", "rastrosParaLista"]) {
+        it(`nao usa ${nome}`, () => expect(fonte).not.toMatch(new RegExp(`\\b${nome}\\b`)))
+    }
 })

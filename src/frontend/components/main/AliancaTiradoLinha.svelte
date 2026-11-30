@@ -53,9 +53,10 @@
         margin-left: auto;
         height: 22px;
         padding: 0 8px;
-        border: 1px solid var(--luz-borda);
+        border: 1px solid var(--luz-borda-forte);
         border-radius: var(--luz-raio-botao);
-        background: var(--luz-campo);
+        /* a linha ja e luz-campo: o botao sobe um degrau (luz-hover) para nao sumir no fundo; no hover, mais um (luz-borda) */
+        background: var(--luz-hover);
         font: inherit;
         font-size: 11px;
         font-weight: 600;
@@ -63,7 +64,7 @@
         cursor: pointer;
     }
     .td:hover {
-        background: var(--luz-hover);
+        background: var(--luz-borda);
     }
     .barra {
         position: absolute;
