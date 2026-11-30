@@ -5,17 +5,17 @@ import { clone } from "../components/helpers/array"
 import { history } from "../components/helpers/history"
 import { outputs, projects } from "../stores"
 import { sirvoRoteiro } from "./aliancaSirvo"
-import { desfazerDispensasSirvo, lerDispensas } from "./aliancaSirvoDispensar"
+import { lerDispensas } from "./aliancaSirvoDispensar"
 import { linhasDoRoteiro, tirarMarca } from "./aliancaSirvoMusicas"
-import { desfazendoAgora, limitar, novosRastros, ordenarMarcadores, podar, posicaoDoRastro, semDormindoRepetido, sinteticosDoSirvo, tipoDe, type Tirado } from "./aliancaTiradosLogica"
+import { desfazendoAgora, limitar, novosRastros, podar, posicaoDoRastro, semDormindoRepetido, type Tirado } from "./aliancaTiradosLogica"
 
-// ----- AliançaShow · Preparar, fatia 3: o item tirado fica riscado, com Desfazer -----
+// ----- AliancaShow · o item que o operador tirou (tirar de verdade, André 30/nov) -----
 //
-// A conta é aliancaTiradosLogica.ts. Aqui ficam a memória (só a desta janela: NUNCA em `projects`),
-// o gancho do `deleteActions.show`, a poda quando a lista muda e o "Desfazer" do botão, que é uma
-// entrada do histórico do FreeShow (como o Delete): Ctrl+Z depois dele tira o item de novo.
+// A conta e aliancaTiradosLogica.ts; a linha "removido · N s" que a lista mostra e aliancaTiradoPrazoLogica.ts. Aqui ficam a
+// memoria (so a desta janela: NUNCA em `projects`), o gancho do `deleteActions.show`, a poda quando a lista muda e o "Desfazer"
+// do botao, que e uma entrada do historico do FreeShow (como o Delete): Ctrl+Z depois dele tira o item de novo.
 
-/** os rastros por projeto (memória da janela principal; fecha o app, some — o da música do Sirvo volta pela dispensa) */
+/** os rastros por projeto (memoria da janela principal; fecha o app, some: a musica do Sirvo tirada continua fora pela dispensa) */
 export const tirados = writable<{ [projetoId: string]: Tirado[] }>({})
 
 function guardar(projetoId: string, lista: Tirado[]) {
@@ -45,9 +45,10 @@ function estavaNoAr(item: ProjectShowRef, indice: number): boolean {
 export function registrarTirados(projetoId: string, itens: ProjectShowRef[], indexes: number[]) {
     try {
         if (!projetoId || !indexes.length) return
-        const novos = novosRastros(projetoId, itens, indexes, { agora: Date.now(), chaves: () => uid(8), noAr: estavaNoAr })
+        const agora = Date.now()
+        const novos = novosRastros(projetoId, itens, indexes, { agora, chaves: () => uid(8), noAr: estavaNoAr })
         if (!novos.length) return
-        guardar(projetoId, limitar([...semDormindoRepetido(get(tirados)[projetoId] || [], novos), ...novos]))
+        guardar(projetoId, limitar([...semDormindoRepetido(get(tirados)[projetoId] || [], novos), ...novos], agora))
     } catch (erro) {
         console.error("Preparar: falha ao guardar o rastro do item tirado", erro)
     }
@@ -61,10 +62,11 @@ projects.subscribe((todos) => {
         const ids = Object.keys(atual)
         if (!ids.length) return
         const desfazendo = desfazendoAgora()
+        const agora = Date.now()
         let mudou = false
         const nova = { ...atual }
         for (const id of ids) {
-            const r = podar(atual[id], todos[id]?.shows || null, desfazendo)
+            const r = podar(atual[id], todos[id]?.shows || null, desfazendo, agora)
             if (!r.mudou) continue
             mudou = true
             if (r.lista.length) nova[id] = r.lista
@@ -109,70 +111,4 @@ export function desfazerTirado(chave: string) {
     } catch (erro) {
         console.error("Preparar: falha ao desfazer o item tirado", erro)
     }
-}
-
-/** o rastro que veio do Sirvo (depois de reabrir): a dispensa cai e a passada repõe o item */
-export function desfazerTiradoDoSirvo(rmId: string) {
-    desfazerDispensasSirvo([rmId])
-}
-
-// ---------------------------------------------------------------- o que a lista mostra
-
-export type RastroNaLista = {
-    chave: string
-    pos: number
-    /** o id do item tirado ("" no que veio do Sirvo) */
-    itemId: string
-    nome: string
-    /** "show" | "section" | "image" ... */
-    tipo: string
-    /** o item estava no ar quando saiu */
-    noAr: boolean
-    sintetico: boolean
-    /** sem botão Desfazer (só leitura, ou o Sirvo também tirou) */
-    semBotao: boolean
-    /** texto no lugar do botão quando não há botão */
-    nota: string
-    rmId: string | null
-}
-
-const nomeDoItem = (item: ProjectShowRef, todosShows: any): string => {
-    const t = tipoDe(item)
-    if (t === "show") return todosShows?.[item.id]?.name || item.name || item.id
-    if (item.name) return item.name
-    const arq =
-        String(item.id || "")
-            .split(/[\\/]/)
-            .pop() || ""
-    return arq.replace(/\.[^.]+$/, "") || "item"
-}
-
-type ProjetoMin = { shows?: ProjectShowRef[]; sirvo?: { eventId?: string } | null }
-
-/**
- * Os marcadores do projeto na ordem em que entram na lista viva. `somenteLeitura`: sem Desfazer.
- * Sintéticos (do Sirvo): só no projeto ligado ao culto.
- */
-export function rastrosParaLista(projetoId: string | null, projeto: ProjetoMin | null | undefined, todos: { [id: string]: Tirado[] }, dispensas: ReturnType<typeof lerDispensas>, roteiro: { event_id: string; blocos: { id: string }[] } | null, todosShows: any, somenteLeitura: boolean): RastroNaLista[] {
-    if (!projetoId || !projeto) return []
-    const vivos = projeto.shows || []
-    const lista: (RastroNaLista & { indice: number; em: number })[] = []
-    const comRastro = new Set<string>()
-
-    for (const r of todos[projetoId] || []) {
-        if (r.rmId) comRastro.add(r.rmId)
-        if (r.dormindo) continue
-        lista.push({ chave: r.chave, pos: posicaoDoRastro(vivos, r), itemId: r.item.id, nome: nomeDoItem(r.item, todosShows), tipo: tipoDe(r.item), noAr: r.noAr, sintetico: false, semBotao: somenteLeitura, nota: "", rmId: r.rmId, indice: r.indice, em: r.em })
-    }
-
-    const eventId = projeto.sirvo?.eventId
-    if (eventId) {
-        const deste = dispensas.filter((d) => d.eventId === eventId)
-        const sint = sinteticosDoSirvo(deste, vivos, comRastro, (blocoId) => (roteiro && roteiro.event_id === eventId ? roteiro.blocos.some((b) => b.id === blocoId) : null))
-        const envioDe = new Map(deste.map((d) => [d.rmId, d.envio]))
-        for (const s of sint) lista.push({ chave: s.chave, pos: s.pos, itemId: "", nome: s.nome, tipo: "show", noAr: false, sintetico: true, semBotao: s.semBotao || somenteLeitura, nota: envioDe.get(s.rmId) === "enviada" ? "tirada também no Sirvo" : "", rmId: s.rmId, indice: Number.MAX_SAFE_INTEGER, em: 0 })
-    }
-
-    const ordem = new Map(ordenarMarcadores(lista).map((m, i) => [m.chave, i]))
-    return lista.sort((a, b) => ordem.get(a.chave)! - ordem.get(b.chave)!).map(({ indice: _i, em: _e, ...r }) => r)
 }

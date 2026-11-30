@@ -289,12 +289,21 @@ window.__n=0; window.__m=0; window.__sig=''; S.outputs.subscribe((o)=>{window.__
       await direito(d.x, d.y)
       await clicarItem("Tirar do roteiro")
       ok("E5 Tirar do roteiro tira so o item clicado", (await tamanho()) === nAntes - 1)
-      // revisao da fatia 6, achado 3: pela mesma porta do Delete (o rastro "tirado · Desfazer" aparece e o Desfazer repoe o item)
+      // revisao da fatia 6, achado 3: pela mesma porta do Delete (a linha "removido · N s" com Desfazer aparece e o Desfazer repoe o item)
       await esperar(300)
-      ok("E5b Tirar do roteiro deixa o rastro \"tirado\" com Desfazer", await dom(`!!document.querySelector('[data-acao=lista-roteiro] .tirado .td')`))
+      ok("E5b Tirar do roteiro deixa a linha \"removido\" com Desfazer", await dom(`!!document.querySelector('[data-acao=lista-roteiro] .tirado .td')`))
       { const td = await localizar(j, `document.querySelector('[data-acao=lista-roteiro] .tirado .td')`)
         if (td.ok) { await clicarEm(j, td.x, td.y); await esperar(500) }
         ok("E5c Desfazer repoe o item no mesmo lugar", (await tamanho()) === nAntes && (await projeto()) === antes, `tam=${await tamanho()}`) }
+      // André 30/nov ("tirar de verdade"): passado o prazo (5 s) a linha some e o item fica fora; o Ctrl+Z ainda o traz de volta
+      { const e = await localizar(j, `[...document.querySelectorAll('[data-acao=lista-roteiro] button.item')].slice(-1)[0]`)
+        await direito(e.x, e.y)
+        await clicarItem("Tirar do roteiro")
+        await esperar(5500)
+        ok("E5d passado o prazo a linha \"removido\" some e o item continua fora", !(await dom(`!!document.querySelector('[data-acao=lista-roteiro] .tirado')`)) && (await tamanho()) === nAntes - 1, `tam=${await tamanho()}`)
+        await tecla(j, "z", { ctrl: true })
+        await esperar(500)
+        ok("E5e Ctrl+Z depois do prazo repoe o item, sem linha \"removido\"", (await projeto()) === antes && !(await dom(`!!document.querySelector('[data-acao=lista-roteiro] .tirado')`)), `tam=${await tamanho()}`) }
     }
 
     // ---------- I: as portas da biblioteca que antes iam ao ar com o clique simples (revisao da fatia 6, achado 4): so selecionam; ir ao ar e o ▶ ou o Mostrar agora
