@@ -1,5 +1,5 @@
 import type { ProjectShowRef } from "../../types/Projects"
-import { ordenarMarcadores, posicaoDoRastro, tipoDe, type Tirado } from "./aliancaTiradosLogica"
+import { ordenarMarcadores, posicaoDoRastro, PRAZO_TIRADO_MS, tipoDe, type Tirado } from "./aliancaTiradosLogica"
 
 // ----- AliançaShow · tirar do roteiro de verdade (André 30/nov) -----
 //
@@ -10,8 +10,8 @@ import { ordenarMarcadores, posicaoDoRastro, tipoDe, type Tirado } from "./alian
 // So a conta, sem store e sem relogio: quem chama passa `agora`. Nao ha linha que venha do Sirvo: a musica que o operador tirou
 // numa sessao anterior nao volta para a lista ao reabrir o app (a dispensa continua impedindo a passada do Sirvo de repo-la).
 
-/** quanto tempo a linha "removido" fica na lista depois de tirar */
-export const PRAZO_TIRADO_MS = 5000
+// o prazo mora em aliancaTiradosLogica (o limite dos rastros tambem o usa); reexportado aqui para a lista
+export { PRAZO_TIRADO_MS }
 
 /** ms que faltam para sumir a linha de um rastro que saiu em `em` (entre 0 e PRAZO_TIRADO_MS: relogio que volta nao passa do prazo) */
 export function restante(em: number, agora: number): number {

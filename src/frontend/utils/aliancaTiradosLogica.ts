@@ -1,20 +1,23 @@
 import type { ProjectShowRef } from "../../types/Projects"
 import { papelDoItem, ID_RODAPE, idDoCabecalho } from "./aliancaSirvoProjeto"
 
-// ----- AliançaShow · Preparar, fatia 3: o item que o operador tirou fica riscado, com Desfazer -----
+// ----- AliancaShow · o item que o operador tirou (tirar de verdade, André 30/nov) -----
 //
-// Só a conta, sem store (quem liga aos stores é aliancaTirados.ts).
+// So a conta, sem store (quem liga aos stores e aliancaTirados.ts).
 //
-// O "rastro" é uma linha que mora SÓ na tela (memória da janela principal): nunca entra em
-// `projects`, então salvar, nuvem, celular, Remote, "próximo item" e a reconciliação do Sirvo
-// nunca o veem. Nasce em `deleteActions.show` (a única porta do "operador tirou") e some quando
-// o item volta ao projeto.
+// O item tirado sai do projeto na hora (deleteActions.show escreve a lista sem ele). O "rastro" guarda o que saiu e mora SO na
+// memoria da janela principal: nunca entra em `projects`, entao salvar, nuvem, celular, Remote, "proximo item" e a reconciliacao
+// do Sirvo nunca o veem. Nasce em `deleteActions.show` (a unica porta do "operador tirou").
 //
-//   visível    o item está fora do projeto: linha riscada "tirado" + Desfazer
-//   dormindo   o item voltou (Ctrl+Z, colar, Desfazer): a linha some, mas o rastro fica guardado;
-//              só acorda se o item sair de novo por um Ctrl+Z/Ctrl+Shift+Z (que não passa pelo
-//              `deleteActions.show`, então não nasceria rastro novo). Qualquer outra saída
-//              com o rastro dormindo descarta: o operador que tirou de novo ganha um rastro novo.
+//   visivel    o item esta fora do projeto. Por PRAZO_TIRADO_MS a partir de `em` a lista mostra a linha "removido · N s" com
+//              Desfazer (aliancaTiradoPrazoLogica.ts); depois a linha some e o rastro so serve ao Ctrl+Z/Ctrl+Shift+Z
+//   dormindo   o item voltou (Ctrl+Z, colar, Desfazer): nao ha linha, mas o rastro fica guardado; so acorda se o item sair de
+//              novo por um Ctrl+Z/Ctrl+Shift+Z (que nao passa pelo `deleteActions.show`, entao nao nasceria rastro novo), e ao
+//              acordar o prazo recomeca (em = agora). Qualquer outra saida com o rastro dormindo descarta: o operador que tirou
+//              de novo ganha um rastro novo.
+
+/** quanto tempo a linha "removido" fica na lista depois de tirar (aliancaTiradoPrazoLogica reexporta) */
+export const PRAZO_TIRADO_MS = 5000
 
 export type ApoioDoRastro = { id: string; type: string; /** a enésima ocorrência (1-based) de id+type entre os itens que ficaram */ ocorrencia: number }
 
@@ -31,6 +34,7 @@ export type Tirado = {
     contagemAntes: number
     /** a marca do Sirvo (`data.sirvoMusica`) */
     rmId: string | null
+    /** quando saiu (ou acordou): o prazo da linha "removido" conta daqui */
     em: number
     /** estava no ar (nesta posição) quando saiu */
     noAr: boolean
@@ -40,7 +44,7 @@ export type Tirado = {
 }
 
 export const MAX_RASTROS = 20
-/** só passa daqui se todos forem visíveis e ainda assim o operador não parou de tirar */
+/** so passa daqui se todos ainda tiverem a linha "removido" na tela (dentro do prazo) e o operador nao parou de tirar */
 export const MAX_RASTROS_DURO = 60
 
 export const tipoDe = (item: ProjectShowRef | null | undefined) => (item?.type || "show") as string
@@ -98,13 +102,17 @@ export function semDormindoRepetido(lista: Tirado[], novos: Tirado[]): Tirado[] 
     return lista.filter((r) => !(r.dormindo && novos.some((n) => (n.rmId && n.rmId === r.rmId) || (!n.rmId && !r.rmId && tipoDe(n.item) === tipoDe(r.item) && n.item.id === r.item.id))))
 }
 
-/** o limite: dormindo primeiro (o mais velho), depois — só passando do limite duro — o visível mais velho */
-export function limitar(lista: Tirado[], max = MAX_RASTROS): Tirado[] {
+/**
+ * o limite: sai primeiro o descartavel mais velho (dormindo, ou visivel cuja linha ja passou do prazo e so serve ao Ctrl+Z);
+ * depois (so passando do limite duro) o mais velho de todos
+ */
+export function limitar(lista: Tirado[], agora: number, max = MAX_RASTROS): Tirado[] {
+    const descartavel = (r: Tirado) => r.dormindo || r.em + PRAZO_TIRADO_MS <= agora
     let nova = lista
     while (nova.length > max) {
-        const dorme = nova.filter((r) => r.dormindo).sort((a, b) => a.em - b.em)[0]
-        if (dorme) {
-            nova = nova.filter((r) => r !== dorme)
+        const fora = nova.filter(descartavel).sort((a, b) => a.em - b.em)[0]
+        if (fora) {
+            nova = nova.filter((r) => r !== fora)
             continue
         }
         if (nova.length <= MAX_RASTROS_DURO) break
@@ -128,9 +136,9 @@ export type ResultadoPoda = { lista: Tirado[]; mudou: boolean }
 
 /**
  * A lista do projeto mudou: quem voltou dorme; quem dorme e saiu de novo acorda (só se foi Ctrl+Z/Ctrl+Shift+Z)
- * ou é descartado. Devolve a MESMA lista quando nada muda.
+ * ou é descartado. Ao acordar, o prazo da linha recomeca (em = agora). Devolve a MESMA lista quando nada muda.
  */
-export function podar(lista: Tirado[], vivos: ProjectShowRef[] | null, desfazendo: boolean): ResultadoPoda {
+export function podar(lista: Tirado[], vivos: ProjectShowRef[] | null, desfazendo: boolean, agora: number): ResultadoPoda {
     if (!vivos) return { lista: [], mudou: lista.length > 0 }
     const marcas = new Set<string>()
     for (const v of vivos) {
@@ -153,7 +161,7 @@ export function podar(lista: Tirado[], vivos: ProjectShowRef[] | null, desfazend
             mudou = true
         } else if (r.dormindo && !v) {
             mudou = true
-            if (desfazendo) nova.push({ ...r, dormindo: false })
+            if (desfazendo) nova.push({ ...r, dormindo: false, em: agora })
             // senão: descarta
         } else nova.push(r)
     }
@@ -180,11 +188,7 @@ export function ordenarMarcadores(m: (Marcador & { em?: number })[]): Marcador[]
     return [...m].sort((a, b) => a.pos - b.pos || a.indice - b.indice || (a.em || 0) - (b.em || 0))
 }
 
-// ---------------------------------------------------------------- rastro que vem do Sirvo (depois de reabrir o app)
-
-export type DispensaParaRastro = { rmId: string; blocoId: string; nome: string; envio: string }
-
-export type Sintetico = { chave: string; rmId: string; nome: string; pos: number; /** sem botão: o Sirvo também tirou */ semBotao: boolean }
+// ---------------------------------------------------------------- onde entra um item novo no bloco
 
 /** fim da família do bloco (antes do próximo cabeçalho/lápide/rodapé); bloco ausente → antes do rodapé, ou no fim */
 export function posicaoNoBloco(vivos: ProjectShowRef[], blocoId: string | null): number {
@@ -197,42 +201,6 @@ export function posicaoNoBloco(vivos: ProjectShowRef[], blocoId: string | null):
     }
     const f = vivos.findIndex((v) => v && v.type === "section" && v.id === ID_RODAPE)
     return f >= 0 ? f : vivos.length
-}
-
-/**
- * Uma dispensa viva do culto sem item no projeto e sem rastro desta sessão vira linha riscada.
- * `aguardando | confirmar | fila | local`: com Desfazer. `enviada`: sem botão ("tirada também no Sirvo").
- * `devolver`: sem rastro (já está voltando).
- */
-export function sinteticosDoSirvo(dispensas: DispensaParaRastro[], vivos: ProjectShowRef[], rmIdsComRastro: Set<string>, blocoExiste: (blocoId: string) => boolean | null): Sintetico[] {
-    const marcas = new Set<string>()
-    for (const v of vivos) {
-        const m = marcaDoItem(v)
-        if (m) marcas.add(m)
-    }
-    const saida: Sintetico[] = []
-    for (const d of dispensas) {
-        if (marcas.has(d.rmId) || rmIdsComRastro.has(d.rmId)) continue
-        if (d.envio === "devolver") continue
-        const semBotao = d.envio === "enviada"
-        if (!semBotao && !["aguardando", "confirmar", "fila", "local"].includes(d.envio)) continue
-        // roteiro não carregado (null) ou bloco que não existe mais: antes do rodapé
-        const existe = blocoExiste(d.blocoId)
-        saida.push({ chave: `sirvo:${d.rmId}`, rmId: d.rmId, nome: d.nome, pos: posicaoNoBloco(vivos, existe ? d.blocoId : null), semBotao })
-    }
-    return saida
-}
-
-// ---------------------------------------------------------------- ponteiros por posição (o que está no ar aponta por índice)
-
-/** a posição de um ponteiro depois de tirar os itens `removidos` (índices de antes). Quem aponta para um item tirado fica na posição dele. */
-export function indiceAposTirar(i: number, removidos: number[]): number {
-    return i - removidos.filter((r) => r < i).length
-}
-
-/** a posição de um ponteiro depois de inserir um item em `pos` */
-export function indiceAposRepor(i: number, pos: number): number {
-    return pos <= i ? i + 1 : i
 }
 
 // Onda 3, C2: a marca do Ctrl+Z mora em aliancaDesfazendoLogica.ts (o history.ts do fecho importa de la)
