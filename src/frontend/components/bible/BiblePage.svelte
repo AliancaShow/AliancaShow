@@ -9,6 +9,7 @@
     import { onMount } from "svelte"
     import type { Bible } from "../../../types/Bible"
     import { activeScripture, drawerTabsData, outLocked, scriptures, scripturesCache } from "../../stores"
+    import { tocarEmEspera } from "../../utils/aliancaBibliaNoCulto"
     import { gavetaNaoToca } from "../../utils/aliancaModo"
     import { createScriptureShow, formatBibleText, loadJsonBible, playScripture } from "../drawer/bible/scripture"
     import Icon from "../helpers/Icon.svelte"
@@ -148,6 +149,8 @@
     function sendToOutput() {
         if (gavetaNaoToca()) return
         if (!selection.length || $outLocked) return
+        // AliancaShow (revisao 30/nov): a Biblia montando o capitulo do "＋" do botao direito empresta o store (aliancaBibliaNoCulto)
+        if (tocarEmEspera()) return
         playScripture()
     }
 

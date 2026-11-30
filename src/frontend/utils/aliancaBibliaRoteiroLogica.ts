@@ -17,7 +17,10 @@ export type Tocado = { tabId?: string; book?: number | string; chapter?: number 
 /** o pedido para a gaveta reabrir uma referencia sem tocar (o `openScripture` com `play: false`) */
 export type Reabrir = { book: number | string; chapter: number | string; verses: (number | string)[]; play: false }
 
-export const AVISO_CARREGANDO = "O capítulo ainda está carregando. Tente de novo."
+/** o que o botao direito guardou do numero do capitulo (Scripture.svelte): a aba da gaveta, a Biblia da previa, o livro e o capitulo clicados */
+export type MarcaDoCapitulo = { aba: string; biblia: string; livro: number | string; capitulo: string }
+
+export const AVISO_CAPITULO_INCOMPLETO = "Não entrou no roteiro: a Bíblia não devolveu o capítulo inteiro. Tente de novo."
 
 /** o que o "＋ Adicionar ao roteiro" pede: o capitulo inteiro (botao direito no numero do capitulo) ou a selecao de versiculos da tela */
 export type PedidoDaBiblia = "capitulo" | "selecao"
@@ -39,16 +42,26 @@ export function pedidoDaBibliaNoMenu(id: string, classe: string): PedidoDaBiblia
 const textos = (lista: (number | string)[] | undefined) => (lista || []).map(String)
 const mesmoConjunto = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join(",") === [...b].sort().join(",")
 
+/** os numeros dos versiculos de um capitulo (o `data.verses` do capitulo da Biblia; sem numero, a posicao) */
+export function versiculosDoCapitulo(dados: { number?: number | string }[] | null | undefined): number[] {
+    return (dados || []).map((v, i) => Number(v?.number ?? i + 1)).filter((n) => Number.isFinite(n) && n > 0)
+}
+
 /**
- * O capitulo clicado esta inteiro na selecao? null = sim; senao o aviso. `naTela` sao os ids dos versiculos que a gaveta mostra AGORA (com
- * versiculo partido, "1_1", "1_2"). Tela vazia e sempre aviso: com a Biblia por API o capitulo ainda carrega, e a selecao lida seria a anterior
- * (o selectAll com a lista vazia nao atualiza o `activeScripture`), ou o `[[1]]` que o openChapter poe quando termina.
+ * O conteudo que a Biblia montou (getActiveScripturesContent, o 1o da colecao) e mesmo o capitulo pedido inteiro? null = sim; senao o aviso.
+ * Versiculo partido (smartSplit, "1_1", "1_2") conta pelo numero base.
  */
-export function faltaNoCapitulo(p: { capitulo: number | string; selecao: RefDaGaveta | undefined; naTela: string[] }): string | null {
-    const { capitulo, selecao, naTela } = p
-    if (!naTela.length || !selecao) return AVISO_CARREGANDO
-    if (selecao.chapters.length !== 1 || String(selecao.chapters[0]) !== String(capitulo)) return AVISO_CARREGANDO
-    if (selecao.verses.length !== 1 || !mesmoConjunto(textos(selecao.verses[0]), textos(naTela))) return AVISO_CARREGANDO
+export function conferirCapitulo(p: {
+    conteudo: { bookId?: number | string; chapters?: (number | string)[]; activeVerses?: (number | string)[][] } | null | undefined
+    livro: number | string
+    capitulo: number | string
+    versiculos: number
+}): string | null {
+    const c = p.conteudo
+    if (!c || String(c.bookId) !== String(p.livro)) return AVISO_CAPITULO_INCOMPLETO
+    if (c.chapters?.length !== 1 || String(c.chapters[0]) !== String(p.capitulo)) return AVISO_CAPITULO_INCOMPLETO
+    const base = new Set((c.activeVerses?.[0] || []).map((v) => String(v).split("_")[0]))
+    if (c.activeVerses?.length !== 1 || !p.versiculos || base.size !== p.versiculos) return AVISO_CAPITULO_INCOMPLETO
     return null
 }
 
