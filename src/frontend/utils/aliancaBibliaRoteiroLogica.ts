@@ -6,7 +6,10 @@
 // Biblia vai pela porta unica (aliancaPortaRoteiro): no fim do roteiro, antes do rodape do Sirvo, sem abrir nada.
 //
 // Por que varios versiculos caem num slide: getScriptureShow (scripture.ts, fecho) agrupa pelos ajustes globais da Biblia (smartSplit ligado
-// por padrao, ou `versesPerSlide`, 3). O "um por slide" so para o roteiro pede um parametro novo em scripture.ts (aprovo do fecho pendente).
+// por padrao, ou `versesPerSlide`, 3). Aprovo 3 (Andre 30/nov): getScriptureShow(conteudo, true) da um versiculo por slide, sem a divisao
+// inteligente, no ＋ roteiro, no ＋ do capitulo e no arrastar. O telao ao vivo segue os ajustes do
+// operador. Ainda agrupam como antes: o "Por no culto" das marcacoes (aliancaGaveta, vigiado: espera aprovo) e o projeto importado com
+// referencia (generateScriptureShowFromReference, do FreeShow).
 
 /** a selecao da gaveta (o `activeScripture.reference`) */
 export type RefDaGaveta = { book: number | string; chapters: (number | string)[]; verses: (number | string)[][] }
