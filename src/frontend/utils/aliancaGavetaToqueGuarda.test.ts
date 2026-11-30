@@ -117,7 +117,7 @@ describe("Andre 25/nov: duplo clique no versiculo da Biblia vai ao ar em Mostrar
     it("so em Mostrar (podeMarcar barra Editar) e sem modificador", () => {
         expect(corpo).toMatch(/if \(podeMarcar\(\) \|\| e\.ctrlKey \|\| e\.metaKey \|\| e\.shiftKey\) return\s+tocarOVersiculo\(\)/)
         // revisao 30/nov: tocarOVersiculo e o playScripture, que so espera se o store ainda esta emprestado ao capitulo do "＋" (aliancaBibliaNoCulto)
-        expect(t).toMatch(/function tocarOVersiculo\(\) \{\s+if \(selecaoEmprestada\(\) && tocarEmEspera\(\)\) return\s+playScripture\(\)/)
+        expect(t).toMatch(/function tocarOVersiculo\(\) \{\s+if \(toqueNoEmprestimo\(\)\) return\s+playScripture\(\)/)
         expect(t).toContain("on:dblclick={duploNoVersiculo}")
     })
     it("a trava de toque deixa passar o duplo clique SO do versiculo da biblioteca; o resto segue engolido", () => {

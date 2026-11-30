@@ -10,7 +10,7 @@
     import { naoEMostrar, tela } from "../../../utils/aliancaTela"
     import { marcarBiblia } from "../../../utils/aliancaGaveta"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
-    import { andarEmEspera, bibliaEmEspera, bibliaNoRoteiro, marcarCapituloDoMenu, referenciaAoMontarAGaveta, selecaoEmprestada, tocarEmEspera } from "../../../utils/aliancaBibliaNoCulto"
+    import { andarEmEspera, bibliaEmEspera, bibliaNoRoteiro, marcarCapituloDoMenu, referenciaAoMontarAGaveta, tocarEmEspera, toqueNoEmprestimo } from "../../../utils/aliancaBibliaNoCulto"
     import { bibliaNaSaidaDeLeitura, registrarAndarDaBiblia } from "../../../utils/aliancaBibliaSetas"
     import { gavetaNaoToca, podeMarcar } from "../../../utils/aliancaGavetaToque"
     import { cliqueVaiSerEngolido } from "../../../utils/aliancaToque"
@@ -196,7 +196,7 @@
         playScripture()
     }
     function tocarOVersiculo() {
-        if (selecaoEmprestada() && tocarEmEspera()) return
+        if (toqueNoEmprestimo()) return
         playScripture()
     }
     // o Ctrl+N (shortcuts.ts, fecho) cria o show da selecao: durante o emprestimo seria o capitulo inteiro, logo depois do item aberto

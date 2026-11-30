@@ -55,7 +55,8 @@ import {
     marcarCapituloDoMenu,
     referenciaAoMontarAGaveta,
     selecaoEmprestada,
-    tocarEmEspera
+    tocarEmEspera,
+    toqueNoEmprestimo
 } from "./aliancaBibliaNoCulto"
 
 const ler = (rel: string) => readFileSync(join(__dirname, rel), "utf8")
@@ -361,6 +362,30 @@ describe("durante a montagem do capitulo: o telao nao recebe o emprestimo", () =
         expect(andarEmEspera()).toBe(false)
         expect(get(activeScripture)).toBe(anterior)
     })
+    // revisao 30/nov, 4a: a seta gravou 3:17 na gaveta, o emprestimo entrou e o toque agendado achou o capitulo inteiro.
+    // Recusado; na devolucao a gaveta volta ao 3:16 do ar, senao a proxima seta mandaria 3:18 e pularia o 3:17
+    it("toque agendado que acha o store emprestado: recusa e, na devolucao, a gaveta volta ao versiculo do ar", async () => {
+        anterior = { id: "bib", reference: ref("3", ["17"]) }
+        activeScripture.set(anterior)
+        let recusado: boolean | null = null
+        m.getScriptureShow.mockImplementation(async () => {
+            recusado = toqueNoEmprestimo()
+            return { name: "João 5" }
+        })
+        await capituloNoRoteiro(MARCA)
+        expect(recusado).toBe(true)
+        expect(toasts()).toContain(AVISO_TOCAR)
+        expect(get(activeScripture)).toBe(anterior)
+        expect(get(openScripture)).toEqual(VOLTA)
+    })
+    it("sem toque recusado a gaveta nao se mexe; fora do emprestimo o toque segue", async () => {
+        anterior = { id: "bib", reference: ref("3", ["17"]) }
+        activeScripture.set(anterior)
+        expect(toqueNoEmprestimo()).toBe(false)
+        await capituloNoRoteiro(MARCA)
+        expect(get(openScripture)).toBeNull()
+        expect(toasts()).not.toContain(AVISO_TOCAR)
+    })
     it("outro ＋ (capitulo ou versiculos) enquanto monta: recusado com aviso, um show so", async () => {
         const a = capituloNoRoteiro(MARCA)
         const b = bibliaNoRoteiro()
@@ -496,7 +521,8 @@ describe("contrato com a gaveta (Scripture.svelte e vizinhos, fora do fecho)", (
     // revisao 30/nov, 4a: o toque agendado (setTimeout) e conferido na hora em que roda, nao na hora em que foi marcado:
     // um emprestimo que entra entre os dois mandaria o capitulo inteiro ao telao
     it("nenhum toque agendado chama playScripture direto", () => {
-        expect(gaveta).not.toMatch(/setTimeout\(\s*playScripture\s*\)/)
+        expect(gaveta).not.toMatch(/setTimeout\([^)]*playScripture/)
+        expect(gaveta).toMatch(/function tocarOVersiculo\(\) \{\s+if \(toqueNoEmprestimo\(\)\) return\s+playScripture\(\)/)
         expect(gaveta.match(/setTimeout\(tocarOVersiculo\)/g) || []).toHaveLength(3)
     })
     it("os botoes de criar show (ScriptureInfo, BiblePage) esperam o emprestimo", () => {

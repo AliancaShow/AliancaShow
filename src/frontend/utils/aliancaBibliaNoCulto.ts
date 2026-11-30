@@ -104,12 +104,29 @@ export function tocarEmEspera(): boolean {
     return true
 }
 
+// um toque do versiculo (agendado pelo andar ou pelo openVerse) recusado durante o emprestimo: a gaveta ja andou e o telao nao (revisao 30/nov, 4a)
+let toqueRecusado = false
+/**
+ * O toque do versiculo encontrou o store ainda emprestado? Recusa com aviso e marca: na devolucao a gaveta volta ao versiculo do ar,
+ * senao a proxima seta pularia o versiculo recusado no telao.
+ */
+export function toqueNoEmprestimo(): boolean {
+    if (!selecaoEmprestada()) return false
+    toqueRecusado = true
+    newToast(AVISO_TOCAR)
+    return true
+}
+
 /** devolve o store emprestado pela montagem `dono` (so se ninguem o trocou: a selecao nova do operador fica) */
 function devolverSelecao(dono: number) {
     const e = emprestimo
     if (!e || e.dono !== dono) return
     emprestimo = null
     if (get(activeScripture) === e.temp) activeScripture.set(e.anterior)
+    if (toqueRecusado) {
+        toqueRecusado = false
+        voltarAoNoAr()
+    }
 }
 
 /**
@@ -228,6 +245,7 @@ async function montarCapitulo(minha: number, marca: MarcaDoCapitulo): Promise<Re
     // o emprestimo: daqui ate o finally do porNoRoteiro o store e o capitulo inteiro (sincrono desde o `cancelado` acima: o vigia nao corre no meio)
     const temp: Selecao = { id: marca.biblia, reference: { book: marca.livro, chapters: [marca.capitulo], verses: [versiculos] } }
     emprestimo = { dono: minha, anterior: get(activeScripture), temp }
+    toqueRecusado = false
     activeScripture.set(temp)
     const mexeu = (): Resultado | null => {
         if (abaDaGaveta() !== marca.aba) return outraBiblia()
