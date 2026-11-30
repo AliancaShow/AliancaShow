@@ -8,6 +8,7 @@ import { mostrarMandarSo } from "../../utils/aliancaEditarSaidas"
 import { PASTA_RAIZ, abaDaPasta, pastaDaMidia } from "../../utils/aliancaPastasMidiaLogica"
 import { mediaTagsComuns, pastas as pastasDaGaveta } from "../../utils/aliancaPastasMidiaEstado"
 import { alvosDoMenu } from "../../utils/aliancaPastasMidia"
+import { bibliaNoMenu } from "../../utils/aliancaBibliaNoCulto"
 import { acaoDaBiblioteca } from "./aliancaMenusBiblioteca"
 import { acaoDeEditar } from "./aliancaMenusEditar"
 import type { ContextMenuItem } from "./contextMenus"
@@ -70,7 +71,11 @@ export function mostrarMandarSoNoMenu(): boolean {
     return mostrarMandarSo(saidasDoMenu())
 }
 
-/** clique num item `alianca_*` do menu: o Editar e a biblioteca tratam; false = nao era nosso (segue para o menuClick do FreeShow) */
+/**
+ * clique num item `alianca_*` do menu: o Editar, a Biblia e a biblioteca tratam; false = nao era nosso (segue para o menuClick do FreeShow).
+ * A Biblia vem antes da biblioteca: o "＋ Adicionar ao roteiro" e o mesmo item nas duas, e a biblioteca nao tem destino para versiculos
+ * (aliancaMenusBiblioteca e trava de topo; mexer nele pede aprovo).
+ */
 export function acaoDoMenuAlianca(chamada: Parameters<typeof acaoDeEditar>[0]): boolean {
-    return acaoDeEditar(chamada) || acaoDaBiblioteca(chamada)
+    return acaoDeEditar(chamada) || bibliaNoMenu(chamada) || acaoDaBiblioteca(chamada)
 }

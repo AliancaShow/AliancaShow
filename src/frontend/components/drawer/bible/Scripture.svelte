@@ -10,7 +10,7 @@
     import { naoEMostrar, tela } from "../../../utils/aliancaTela"
     import { marcarBiblia } from "../../../utils/aliancaGaveta"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
-    import { bibliaNoRoteiro } from "../../../utils/aliancaBibliaNoCulto"
+    import { bibliaNoRoteiro, marcarCapituloDoMenu } from "../../../utils/aliancaBibliaNoCulto"
     import { bibliaNaSaidaDeLeitura, registrarAndarDaBiblia } from "../../../utils/aliancaBibliaSetas"
     import { gavetaNaoToca, podeMarcar } from "../../../utils/aliancaGavetaToque"
     import { cliqueVaiSerEngolido } from "../../../utils/aliancaToque"
@@ -29,7 +29,7 @@
     import TextInput from "../../inputs/TextInput.svelte"
     import Loader from "../../main/Loader.svelte"
     import Center from "../../system/Center.svelte"
-    import { createScriptureShow, formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, playScripture, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
+    import { formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, playScripture, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
 
     export let active: string | null
     export let searchValue: string
@@ -898,7 +898,8 @@
                     playScripture()
                     ;(document.activeElement as any)?.blur()
                 } else {
-                    createScriptureShow()
+                    // AliancaShow (cabine 30/nov): o Enter da busca poe no FIM do roteiro, sem abrir (o createScriptureShow punha logo depois do item aberto, no Louvor)
+                    bibliaNoRoteiro()
 
                     const searchElem = document.activeElement
                     setTimeout(() => (searchElem ? (searchElem as any).focus() : null))
@@ -1142,7 +1143,8 @@
                     {/if}
                 </div>
                 <div class="content">
-                    <div class="chapters context #scripture_chapter" bind:this={chaptersScrollElem} style="text-align: center;" class:center={!chapters?.length}>
+                    <!-- AliancaShow: o "＋ Adicionar ao roteiro" do menu sabe qual capitulo foi clicado (o ativo ainda pode estar carregando); fora de um numero, nenhum -->
+                    <div class="chapters context #scripture_chapter" on:contextmenu|capture={(e) => marcarCapituloDoMenu(e.target instanceof Element ? e.target.closest(".chapters > span")?.id || null : null)} bind:this={chaptersScrollElem} style="text-align: center;" class:center={!chapters?.length}>
                         {#if chapters?.length}
                             {#each chapters as chapter}
                                 {@const id = chapter.number.toString()}
@@ -1307,7 +1309,7 @@
         </MaterialButton>
 
         <!-- cabine 27/nov: poe a selecao (um capitulo inteiro, uma serie com Shift+clique) no fim do roteiro, sem abrir e sem ir ao ar -->
-        <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Pôr os versículos selecionados no fim do roteiro (botão direito no capítulo seleciona todos; Shift+clique seleciona uma série)" on:click={bibliaNoRoteiro}>
+        <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Pôr os versículos selecionados no fim do roteiro (botão direito no número do capítulo põe o capítulo inteiro; Shift+clique seleciona uma série)" on:click={bibliaNoRoteiro}>
             <span class="noRoteiro" data-acao="biblia-no-roteiro">＋ roteiro</span>
         </MaterialButton>
 

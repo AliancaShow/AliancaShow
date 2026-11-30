@@ -7,6 +7,7 @@ export type Layout = { [id: string]: string[] }
 export const CRIADOS = ["show_drawer", "project_effect", "stream_card", "alianca_categoria"]
 export const SO_O_LUGAR = "SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
 const SEM_MARCA = "a lista nova nao mostra essa marca"
+const BIBLIA_NO_ROTEIRO = "＋ Adicionar ao roteiro: o show da passagem entra no FIM do roteiro (antes do rodape do Sirvo), sem abrir; o Criar show o punha logo depois do item aberto (no Louvor) e o abria"
 
 /** layout -> o menu novo */
 export const NOVOS: Layout = {
@@ -20,7 +21,9 @@ export const NOVOS: Layout = {
     overlay_card_readonly: ["alianca_agora"],
     effect_card: ["edit", "alianca_agora", "SEPARATOR", "display_duration", "SEPARATOR", "place_under_slide", "SEPARATOR", "rename", "recolor", "duplicate", "delete"],
     effect_card_default: ["edit", "alianca_agora", "SEPARATOR", "duplicate", "delete"],
-    scripture_verse: ["alianca_agora", "SEPARATOR", "create_show", "SEPARATOR", "selectAll", "SEPARATOR", "route_bible"],
+    // cabine 30/nov: o "Criar show" (que punha o show logo depois do item aberto, no Louvor, e o abria) deu lugar ao "＋ Adicionar ao roteiro"
+    scripture_verse: ["alianca_agora", "alianca_roteiro", "SEPARATOR", "selectAll", "SEPARATOR", "route_bible"],
+    scripture_chapter: ["alianca_roteiro"],
     action: ["alianca_agora", "SEPARATOR", "GROUP_edit", "disable", "action_tag_set", "action_tag_filter", "SEPARATOR", "export", "SEPARATOR", "duplicate", "delete"],
     action_readonly: ["alianca_agora", "SEPARATOR", "action_tag_filter"],
     camera_card: ["alianca_agora", "SEPARATOR", "GROUP_edit", "startup_activate", "SEPARATOR", "recording"],
@@ -67,7 +70,8 @@ export const REMOVIDOS: { [layout: string]: { [item: string]: string } } = {
     overlay_card_readonly: { preview: SO_O_LUGAR },
     effect_card: { GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)" },
     effect_card_default: { GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)" },
-    scripture_verse: {},
+    scripture_verse: { create_show: BIBLIA_NO_ROTEIRO },
+    scripture_chapter: { create_show: BIBLIA_NO_ROTEIRO },
     action: {},
     action_readonly: {},
     camera_card: {},
