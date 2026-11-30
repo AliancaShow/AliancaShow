@@ -10,7 +10,7 @@
     import { naoEMostrar, tela } from "../../../utils/aliancaTela"
     import { marcarBiblia } from "../../../utils/aliancaGaveta"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
-    import { bibliaNoRoteiro, marcarCapituloDoMenu } from "../../../utils/aliancaBibliaNoCulto"
+    import { bibliaEmEspera, bibliaNoRoteiro, marcarCapituloDoMenu } from "../../../utils/aliancaBibliaNoCulto"
     import { bibliaNaSaidaDeLeitura, registrarAndarDaBiblia } from "../../../utils/aliancaBibliaSetas"
     import { gavetaNaoToca, podeMarcar } from "../../../utils/aliancaGavetaToque"
     import { cliqueVaiSerEngolido } from "../../../utils/aliancaToque"
@@ -972,6 +972,10 @@
     $: if ($activeTriggerFunction === "scripture_previous") _moveSelection(true)
     async function _moveSelection(moveLeft: boolean, semTocar = false) {
         if (!activeReference.book) return
+        // AliancaShow (revisao 30/nov, telao): o botao direito no numero do capitulo seleciona o capitulo inteiro antes do menu; enquanto esse
+        // pedido esta em curso, ou a gaveta ainda volta ao versiculo do ar (openScripture pendente), andar a partir da selecao mandaria o
+        // capitulo seguinte inteiro ao telao. Todo andar passa aqui (setas, remoto, botoes, scripture_next/previous): o passo e descartado.
+        if (bibliaEmEspera() || $openScripture) return
 
         // WIP this seems like duplicated code
         // most of the time the code underneath is never run I think, but it's the main code

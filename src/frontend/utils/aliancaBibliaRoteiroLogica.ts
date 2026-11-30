@@ -65,6 +65,10 @@ export function mesmaReferencia(a: RefDaGaveta | undefined, b: RefDaGaveta | und
  * Com a Biblia no ar, o proximo "avancar" (seta, botao, remoto) anda a partir da SELECAO da gaveta, em blocos do tamanho dela: um capitulo inteiro
  * selecionado mandaria o capitulo seguinte inteiro ao telao. Depois de por no roteiro, a gaveta volta ao versiculo que esta no ar (a ultima
  * entrada do historico de envio). null = nada a fazer: Biblia fora do ar, historico vazio, outra Biblia (aba) ou a selecao ja e a do ar.
+ *
+ * Limite conhecido (playScripture, scripture.ts, fecho): o historico guarda so `chapters[0]` e `verses[0]`. Uma passagem no ar que cruza
+ * capitulos (Jo 3:35-4:2) volta so com a 1a parte (Jo 3:35-36); o proximo avancar anda a partir dela, em blocos do tamanho dela. Mesmo assim
+ * restaurar e o lado seguro: sem restaurar, o avancar andaria a partir do capitulo inteiro selecionado e mandaria o capitulo seguinte ao telao.
  */
 export function voltaParaONoAr(p: { noAr: boolean; aba: string; ultimoTocado: Tocado | undefined; selecao: RefDaGaveta | undefined }): Reabrir | null {
     const t = p.ultimoTocado
