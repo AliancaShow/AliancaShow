@@ -2,7 +2,7 @@
     // Leiaute v2: a coluna do roteiro em Mostrar. Faixa AO VIVO, cabecalho (ROTEIRO, N itens), os dois botoes de local e dia (SeletorDeCulto),
     // a linha reservada de 36 px para o aviso "o roteiro mudou" (D12), a lista em blocos com selo NO AR e o bloco ao vivo, e
     // "＋ Adicionar ao roteiro" (sem rotulo de atalho: Ctrl+K so existe na fatia 5; hoje abre a busca de Ctrl+G/F8). Marcacao nova; da lista de antes ficam a ordem, a selecao e o arrastar (SelectElem + DropArea), os
-    // rastros do Sirvo (itens tirados com Desfazer) e a faixa do Sirvo do projeto (SirvoProjetoFaixa), sem mudar a regra de nenhum.
+    // itens tirados (a linha "removido · N s" com Desfazer, que some sozinha) e a faixa do Sirvo do projeto (SirvoProjetoFaixa), sem mudar a regra de nenhum.
     //
     // Ouvintes de janela de Projects.svelte / ProjectContentList.svelte (conferidos ao portar):
     //  - Projects: `checkInput` (keydown): MORTO aqui (so tratava campos de renomear pasta/projeto, que nao existem mais);
@@ -12,7 +12,7 @@
     //  - ProjectContentList: `mousedown` (limpar a selecao ao clicar fora) e `keydown|capture` (Esc/Delete na lista) tratam `selected`, que o
     //    SelectElem ja limpa sozinho; MORTOS aqui, sem perda de efeito (conferido: Delete so age com selecao e o clique fora limpa pelo SelectElem).
     import type { ProjectShowRef, Tree } from "../../../types/Projects"
-    import { activeDrawerTab, activeProject, activeShow, categories, drawSettings, drawTool, drawerTabsData, editingProjectTemplate, folders, outputState, outputs, paintCache, playingAudio, projects, quickSearchActive, shows, sorted, special } from "../../stores"
+    import { activeDrawerTab, activeProject, activeShow, categories, drawSettings, drawTool, drawerTabsData, editingProjectTemplate, folders, outputState, outputs, paintCache, playingAudio, projects, quickSearchActive, shows, sorted } from "../../stores"
     import { avisoDoRoteiro, contarAvisos, ehAvisoDeMusica, showDoRascunho } from "../../utils/aliancaRoteiroAvisos"
     import { abrirEditorDoShow } from "../../utils/aliancaBiblioteca"
     import { loadShows } from "../helpers/setShow"
@@ -26,8 +26,9 @@
     import { ABAS, CHAVE_ABA, montarArvoreDeCultos } from "../../utils/aliancaRoteiroLogica"
     import { sirvoAvisos, sirvoRoteiro } from "../../utils/aliancaSirvo"
     import { cabecalhoTrancado } from "../../utils/aliancaSirvoProjeto"
-    import { desfazerTirado, desfazerTiradoDoSirvo, rastrosParaLista, tirados, type RastroNaLista } from "../../utils/aliancaTirados"
-    import { lerDispensas } from "../../utils/aliancaSirvoDispensar"
+    import { desfazerTirado, tirados } from "../../utils/aliancaTirados"
+    import { linhasPorPosicao, linhasTiradas } from "../../utils/aliancaTiradoPrazoLogica"
+    import { onDestroy } from "svelte"
     import { categoriasDeMusica } from "../../utils/aliancaSemLetraLogica"
     import { getAccess } from "../../utils/profile"
     import { getFileName, removeExtension } from "../helpers/media"
@@ -38,6 +39,7 @@
     import SirvoProjetoFaixa from "../show/SirvoProjetoFaixa.svelte"
     import SirvoAviso from "./SirvoAviso.svelte"
     import AliancaBlocoVivo from "./AliancaBlocoVivo.svelte"
+    import AliancaTiradoLinha from "./AliancaTiradoLinha.svelte"
 
     const profile = getAccess("projects")
     const readOnly = profile.global === "read"
@@ -71,15 +73,27 @@
     $: projetoSoLeitura = readOnly || profile[projeto?.parent || ""] === "read" || !!tree.find((a) => a.id === projeto?.parent)?.readOnly
     $: podeTirar = !projetoSoLeitura
 
-    const dispensasDe = (_special: unknown) => lerDispensas()
-    // ----- rastros do Sirvo (item tirado fica no lugar, com Desfazer) -----
-    $: rastros = rastrosParaLista(projetoId || null, projeto, $tirados, dispensasDe($special), $sirvoRoteiro, $shows, !!projetoSoLeitura)
-    const rastroPorPos = (r: RastroNaLista[]) => {
-        const m = new Map<number, RastroNaLista[]>()
-        for (const x of r) m.set(x.pos, [...(m.get(x.pos) || []), x])
-        return m
+    // ----- itens tirados (André 30/nov: "tirar de verdade") -----
+    // O item ja saiu do projeto na hora (Delete, Ctrl+X, Remover). No lugar dele fica, por PRAZO_TIRADO_MS (5 s), a linha
+    // "removido · N s" com Desfazer; acabou o prazo, a linha some e o item esta fora de vez (Ctrl+Z continua desfazendo pelo historico).
+    // O prazo e do rastro (`em`), nao desta lista: trocar de culto ou remontar nao recomeca a contagem.
+    // `agoraAo` le o relogio a cada recalculo (projeto, rastros, shows ou tique): voltar a um projeto depois do prazo nao revive a linha.
+    let tique = 0
+    const agoraAo = (_deps?: unknown) => Date.now()
+    $: linhas = linhasTiradas(projetoId || null, projeto, $tirados, $shows, !!projetoSoLeitura, agoraAo(tique))
+    $: tiradasPorPos = linhasPorPosicao(linhas)
+
+    // o tique so anda enquanto ha linha contando
+    let relogio: ReturnType<typeof setInterval> | null = null
+    function relogioLigado(ligar: boolean) {
+        if (ligar && !relogio) relogio = setInterval(() => tique++, 250)
+        else if (!ligar && relogio) {
+            clearInterval(relogio)
+            relogio = null
+        }
     }
-    $: rastrosPorPos = rastroPorPos(rastros)
+    $: relogioLigado(linhas.length > 0)
+    onDestroy(() => relogioLigado(false))
 
     // ----- blocos: cada `section` abre um bloco; o que vem antes da primeira fica num bloco sem nome -----
     type Linha = { item: ProjectShowRef; index: number }
@@ -189,6 +203,10 @@
         <SirvoProjetoFaixa />
         <Autoscroll timeout={150}>
             <DropArea id="project" selectChildren hoverTimeout={150} file let:fileOver>
+                <!-- o item que era o primeiro da lista volta na posicao 0: a linha dele fica no topo -->
+                {#each tiradasPorPos.get(0) || [] as t (t.chave)}
+                    <AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} />
+                {/each}
                 {#each blocos as b (b.chave)}
                     {#if b.cabecalho}
                         {@const cab = b.cabecalho}
@@ -202,11 +220,8 @@
                                 </button>
                             </SelectElem>
                         {/if}
-                        {#each rastrosPorPos.get(b.cabecalho.index + 1) || [] as t (t.chave)}
-                            <div class="tirado" role="listitem">
-                                <span class="tn">{t.nome}</span><span class="tr">tirado{t.nota ? ` · ${t.nota}` : ""}</span>
-                                {#if !t.semBotao}<button class="td" tabindex="-1" on:mousedown|stopPropagation on:click|stopPropagation={() => (t.sintetico ? desfazerTiradoDoSirvo(t.rmId || "") : desfazerTirado(t.chave))}>Desfazer</button>{/if}
-                            </div>
+                        {#each tiradasPorPos.get(b.cabecalho.index + 1) || [] as t (t.chave)}
+                            <AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} />
                         {/each}
                     {/if}
                     {#each b.linhas as l (l.item.id + ":" + l.index)}
@@ -230,11 +245,8 @@
                             </button>
                         </SelectElem>
                         {/if}
-                        {#each rastrosPorPos.get(l.index + 1) || [] as t (t.chave)}
-                            <div class="tirado" role="listitem">
-                                <span class="tn">{t.nome}</span><span class="tr">tirado{t.nota ? ` · ${t.nota}` : ""}</span>
-                                {#if !t.semBotao}<button class="td" tabindex="-1" on:mousedown|stopPropagation on:click|stopPropagation={() => (t.sintetico ? desfazerTiradoDoSirvo(t.rmId || "") : desfazerTirado(t.chave))}>Desfazer</button>{/if}
-                            </div>
+                        {#each tiradasPorPos.get(l.index + 1) || [] as t (t.chave)}
+                            <AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} />
                         {/each}
                     {/each}
                 {/each}
@@ -448,27 +460,6 @@
     }
     .x {
         display: none;
-    }
-    .tirado {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 4px 8px;
-        font-size: 12px;
-        color: var(--luz-mudo);
-    }
-    .tn {
-        text-decoration: line-through;
-    }
-    .td {
-        margin-left: auto;
-        border: 1px solid var(--luz-borda);
-        border-radius: 6px;
-        background: var(--luz-campo);
-        font: inherit;
-        font-size: 11px;
-        color: var(--luz-texto);
-        cursor: pointer;
     }
     .vazio {
         margin: 12px 8px;
