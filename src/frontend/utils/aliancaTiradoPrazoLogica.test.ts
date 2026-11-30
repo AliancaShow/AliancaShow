@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import type { ProjectShowRef } from "../../types/Projects"
 import { PRAZO_TIRADO_MS, linhasPorPosicao, linhasTiradas, nomeDoItem, restante, segundosRestantes } from "./aliancaTiradoPrazoLogica"
@@ -89,8 +90,26 @@ describe("linhasTiradas", () => {
 
 // Regressao: o roteiro so mostra o que o operador acabou de tirar. As linhas sinteticas do Sirvo (dispensas guardadas) faziam
 // itens tirados voltarem depois de reabrir o app; o AliancaRoteiro nao pode voltar a montar a lista por esse caminho.
+// O caminho sai do __dirname (como aliancaPeleLuzGuarda.test.ts): rodar o vitest de outra pasta nao pode quebrar a guarda.
+const RAIZ = join(__dirname, "..", "..", "..")
+
+/** o codigo sem comentarios (HTML, bloco e linha): um comentario de historico citando os nomes antigos nao reprova a guarda */
+function semComentarios(fonte: string): string {
+    return fonte
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1")
+}
+
 describe("guarda: AliancaRoteiro nao usa mais as linhas sinteticas do Sirvo", () => {
-    const fonte = readFileSync("src/frontend/components/main/AliancaRoteiro.svelte", "utf8")
+    const fonte = semComentarios(readFileSync(join(RAIZ, "src", "frontend", "components", "main", "AliancaRoteiro.svelte"), "utf8").replace(/\r\n/g, "\n"))
+    it("os comentarios saem antes da conferencia (historico citando os nomes antigos nao reprova)", () => {
+        const exemplo = "<!-- antes: lerDispensas -->\n/* sinteticosDoSirvo */\nconst a = 1 // rastrosParaLista\nconst url = \"http://x\"\n"
+        const limpo = semComentarios(exemplo)
+        for (const nome of ["lerDispensas", "sinteticosDoSirvo", "rastrosParaLista"]) expect(limpo).not.toContain(nome)
+        expect(limpo).toContain("const a = 1")
+        expect(limpo).toContain('"http://x"')
+    })
     it("usa linhasTiradas", () => expect(fonte).toMatch(/\blinhasTiradas\b/))
     for (const nome of ["lerDispensas", "sinteticosDoSirvo", "rastrosParaLista"]) {
         it(`nao usa ${nome}`, () => expect(fonte).not.toMatch(new RegExp(`\\b${nome}\\b`)))
