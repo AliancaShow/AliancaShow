@@ -319,7 +319,9 @@
 
     // remove slide transition when replaced by "foreground" media (drawn below slide)
     const noTransition: Transition = { type: "none", duration: 0, easing: "" }
-    $: textTransition = !slide && backgroundData?.ignoreLayer ? noTransition : transitions.text
+    // AliancaShow (aprovo 30/nov): saida sem a camada de fundo nao mostra midia nenhuma (fundo ou primeiro plano)
+    $: mostraFundo = !!backgroundData && layers.includes("background") && (!backgroundData.ignoreLayer || layers.includes("slide"))
+    $: textTransition = !slide && backgroundData?.ignoreLayer && mostraFundo ? noTransition : transitions.text
     // remove PDF/PPT transition when background is outputted
     $: slideMediaTransition = !slide && backgroundData ? noTransition : transitions.media
 
@@ -354,13 +356,13 @@
 </script>
 
 <Zoomed id={outputId} background={backgroundColor} checkered={(preview || mirror) && backgroundColor === "transparent"} backgroundDuration={transitions.media?.type === "none" ? 0 : (transitions.media?.duration ?? 800)} align={alignPosition} center {style} {resolution} {mirror} {drawZoom} {cropping} bind:ratio>
-    <!-- always show style background (behind other backgrounds) -->
-    {#if styleBackground && actualSlide?.type !== "pdf"}
+    <!-- style background (behind other backgrounds); AliancaShow: so com a camada de fundo -->
+    {#if styleBackground && actualSlide?.type !== "pdf" && layers.includes("background")}
         <Background data={styleBackgroundData} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} mirror />
     {/if}
 
     <!-- background -->
-    {#if (backgroundData?.ignoreLayer ? layers.includes("slide") : layers.includes("background")) && backgroundData}
+    {#if mostraFundo && backgroundData}
         <Background data={backgroundData} {outputId} transition={transitions.media} {currentStyle} {slideFilter} {ratio} animationStyle={animationData.style?.background || ""} {mirror} />
     {/if}
 
