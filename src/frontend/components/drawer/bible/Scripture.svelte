@@ -1342,7 +1342,7 @@
         </MaterialButton>
 
         <!-- cabine 27/nov: poe a selecao (um capitulo inteiro, uma serie com Shift+clique) no fim do roteiro, sem abrir e sem ir ao ar -->
-        <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Pôr os versículos selecionados no fim do roteiro (botão direito no número do capítulo põe o capítulo inteiro; Shift+clique seleciona uma série)" on:click={bibliaNoRoteiro}>
+        <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Pôr os versículos selecionados no fim do roteiro, um versículo por slide (botão direito no número do capítulo põe o capítulo inteiro; Shift+clique seleciona uma série)" on:click={bibliaNoRoteiro}>
             <span class="noRoteiro" data-acao="biblia-no-roteiro">＋ roteiro</span>
         </MaterialButton>
 

@@ -247,7 +247,8 @@ export const dropActions = {
             data = data.map((a) => ({ id: a.id, name: a.name, type: "camera", data: { groupId: a.cameraGroup } }))
         } else if (drag.id === "scripture") {
             const biblesContent = await getActiveScripturesContent()
-            const show = await getScriptureShow(biblesContent)
+            // AliancaShow: arrastar a Biblia para o roteiro tambem e um versiculo por slide
+            const show = await getScriptureShow(biblesContent, true)
             if (!show) return
 
             const activeShowObj = get(activeShow)

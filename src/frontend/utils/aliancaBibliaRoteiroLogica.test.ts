@@ -148,6 +148,54 @@ describe("＋ roteiro no botao direito da Biblia: os menus", () => {
     })
 })
 
+describe("aprovo 3 (Andre 30/nov): um versiculo por slide no roteiro, o ao vivo com os ajustes da Biblia", () => {
+    const scripture = () => ler("../components/drawer/bible/scripture.ts")
+    it("contrato do fecho: os parametros novos nascem false (quem nao pede segue como o FreeShow)", () => {
+        const s = scripture()
+        expect(s).toMatch(/export async function getScriptureSlidesNew\(data: any, onlyOne = false, disableReference = false, umVersoPorSlide = false\)/)
+        expect(s).toMatch(/export function getScriptureSlides\(\{ biblesContent, selectedChapters, selectedVerses \}: [^\n]*\}, onlyOne = false, disableReference = false, umVersoPorSlide = false\) \{/)
+        expect(s).toMatch(/export async function getScriptureShow\(biblesContent: BibleContent\[\] \| null, umVersoPorSlide = false\)/)
+        expect(s).toMatch(/function splitContent\(content: BibleContent\[\], perSlide: number, smartSplit = get\(scriptureSettings\)\.smartSplit !== false\)/)
+    })
+    it("contrato do fecho: o ao vivo (playScripture e os slides de um versiculo) continua com onlyOne=true e sem o parametro novo", () => {
+        const s = scripture()
+        expect(s).toMatch(/export async function playScripture\(\)[\s\S]{0,700}getScriptureSlidesNew\(\{ biblesContent, selectedChapters, selectedVerses \}, true\)/)
+        // nenhuma chamada com onlyOne=true passa o quarto parametro
+        const chamadas = s.match(/getScriptureSlidesNew\(\{[^}]*\}[^)]*\)/g) || []
+        expect(chamadas.length).toBeGreaterThanOrEqual(3)
+        for (const c of chamadas) if (/\}, true/.test(c)) expect(c, c).not.toMatch(/\}, true, [^,)]+, /)
+    })
+    it("a escolha: com umVersoPorSlide, 1 por slide e sem smart split (o splitContent recebe a mesma escolha); sem ele, os ajustes", () => {
+        const s = scripture()
+        expect(s).toContain("const smartSplit = !umVersoPorSlide && get(scriptureSettings).smartSplit !== false")
+        expect(s).toContain("let perSlide = umVersoPorSlide ? 1 : get(scriptureSettings).versesPerSlide || 3")
+        expect(s).toContain("splitContent(biblesContent, perSlide, smartSplit)")
+        // o sistema velho (modelo sem {scripture}) le o agrupamento uma vez so, da mesma escolha
+        expect(s).toContain("const versesPerSlide = umVersoPorSlide ? 1 : get(scriptureSettings).versesPerSlide")
+        const velho = s.slice(s.indexOf("export function getScriptureSlides("), s.indexOf("export function getScriptureSlides(") + 12000)
+        expect(velho).not.toContain("% get(scriptureSettings).versesPerSlide")
+        expect(velho).not.toContain("rangeIndex - get(scriptureSettings).versesPerSlide")
+        // getScriptureShow repassa (sem onlyOne)
+        expect(s).toContain("getScriptureSlidesNew({ biblesContent, selectedChapters, selectedVerses }, false, false, umVersoPorSlide)")
+    })
+    it("arrastar a Biblia para o roteiro (dropActions) tambem e um por slide", () => {
+        expect(ler("../components/helpers/dropActions.ts")).toContain("getScriptureShow(biblesContent, true)")
+    })
+    it("o tooltip do '＋ roteiro' diz que e um versiculo por slide", () => {
+        expect(ler("../components/drawer/bible/Scripture.svelte")).toMatch(/title="[^"]*um versículo por slide[^"]*"[^>]*on:click=\{bibliaNoRoteiro\}/)
+    })
+    it("aliancaBibliaNoCulto: toda montagem para o roteiro pede um por slide", () => {
+        const t = ler("./aliancaBibliaNoCulto.ts")
+        // so o codigo (os comentarios citam a chamada)
+        const codigo = t
+            .split(/\r?\n/)
+            .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+            .join("\n")
+        const chamadas = codigo.match(/getScriptureShow\([^)]*\)/g) || []
+        expect(chamadas).toEqual(["getScriptureShow(conteudo, true)", "getScriptureShow(conteudo, true)"])
+    })
+})
+
 
 // ---------- o caminho de verdade (aliancaBibliaNoCulto) ----------
 
@@ -446,6 +494,27 @@ describe("vigia da montagem (Biblia por API que nunca responde)", () => {
         expect(await bibliaNoRoteiro()).toBe("show-novo")
         await vi.advanceTimersByTimeAsync(PRAZO_DA_MONTAGEM_MS * 2)
         expect(m.falhaAlta).not.toHaveBeenCalled()
+    })
+})
+
+describe("aprovo 3: o roteiro monta um versiculo por slide (getScriptureShow(..., true))", () => {
+    it("botao '＋ roteiro' (a selecao): pede um por slide", async () => {
+        activeScripture.set({ reference: ref("5", ["1", "2", "3"]) })
+        expect(await bibliaNoRoteiro()).toBe("show-novo")
+        expect(m.getScriptureShow).toHaveBeenCalledTimes(1)
+        expect(m.getScriptureShow).toHaveBeenCalledWith([{ bookId: 43, chapters: ["5"], activeVerses: [["1", "2", "3"]] }], true)
+    })
+    it("＋ dos versiculos no botao direito: pede um por slide", async () => {
+        expect(menu(elemVersiculo)).toBe(true)
+        await vi.runAllTimersAsync()
+        expect(m.getScriptureShow).toHaveBeenCalledTimes(1)
+        expect(m.getScriptureShow.mock.calls[0][1]).toBe(true)
+    })
+    it("capitulo inteiro (botao direito no numero): pede um por slide", async () => {
+        expect(await capituloNoRoteiro(MARCA)).toBe("show-novo")
+        expect(m.getScriptureShow).toHaveBeenCalledTimes(1)
+        expect(m.getScriptureShow.mock.calls[0][0][0].chapters).toEqual(["5"])
+        expect(m.getScriptureShow.mock.calls[0][1]).toBe(true)
     })
 })
 

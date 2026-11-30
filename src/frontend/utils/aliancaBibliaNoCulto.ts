@@ -22,8 +22,12 @@
 //     no _moveSelection), Ctrl+R, Ctrl+Enter, Enter da busca, ▶, "Mostrar agora", o duplo clique na aba, o "Marcar" e o Ctrl+N.
 //   - Limites conhecidos (fora do botao direito): o painel ScriptureInfo mostra o capitulo emprestado por um instante (so leitura); o Ctrl+N
 //     com a gaveta da Biblia fechada (shortcuts.ts, fecho) leria o emprestimo; "Selecionar tudo" com a Biblia no ar anda em blocos do
-//     capitulo (FreeShow). O "um versiculo por slide" pede um parametro em scripture.ts (fecho): segue com os ajustes da Biblia, sem trocar
-//     o scriptureSettings (store persistido, e um playScripture nessa janela usaria o agrupamento trocado).
+//     capitulo (FreeShow).
+//
+// Aprovo 3 (Andre 30/nov): o que vai ao roteiro e um versiculo por slide. getScriptureShow(conteudo, true) (parametro novo em scripture.ts,
+// fecho) pede 1 versiculo por slide sem "smart split" e SEM trocar o scriptureSettings (store persistido: um playScripture nessa janela
+// usaria o agrupamento trocado). O ao vivo (playScripture, onlyOne) segue com os ajustes da Biblia do operador; arrastar a Biblia para o
+// roteiro (dropActions.ts) tambem e um por slide.
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { getActiveScripturesContent, getScriptureShow, loadJsonBible } from "../components/drawer/bible/scripture"
@@ -202,7 +206,8 @@ async function montarSelecao(minha: number, selecao: RefDaGaveta | undefined): P
         newToast("selecione os versículos primeiro")
         return NADA
     }
-    const show = await getScriptureShow(conteudo)
+    // um versiculo por slide no roteiro (aprovo 3); o ao vivo segue com os ajustes da Biblia
+    const show = await getScriptureShow(conteudo, true)
     if (cancelado()) return NADA
     if (!show) return naoMontou()
     // a Biblia le o livro e o capitulo da gaveta (e a Biblia da aba) durante a montagem: outro clique ou outra aba misturaria duas passagens
@@ -264,7 +269,8 @@ async function montarCapitulo(minha: number, marca: MarcaDoCapitulo): Promise<Re
         newToast(falta)
         return NADA
     }
-    const show = await getScriptureShow(conteudo)
+    // um versiculo por slide no roteiro (aprovo 3); o ao vivo segue com os ajustes da Biblia
+    const show = await getScriptureShow(conteudo, true)
     if (cancelado()) return NADA
     const depois = mexeu()
     if (depois) return depois

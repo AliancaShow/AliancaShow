@@ -509,7 +509,7 @@ export function buildFullReferenceRange(chapters: (number | string)[], versesPer
 }
 
 // return array with length of slidesCount containing the content with splitted verses
-function splitContent(content: BibleContent[], perSlide: number): BibleContent[][] {
+function splitContent(content: BibleContent[], perSlide: number, smartSplit = get(scriptureSettings).smartSplit !== false): BibleContent[][] {
     // Create a flat list of all verse references, preserving chapter order.
     // This uses the first translation as the authority for verse structure.
     const allVersesInOrder: { chapter: number | string; verse: number | string }[] = []
@@ -527,7 +527,6 @@ function splitContent(content: BibleContent[], perSlide: number): BibleContent[]
         return []
     }
 
-    const smartSplit = get(scriptureSettings).smartSplit !== false
     let slidesVerseContexts: { chapter: number | string; verse: number | string }[][] = []
 
     if (smartSplit) {
@@ -726,9 +725,10 @@ export function useOldScriptureSystem(templateId: string, _updater: any = null) 
     return !_template.getPlainText().includes("{scripture")
 }
 
-export async function getScriptureSlidesNew(data: any, onlyOne = false, disableReference = false) {
+// AliancaShow: umVersoPorSlide = o "+ roteiro" pede um versiculo por slide sem mexer nos ajustes da Biblia do operador
+export async function getScriptureSlidesNew(data: any, onlyOne = false, disableReference = false, umVersoPorSlide = false) {
     const templateId = getScriptureTemplateId()
-    if (useOldScriptureSystem(templateId)) return getScriptureSlides(data, onlyOne, disableReference)
+    if (useOldScriptureSystem(templateId)) return getScriptureSlides(data, onlyOne, disableReference, umVersoPorSlide)
 
     const _template = new TemplateHelper(templateId)
 
@@ -739,8 +739,8 @@ export async function getScriptureSlidesNew(data: any, onlyOne = false, disableR
     if (!biblesContent?.length || !biblesContent[0]) return { slides: [], groupNames: [], attributions: [], slideDynamicValues: [] }
 
     const totalVerses = selectedVerses.reduce((sum, chapterVerses) => sum + (chapterVerses?.length || 0), 0)
-    const smartSplit = get(scriptureSettings).smartSplit !== false
-    let perSlide = get(scriptureSettings).versesPerSlide || 3
+    const smartSplit = !umVersoPorSlide && get(scriptureSettings).smartSplit !== false
+    let perSlide = umVersoPorSlide ? 1 : get(scriptureSettings).versesPerSlide || 3
     let slidesCount = 1
 
     if (smartSplit) {
@@ -798,7 +798,7 @@ export async function getScriptureSlidesNew(data: any, onlyOne = false, disableR
 
     let slidesString = JSON.stringify(slides)
 
-    const splittedSlidesContent = onlyOne ? [biblesContent] : splitContent(biblesContent, perSlide)
+    const splittedSlidesContent = onlyOne ? [biblesContent] : splitContent(biblesContent, perSlide, smartSplit)
 
     let verseNumbers = get(scriptureSettings).verseNumbers
     const versesOnIndividualLines = get(scriptureSettings).versesOnIndividualLines
@@ -1110,7 +1110,7 @@ export async function getScriptureSlidesNew(data: any, onlyOne = false, disableR
 }
 
 // DEPRECATED
-export function getScriptureSlides({ biblesContent, selectedChapters, selectedVerses }: { biblesContent: BibleContent[]; selectedChapters: number[]; selectedVerses: (number | string)[][] }, onlyOne = false, disableReference = false) {
+export function getScriptureSlides({ biblesContent, selectedChapters, selectedVerses }: { biblesContent: BibleContent[]; selectedChapters: number[]; selectedVerses: (number | string)[][] }, onlyOne = false, disableReference = false, umVersoPorSlide = false) {
     const slides: Item[][] = [[]]
 
     const template = get(templates)[getScriptureTemplateId()]
@@ -1122,6 +1122,7 @@ export function getScriptureSlides({ biblesContent, selectedChapters, selectedVe
     const combineWithText = templateTextItems.length <= 1 || get(scriptureSettings).combineWithText
 
     const divider = getReferenceDivider()
+    const versesPerSlide = umVersoPorSlide ? 1 : get(scriptureSettings).versesPerSlide
 
     biblesContent.forEach((bible, bibleIndex) => {
         if (!bible) return
@@ -1248,10 +1249,10 @@ export function getScriptureSlides({ biblesContent, selectedChapters, selectedVe
             slideArr.lines[lineIndex].text.push(...textArray)
 
             // if (bibleIndex + 1 < biblesContent.length) return
-            if (onlyOne || (rangeIndex + 1) % get(scriptureSettings).versesPerSlide > 0) return
+            if (onlyOne || (rangeIndex + 1) % versesPerSlide > 0) return
 
             if (!disableReference && bibleIndex + 1 >= biblesContent.length) {
-                let range: any[] = onlyOne ? currentVerseNumbers : currentVerseNumbers.slice(rangeIndex - get(scriptureSettings).versesPerSlide + 1, rangeIndex + 1)
+                let range: any[] = onlyOne ? currentVerseNumbers : currentVerseNumbers.slice(rangeIndex - versesPerSlide + 1, rangeIndex + 1)
                 if (get(scriptureSettings).splitReference === false || get(scriptureSettings).firstSlideReference) range = currentVerseNumbers
                 let indexes = [biblesContent.length]
                 if (combineWithText) indexes = [...Array(biblesContent.length)].map((_, i) => i)
@@ -1268,7 +1269,7 @@ export function getScriptureSlides({ biblesContent, selectedChapters, selectedVe
 
         // add remaining
         if (!disableReference && bibleIndex + 1 >= biblesContent.length) {
-            const remainder = onlyOne ? currentVerseNumbers.length : currentVerseNumbers.length % get(scriptureSettings).versesPerSlide
+            const remainder = onlyOne ? currentVerseNumbers.length : currentVerseNumbers.length % versesPerSlide
             let range: any[] = currentVerseNumbers.slice(currentVerseNumbers.length - remainder, currentVerseNumbers.length)
             if (get(scriptureSettings).splitReference === false || get(scriptureSettings).firstSlideReference) range = currentVerseNumbers
             let indexes = [biblesContent.length]
@@ -1698,7 +1699,7 @@ export async function createScriptureShow() {
     history({ id: "UPDATE", newData: { data: show, remember: { project: get(activeProject), index: selectedIndex } }, location: { page: "show", id: "show" } })
 }
 
-export async function getScriptureShow(biblesContent: BibleContent[] | null) {
+export async function getScriptureShow(biblesContent: BibleContent[] | null, umVersoPorSlide = false) {
     if (!biblesContent?.length || !biblesContent[0]) return null
 
     const templateId = getScriptureTemplateId()
@@ -1711,7 +1712,7 @@ export async function getScriptureShow(biblesContent: BibleContent[] | null) {
     let groupNames: string[] = []
     let slideDynamicValues: { [key: string]: string | [string, string][] }[] = []
     if (selectedVerses.length) {
-        const data = await getScriptureSlidesNew({ biblesContent, selectedChapters, selectedVerses })
+        const data = await getScriptureSlidesNew({ biblesContent, selectedChapters, selectedVerses }, false, false, umVersoPorSlide)
         slides = data.slides
         groupNames = data.groupNames
         slideDynamicValues = data.slideDynamicValues
