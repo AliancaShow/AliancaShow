@@ -252,7 +252,7 @@
 
                         <span class="spacer"></span>
 
-                        <button class="btn ghost" disabled={!selection.length} on:click={createScriptureShow}>
+                        <button class="btn ghost" disabled={!selection.length} on:click={() => (tocarEmEspera() ? null : createScriptureShow())}>
                             <Icon id="slide" size={1.1} white />
                             <T id="scripture.convert_to_show" />
                         </button>

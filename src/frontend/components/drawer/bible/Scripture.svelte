@@ -494,7 +494,7 @@
 
         // newToast(translateText("toast.verse_undefined").replace("{}", verse))
 
-        if (playWhenLoaded) setTimeout(playScripture)
+        if (playWhenLoaded) setTimeout(tocarOVersiculo)
         playWhenLoaded = false
     }
 
@@ -1032,7 +1032,7 @@
 
                     await wait(1) // this fixes API next not changing selection
                     openVerse([newSelection])
-                    if (isActiveInOutput && !semTocar) setTimeout(playScripture)
+                    if (isActiveInOutput && !semTocar) setTimeout(tocarOVersiculo)
                     return
                 } else if (newIndex < 0 || newIndex + selectionCount - 1 >= splittedVerses.length) {
                     // Need to move to next/previous chapter or book
@@ -1073,7 +1073,7 @@
 
         openBook(newSelection.book, newSelection.chapters, [newSelection.verses])
 
-        if (isActiveInOutput && !semTocar) setTimeout(playScripture)
+        if (isActiveInOutput && !semTocar) setTimeout(tocarOVersiculo)
     }
 
     $: reference = getReference({ data, activeReference })

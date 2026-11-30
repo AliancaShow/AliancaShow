@@ -24,6 +24,8 @@
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
     import { createScriptureShow, getActiveScripturesContent, getMergedAttribution, getScriptureSlidesNew, textKeys, useOldScriptureSystem } from "../bible/scripture"
+    // durante o emprestimo do capitulo (aliancaBibliaNoCulto) o show sairia do capitulo inteiro
+    import { tocarEmEspera } from "../../../utils/aliancaBibliaNoCulto"
 
     export let optionsOpen: boolean
 
@@ -284,7 +286,7 @@
             {/if}
 
             <!-- info={selectedVerses[0]?.length > 1 ? `${Math.ceil(selectedVerses[0].length / $scriptureSettings.versesPerSlide)}` : ""} -->
-            <MaterialButton variant="outlined" icon="slide" title="new.show_convert [Ctrl+N]" on:click={createScriptureShow}>
+            <MaterialButton variant="outlined" icon="slide" title="new.show_convert [Ctrl+N]" on:click={() => (tocarEmEspera() ? null : createScriptureShow())}>
                 <T id="new.show_convert" />
             </MaterialButton>
         {/if}

@@ -493,4 +493,14 @@ describe("contrato com a gaveta (Scripture.svelte e vizinhos, fora do fecho)", (
         expect(ler("../components/drawer/navigation/ScriptureTabs.svelte")).toMatch(/if \(tocarEmEspera\(\)\) return\s+openScripture\.set/)
         expect(ler("../components/bible/BiblePage.svelte")).toMatch(/if \(tocarEmEspera\(\)\) return\s+playScripture\(\)/)
     })
+    // revisao 30/nov, 4a: o toque agendado (setTimeout) e conferido na hora em que roda, nao na hora em que foi marcado:
+    // um emprestimo que entra entre os dois mandaria o capitulo inteiro ao telao
+    it("nenhum toque agendado chama playScripture direto", () => {
+        expect(gaveta).not.toMatch(/setTimeout\(\s*playScripture\s*\)/)
+        expect(gaveta.match(/setTimeout\(tocarOVersiculo\)/g) || []).toHaveLength(3)
+    })
+    it("os botoes de criar show (ScriptureInfo, BiblePage) esperam o emprestimo", () => {
+        expect(ler("../components/drawer/info/ScriptureInfo.svelte")).toMatch(/on:click=\{\(\) => \(tocarEmEspera\(\) \? null : createScriptureShow\(\)\)\}/)
+        expect(ler("../components/bible/BiblePage.svelte")).toMatch(/on:click=\{\(\) => \(tocarEmEspera\(\) \? null : createScriptureShow\(\)\)\}/)
+    })
 })
