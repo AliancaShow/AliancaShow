@@ -105,12 +105,12 @@ export const TOPO_FORA_DO_FECHO = {
         sha: "e0bee5a1c6e9e71231bbe71f672745f7eb6b0a3fd160f28333bb5e3c31d764d7"
     },
     "src/frontend/utils/aliancaSirvoMontar.ts": {
-        motivo: "efeito de topo (desenho da Onda 3, achado 1): registrarPendenciaSirvo(...) no topo do modulo; o bundle e um so, entao roda tambem na janela de saida",
-        sha: "dd02b6e4b43fff36853c6e062d460d98243d91d89bff050107f40754ccc23a51"
+        motivo: "efeito de topo (desenho da Onda 3, achado 1): registrarPendenciaSirvo(...) no topo do modulo; o bundle e um so, entao roda tambem na janela de saida | aprovo 2 (aprovo André 30/nov, Aprovo 1 a 5): avisarChegadas (toast Novo item: X chegou com o culto no ar) e a foto antesDaConta; o efeito de topo nao muda",
+        sha: "d011ce1db11bcbb02f375f2d3add7d2988843eb07eec8a0c02057f303d9c951d"
     },
     "src/frontend/utils/aliancaTirados.ts": {
-        motivo: "efeito de topo (desenho da Onda 3, achado 1): assina projects no topo do modulo; o bundle e um so, entao roda tambem na janela de saida",
-        sha: "ae0fd5353a73d7bb0e1341c6b2d0d112de447fe5554d5105c80f8dfcb1e2b820"
+        motivo: "efeito de topo (desenho da Onda 3, achado 1): assina projects no topo do modulo; o bundle e um so, entao roda tambem na janela de saida | aprovo 4 (aprovo André 30/nov, Aprovo 1 a 5): tirar de verdade; sai o caminho do item riscado (rastrosParaLista, desfazerTiradoDoSirvo); o efeito de topo nao muda",
+        sha: "8664cee23cec82d9d4af6e66822663f63d18e34b07fb427fb75381656a079d17"
     },
     "src/frontend/utils/aliancaBlocosEstado.ts": {
         motivo: "efeito de topo (desenho da Onda 3, achado 1): assina blocos no topo do modulo; o bundle e um so, entao roda tambem na janela de saida",
@@ -174,8 +174,8 @@ export const EXCECOES = {
         sha: "cd5ff071b766caf8aa58acb27731a66a6ff64d3fe5860e7eb422816363d0f116"
     },
     "src/frontend/utils/aliancaBibliotecaLogica.ts": {
-        motivo: "revisao da fatia 2 (achado 2.1): acrescenta a funcao pura `chegadaZeraBiblioteca`; nada existente muda",
-        sha: "10ec435d1bdc5038f1ea231691ed4210e0d1551528d59f6cb85e6f97a69f2dbd"
+        motivo: "revisao da fatia 2 (achado 2.1): acrescenta a funcao pura `chegadaZeraBiblioteca`; nada existente muda | aprovo 1 (aprovo André 30/nov, Aprovo 1 a 5): o menu do + da biblioteca sai de uma lista so, com Varias musicas depois de Nova musica",
+        sha: "e3c862b4a6471054d29708ddfaec22154ac643304d80f8a7e6cc8adbd5c25f00"
     },
     "src/electron/index.ts": {
         motivo: "fatia 4 (decisao 8 do Andre, aprovada 18/nov): so `createMain` (janela principal) troca `frame/autoHideMenuBar` por `titleBarStyle: hidden` + `titleBarOverlay`, e `setGlobalMenu` zera o menu no Windows tambem em dev. A criacao da janela de saida nao muda",
@@ -318,12 +318,12 @@ export const EXCECOES = {
         sha: "5cd0b69959005405da1b78ada71f7a1599905d2ffe336792d0cd4a5a27b8f9cf"
     },
     "src/frontend/utils/aliancaSirvoMontar.ts": {
-        motivo: "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): a trava anti-laco e as falhas de montar/material/rascunho/agendar/aplicar viram falhaAlta (antes so console). Nenhuma decisao muda",
-        sha: "dd02b6e4b43fff36853c6e062d460d98243d91d89bff050107f40754ccc23a51"
+        motivo: "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): a trava anti-laco e as falhas de montar/material/rascunho/agendar/aplicar viram falhaAlta (antes so console). Nenhuma decisao muda | aprovo 2 (aprovo André 30/nov, Aprovo 1 a 5): aviso de item novo do Sirvo (aliancaSirvoChegadaLogica) depois de escrever, so em atualizarLigado e com o culto no ar",
+        sha: "d011ce1db11bcbb02f375f2d3add7d2988843eb07eec8a0c02057f303d9c951d"
     },
     "src/frontend/utils/aliancaVarias.ts": {
-        motivo: "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): o 'depois do item aberto' so usa o indice do activeShow se ele aponta para este culto (id na posicao); senao entra no fim",
-        sha: "cfd2add444931231be0825e32ac15a2ce8ee78797a16443fec8e9207dea55889"
+        motivo: "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): o 'depois do item aberto' so usa o indice do activeShow se ele aponta para este culto (id na posicao); senao entra no fim | aprovo 1 (aprovo André 30/nov, Aprovo 1 a 5): o no fim das Varias musicas entra antes do rodape Fora do roteiro (posicaoDeEntradaNoCulto + posicaoNoBloco, a conta do + roteiro)",
+        sha: "21f7b8b291475c4ddf2cac0cfefa1f7f06b3809696755ea0743786266ac8706e"
     },
     "src/frontend/App.svelte": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a raiz da pagina (index.html -> main.ts -> App.svelte), vigiada desde a Onda 3. Mudou desde a ancora nas fatias ja aprovadas: AliancaTela no lugar de MenuBar/StatusIndicator/QuickSearch, AliancaSpotlight, iniciarSegueTeclado; os imports estao classificados em APP_ENTRA/PODAS e o ramo da saida ({#if output}<MainOutput/>, ContextMenu, TooltipManager) e o mesmo",
@@ -378,8 +378,8 @@ export const EXCECOES = {
         sha: "9c01e251dc2aca99ad97cb749f42a51320b9505871997385dbc220eb5bdd35f5"
     },
     "src/frontend/utils/aliancaTiradosLogica.ts": {
-        motivo: "corte C2 (aprovo corte, André 28/nov): durante/desfazendoAgora foram para aliancaDesfazendoLogica, sem mudar o corpo; aqui ficam reexportadas",
-        sha: "43059314e414d37e5f00f9f704733bcdb82c3b28073149f22357a593f0293d94"
+        motivo: "corte C2 (aprovo corte, André 28/nov): durante/desfazendoAgora foram para aliancaDesfazendoLogica, sem mudar o corpo; aqui ficam reexportadas | aprovo 4 (aprovo André 30/nov, Aprovo 1 a 5): PRAZO_TIRADO_MS, limitar/podar com `agora` (o rastro vencido e descartavel; acordar recomeca o prazo); saem sinteticosDoSirvo e indiceApos*",
+        sha: "de16eac4369d02f758dd35bb87f62ac8d9891a681dfa2f1701f55520add3f64a"
     },
     "src/frontend/components/helpers/clipboard.ts": {
         motivo: "corte C3 (aprovo corte, André 28/nov): naoSaiDoProjeto, registrarRemocaoDeMusicasSirvo, registrarTirados e copiaSemSirvo por gancho (aliancaGanchos), com a reserva do FreeShow; a janela principal registra as mesmas funcoes",
@@ -390,8 +390,8 @@ export const EXCECOES = {
         sha: "5866cff9a55ec1ccca2fcbc8b043804af2aa60d8898ef7f586d353d70ad7f532"
     },
     "src/frontend/components/helpers/dropActions.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow) | corte C4 (aprovo corte, André 28/nov): marcadoDoArrasto, cargaDoDropNoCulto e moverArrastados por gancho (reserva: sem marcados, nao move)",
-        sha: "1bdc16b9fa637e23124d9336eaf96f130e34c8d5fcc74160c1d47b46f9372643"
+        motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow) | corte C4 (aprovo corte, André 28/nov): marcadoDoArrasto, cargaDoDropNoCulto e moverArrastados por gancho (reserva: sem marcados, nao move) | aprovo 3 (aprovo André 30/nov, Aprovo 1 a 5): arrastar a Biblia para o projeto monta um versiculo por slide (getScriptureShow(biblesContent, true))",
+        sha: "2c68782283601a46fa5f245152da97838751d18dce7a8ffb5b6112b53fd45269"
     },
     "src/frontend/components/helpers/historyActions.ts": {
         motivo: "corte C4 (aprovo corte, André 28/nov): aplicarNosStores, apagarDoDiscoSeGravado e regravarSeGravado por gancho (reserva: nada, como o FreeShow)",
@@ -408,6 +408,22 @@ export const EXCECOES = {
     "src/frontend/components/edit/editbox/EditboxLines.svelte": {
         motivo: "corte C6 (aprovo corte, André 28/nov): cortarNoCursor, guardarRetrato e cancelarEdicao por gancho (reservas: nao corta, nada, nao cancela)",
         sha: "a7580434e45e27865f104ca880b2d8959a2b414bc53dba1bd83d3dbf2c1198ba"
+    },
+    "src/frontend/components/output/Output.svelte": {
+        motivo: "aprovo 5 (aprovo André 30/nov, Aprovo 1 a 5), NDI alpha: sem a camada de fundo nenhuma midia de fundo ou de primeiro plano aparece (mostraFundo) e a imagem de fundo do estilo tambem obedece a camada; a cor de fundo nao muda. Continuam: captura de PPT (camada slide), midia dentro do slide, overlays e efeitos",
+        sha: "62bfbf3abf25cd04dad88f722047a980e7de22388b5c64fd173cde7a522aa576"
+    },
+    "src/frontend/components/drawer/bible/scripture.ts": {
+        motivo: "aprovo 3 (aprovo André 30/nov, Aprovo 1 a 5): parametro umVersoPorSlide (padrao false) em getScriptureSlidesNew/getScriptureSlides/getScriptureShow e smartSplit por parametro em splitContent; o ao vivo (onlyOne) nao muda",
+        sha: "f942a31e084b249f98808a840cdd9532801c712790eb077061c57ac31ba5dd02"
+    },
+    "src/frontend/utils/aliancaTirados.ts": {
+        motivo: "aprovo 4 (aprovo André 30/nov, Aprovo 1 a 5): tirar de verdade; registrarTirados/podar com `agora`; sai o caminho do item riscado",
+        sha: "8664cee23cec82d9d4af6e66822663f63d18e34b07fb427fb75381656a079d17"
+    },
+    "src/frontend/utils/aliancaLista.ts": {
+        motivo: "aprovo 1 (aprovo André 30/nov, Aprovo 1 a 5): sai posicaoDeEntrada (o no fim depois do rodape), sem quem a chame",
+        sha: "ede0869000279ce9845f70141ec2f89776bc35cd8339818c937a1973bd4a9958"
     }
 }
 
@@ -506,9 +522,9 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "08ca59a87c6f0a637ddfba6cc63d07c1cb833d24008e972853bb091fbcfe8852"
+export const SHA_EXCECOES = "6c5fc6a43d3389b779d4805695a682d84d8d4e5d9ba3b4811017fcca8a5a79ae"
 export const SHA_NOVOS = "98c4dfaaa60df1d97e778fa72c9b3afd21ffad54ef2e6fa90a30943806f0f393"
-export const SHA_TRAVADOS = "da5eaba1600bffaf63ab4d26367017e0a7debe7c7e851f6dc7d83a593690ef4d"
+export const SHA_TRAVADOS = "cbdc8799f8567694b1e0e300ae2356e5ca998c4d1f506eb5c2aea2add7fc5b0e"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
 export const shaDasExcecoes = () => shaJson(EXCECOES)
