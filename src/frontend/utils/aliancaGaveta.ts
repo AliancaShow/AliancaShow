@@ -170,7 +170,8 @@ export async function porNoCulto(onde: "depois" | "fim"): Promise<ResumoPorNoCul
     const idDaBiblia = new Map<string, string>()
     for (const m of vai.filter((x) => x.tipo === "scripture")) {
         try {
-            const show = await getScriptureShow(m.dado)
+            // aprovo André 30/nov: a Biblia que vai ao culto entra com um versiculo por slide, como o "＋ roteiro"
+            const show = await getScriptureShow(m.dado, true)
             if (!show) continue
             const id = uid()
             aCriar.push({ id, show })

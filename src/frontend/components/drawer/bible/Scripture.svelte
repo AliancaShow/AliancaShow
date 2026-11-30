@@ -525,9 +525,13 @@
         if (!Array.isArray(verses)) verses = [[1]]
         if (!Array.isArray(verses[0])) verses = [verses]
 
-        openBook(Number($openScripture.book), [$openScripture.chapter], verses)
-
-        openScripture.set(null)
+        // AliancaShow (revisao 30/nov): o andar descarta o passo enquanto $openScripture existe; se o openBook lancar, as setas
+        // ficariam paradas caladas pelo resto do culto. Sempre solta.
+        try {
+            openBook(Number($openScripture.book), [$openScripture.chapter], verses)
+        } finally {
+            openScripture.set(null)
+        }
     }
 
     /// HISTORY ///
