@@ -78,11 +78,19 @@ export function itemParaVoltar(e: { aberto: { id?: string; type?: string } | nul
 // ---------------------------------------------------------------- "+ Novo"
 
 export type ComandoNovo = "musica" | "varias" | "apresentacao" | "importar"
-export type ItemDoMenuNovo = { id: ComandoNovo; rotulo: string } | "separador"
+export type ItemDoMenuNovo = { id: ComandoNovo; rotulo: string; icone: string }
 
-/** a lista do menu como dado. Nada de "Pregação" nem "Tema" (não existem), nem "Apresentação de fotos" (o Juntar da gaveta é o caminho) */
+/**
+ * a lista do menu "+" da biblioteca como dado (a UNICA: o painel desenha esta). Nada de "Pregação" nem "Tema" (não existem), nem "Apresentação
+ * de fotos" (o Juntar da gaveta é o caminho). 30/nov (André): "Várias músicas" volta ao menu (tinha sumido quando o + virou ícone).
+ */
 export function itensDoMenuNovo(): ItemDoMenuNovo[] {
-    return [{ id: "musica", rotulo: "Música (colar letra)" }, { id: "varias", rotulo: "Várias músicas" }, "separador", { id: "apresentacao", rotulo: "Apresentação em branco" }, "separador", { id: "importar", rotulo: "Importar arquivo" }]
+    return [
+        { id: "musica", rotulo: "Nova música", icone: "music" },
+        { id: "varias", rotulo: "Várias músicas", icone: "playlist" },
+        { id: "apresentacao", rotulo: "Nova apresentação", icone: "slide" },
+        { id: "importar", rotulo: "Importar arquivo", icone: "import" }
+    ]
 }
 
 // ---------------------------------------------------------------- "+" da linha

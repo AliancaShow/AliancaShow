@@ -11,6 +11,7 @@
     import { filtroSemCategoria } from "../../utils/aliancaArvoreLogica"
     import { getAccess } from "../../utils/profile"
     import { executarComandoNovo } from "../../utils/aliancaBiblioteca"
+    import { itensDoMenuNovo, type ComandoNovo } from "../../utils/aliancaBibliotecaLogica"
     import { buscaDaBiblioteca, soSemLetraNaBiblioteca } from "../../utils/aliancaBibliotecaEstado"
     import { teclaIgnorada } from "../../utils/aliancaModo"
     import { escFechou } from "../../utils/aliancaToque"
@@ -99,15 +100,12 @@
     // O campo de busca NAO trata teclado por conta propria (como o do Drawer antigo): Ctrl+Enter, F1-F5, Esc e os atalhos com Ctrl seguem para o
     // ouvinte de janela (`teclar`) e para os atalhos globais UMA vez. Chamar `teclar` daqui mandava o primeiro slide ao ar duas vezes (Ctrl+Enter).
 
-    const NOVOS = [
-        { id: "musica", rotulo: "Nova música", icone: "music" },
-        { id: "apresentacao", rotulo: "Nova apresentação", icone: "slide" },
-        { id: "importar", rotulo: "Importar arquivo", icone: "import" }
-    ] as const
+    // o menu "+" vem de UMA lista (aliancaBibliotecaLogica.itensDoMenuNovo, com teste)
+    const NOVOS = itensDoMenuNovo()
     let filtroAberto = false
     // quantos filtros fogem do padrao (Musicas, tudo): a bolinha do funil
     $: nFiltros = ($soSemLetraNaBiblioteca ? 1 : 0) + (filtro.ativo ? 1 : 0)
-    function novo(id: "musica" | "apresentacao" | "importar") {
+    function novo(id: ComandoNovo) {
         novoAberto = false
         executarComandoNovo(id)
     }

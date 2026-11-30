@@ -100,13 +100,13 @@ describe("edicaoDoShow", () => {
 
 describe("itensDoMenuNovo", () => {
     const itens = itensDoMenuNovo()
-    it("ordem exata: 4 entradas e 2 separadores", () => {
-        expect(itens.map((i) => (i === "separador" ? "—" : i.id))).toEqual(["musica", "varias", "—", "apresentacao", "—", "importar"])
-        expect(itens.filter((i) => i === "separador").length).toBe(2)
+    it("ordem exata: 4 entradas, com Várias músicas logo depois de Nova música (30/nov)", () => {
+        expect(itens.map((i) => i.id)).toEqual(["musica", "varias", "apresentacao", "importar"])
+        expect(itens.every((i) => !!i.icone)).toBe(true)
     })
     it("nenhum rótulo de coisa que não existe", () => {
-        const rotulos = itens.filter((i) => i !== "separador").map((i: any) => i.rotulo)
-        expect(rotulos).toEqual(["Música (colar letra)", "Várias músicas", "Apresentação em branco", "Importar arquivo"])
+        const rotulos = itens.map((i) => i.rotulo)
+        expect(rotulos).toEqual(["Nova música", "Várias músicas", "Nova apresentação", "Importar arquivo"])
         for (const r of rotulos) {
             expect(r).not.toMatch(/Prega|Tema|fotos/i)
         }

@@ -12,7 +12,9 @@ import { activeProject, activeShow, categories, drawerTabsData, editingProjectTe
 import { newToast } from "./common"
 import { translateText } from "./language"
 import { PREFIXO_RASCUNHO, CATEGORIA_NOVAS } from "./aliancaSirvoMusicas"
-import { posicaoDeEntrada, type MusicaDoCatalogo } from "./aliancaLista"
+import type { MusicaDoCatalogo } from "./aliancaLista"
+import { posicaoDeEntradaNoCulto } from "./aliancaGavetaLogica"
+import { posicaoNoBloco } from "./aliancaTiradosLogica"
 import { linhasPorSlideDoModo, prepararLetraColada, type AcordeNaLinha, type ModoDeDivisao, type OpcoesDoPreparo } from "./aliancaLetra"
 import { categoriasDeMusica } from "./aliancaSemLetraLogica"
 import { gravarNoDisco } from "./aliancaGravarShow"
@@ -121,7 +123,8 @@ export function confirmarVarias(itens: ItemConfirmado[], onde: "fim" | "depois")
     // biblioteca): confere o id na posicao; senao, entra no fim
     const aberto = get(activeShow)
     const indiceAqui = aberto?.index !== undefined && projeto.shows[aberto.index]?.id === aberto.id ? aberto.index : undefined
-    const pos = posicaoDeEntrada(projeto.shows.length, onde, indiceAqui)
+    // 30/nov (André): "no fim" entra no MESMO lugar do "+ roteiro": antes do rodape "Fora do roteiro" do Sirvo (antes entrava depois dele)
+    const pos = posicaoDeEntradaNoCulto(onde, projeto.shows.length, indiceAqui, posicaoNoBloco(projeto.shows, null))
     const novos: ProjectShowRef[] = ids.map((id) => ({ id, type: "show" }) as ProjectShowRef)
     const lista = [...projeto.shows.slice(0, pos), ...novos, ...projeto.shows.slice(pos)]
 

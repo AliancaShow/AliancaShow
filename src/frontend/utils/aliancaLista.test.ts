@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { casarComBiblioteca, chaveDeMusica, duplicadasDe, lerLista, posicaoDeEntrada, type MusicaDoCatalogo } from "./aliancaLista"
+import { casarComBiblioteca, chaveDeMusica, duplicadasDe, lerLista, type MusicaDoCatalogo } from "./aliancaLista"
 
 describe("lerLista", () => {
     it("lista numerada com cabeçalho: só as numeradas contam", () => {
@@ -73,15 +73,6 @@ describe("casarComBiblioteca", () => {
         const muitas = cat("Santo 1", "Santo 2", "Santo 3", "Santo 4", "Santo 5", "Santo 6", "Santo 7")
         const r = casarComBiblioteca("Santo", muitas)
         expect(r.tipo === "varias" && r.candidatos.length).toBe(5)
-    })
-})
-
-describe("posicaoDeEntrada", () => {
-    it("fim = tamanho da lista; depois = selecionado + 1; sem seleção vale o fim", () => {
-        expect(posicaoDeEntrada(7, "fim", 2)).toBe(7)
-        expect(posicaoDeEntrada(7, "depois", 2)).toBe(3)
-        expect(posicaoDeEntrada(7, "depois", null)).toBe(7)
-        expect(posicaoDeEntrada(7, "depois", 40)).toBe(7)
     })
 })
 

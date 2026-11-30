@@ -162,14 +162,6 @@ export function casarComBiblioteca(nome: string, catalogo: MusicaDoCatalogo[]): 
     return { tipo: "nenhuma" }
 }
 
-// ---------------------------------------------------------------- onde entra
-
-/** "fim" = fim da lista do projeto (depois do "Fora do roteiro": o que o Sirvo nunca mexe); "depois" = logo depois do selecionado */
-export function posicaoDeEntrada(totalDeItens: number, modo: "fim" | "depois", indiceSelecionado: number | null | undefined): number {
-    if (modo === "depois" && typeof indiceSelecionado === "number" && indiceSelecionado >= 0 && indiceSelecionado < totalDeItens) return indiceSelecionado + 1
-    return totalDeItens
-}
-
 // ---------------------------------------------------------------- música duplicada
 
 export type Duplicada = { id: string; nome: string; categoria?: string }
