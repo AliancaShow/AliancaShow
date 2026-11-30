@@ -41,6 +41,8 @@ import { CATEGORIA_NOVAS, NOME_CATEGORIA_NOVAS, acaoDoRascunho, hashDaLetra, idD
 import { aoSoltarUso, iniciarMaterialSirvo, prepararMaterial, sirvoMaterialEstado } from "./aliancaSirvoMaterial"
 import { papelDoItem, reconciliar, resumirPendencia, textoDaPendencia, type MotivoPendente } from "./aliancaSirvoProjeto"
 import { getAccess } from "./profile"
+import { itensQueChegaram, nomeDaChegada, textoDaChegada } from "./aliancaSirvoChegadaLogica"
+import { newToast } from "./common"
 
 export type EstadoMontagem = {
     /** o projeto em que a faixa aparece (só quando ele está aberto) */
@@ -411,6 +413,22 @@ function ligarEMontar(projetoId: string, r: Roteiro): string | null {
 }
 
 /**
+ * 30/nov (Andre, aprovo 2): com o culto no ar, o que o Sirvo pos no projeto nesta passada vira aviso
+ * ("Novo item: X chegou"). A montagem (criar, ligarEMontar) nao passa por aqui: nao avisa o culto inteiro.
+ */
+function avisarChegadas(r: Roteiro, antes: (ProjectShowRef | null)[], depois: ProjectShowRef[]) {
+    if (!r.iniciado_em || r.encerrado_em) return
+    try {
+        const chegaram = itensQueChegaram(antes, depois)
+        if (!chegaram.length) return
+        const todos = get(shows)
+        newToast(textoDaChegada(chegaram.map((c) => nomeDaChegada(c, (id) => todos[id]?.name))))
+    } catch (erro) {
+        falhaAlta("sirvo-chegada", erro)
+    }
+}
+
+/**
  * O projeto já ligado: campos sempre. A ordem: fora do momento protegido,
  * sempre; nele, sozinha só depois de todo ponteiro vivo (a conta decide pelos
  * `ativos`), ou com Aplicar (`forcar`). Nunca no meio de um arrasto.
@@ -424,6 +442,8 @@ function atualizarLigado(projetoId: string, r: Roteiro, forcar: boolean, forcarM
     const prot = protegido(projetoId)
     // daqui até o fim do `escrever` é tudo síncrono: lido, contado e escrito sem pausa
     const ponteiros = lerPonteiros(projetoId, itens)
+    // a foto ANTES da conta: reconciliar e o material trocam id no proprio objeto (troca de versao, lapide)
+    const antesDaConta = itens.map((i) => i && { ...i })
     const res = reconciliar(itens, r.blocos, { ativos: ativosNo(projetoId), protegido: prot, forcar, comecaEm: inicioDoPlano(r), musicas: contextoMusicas(), dispensadas })
 
     let depois = res.itens
@@ -467,6 +487,7 @@ function atualizarLigado(projetoId: string, r: Roteiro, forcar: boolean, forcarM
     if ((res.mudouCampos || material?.mudouCampos || depois !== itens) && podeEscrever()) {
         escrever(projetoId, itens, depois, { ponteiros })
         material?.commit()
+        avisarChegadas(r, antesDaConta, depois)
     } else if (material && !material.mudou) {
         material.commit()
     }
