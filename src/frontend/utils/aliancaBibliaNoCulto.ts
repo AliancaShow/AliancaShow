@@ -9,21 +9,27 @@
 // Biblia no ar a gaveta volta ao versiculo do ar no fim (o proximo "avancar" anda a partir da selecao da gaveta).
 // Revisao 30/nov (telao): o botao direito no numero do capitulo ja abre o capitulo e seleciona TODOS os versiculos (FreeShow) antes de o
 // operador escolher qualquer coisa. Enquanto esse pedido esta em curso (menu aberto, conferencia, montagem) o andar da Biblia fica parado
-// (`bibliaEmEspera`, Scripture.svelte) e, se o menu fecha sem o "＋" (Esc, clique fora, outro item), a gaveta volta ao versiculo do ar.
+// (`bibliaEmEspera`, Scripture.svelte) e, se o menu fecha sem o "＋" (Esc, clique fora), a gaveta volta ao versiculo do ar.
+// Revisao 30/nov (2a): so volta se o operador nao escolheu outra coisa (versiculo, outro capitulo, "Selecionar tudo", "Mostrar agora"),
+// e um vigia de 10 s cancela a montagem que a Biblia nunca responde (senao o andar da Biblia ficava parado o resto do culto).
 import { get } from "svelte/store"
 import { uid } from "uid"
 import { getActiveScripturesContent, getScriptureShow } from "../components/drawer/bible/scripture"
 import { history } from "../components/helpers/history"
-import { activeProject, activeScripture, contextActive, drawerTabsData, openScripture, scriptureHistory } from "../stores"
+import { activeProject, activeScripture, activeTriggerFunction, contextActive, drawerTabsData, openScripture, scriptureHistory } from "../stores"
 import { newToast, triggerFunction } from "./common"
-import { classeDoMenu, faltaNoCapitulo, mesmaReferencia, pedidoDaBibliaNoMenu, voltaParaONoAr } from "./aliancaBibliaRoteiroLogica"
+import { classeDoMenu, faltaNoCapitulo, mesmaReferencia, pedidoDaBibliaNoMenu, voltaParaONoAr, type RefDaGaveta } from "./aliancaBibliaRoteiroLogica"
 import { bibliaNaSaidaDeLeitura } from "./aliancaBibliaSetas"
 import { falhaAlta } from "./aliancaFalha"
 import { motivoSemCulto } from "./aliancaGaveta"
 import { gravarNoDisco } from "./aliancaGravarShow"
 import { porNoFimDoRoteiro } from "./aliancaPortaRoteiro"
 
-let montando = false
+// o pedido que a Biblia esta montando (0 = nenhum). Numerado: o vigia cancela um pedido preso e a resposta atrasada dele nao age mais
+let montagemViva = 0
+let montagens = 0
+/** quanto a montagem (getActiveScripturesContent + getScriptureShow) pode demorar antes de o vigia cancelar o pedido */
+export const PRAZO_DA_MONTAGEM_MS = 10_000
 
 /** com a Biblia no ar, a gaveta volta ao versiculo que esta no ar, sem tocar (o avancar le a selecao da gaveta) */
 function voltarAoNoAr() {
@@ -59,28 +65,46 @@ async function porNoRoteiro(): Promise<Resultado> {
         return { id: null, recusa: "semCulto" }
     }
     // clique repetido enquanto a Biblia monta: o primeiro pedido segue, este nao vira um segundo show
-    if (montando) return { id: null, recusa: "ocupado" }
-    montando = true
+    if (montagemViva) return { id: null, recusa: "ocupado" }
+    const minha = ++montagens
+    montagemViva = minha
+    const selecao = get(activeScripture).reference
+    let vigia: ReturnType<typeof setTimeout> | undefined
+    // revisao 30/nov (vigia): a Biblia por API que nunca responde prendia o pedido (e o andar da Biblia, bibliaEmEspera) pelo resto do culto
+    const prazo = new Promise<Resultado>((fim) => {
+        vigia = setTimeout(() => {
+            if (montagemViva !== minha) return
+            montagemViva = 0
+            falhaAlta("biblia-roteiro", `a Biblia nao respondeu em ${PRAZO_DA_MONTAGEM_MS / 1000} s (pedido cancelado)`)
+            newToast("Não entrou no roteiro: a Bíblia não respondeu. As setas da Bíblia voltaram a andar; tente de novo.")
+            // a selecao trocada pelo operador nesse meio tempo fica (como no "mudou" da montagem)
+            fim({ id: null, recusa: mesmaReferencia(selecao, get(activeScripture).reference) ? null : "mudou" })
+        }, PRAZO_DA_MONTAGEM_MS)
+    })
     try {
-        return await montarEPor()
+        return await Promise.race([montarEPor(minha, selecao), prazo])
     } catch (erro) {
         falhaAlta("biblia-roteiro", erro)
         newToast("Não entrou no roteiro: a Bíblia falhou (veja a faixa de falha)")
         return { id: null, recusa: null }
     } finally {
-        montando = false
+        clearTimeout(vigia)
+        if (montagemViva === minha) montagemViva = 0
     }
 }
 
-async function montarEPor(): Promise<Resultado> {
-    const selecao = get(activeScripture).reference
+async function montarEPor(minha: number, selecao: RefDaGaveta | undefined): Promise<Resultado> {
+    // o vigia ja cancelou este pedido: a resposta atrasada da Biblia nao vira show nem entra no roteiro
+    const cancelado = () => montagemViva !== minha
     const conteudo = await getActiveScripturesContent()
+    if (cancelado()) return { id: null, recusa: null }
     if (!conteudo?.[0]?.activeVerses?.[0]?.length) {
         newToast("selecione os versículos primeiro")
         return { id: null, recusa: null }
     }
     const projetoId = get(activeProject)!
     const show = await getScriptureShow(conteudo)
+    if (cancelado()) return { id: null, recusa: null }
     if (!show) {
         falhaAlta("biblia-roteiro", "a Biblia nao montou o show dos versiculos selecionados")
         newToast("Não entrou no roteiro: não consegui montar os versículos")
@@ -118,8 +142,12 @@ let capituloDoMenu: string | null = null
 
 // o pedido do capitulo em curso: "menu" = o botao direito ja trocou a selecao pelo capitulo inteiro e o menu esta aberto; "acao" = o
 // operador escolheu o "＋" (conferencia e montagem). `pedidoAtual` separa um botao direito novo de um pedido antigo que ainda termina.
-let fase: "menu" | "acao" | null = null
+// "decidindo" = o menu fechou sem o "＋" e falta um tique para saber se o operador escolheu outra coisa (o andar segue parado ate la).
+let fase: "menu" | "decidindo" | "acao" | null = null
 let pedidoAtual = 0
+// a gaveta do botao direito (para ler os versiculos na tela na hora de decidir) e se o operador escolheu outro item no menu aberto
+let gavetaDoMenu: ParentNode | null = null
+let escolheuNoMenu = false
 
 /**
  * O andar da Biblia (setas, botoes, remoto) deve esperar? Sim enquanto o pedido do capitulo esta em curso: a selecao da gaveta e o capitulo
@@ -129,12 +157,28 @@ export function bibliaEmEspera(): boolean {
     return fase !== null
 }
 
-/** o menu fechou: sem o "＋" escolhido (Esc, clique fora, outro item, ou o menu nem abriu), a gaveta volta ao versiculo do ar */
+/**
+ * O menu fechou sem o "＋" (Esc, clique fora, outro item, ou o menu nem abriu). Revisao 30/nov (2a): o clique que fecha o menu pode ser a
+ * escolha do operador (o versiculo 5:3 na gaveta, outro capitulo, "Selecionar tudo", "Mostrar agora"); o clique do versiculo troca a selecao
+ * ANTES de o window fechar o menu. Voltar ao ar por cima disso perdia a escolha (e, no duplo clique, reabria 3:16 depois de 5:3 ir ao ar).
+ * Entao: um tique depois (o activeReference chega ao activeScripture, o playScripture comeca) so volta ao ar se o operador nao escolheu
+ * nada no menu E a selecao ainda e o capitulo inteiro do botao direito. Ate decidir, o andar segue parado.
+ */
 function menuFechou() {
     if (fase !== "menu") return
-    fase = null
+    fase = "decidindo"
+    const meu = pedidoAtual
+    const capitulo = capituloDoMenu
     capituloDoMenu = null
-    voltarAoNoAr()
+    setTimeout(() => {
+        if (pedidoAtual !== meu || fase !== "decidindo") return
+        fase = null
+        if (escolheuNoMenu || !capitulo) return
+        const naTela = Array.from(gavetaDoMenu?.querySelectorAll(".verses .verse") || []).map((v) => v.id)
+        // so o capitulo inteiro do botao direito volta; qualquer outra selecao (versiculo, outro capitulo, capitulo ainda carregando) fica
+        if (faltaNoCapitulo({ capitulo, selecao: get(activeScripture).reference, naTela })) return
+        voltarAoNoAr()
+    })
 }
 
 // o item do menu age ANTES de fechar (ContextItem: acao, depois closeContextMenu), entao o "＋" ja passou a fase para "acao" quando isto roda.
@@ -143,13 +187,23 @@ contextActive.subscribe((aberto) => {
     if (!aberto) menuFechou()
 })
 
-/** Scripture.svelte, no `contextmenu` da lista de capitulos (fase de captura, antes do FreeShow abrir o capitulo e do menu abrir) */
-export function marcarCapituloDoMenu(capitulo: string | null) {
+// "Selecionar tudo" (menu dos versiculos, Ctrl+A) chega como scripture_selectAll: e escolha do operador, mesmo sendo o capitulo inteiro
+activeTriggerFunction.subscribe((id) => {
+    if (id === "scripture_selectAll" && fase === "menu") escolheuNoMenu = true
+})
+
+/**
+ * Scripture.svelte, no `contextmenu` da lista de capitulos (fase de captura, antes do FreeShow abrir o capitulo e do menu abrir). `lista` e o
+ * elemento da lista de capitulos: a decisao do fecho le os versiculos da gaveta dele.
+ */
+export function marcarCapituloDoMenu(capitulo: string | null, lista?: { closest(seletor: string): ParentNode | null } | null) {
     capituloDoMenu = capitulo
     // fora de um numero o FreeShow nao troca a selecao
     if (!capitulo) return
     pedidoAtual++
     fase = "menu"
+    escolheuNoMenu = false
+    gavetaDoMenu = lista?.closest(".content") || null
     // depois do evento inteiro: se o menu nao abriu (popup aberto, menu fechando), nada vai fecha-lo
     setTimeout(() => {
         if (!get(contextActive)) menuFechou()
@@ -162,8 +216,13 @@ export function marcarCapituloDoMenu(capitulo: string | null) {
  * ja a trocou por ele); no capitulo, o capitulo inteiro.
  */
 export function bibliaNoMenu(chamada: { id: string; contextElem: HTMLElement | null }): boolean {
-    const pedido = pedidoDaBibliaNoMenu(chamada.id, classeDoMenu(chamada.contextElem?.classList))
-    if (!pedido) return false
+    const classe = classeDoMenu(chamada.contextElem?.classList)
+    const pedido = pedidoDaBibliaNoMenu(chamada.id, classe)
+    if (!pedido) {
+        // outro item da Biblia ("Mostrar agora") com o pedido do capitulo aberto: e escolha do operador, o fecho do menu nao volta ao ar
+        if (fase === "menu" && classe.startsWith("#scripture")) escolheuNoMenu = true
+        return false
+    }
     if (pedido === "selecao") {
         // o menu dos versiculos aberto por cima do pedido do capitulo (o botao direito no capitulo ja selecionou todos): o mesmo fim do capitulo
         if (fase === "menu") {

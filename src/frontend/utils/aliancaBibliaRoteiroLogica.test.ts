@@ -23,6 +23,7 @@ vi.mock("../stores", async () => {
     return {
         activeProject: w<string | null>("culto"),
         activeScripture: w<any>({}),
+        activeTriggerFunction: w(""),
         contextActive: w(false),
         drawerTabsData: w<any>({ scripture: { activeSubTab: "bib" } }),
         openScripture: w<any>(null),
@@ -39,8 +40,8 @@ vi.mock("./aliancaGravarShow", () => ({ gravarNoDisco: m.gravarNoDisco }))
 vi.mock("./aliancaPortaRoteiro", () => ({ porNoFimDoRoteiro: m.porNoFimDoRoteiro }))
 vi.mock("uid", () => ({ uid: () => "show-novo" }))
 
-import { activeScripture, contextActive, openScripture, scriptureHistory } from "../stores"
-import { bibliaEmEspera, bibliaNoMenu, bibliaNoRoteiro, marcarCapituloDoMenu } from "./aliancaBibliaNoCulto"
+import { activeScripture, activeTriggerFunction, contextActive, openScripture, scriptureHistory } from "../stores"
+import { PRAZO_DA_MONTAGEM_MS, bibliaEmEspera, bibliaNoMenu, bibliaNoRoteiro, marcarCapituloDoMenu } from "./aliancaBibliaNoCulto"
 
 const ler = (rel: string) => readFileSync(join(__dirname, rel), "utf8")
 const joao3 = Array.from({ length: 36 }, (_, i) => String(i + 1))
@@ -136,13 +137,15 @@ const elemCapitulo = (naTela: string[]) => ({
     classList: ["chapters", "context", "#scripture_chapter"],
     closest: () => ({ querySelectorAll: () => naTela.map((id) => ({ id })) })
 })
+/** a lista de capitulos do botao direito: a gaveta dela mostra os versiculos do capitulo */
+const listaDeCapitulos = (naTela: string[]) => ({ closest: () => ({ querySelectorAll: () => naTela.map((id) => ({ id })) }) as unknown as ParentNode })
 const elemVersiculo = { classList: ["verses", "context", "#scripture_verse"], closest: () => null }
 const menu = (contextElem: unknown) => bibliaNoMenu({ id: "alianca_roteiro", contextElem: contextElem as HTMLElement })
 const toasts = () => m.newToast.mock.calls.map((c) => c[0])
 
 /** o botao direito no numero do capitulo: a marca (captura), o FreeShow seleciona o capitulo inteiro e o menu abre */
 function botaoDireitoNoCapitulo(capitulo: string, versiculos = joao3) {
-    marcarCapituloDoMenu(capitulo)
+    marcarCapituloDoMenu(capitulo, listaDeCapitulos(versiculos))
     activeScripture.set({ reference: ref(capitulo, versiculos) })
     contextActive.set(true)
 }
@@ -176,6 +179,50 @@ describe("bibliaNoMenu: o que e da Biblia", () => {
         expect(menu(elemVersiculo)).toBe(true)
         await vi.runAllTimersAsync()
         expect(m.porNoFimDoRoteiro).toHaveBeenCalledWith([{ id: "show-novo", type: "show", name: "João 3" }])
+    })
+})
+
+describe("vigia da montagem (Biblia por API que nunca responde)", () => {
+    const nunca = () => new Promise<never>(() => {})
+    it("bibliaNoRoteiro preso: no prazo (10 s) cancela, avisa e registra; o proximo pedido monta", async () => {
+        m.getActiveScripturesContent.mockImplementationOnce(nunca)
+        let fim: string | null | undefined = undefined
+        void bibliaNoRoteiro().then((id) => (fim = id))
+        await vi.advanceTimersByTimeAsync(PRAZO_DA_MONTAGEM_MS - 1)
+        expect(fim).toBeUndefined()
+        await vi.advanceTimersByTimeAsync(1)
+        expect(fim).toBeNull()
+        expect(toasts().some((t) => t.includes("a Bíblia não respondeu"))).toBe(true)
+        expect(m.falhaAlta).toHaveBeenCalledWith("biblia-roteiro", expect.stringContaining("nao respondeu"))
+        // nao ficou "ocupado" para sempre
+        expect(await bibliaNoRoteiro()).toBe("show-novo")
+    })
+    it("pedido do capitulo preso no getScriptureShow: o andar volta a andar no prazo e a gaveta volta ao ar", async () => {
+        m.getScriptureShow.mockImplementationOnce(nunca)
+        botaoDireitoNoCapitulo("5")
+        menu(elemCapitulo(joao3))
+        contextActive.set(false)
+        await vi.advanceTimersByTimeAsync(PRAZO_DA_MONTAGEM_MS - 100)
+        expect(bibliaEmEspera()).toBe(true)
+        await vi.advanceTimersByTimeAsync(200)
+        expect(bibliaEmEspera()).toBe(false)
+        expect(get(openScripture)).toEqual(VOLTA)
+        expect(m.porNoFimDoRoteiro).not.toHaveBeenCalled()
+    })
+    it("a resposta atrasada da Biblia depois do vigia nao vira show nem entra no roteiro", async () => {
+        let soltar: (v: unknown) => void = () => {}
+        m.getScriptureShow.mockImplementationOnce(() => new Promise((r) => (soltar = r)))
+        void bibliaNoRoteiro()
+        await vi.advanceTimersByTimeAsync(PRAZO_DA_MONTAGEM_MS)
+        soltar({ name: "João 3" })
+        await vi.runAllTimersAsync()
+        expect(m.history).not.toHaveBeenCalled()
+        expect(m.porNoFimDoRoteiro).not.toHaveBeenCalled()
+    })
+    it("montagem normal: o vigia nao dispara depois", async () => {
+        expect(await bibliaNoRoteiro()).toBe("show-novo")
+        await vi.advanceTimersByTimeAsync(PRAZO_DA_MONTAGEM_MS * 2)
+        expect(m.falhaAlta).not.toHaveBeenCalled()
     })
 })
 
@@ -221,16 +268,69 @@ describe("bibliaNoRoteiro (botao, Enter da busca)", () => {
 })
 
 describe("botao direito no capitulo com a Biblia no ar (o telao nao pode receber o capitulo seguinte)", () => {
-    it("menu fechado sem o ＋ (Esc, clique fora): o andar fica parado com o menu aberto e a gaveta volta ao versiculo do ar ao fechar", () => {
+    it("menu fechado sem o ＋ (Esc, clique fora): o andar fica parado com o menu aberto e a gaveta volta ao versiculo do ar ao fechar", async () => {
         botaoDireitoNoCapitulo("5")
         expect(bibliaEmEspera()).toBe(true)
         contextActive.set(false)
+        // um tique para decidir (o clique que fechou pode ser a escolha do operador): o andar segue parado ate la
+        expect(bibliaEmEspera()).toBe(true)
+        expect(get(openScripture)).toBeNull()
+        await vi.advanceTimersByTimeAsync(0)
         expect(bibliaEmEspera()).toBe(false)
         expect(get(openScripture)).toEqual(VOLTA)
         expect(m.getScriptureShow).not.toHaveBeenCalled()
     })
+    it("o menu fecha com o clique num versiculo (5:3): a escolha do operador fica, nada volta ao ar", async () => {
+        botaoDireitoNoCapitulo("5")
+        // o mousedown/click do versiculo troca a selecao ANTES de o window fechar o menu
+        activeScripture.set({ reference: ref("5", ["3"]) })
+        contextActive.set(false)
+        await vi.runAllTimersAsync()
+        expect(bibliaEmEspera()).toBe(false)
+        expect(get(openScripture)).toBeNull()
+    })
+    it("o menu fecha com o clique noutro capitulo: a selecao nova fica", async () => {
+        botaoDireitoNoCapitulo("5")
+        activeScripture.set({ reference: ref("6", ["1"]) })
+        contextActive.set(false)
+        await vi.runAllTimersAsync()
+        expect(get(openScripture)).toBeNull()
+    })
+    it("duplo clique no versiculo com o menu aberto: o versiculo vai ao ar e a gaveta NAO reabre o versiculo antigo depois", async () => {
+        botaoDireitoNoCapitulo("5")
+        activeScripture.set({ reference: ref("5", ["3"]) })
+        contextActive.set(false)
+        // o duplo clique toca 5:3 (o historico do envio passa a ser 5:3)
+        scriptureHistory.set([NO_AR, { tabId: "bib", book: 43, chapter: 5, verse: ["3"] }])
+        await vi.runAllTimersAsync()
+        expect(get(openScripture)).toBeNull()
+    })
+    it("'Selecionar tudo' escolhido no menu: e o capitulo inteiro, mas e escolha do operador; nada volta ao ar", async () => {
+        botaoDireitoNoCapitulo("5")
+        activeTriggerFunction.set("scripture_selectAll") // o que o triggerFunction do "Selecionar tudo" faz
+        activeTriggerFunction.set("")
+        contextActive.set(false)
+        await vi.runAllTimersAsync()
+        expect(bibliaEmEspera()).toBe(false)
+        expect(get(openScripture)).toBeNull()
+    })
+    it("'Mostrar agora' escolhido no menu dos versiculos: escolha do operador, nada volta ao ar", async () => {
+        botaoDireitoNoCapitulo("5")
+        expect(bibliaNoMenu({ id: "alianca_agora", contextElem: elemVersiculo as any })).toBe(false) // segue para a biblioteca tocar
+        contextActive.set(false)
+        await vi.runAllTimersAsync()
+        expect(get(openScripture)).toBeNull()
+    })
+    it("um botao direito novo antes da decisao: a decisao antiga nao mexe na gaveta", async () => {
+        botaoDireitoNoCapitulo("5")
+        contextActive.set(false)
+        botaoDireitoNoCapitulo("6")
+        await vi.advanceTimersByTimeAsync(0)
+        expect(get(openScripture)).toBeNull()
+        expect(bibliaEmEspera()).toBe(true)
+    })
     it("o menu nem abriu: tambem volta (nada vai fecha-lo)", async () => {
-        marcarCapituloDoMenu("5")
+        marcarCapituloDoMenu("5", listaDeCapitulos(joao3))
         activeScripture.set({ reference: ref("5", joao3) })
         expect(bibliaEmEspera()).toBe(true)
         await vi.runAllTimersAsync()

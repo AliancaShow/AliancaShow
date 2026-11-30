@@ -1148,7 +1148,7 @@
                 </div>
                 <div class="content">
                     <!-- AliancaShow: o "＋ Adicionar ao roteiro" do menu sabe qual capitulo foi clicado (o ativo ainda pode estar carregando); fora de um numero, nenhum -->
-                    <div class="chapters context #scripture_chapter" on:contextmenu|capture={(e) => marcarCapituloDoMenu(e.target instanceof Element ? e.target.closest(".chapters > span")?.id || null : null)} bind:this={chaptersScrollElem} style="text-align: center;" class:center={!chapters?.length}>
+                    <div class="chapters context #scripture_chapter" on:contextmenu|capture={(e) => marcarCapituloDoMenu(e.target instanceof Element ? e.target.closest(".chapters > span")?.id || null : null, e.currentTarget)} bind:this={chaptersScrollElem} style="text-align: center;" class:center={!chapters?.length}>
                         {#if chapters?.length}
                             {#each chapters as chapter}
                                 {@const id = chapter.number.toString()}
