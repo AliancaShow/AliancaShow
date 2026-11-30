@@ -10,7 +10,7 @@
     import { naoEMostrar, tela } from "../../../utils/aliancaTela"
     import { marcarBiblia } from "../../../utils/aliancaGaveta"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
-    import { bibliaNoRoteiro } from "../../../utils/aliancaBibliaNoCulto"
+    import { andarEmEspera, bibliaEmEspera, bibliaNoRoteiro, marcarCapituloDoMenu, referenciaAoMontarAGaveta, tocarEmEspera, toqueNoEmprestimo } from "../../../utils/aliancaBibliaNoCulto"
     import { bibliaNaSaidaDeLeitura, registrarAndarDaBiblia } from "../../../utils/aliancaBibliaSetas"
     import { gavetaNaoToca, podeMarcar } from "../../../utils/aliancaGavetaToque"
     import { cliqueVaiSerEngolido } from "../../../utils/aliancaToque"
@@ -29,7 +29,7 @@
     import TextInput from "../../inputs/TextInput.svelte"
     import Loader from "../../main/Loader.svelte"
     import Center from "../../system/Center.svelte"
-    import { createScriptureShow, formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, playScripture, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
+    import { formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, playScripture, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
 
     export let active: string | null
     export let searchValue: string
@@ -181,11 +181,42 @@
     // O "Mostrar agora" (evento sintetico, guarda levantada) segue o caminho de antes. Telao congelado: playScripture nao faz nada.
     function duploNoVersiculo(e: MouseEvent) {
         if (!gavetaNaoToca()) {
-            if (!(isActiveInOutput && !e.ctrlKey && !e.metaKey)) playScripture()
+            if (!(isActiveInOutput && !e.ctrlKey && !e.metaKey)) tocarOVersiculo()
             return
         }
         if (podeMarcar() || e.ctrlKey || e.metaKey || e.shiftKey) return
+        tocarOVersiculo()
+    }
+
+    // AliancaShow (revisao 30/nov, 3a): enquanto a Biblia monta o capitulo do "＋" do botao direito, o store `activeScripture` esta emprestado
+    // com o capitulo inteiro (aliancaBibliaNoCulto explica) e o playScripture o leria. Os envios diretos (Ctrl+R, Ctrl+Enter, Enter da busca, ▶)
+    // esperam com aviso. O clique/duplo clique no versiculo troca a selecao antes de tocar: so espera se a troca nao aconteceu.
+    function tocarDaGaveta() {
+        if (tocarEmEspera()) return
         playScripture()
+    }
+    function tocarOVersiculo() {
+        if (toqueNoEmprestimo()) return
+        playScripture()
+    }
+    // o Ctrl+N (shortcuts.ts, fecho) cria o show da selecao: durante o emprestimo seria o capitulo inteiro, logo depois do item aberto
+    function teclaNaEspera(e: KeyboardEvent) {
+        if (!bibliaEmEspera() || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "n") return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        tocarEmEspera()
+    }
+    onMount(() => {
+        window.addEventListener("keydown", teclaNaEspera, true)
+        return () => window.removeEventListener("keydown", teclaNaEspera, true)
+    })
+
+    // o botao direito no numero do capitulo so guarda a marca (o "＋ Adicionar ao roteiro" do menu monta o capitulo sem mexer na gaveta).
+    // Fora de um numero, ou com o livro ainda carregando, a marca e null (o "＋" avisa). Nada aqui troca a selecao nem para o andar.
+    function marcarCapitulo(e: MouseEvent) {
+        const numero = e.target instanceof Element ? e.target.closest(".chapters > span") : null
+        const livroPronto = !!data[previewBibleId]?.bookData && activeReference.book !== null && !!active
+        marcarCapituloDoMenu(numero?.id && livroPronto ? { aba: active!, biblia: previewBibleId, livro: activeReference.book!, capitulo: numero.id } : null)
     }
 
     // Cabine 27/nov: com a Biblia no ar, setas/PageUp/PageDown/espaco andam o versiculo. Antes caiam no atalho geral (OutputHelper), que
@@ -223,10 +254,12 @@
         verses: (number | string)[][] // can have multiple verses open per chapter
     }
 
+    // AliancaShow: a gaveta (re)montada durante o emprestimo do capitulo comeca na selecao de antes, nao no capitulo inteiro emprestado
+    const referenciaInicial = referenciaAoMontarAGaveta()
     let activeReference: Reference = {
-        book: $activeScripture.reference?.book || null,
-        chapters: $activeScripture.reference?.chapters || [],
-        verses: $activeScripture.reference?.verses || []
+        book: referenciaInicial?.book || null,
+        chapters: referenciaInicial?.chapters || [],
+        verses: referenciaInicial?.verses || []
     }
 
     type BibleReturn = Awaited<ReturnType<typeof JSONBible>> | Awaited<ReturnType<typeof ApiBible>>
@@ -461,7 +494,7 @@
 
         // newToast(translateText("toast.verse_undefined").replace("{}", verse))
 
-        if (playWhenLoaded) setTimeout(playScripture)
+        if (playWhenLoaded) setTimeout(tocarOVersiculo)
         playWhenLoaded = false
     }
 
@@ -895,10 +928,11 @@
                 const ctrlKey = e.ctrlKey || e.metaKey
                 if (enterSwapped ? !ctrlKey : ctrlKey) {
                     if (teclaIgnorada()) return
-                    playScripture()
+                    tocarDaGaveta()
                     ;(document.activeElement as any)?.blur()
                 } else {
-                    createScriptureShow()
+                    // AliancaShow (cabine 30/nov): o Enter da busca poe no FIM do roteiro, sem abrir (o createScriptureShow punha logo depois do item aberto, no Louvor)
+                    bibliaNoRoteiro()
 
                     const searchElem = document.activeElement
                     setTimeout(() => (searchElem ? (searchElem as any).focus() : null))
@@ -910,7 +944,7 @@
             if (e.target?.closest?.(".edit")) return
             if (e.ctrlKey || e.metaKey) {
                 if (teclaIgnorada()) return
-                playScripture()
+                tocarDaGaveta()
             }
             return
         }
@@ -937,7 +971,7 @@
             if (!isActiveInOutput) return
             e.preventDefault()
             if (teclaIgnorada(e)) return
-            playScripture()
+            tocarDaGaveta()
             return
         }
 
@@ -971,6 +1005,10 @@
     $: if ($activeTriggerFunction === "scripture_previous") _moveSelection(true)
     async function _moveSelection(moveLeft: boolean, semTocar = false) {
         if (!activeReference.book) return
+        // AliancaShow (revisao 30/nov): enquanto a Biblia monta o capitulo do "＋" (store emprestado com o capitulo inteiro), ou a gaveta
+        // ainda volta ao versiculo do ar (openScripture pendente, curto e sem aviso), andar mandaria o capitulo inteiro ao telao. Todo andar
+        // passa aqui (setas, remoto, botoes, scripture_next/previous): o passo e descartado, com aviso no maximo a cada 3 s.
+        if (andarEmEspera() || $openScripture) return
 
         // WIP this seems like duplicated code
         // most of the time the code underneath is never run I think, but it's the main code
@@ -994,7 +1032,7 @@
 
                     await wait(1) // this fixes API next not changing selection
                     openVerse([newSelection])
-                    if (isActiveInOutput && !semTocar) setTimeout(playScripture)
+                    if (isActiveInOutput && !semTocar) setTimeout(tocarOVersiculo)
                     return
                 } else if (newIndex < 0 || newIndex + selectionCount - 1 >= splittedVerses.length) {
                     // Need to move to next/previous chapter or book
@@ -1035,7 +1073,7 @@
 
         openBook(newSelection.book, newSelection.chapters, [newSelection.verses])
 
-        if (isActiveInOutput && !semTocar) setTimeout(playScripture)
+        if (isActiveInOutput && !semTocar) setTimeout(tocarOVersiculo)
     }
 
     $: reference = getReference({ data, activeReference })
@@ -1142,7 +1180,8 @@
                     {/if}
                 </div>
                 <div class="content">
-                    <div class="chapters context #scripture_chapter" bind:this={chaptersScrollElem} style="text-align: center;" class:center={!chapters?.length}>
+                    <!-- AliancaShow (revisao 30/nov, 3a): o botao direito no numero so guarda a marca do capitulo para o "＋ Adicionar ao roteiro"; nao abre o capitulo nem seleciona (FreeShow selecionava todos) -->
+                    <div class="chapters context #scripture_chapter" on:contextmenu|capture={marcarCapitulo} bind:this={chaptersScrollElem} style="text-align: center;" class:center={!chapters?.length}>
                         {#if chapters?.length}
                             {#each chapters as chapter}
                                 {@const id = chapter.number.toString()}
@@ -1153,10 +1192,6 @@
                                     data-item
                                     class:isActive
                                     on:click={(e) => toggleChapter(e, id)}
-                                    on:contextmenu={() => {
-                                        openChapter([id])
-                                        setTimeout(selectAllVerses)
-                                    }}
                                     role="none"
                                 >
                                     {chapter.number}
@@ -1197,7 +1232,7 @@
                                     draggable="true"
                                     on:mousedown={(e) => (cliqueVaiSerEngolido(e) ? null : openVerse(updateVersesSelection(e, content.id)))}
                                     on:click={(e) => openVerse(updateVersesSelection(e, content.id, true))}
-                                    on:click={(e) => (!gavetaNaoToca() && isActiveInOutput && !e.ctrlKey && !e.metaKey ? playScripture() : false)}
+                                    on:click={(e) => (!gavetaNaoToca() && isActiveInOutput && !e.ctrlKey && !e.metaKey ? tocarOVersiculo() : false)}
                                     on:dblclick={duploNoVersiculo}
                                     role="none"
                                 >
@@ -1302,18 +1337,18 @@
             </MaterialButton>
         {/if}
 
-        <MaterialButton disabled={$outLocked} title={isActiveInOutput ? "preview._update [Ctrl+R]" : "menu._title_display"} on:click={playScripture}>
+        <MaterialButton disabled={$outLocked} title={isActiveInOutput ? "preview._update [Ctrl+R]" : "menu._title_display"} on:click={tocarDaGaveta}>
             <Icon size={isActiveInOutput ? 1.1 : 1.3} id={isActiveInOutput ? "refresh" : "play"} white={!isActiveInOutput} />
         </MaterialButton>
 
         <!-- cabine 27/nov: poe a selecao (um capitulo inteiro, uma serie com Shift+clique) no fim do roteiro, sem abrir e sem ir ao ar -->
-        <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Pôr os versículos selecionados no fim do roteiro (botão direito no capítulo seleciona todos; Shift+clique seleciona uma série)" on:click={bibliaNoRoteiro}>
+        <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Pôr os versículos selecionados no fim do roteiro, um versículo por slide (botão direito no número do capítulo põe o capítulo inteiro; Shift+clique seleciona uma série)" on:click={bibliaNoRoteiro}>
             <span class="noRoteiro" data-acao="biblia-no-roteiro">＋ roteiro</span>
         </MaterialButton>
 
         {#if $tela !== "mostrar"}
             <!-- Preparar F6: separa a seleção atual para levar ao culto (vira um show por referência no "Pôr no culto") -->
-            <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Marcar para o culto" on:click={marcarBiblia}>
+            <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Marcar para o culto" on:click={() => (tocarEmEspera() ? null : marcarBiblia())}>
                 <Icon size={1.3} id="check" white />
             </MaterialButton>
         {/if}

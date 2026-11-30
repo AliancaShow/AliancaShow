@@ -1,5 +1,6 @@
 <script lang="ts">
     import { activeScripture, drawerTabsData, openScripture, scriptures } from "../../../stores"
+    import { tocarEmEspera } from "../../../utils/aliancaBibliaNoCulto"
     import { gavetaNaoToca } from "../../../utils/aliancaGavetaToque"
     import { keysToID } from "../../helpers/array"
     import NavigationSections from "./NavigationSections.svelte"
@@ -28,6 +29,8 @@
     }
 
     function startScripture() {
+        // AliancaShow (revisao 30/nov): durante a montagem do capitulo do "＋" o store esta emprestado com o capitulo inteiro (aliancaBibliaNoCulto)
+        if (tocarEmEspera()) return
         openScripture.set({ play: !gavetaNaoToca(), book: Number($activeScripture.reference?.book || 1), chapter: $activeScripture.reference?.chapters[0], verses: $activeScripture.reference?.verses })
     }
 
