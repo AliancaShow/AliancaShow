@@ -181,6 +181,11 @@ describe("aprovo 3 (Andre 30/nov): um versiculo por slide no roteiro, o ao vivo 
     it("arrastar a Biblia para o roteiro (dropActions) tambem e um por slide", () => {
         expect(ler("../components/helpers/dropActions.ts")).toContain("getScriptureShow(biblesContent, true)")
     })
+    it("'Por no culto' das marcacoes (aliancaGaveta) tambem e um por slide (aprovo 30/nov)", () => {
+        const gaveta = ler("./aliancaGaveta.ts")
+        expect(gaveta).toContain("getScriptureShow(m.dado, true)")
+        expect(gaveta).not.toMatch(/getScriptureShow\(m\.dado\)/)
+    })
     it("o tooltip do '＋ roteiro' diz que e um versiculo por slide", () => {
         expect(ler("../components/drawer/bible/Scripture.svelte")).toMatch(/title="[^"]*um versículo por slide[^"]*"[^>]*on:click=\{bibliaNoRoteiro\}/)
     })

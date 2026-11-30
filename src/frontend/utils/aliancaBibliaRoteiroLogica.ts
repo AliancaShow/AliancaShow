@@ -7,9 +7,9 @@
 //
 // Por que varios versiculos caem num slide: getScriptureShow (scripture.ts, fecho) agrupa pelos ajustes globais da Biblia (smartSplit ligado
 // por padrao, ou `versesPerSlide`, 3). Aprovo 3 (Andre 30/nov): getScriptureShow(conteudo, true) da um versiculo por slide, sem a divisao
-// inteligente, no ＋ roteiro, no ＋ do capitulo e no arrastar. O telao ao vivo segue os ajustes do
-// operador. Ainda agrupam como antes: o "Por no culto" das marcacoes (aliancaGaveta, vigiado: espera aprovo) e o projeto importado com
-// referencia (generateScriptureShowFromReference, do FreeShow).
+// inteligente, no ＋ roteiro, no ＋ do capitulo, no arrastar e no "Por no culto" das marcacoes (aliancaGaveta, aprovo 30/nov).
+// O telao ao vivo segue os ajustes do operador. O projeto importado com referencia (generateScriptureShowFromReference, do FreeShow)
+// agrupa como antes.
 
 /** a selecao da gaveta (o `activeScripture.reference`) */
 export type RefDaGaveta = { book: number | string; chapters: (number | string)[]; verses: (number | string)[][] }
