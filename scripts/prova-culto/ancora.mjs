@@ -182,8 +182,8 @@ export const EXCECOES = {
         sha: "bf96cef8c00bec3e925bd74935e159bba906200eb46851c534480c123b640616"
     },
     "src/types/IPC/Main.ts": {
-        motivo: "fatia 4 (aprovada 18/nov): tipo do canal novo `TOGGLE_DEVTOOLS`; so acrescenta | Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): READ_BIBLES_FOLDER devolve embutida/legado por Biblia | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): tipo do canal novo ALIANCA_LIXEIRA; so acrescenta",
-        sha: "e194d4d53011ca5a4c6e90084551ff62d4b2115f014c4245b54b65085e0d7117"
+        motivo: "fatia 4 (aprovada 18/nov): tipo do canal novo `TOGGLE_DEVTOOLS`; so acrescenta | Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): READ_BIBLES_FOLDER devolve embutida/legado por Biblia | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): tipo do canal novo ALIANCA_LIXEIRA; so acrescenta | (aprovo André 30/nov, leva B logo): canal ALIANCA_LOGO (ler/guardar/tirar a arte do logo em <dados>/Logo), so enum e tipos",
+        sha: "bbd029183b7ef16a9e7b553b3611e0e49b0eb8331b65a5078ac66b5f8b0d39d1"
     },
     "src/frontend/components/context/contextMenus.ts": {
         motivo: "fatia 4 (aprovada 18/nov): apaga os layouts `file/edit/view/help` da barra de menus que saiu (MenuBar.svelte apagado); nenhum outro layout muda. cabine-6 (aprovado pelo André 25/nov, \"aprovo estilo-menus\"): output_preview perde change_style/edit_style (o estilo virou resultado de Tela + Visual) | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): item novo alianca_ajuste (\"Ajuste na tela\", submenu LOAD_alianca_ajuste); nenhum layout existente muda (o media_card novo mora em aliancaMenusBibliotecaLayouts)",
@@ -198,8 +198,8 @@ export const EXCECOES = {
         sha: "d8ea6859563eb19ea94aa9c71de9cf7fc102fd02aa84e1eadf98cdd815b3c31c"
     },
     "src/frontend/components/helpers/output.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): ponto unico do desvio em setOutput; recusa o que nao e letra; expiracao de sobreposicao em semDesvio. Modo desligado: identico. + \"aprovo caixa-da-letra\" (André 24/nov): mergeWithTemplate poe a letra na 1a caixa LIVRE do modelo (ordemDaLetra: livre > forma > ligada) e as caixas que sobram guardam a camada do modelo; modelo cuja 1a caixa e livre: identico; Biblia: identico | corte C2 (aprovo corte, André 28/nov): resolverFim passa a vir de aliancaMidiaNaSaidaLogica (mesma funcao, so muda o caminho)",
-        sha: "96f7e68fff8d6b49548d4e4080152112de5a4df27f7b4f8b23e63f61cb971cd8"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): ponto unico do desvio em setOutput; recusa o que nao e letra; expiracao de sobreposicao em semDesvio. Modo desligado: identico. + \"aprovo caixa-da-letra\" (André 24/nov): mergeWithTemplate poe a letra na 1a caixa LIVRE do modelo (ordemDaLetra: livre > forma > ligada) e as caixas que sobram guardam a camada do modelo; modelo cuja 1a caixa e livre: identico; Biblia: identico | corte C2 (aprovo corte, André 28/nov): resolverFim passa a vir de aliancaMidiaNaSaidaLogica (mesma funcao, so muda o caminho) | (aprovo André 30/nov, leva B logo): em setOutput (slide, !modo) o slide novo tira o logo (background.aliancaLogo) so das saidas outs, escrevendo direto no update",
+        sha: "6e07cf57069fc14eabcd9778dbe63cfc138da96d15a0323affc001a3d19b0fc5"
     },
     "src/frontend/components/helpers/OutputHelper.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): setas leem a posicao do retorno no modo; automacao roda na janela propria. Modo desligado: identico | biblia-setas (aprovado pelo André 27/nov, \"Aprovo as duas\"): com a Biblia no ar (slide temp), advanceOutputs nao avanca a musica aberta; dispara o evento alianca:biblia-seta e quem anda o versiculo e a Biblia (janela principal). Sem Biblia no ar: identico | biblia-so-retorno (aprovado pelo André 27/nov, Aprovo os quatro): a guarda da Biblia no advanceOutputs olha saidaDeLeitura(id), a mesma saida que o avanco le (no modo so retorno, o retorno)",
@@ -210,8 +210,8 @@ export const EXCECOES = {
         sha: "b43c83d1ecf25c923f530ab157e95669c9e84a96c5fa38cf1e1b081c238af0e0"
     },
     "src/frontend/components/output/clear.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): limpezas parciais de sobreposicao/efeito fora do desvio. Modo desligado: identico",
-        sha: "ff53361a099d57d8b6bd20c5b0c9bbabc41e4e72669940efe991b4b96bd18855"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): limpezas parciais de sobreposicao/efeito fora do desvio. Modo desligado: identico | (aprovo André 30/nov, leva B logo): storeCache exportada para o Limpar para logo guardar o Voltar o que foi limpo",
+        sha: "ea3831c2587e1ca3d4edba994c163dd3cc9a20453f584ed7cc8ceb456e45dd98"
     },
     "src/frontend/components/actions/apiHelper.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): API/celular nao limpa o telao antes de enviar no modo; repetir/mudo em semDesvio; audio recusado no modo. Modo desligado: identico",
@@ -428,6 +428,10 @@ export const EXCECOES = {
     "src/frontend/utils/aliancaGaveta.ts": {
         motivo: "aprovo André 30/nov (Aprovo, depois do Aprovo 1 a 5): o Por no culto das marcacoes monta a Biblia com um versiculo por slide (getScriptureShow(m.dado, true)), como o + roteiro",
         sha: "8eb4378bc0c96d8822dce552a08383b44da979e021405c78122e4eb38fc1aac4"
+    },
+    "src/frontend/utils/save.ts": {
+        motivo: "aprovo salvar-logo e correcao de 2 linhas (André 30/nov, leva B configuracoes): save pedido durante outro entra na fila; saved vale a partir do clone; falha de gravacao do main (aliancaFalhas no SAVE2) deixa nao salvo e nunca fecha calado; backup automatico nao marca salvo; fechar espera ate 10 s o save em voo; montarConfiguracoes extraida para a gravacao leve (aliancaSalvarLogo)",
+        sha: "2944cff2aeb15153709f35e7fe71b4e50e8c8a27ddbc93646bb8cd7aa2844dd1"
     }
 }
 
@@ -526,7 +530,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "6467571388c5eff937f69d026fd3d690608ce6bbae81ba6074229bc58e49693f"
+export const SHA_EXCECOES = "a0691ce8897d4dbaffa07541bf3c9d78e8e1e0938074bf67412fb6118e1bf153"
 export const SHA_NOVOS = "98c4dfaaa60df1d97e778fa72c9b3afd21ffad54ef2e6fa90a30943806f0f393"
 export const SHA_TRAVADOS = "cbdc8799f8567694b1e0e300ae2356e5ca998c4d1f506eb5c2aea2add7fc5b0e"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
