@@ -31,9 +31,43 @@ describe("juntarNaFila", () => {
     })
 })
 
+describe("juntarNaFila (salvar logo ampliado)", () => {
+    it("duas leves com musicas: juntam por id (a de depois vence); renomear e apagar concatenados na ordem", () => {
+        const fila: any[] = []
+        juntarNaFila(fila, leve({ showsCache: { a: { n: 1 }, b: { n: 1 } }, renamedShows: [{ id: "a", name: "B", oldName: "A" }], deletedShows: [{ id: "x", name: "X" }] }))
+        juntarNaFila(fila, leve({ showsCache: { a: { n: 2 } }, renamedShows: [{ id: "c", name: "D", oldName: "C" }] }))
+        expect(fila).toHaveLength(1)
+        expect(fila[0].showsCache).toEqual({ a: { n: 2 }, b: { n: 1 } })
+        expect(fila[0].renamedShows.map((r: any) => r.id)).toEqual(["a", "c"])
+        expect(fila[0].deletedShows).toEqual([{ id: "x", name: "X" }])
+    })
+    it("B3: musica editada e depois apagada: a versao velha sai do cache juntado (o apagar nao e pulado)", () => {
+        const fila: any[] = []
+        juntarNaFila(fila, leve({ showsCache: { a: { n: 1 }, b: { n: 1 } } }))
+        juntarNaFila(fila, leve({ deletedShows: [{ id: "a", name: "A" }] }))
+        expect(fila[0].showsCache).toEqual({ b: { n: 1 } })
+        expect(fila[0].deletedShows).toEqual([{ id: "a", name: "A" }])
+    })
+    it("B3: apagada e depois de volta (Ctrl+Z): o apagar da 1a sai e a musica fica", () => {
+        const fila: any[] = []
+        juntarNaFila(fila, leve({ deletedShows: [{ id: "a", name: "A" }] }))
+        juntarNaFila(fila, leve({ showsCache: { a: { n: 2 } } }))
+        expect(fila[0].showsCache).toEqual({ a: { n: 2 } })
+        expect(fila[0].deletedShows).toEqual([])
+    })
+    it("leve sem musicas depois de leve com musicas: as musicas ficam", () => {
+        const fila: any[] = []
+        juntarNaFila(fila, leve({ showsCache: { a: { n: 1 } } }))
+        juntarNaFila(fila, leve({ TEMPLATES: { t: 1 } }))
+        expect(fila[0].showsCache).toEqual({ a: { n: 1 } })
+        expect(fila[0].TEMPLATES).toEqual({ t: 1 })
+    })
+})
+
 describe("CHAVES_LEVES", () => {
-    it("MEDIA fica fora (media.json pode ser grande)", () => {
-        expect(CHAVES_LEVES).not.toContain("MEDIA" as any)
-        expect(chavesLevesPresentes({ MEDIA: {}, TEMPLATES: { a: 1 }, SHOWS: {} } as any)).toEqual(["TEMPLATES"])
+    it("SHOWS e MEDIA entram (salvar logo ampliado); HISTORY, CACHE e USAGE ficam fora", () => {
+        expect(CHAVES_LEVES).toContain("MEDIA" as any)
+        expect(CHAVES_LEVES).toContain("SHOWS" as any)
+        expect(chavesLevesPresentes({ MEDIA: { m: 1 }, TEMPLATES: { a: 1 }, SHOWS: { s: 1 }, HISTORY: {}, CACHE: {}, USAGE: {} } as any)).toEqual(["TEMPLATES", "SHOWS", "MEDIA"])
     })
 })

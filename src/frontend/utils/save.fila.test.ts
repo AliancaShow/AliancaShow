@@ -147,30 +147,34 @@ describe("fila do save", () => {
         expect(fechou()).toBe(false)
     })
 
-    it("fechar direto espera no maximo 10 s pelo save em voo; com mudanca no meio e o save ainda em voo, pede save(true)", async () => {
+    // riscos do fechar (N2): a espera direta nao fecha mais calada aos 10 s; espera a resposta (teto de 20 s, depois pergunta)
+    it("fechar direto espera o save em voo; com mudanca no meio, pede save(true) quando ele responde", async () => {
         sv.save()
         vi.runOnlyPendingTimers()
         const direto = sv.saveComplete({ closeWhenFinished: true })
         S.saved.set(false)
         await vi.advanceTimersByTimeAsync(10200)
+        expect(fechou()).toBe(false)
+        expect(enviados()).toHaveLength(1)
+        await responder()
+        await vi.advanceTimersByTimeAsync(200)
         await direto
         expect(fechou()).toBe(false)
-        // o save(true) foi para a fila (o primeiro ainda "salvando"): quando o main responder, o da fila fecha
-        await responder()
-        vi.runOnlyPendingTimers()
         expect(enviados().at(-1).closeWhenFinished).toBe(true)
     })
 
-    it("fechar direto com o main sem responder: espera 10 s e fecha", async () => {
+    it("fechar direto com o main sem responder: aos 20 s pergunta (janela Sair) e nao fecha", async () => {
         sv.save()
         vi.runOnlyPendingTimers()
         const direto = sv.saveComplete({ closeWhenFinished: true })
-        await vi.advanceTimersByTimeAsync(9000)
+        await vi.advanceTimersByTimeAsync(11000)
         expect(fechou()).toBe(false)
-        await vi.advanceTimersByTimeAsync(2000)
+        await vi.advanceTimersByTimeAsync(9500)
         await direto
         await vi.advanceTimersByTimeAsync(1100)
-        expect(fechou()).toBe(true)
+        expect(fechou()).toBe(false)
+        expect(get(S.activePopup)).toBe("unsaved")
+        expect(get(sv.fecharParouNoTeto)).toBe(true)
     })
 
     it("SAVE2 leve nao mexe em saved, no status, na fila nem no emVoo", async () => {

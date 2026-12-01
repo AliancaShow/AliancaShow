@@ -6,6 +6,7 @@ import { sendMain, sendToMain } from "../IPC/main"
 import { NdiReceiver } from "../ndi/NdiReceiver"
 import { OutputHelper } from "../output/OutputHelper"
 import { closeServers } from "../servers"
+import { gravacaoEmAndamento } from "../data/save"
 import { RtmpStreamer } from "../streaming/RtmpStreamer"
 import { stopApiListener } from "./api"
 import { stopMidi } from "./midi"
@@ -22,6 +23,8 @@ export function saveAndClose() {
     sendMain(Main.CLOSE, true)
 }
 
+/** exitApp espera a fila de gravacao do main no maximo isto */
+const ESPERA_GRAVACAO_MS = 5000
 let isExiting = false
 export async function exitApp() {
     if (isExiting) return
@@ -32,6 +35,10 @@ export async function exitApp() {
     dialogClose = false
 
     RtmpStreamer.stopAll()
+    // AliancaShow (riscos do fechar, item 4): nao corta uma gravacao no meio (leve, Ctrl+S, fila do main): espera ate 5 s
+    const t0 = Date.now()
+    while (gravacaoEmAndamento() && Date.now() - t0 < ESPERA_GRAVACAO_MS) await new Promise((r) => setTimeout(r, 50))
+    if (gravacaoEmAndamento()) console.warn("[fechar] fechando com gravacao em andamento depois de " + ESPERA_GRAVACAO_MS / 1000 + " s")
     await OutputHelper.Lifecycle.closeAllOutputs()
     NdiReceiver.stopReceiversNDI()
 

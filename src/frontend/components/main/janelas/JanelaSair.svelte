@@ -7,7 +7,7 @@
     import { onMount } from "svelte"
     import { activePopup, errorHasOccurred, saved } from "../../../stores"
     import { mostrarEsperaDoFechar } from "../../../utils/aliancaSalvarLogo"
-    import { closeApp, save, saveComplete } from "../../../utils/save"
+    import { closeApp, fecharParouNoTeto, save, saveComplete } from "../../../utils/save"
 
     let fechando = false
     // a gravacao falhou durante a espera (save.ts volta `saved` a false e reabre esta janela): os botoes voltam a valer
@@ -48,6 +48,7 @@
     <h3>{$saved ? "Sair do AliançaShow?" : "Sair com mudanças não salvas?"}</h3>
     <p>{$saved ? "Tudo já está salvo." : "Há alterações que ainda não foram salvas."}</p>
     {#if $errorHasOccurred}<p>Houve um erro nesta sessão; por isso o programa pergunta antes de fechar.</p>{/if}
+    {#if $fecharParouNoTeto && !$saved}<p>O último salvamento não respondeu em 20 segundos. As mudanças podem não estar gravadas. “Salvar e sair” tenta de novo; “Sair sem salvar” fecha sem garantia.</p>{/if}
     <div class="acoes">
         <button class="jb fantasma" data-title="Cancelar [N / Esc]" on:click={cancelar}>Cancelar</button>
         {#if !$saved}

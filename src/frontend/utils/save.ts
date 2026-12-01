@@ -1,5 +1,5 @@
 import { aliancaTela } from "./aliancaTelaEstado"
-import { get } from "svelte/store"
+import { get, writable } from "svelte/store"
 import { Main } from "../../types/IPC/Main"
 import type { Projects } from "../../types/Projects"
 import type { Shows } from "../../types/Show"
@@ -127,14 +127,91 @@ let ultimaFalhou = false
 /** um save completo ja clonou os dados e o main ainda nao respondeu (a gravacao leve espera por ele: aliancaSalvarLogo) */
 export const salvamentoEmVoo = () => emVoo > 0
 
+// AliancaShow (riscos do fechar N1/N2/A2): um fechar de cada vez, com numero, fase e validade.
+// - fase "save": esperando um save responder. UM timer (TETO_FECHAR_MS) decide se passar disso: pergunta ao operador (janela Sair);
+//   no fechar do sistema (Windows desligando, SIGTERM) fecha mesmo assim.
+// - fase "fim": o save respondeu; nuvem e closeApp. Sem teto (a nuvem tem o dela), mas a marca vence em VALIDADE_FECHAR_MS.
+// - o SAVE2 so fecha se trouxer o numero do fechar atual (customTriggers.aliancaFechar): resposta atrasada de um fechar velho nao fecha.
+const TETO_FECHAR_MS = 20000
+const VALIDADE_FECHAR_MS = 6 * 60 * 1000
+type Fechar = { n: number; desde: number; sistema: boolean; fase: "save" | "fim" }
+let fechar: Fechar | null = null
+let ultimoFechar = 0
+let timerDoFechar: ReturnType<typeof setTimeout> | null = null
+let appFechando = false
+/** N2: o fechar parou no teto (o salvamento nao respondeu); a janela Sair diz isso */
+export const fecharParouNoTeto = writable(false)
+
+/** o fechar em curso, ou null; uma marca vencida e descartada (nunca prende o X) */
+function fecharAtual(): Fechar | null {
+    if (fechar && Date.now() - fechar.desde > VALIDADE_FECHAR_MS) {
+        console.warn("[fechar] marca do fechar vencida (" + Math.round((Date.now() - fechar.desde) / 1000) + " s); comeco de novo")
+        soltarFechar()
+    }
+    return fechar
+}
+function comecarFechar(sistema: boolean): Fechar {
+    fecharParouNoTeto.set(false)
+    fechar = { n: ++ultimoFechar, desde: Date.now(), sistema, fase: "save" }
+    return fechar
+}
+function soltarFechar() {
+    fechar = null
+    if (timerDoFechar) clearTimeout(timerDoFechar)
+    timerDoFechar = null
+}
+/** fase "save": arma o teto uma vez so (a fila e o save seguinte contam do comeco da espera) */
+function esperarSave(f: Fechar) {
+    f.fase = "save"
+    if (timerDoFechar) return
+    timerDoFechar = setTimeout(() => passouDoTeto(f.n), TETO_FECHAR_MS)
+}
+function entrarNoFim(f: Fechar) {
+    f.fase = "fim"
+    if (timerDoFechar) clearTimeout(timerDoFechar)
+    timerDoFechar = null
+}
+function mostrarFechando() {
+    alertMessage.set("actions.closing")
+    activePopup.set("alert")
+}
+/** N2: o save nao respondeu no teto. Operador: volta "nao salvo" e pergunta. Sistema: fecha mesmo assim (decisao do André) */
+function passouDoTeto(n: number) {
+    timerDoFechar = null
+    const f = fechar
+    if (!f || f.n !== n || f.fase !== "save") return
+    console.error("[fechar] o salvamento nao respondeu em " + TETO_FECHAR_MS / 1000 + " s" + (f.sistema ? "; o sistema pediu: fecho assim mesmo" : "; pergunto ao operador"))
+    if (f.sistema) {
+        entrarNoFim(f)
+        closeApp()
+        return
+    }
+    soltarFechar()
+    if (pedidoNaFila) pedidoNaFila.close = false
+    saved.set(false)
+    fecharParouNoTeto.set(true)
+    activePopup.set("unsaved")
+}
+
 export function save(closeWhenFinished = false, customTriggers: SaveActions = {}) {
     startAutosave() // reset auto save timer
+
+    // fechar: usa o fechar em curso ou comeca um (o teto do N2 so conta a espera pelo save)
+    let f: Fechar | null = null
+    if (closeWhenFinished) {
+        f = fecharAtual() || comecarFechar(false)
+        esperarSave(f)
+    }
 
     // salvando: guarda o pedido (varios viram um save normal; fechar vence) e roda quando o atual responder
     if (get(statusIndicator) === "saving") {
         pedidoNaFila = { close: !!pedidoNaFila?.close || closeWhenFinished, triggers: pedidoNaFila ? {} : customTriggers }
+        // N2: o fechar na fila mostra "Fechando..." (antes nao aparecia nada)
+        if (closeWhenFinished) mostrarFechando()
         return
     }
+    // o SAVE2 deste save so fecha o app se o numero for o do fechar atual
+    if (f) customTriggers = { ...customTriggers, aliancaFechar: f.n }
 
     console.info("SAVING...")
     if ((!customTriggers.autosave || !get(saved)) && !customTriggers.backup) {
@@ -142,10 +219,7 @@ export function save(closeWhenFinished = false, customTriggers: SaveActions = {}
         customActionActivation("save")
     }
 
-    if (closeWhenFinished) {
-        alertMessage.set("actions.closing")
-        activePopup.set("alert")
-    }
+    if (closeWhenFinished) mostrarFechando()
 
     // reset auto backup timer
     if (customTriggers.backup) {
@@ -319,22 +393,50 @@ export async function saveComplete({ closeWhenFinished, customTriggers }: { clos
     if (customTriggers?.aliancaLeve) return
     // o SAVE2 do main sempre traz customTriggers; a janela Sair e o Unsaved chamam direto, sem
     const doMain = !!customTriggers
+    let f: Fechar | null = null
     if (doMain) {
         if (emVoo > 0) emVoo--
         ultimaFalhou = !!customTriggers?.aliancaFalhas?.length
-    } else if (closeWhenFinished) {
-        // fechar com tudo "salvo" enquanto um save ainda grava: espera a resposta dele (ate 10 s) antes de fechar
-        const esperou = emVoo > 0
-        const t0 = Date.now()
-        while (emVoo > 0 && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 100))
-        // a ultima gravacao falhou: nunca fecha calado, mesmo que algo tenha posto `saved` em true depois
-        // (volta `saved` a false para a janela mostrar "Salvar e sair" de novo e "Sair sem salvar", nunca um laco de "Sair")
-        if (ultimaFalhou) {
-            saved.set(false)
-            return activePopup.set("unsaved")
+        if (!ultimaFalhou) fecharParouNoTeto.set(false)
+        // N2/N1: so fecha o SAVE2 que traz o numero do fechar atual (resposta atrasada de um fechar velho grava, mas nao fecha)
+        if (closeWhenFinished) {
+            const atual = fecharAtual()
+            // so na fase "save": um SAVE2 repetido do mesmo fechar nao entra no rabo duas vezes
+            if (atual && customTriggers?.aliancaFechar === atual.n && atual.fase === "save") f = atual
+            else closeWhenFinished = false
         }
-        // o que mudou enquanto o save em voo gravava ainda nao esta no disco: grava e so entao fecha
-        if (esperou && !get(saved)) return save(true)
+    } else if (closeWhenFinished) {
+        // N1: ja ha um fechar em curso (segundo X, "Sair" durante a espera): o primeiro continua
+        if (fecharAtual()) return mostrarFechando()
+        f = comecarFechar(false)
+        try {
+            // fechar com tudo "salvo" enquanto um save ainda grava: espera a resposta dele (teto do N2: passouDoTeto) antes de fechar
+            const esperou = emVoo > 0
+            if (esperou) {
+                esperarSave(f)
+                while (emVoo > 0 && fechar === f) await new Promise((r) => setTimeout(r, 100))
+                // o teto ja decidiu (janela Sair, ou o sistema fechou)
+                if (fechar !== f) return
+            }
+            // a ultima gravacao falhou: nunca fecha calado, mesmo que algo tenha posto `saved` em true depois
+            // (volta `saved` a false para a janela mostrar "Salvar e sair" de novo e "Sair sem salvar", nunca um laco de "Sair")
+            if (ultimaFalhou) {
+                // A2: o sistema pediu para fechar (Windows desligando): fecha mesmo com a falha, sem a janela Sair
+                if (f.sistema) {
+                    console.error("[fechar] a gravacao falhou, mas o sistema pediu para fechar: fecho assim mesmo")
+                    entrarNoFim(f)
+                    return closeApp()
+                }
+                soltarFechar()
+                saved.set(false)
+                return activePopup.set("unsaved")
+            }
+            // o que mudou enquanto o save em voo gravava ainda nao esta no disco: grava e so entao fecha (mesmo fechar)
+            if (esperou && !get(saved)) return save(true)
+        } catch (e) {
+            if (fechar === f) soltarFechar()
+            throw e
+        }
     }
     if (doMain && ultimaFalhou) {
         // o main nao conseguiu gravar (arquivo preso, disco): fica "nao salvo" e nunca fecha; o aviso em pt-BR e do aliancaSalvarLogo
@@ -342,13 +444,26 @@ export async function saveComplete({ closeWhenFinished, customTriggers }: { clos
         const fecharNaFila = !!pedidoNaFila?.close
         pedidoNaFila = null
         setStatus("", 0)
-        if (closeWhenFinished || fecharNaFila) activePopup.set("unsaved")
+        const fa = f || (fecharNaFila ? fecharAtual() : null)
+        // A2: o sistema pediu para fechar (Windows desligando): fecha mesmo com a falha, para o Windows seguir (decisao do André)
+        if (fa?.sistema) {
+            console.error("[fechar] a gravacao falhou, mas o sistema pediu para fechar: fecho assim mesmo")
+            entrarNoFim(fa)
+            closeApp()
+            return
+        }
+        if (closeWhenFinished || fecharNaFila) {
+            soltarFechar()
+            activePopup.set("unsaved")
+        }
         return
     }
     if (doMain && pedidoNaFila) {
         const p = pedidoNaFila
         pedidoNaFila = null
         setStatus("", 0)
+        // o save do fechar respondeu: o teto do save seguinte conta de novo (mede "um save sem resposta", nao o fechar inteiro)
+        if (f) entrarNoFim(f)
         save(p.close || closeWhenFinished, p.triggers)
         return
     }
@@ -363,8 +478,9 @@ export async function saveComplete({ closeWhenFinished, customTriggers }: { clos
     // cloud sync (only when autosaving or closing)
     if ((customTriggers?.autosave || closeWhenFinished) && (get(providerConnections).churchApps || !get(driveData)?.mainFolderId)) {
         if (closeWhenFinished) {
-            alertMessage.set("actions.closing")
-            activePopup.set("alert")
+            if (!f) return
+            entrarNoFim(f)
+            mostrarFechando()
         }
 
         let shouldSync = true
@@ -372,12 +488,22 @@ export async function saveComplete({ closeWhenFinished, customTriggers }: { clos
             // don't sync if already saved or if a slide is currently outputted
             if (alreadySaved || !isOutCleared("slide")) shouldSync = false
         }
+        // A2: no fechar do sistema (Windows desligando) a nuvem e pulada: segurar o Windows ate 5 min nao serve
+        if (f?.sistema) shouldSync = false
 
-        if (shouldSync) await syncWithCloud(false, closeWhenFinished)
+        try {
+            if (shouldSync) await syncWithCloud(false, closeWhenFinished)
 
-        if (closeWhenFinished) {
-            await socketDisconnect()
-            closeApp()
+            if (closeWhenFinished) {
+                // N1: o fechar foi solto ou trocado enquanto a nuvem rodava: nao fecha por ele
+                if (fechar !== f) return
+                await socketDisconnect()
+                closeApp()
+            }
+        } catch (e) {
+            // N1: falhou antes de fechar: solta a marca para o proximo X tentar de novo (o erro segue como antes)
+            if (f && fechar === f) soltarFechar()
+            throw e
         }
         return
     }
@@ -392,18 +518,43 @@ export async function saveComplete({ closeWhenFinished, customTriggers }: { clos
         return
     }
 
+    // Drive antigo: o fechar segue pelo SYNC_DATA (receivers.ts); a marca nao fica presa nele. O sistema nao espera o Drive
+    if (f?.sistema) return closeApp()
+    if (f) soltarFechar()
     syncDrive(false, closeWhenFinished)
 }
 
 export function initializeClosing(skipPopup = false) {
+    // N1: ja ha um fechar em curso (segundo X, menu Sair, Windows desligando): o primeiro continua; so mostra "Fechando..." de novo
+    const atual = fecharAtual()
+    if (atual) {
+        // A2: o sistema pediu (Main.CLOSE com true): este fechar passa a fechar sempre e sem nuvem
+        if (skipPopup) atual.sistema = true
+        return mostrarFechando()
+    }
+    // A2: Main.CLOSE com true = o sistema pediu (Windows desligando/reiniciando/saindo, SIGTERM, SIGINT): sem pergunta, sempre um save
+    // completo (o main pula o que ja esta igual no disco), sem nuvem, e fecha mesmo se a gravacao falhar
+    if (skipPopup) {
+        comecarFechar(true)
+        return save(true)
+    }
     // don't save automatically if an error has happened in case it breaks something
-    if (!skipPopup && (get(special).showClosePopup || get(errorHasOccurred))) activePopup.set("unsaved")
+    if (get(special).showClosePopup || get(errorHasOccurred)) activePopup.set("unsaved")
     // "saved" does not count for all minor changes, but should be fine
     else if (get(saved)) saveComplete({ closeWhenFinished: true })
     else save(true)
 }
 
 export async function closeApp() {
+    // N1: fecha uma vez so (segundo clique, resposta atrasada da nuvem)
+    if (appFechando) return
+    appFechando = true
+    // o Main.CLOSE nao fechou em 15 s (janela do main ja sem referencia): solta, para o X nao ficar mudo
+    setTimeout(() => {
+        console.warn("[fechar] o app nao fechou 15 s depois do pedido; o X volta a valer")
+        appFechando = false
+        soltarFechar()
+    }, 15000)
     try {
         const timeout = <T>(promise: Promise<T>, ms: number): Promise<T | void> => {
             return Promise.race([promise, new Promise<void>((resolve) => setTimeout(resolve, ms))])

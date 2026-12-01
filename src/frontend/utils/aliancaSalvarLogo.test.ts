@@ -41,6 +41,8 @@ vi.mock("./save", async () => {
         language: get(s.language),
         special: get(s.special),
         drawer: get(s.drawer),
+        eqPresets: get(s.eqPresets),
+        obsData: get(s.obsData),
         outputs: JSON.parse(JSON.stringify(get(s.outputs))),
       },
       SYNCED_SETTINGS: Object.fromEntries(
@@ -56,12 +58,18 @@ import { receiveToMain, sendMain } from "../IPC/main";
 import {
   activePopup,
   alertMessage,
+  deletedShows,
   drawer,
+  eqPresets,
   language,
   media,
+  obsData,
   outputs,
+  renamedShows,
   saved,
   scriptureSettings,
+  shows,
+  showsCache,
   special,
   styles,
   templates,
@@ -72,6 +80,7 @@ import { avisar, resolverAviso } from "./aliancaAvisos";
 import {
   LOJAS_DO_SETTINGS,
   ligarSalvarLogo,
+  SETTINGS_A_PARTE,
   mostrarEsperaDoFechar,
   ultimaGravacaoLeve,
   vigiarSaveTravado,
@@ -83,6 +92,8 @@ const envios = () =>
   (sendMain as any).mock.calls
     .filter((c: any[]) => c[0] === Main.SAVE)
     .map((c: any[]) => c[1]);
+/** o numero da ultima leve mandada (a resposta do main devolve; o front so aplica a da leve em voo) */
+const nDaLeve = () => envios().at(-1)?.customTriggers?.aliancaLeveN;
 const save2 = (dados: any) => {
   for (const o of m.ouvintes.values())
     if (o.canal === ToMain.SAVE2) o.cb(dados);
@@ -92,6 +103,7 @@ const respostaLeve = (chaves: string[], falhas: any[] = []) =>
     closeWhenFinished: false,
     customTriggers: {
       aliancaLeve: true,
+      aliancaLeveN: nDaLeve(),
       aliancaChaves: chaves,
       aliancaFalhas: falhas,
       aliancaTempos: Object.fromEntries(chaves.map((c) => [c, 3])),
@@ -103,6 +115,45 @@ const respostaCompleta = (falhas: any[] = []) =>
     customTriggers: {
       aliancaChaves: ["SETTINGS", "SYNCED_SETTINGS", "TEMPLATES"],
       aliancaFalhas: falhas,
+    },
+  });
+
+/** uma musica minima, como o showsCache guarda */
+const musica = (_id: string, name: string, letra: string, modified: number) => ({
+  name,
+  slides: { a: { group: "Verso", items: [{ lines: [{ text: [{ value: letra }] }] }] } },
+  timestamps: { created: 1, modified, used: modified },
+});
+/** ir ao ar: o que updateOut -> _show().set("timestamps.used") faz (sobe `used` e `modified` no cache e na lista) */
+const irAoAr = (id: string) => {
+  const agora = Date.now();
+  showsCache.update((c: any) => ({
+    ...c,
+    [id]: { ...c[id], timestamps: { ...c[id].timestamps, used: agora, modified: agora } },
+  }));
+  shows.update((l: any) => ({
+    ...l,
+    [id]: { ...l[id], timestamps: { ...l[id].timestamps, used: agora, modified: agora } },
+  }));
+  outputs.update((o: any) => ({ ...o, o1: { ...o.o1, out: { slide: { id: id + agora } } } }));
+};
+/** editar a letra (o modified sobe, como no history) */
+const editar = (id: string, letra: string) =>
+  showsCache.update((c: any) => ({
+    ...c,
+    [id]: { ...musica(id, c[id].name, letra, Date.now()) },
+  }));
+const respostaMusicas = (gravados: string[], extra: any = {}) =>
+  save2({
+    closeWhenFinished: false,
+    customTriggers: {
+      aliancaLeve: true,
+      aliancaLeveN: nDaLeve(),
+      aliancaChaves: [],
+      aliancaFalhas: [],
+      aliancaTempos: {},
+      aliancaShowsGravados: gravados,
+      ...extra,
     },
   });
 
@@ -121,8 +172,20 @@ beforeEach(() => {
   styles.set({ s1: { name: "S1" } } as any);
   scriptureSettings.set({ template: "m1" } as any);
   variables.set({});
-  timers.set({});
+  timers.set({ t: { name: "T", type: "counter", start: -1 } } as any);
   media.set({});
+  eqPresets.set({});
+  obsData.set({ enabled: true, connected: false });
+  showsCache.set({
+    s1: musica("s1", "Hino", "letra 1", 1),
+    s2: musica("s2", "Salmo", "letra 2", 1),
+  } as any);
+  shows.set({
+    s1: { name: "Hino", timestamps: { modified: 1, used: 1 } },
+    s2: { name: "Salmo", timestamps: { modified: 1, used: 1 } },
+  } as any);
+  renamedShows.set([]);
+  deletedShows.set([]);
   activePopup.set(null);
   outputs.set({
     o1: {
@@ -178,7 +241,10 @@ describe("salvar logo", () => {
       "closeWhenFinished",
       "customTriggers",
     ]);
-    expect(e[0].customTriggers).toEqual({ aliancaLeve: true });
+    expect(e[0].customTriggers).toEqual({
+      aliancaLeve: true,
+      aliancaLeveN: expect.any(Number),
+    });
   });
 
   it("M1: slide no ar por 60 s nao manda nada e nao monta o SETTINGS", () => {
@@ -210,16 +276,26 @@ describe("salvar logo", () => {
   it("A1: variaveis e timers (Sirvo, mensagem de palco) nao disparam gravacao", () => {
     for (let i = 0; i < 10; i++) {
       variables.set({ sirvo_fim: { value: "+" + i } } as any);
-      timers.set({ t: { start: i } } as any);
+      timers.set({ t: { name: "T", type: "counter", start: i } } as any);
       vi.advanceTimersByTime(10000);
     }
     expect(envios()).toHaveLength(0);
   });
 
-  it("I5: mudar so `media` nao manda nada", () => {
-    media.set({ "C:/a.mp4": { volume: 40 } } as any);
-    vi.advanceTimersByTime(10000);
+  // salvar logo ampliado (leva 32, decisao 3 do André): a MEDIA entra (antes o I5 dizia "mudar so media nao manda nada")
+  it("media: so `tracks` ou cache de leitura nao manda nada; volume manda MEDIA depois de 10 s sem slide", () => {
+    media.set({ "C:/a.mp4": { tracks: [{ lang: "pt" }], info: { d: 1 } } } as any);
+    vi.advanceTimersByTime(20000);
     expect(envios()).toHaveLength(0);
+    outputs.update((o: any) => ({ ...o, o1: { ...o.o1, out: { slide: { id: "x" } } } }));
+    media.set({ "C:/a.mp4": { tracks: [{ lang: "pt" }], volume: 40 } } as any);
+    vi.advanceTimersByTime(9000);
+    expect(envios()).toHaveLength(0);
+    vi.advanceTimersByTime(1500);
+    const e = envios();
+    expect(e).toHaveLength(1);
+    expect(e[0].MEDIA).toEqual({ "C:/a.mp4": { tracks: [{ lang: "pt" }], volume: 40 } });
+    expect(e[0].SETTINGS).toBeUndefined();
   });
 
   it("mudanca que volta ao valor gravado: decide gravar mas nao manda IPC", () => {
@@ -292,6 +368,7 @@ describe("salvar logo", () => {
       closeWhenFinished: false,
       customTriggers: {
         aliancaLeve: true,
+        aliancaLeveN: nDaLeve(),
         aliancaChaves: [],
         aliancaFalhas: [{ chave: "geral", arquivo: "", erro: "boom" }],
       },
@@ -406,10 +483,205 @@ describe("salvar logo", () => {
     expect(chaves.length).toBeGreaterThan(30);
     const cobertas = new Set([
       ...Object.keys(LOJAS_DO_SETTINGS),
-      "outputs",
+      ...SETTINGS_A_PARTE,
       ...SETTINGS_FORA_DOS_GATILHOS,
     ]);
     expect(chaves.filter((k) => !cobertas.has(k))).toEqual([]);
+  });
+});
+
+describe("salvar logo ampliado (musicas, lista, estrutura, configuracoes de som/OBS)", () => {
+  it("ir ao ar 40x (timestamps.used e modified sobem no cache e na lista) nao manda nada", () => {
+    for (let i = 0; i < 40; i++) {
+      irAoAr(i % 2 ? "s1" : "s2");
+      vi.advanceTimersByTime(500);
+    }
+    vi.advanceTimersByTime(130000);
+    expect(envios()).toHaveLength(0);
+  });
+
+  it("editar a letra manda so aquela musica, inteira, em showsCache (sem SHOWS: a lista nao mudou)", () => {
+    editar("s1", "letra nova");
+    vi.advanceTimersByTime(4000);
+    const e = envios();
+    expect(e).toHaveLength(1);
+    expect(Object.keys(e[0].showsCache)).toEqual(["s1"]);
+    expect(e[0].showsCache.s1.slides.a.items[0].lines[0].text[0].value).toBe("letra nova");
+    expect(e[0].SHOWS).toBeUndefined();
+  });
+
+  it("com slide recente a musica espera 10 s sem slide novo; slide a cada 5 s segura ate o teto de 2 min", () => {
+    editar("s1", "letra nova");
+    for (let i = 0; i < 20; i++) {
+      irAoAr("s2");
+      vi.advanceTimersByTime(5000);
+    }
+    expect(envios()).toHaveLength(0); // 100 s
+    for (let i = 0; i < 4; i++) {
+      irAoAr("s2");
+      vi.advanceTimersByTime(5000);
+    }
+    // passou de 2 min: grava na primeira folga de 1,5 s depois de um slide
+    expect(envios()).toHaveLength(1);
+    expect(Object.keys(envios()[0].showsCache)).toEqual(["s1"]);
+  });
+
+  it("depois de gravada, ir ao ar nao manda de novo; editar de novo manda", () => {
+    editar("s1", "v2");
+    vi.advanceTimersByTime(4000);
+    respostaMusicas(["s1"]);
+    for (let i = 0; i < 10; i++) {
+      irAoAr("s1");
+      vi.advanceTimersByTime(500);
+    }
+    vi.advanceTimersByTime(20000);
+    expect(envios()).toHaveLength(1);
+    editar("s1", "v3");
+    vi.advanceTimersByTime(14000);
+    expect(envios()).toHaveLength(2);
+  });
+
+  it("musica com falha continua candidata e tenta de novo em 30 s", () => {
+    editar("s1", "v2");
+    vi.advanceTimersByTime(4000);
+    respostaMusicas([], { aliancaFalhas: [{ chave: "SHOW", id: "s1", arquivo: "Hino.show", erro: "no_write" }] });
+    vi.advanceTimersByTime(25000);
+    expect(envios()).toHaveLength(1);
+    vi.advanceTimersByTime(10000);
+    expect(envios()).toHaveLength(2);
+    expect(Object.keys(envios()[1].showsCache)).toEqual(["s1"]);
+  });
+
+  it("apagar -> leve em voo -> Ctrl+Z -> SAVE2 -> a proxima rodada manda a musica de volta", () => {
+    const s2 = get(showsCache).s2;
+    showsCache.update((c: any) => {
+      const { s2: _x, ...r } = c;
+      return r;
+    });
+    deletedShows.set([{ id: "s2", name: "Salmo" }]);
+    vi.advanceTimersByTime(4000);
+    expect(envios()).toHaveLength(1);
+    expect(envios()[0].deletedShows).toEqual([{ id: "s2", name: "Salmo" }]);
+    expect(get(deletedShows)).toEqual([]); // a leve tomou posse
+    showsCache.update((c: any) => ({ ...c, s2 })); // Ctrl+Z com a leve em voo
+    respostaMusicas([]);
+    vi.advanceTimersByTime(4000);
+    expect(envios()).toHaveLength(2);
+    expect(Object.keys(envios()[1].showsCache)).toEqual(["s2"]);
+  });
+
+  it("renomear com falha volta a loja juntando por id (A->B falhou + B->C novo = A->C)", () => {
+    renamedShows.set([{ id: "s1", name: "B", oldName: "A" }]);
+    vi.advanceTimersByTime(4000);
+    expect(envios()[0].renamedShows).toEqual([{ id: "s1", name: "B", oldName: "A" }]);
+    expect(get(renamedShows)).toEqual([]);
+    renamedShows.set([{ id: "s1", name: "C", oldName: "B" }]);
+    respostaMusicas([], { aliancaRenomearFalhou: [{ id: "s1", name: "B", oldName: "A" }] });
+    expect(get(renamedShows)).toEqual([{ id: "s1", name: "C", oldName: "A" }]);
+  });
+
+  it("obsData.connected alternando nao manda; eqPreset novo manda SETTINGS", () => {
+    for (let i = 0; i < 10; i++) {
+      obsData.set({ enabled: true, connected: i % 2 === 0 });
+      vi.advanceTimersByTime(5000);
+    }
+    expect(envios()).toHaveLength(0);
+    eqPresets.set({ p1: { name: "Voz", bands: [] } } as any);
+    vi.advanceTimersByTime(4000);
+    expect(envios()).toHaveLength(1);
+    expect(envios()[0].SETTINGS.eqPresets).toEqual({ p1: { name: "Voz", bands: [] } });
+  });
+
+  it("t25 3d: estado de tela mudado (carona) + obsData.connected alternando nao manda o SETTINGS", () => {
+    drawer.set({ height: 450, stored: null } as any); // nao e gatilho: so pega carona
+    for (let i = 0; i < 10; i++) {
+      obsData.set({ enabled: true, connected: i % 2 === 0 });
+      irAoAr("s1");
+      vi.advanceTimersByTime(3000);
+    }
+    vi.advanceTimersByTime(20000);
+    expect(envios()).toHaveLength(0);
+    obsData.set({ enabled: false, connected: false }); // configuracao de verdade: manda
+    vi.advanceTimersByTime(4000);
+    expect(envios()).toHaveLength(1);
+    expect(envios()[0].SETTINGS.obsData.enabled).toBe(false);
+  });
+
+  it("B2: renomear sem subir o `modified` (biblioteca) manda a musica junto, com o nome novo", () => {
+    showsCache.update((c: any) => ({ ...c, s2: { ...c.s2, name: "Salmo 23" } }));
+    renamedShows.set([{ id: "s2", name: "Salmo 23", oldName: "Salmo" }]);
+    vi.advanceTimersByTime(4000);
+    const e = envios();
+    expect(e).toHaveLength(1);
+    expect(e[0].renamedShows).toEqual([{ id: "s2", name: "Salmo 23", oldName: "Salmo" }]);
+    expect(Object.keys(e[0].showsCache)).toEqual(["s2"]);
+    expect(e[0].showsCache.s2.name).toBe("Salmo 23");
+  });
+
+  it("B3: resposta leve atrasada (numero de outra leve) nao conta; a da leve em voo conta", () => {
+    templates.set({ t1: { name: "A" } } as any);
+    vi.advanceTimersByTime(4000);
+    const n1 = nDaLeve();
+    vi.advanceTimersByTime(30000); // prazo: solta e manda de novo
+    vi.advanceTimersByTime(4000);
+    expect(envios()).toHaveLength(2);
+    const n2 = nDaLeve();
+    expect(n2).not.toBe(n1);
+    // a resposta da 1a chega atrasada: nao pode soltar a 2a (que continua em voo)
+    save2({
+      closeWhenFinished: false,
+      customTriggers: { aliancaLeve: true, aliancaLeveN: n1, aliancaChaves: ["TEMPLATES"], aliancaFalhas: [] },
+    });
+    templates.set({ t1: { name: "B" } } as any);
+    vi.advanceTimersByTime(10000);
+    expect(envios()).toHaveLength(2); // a 2a ainda em voo: nada sai
+    respostaLeve(["TEMPLATES"]);
+    vi.advanceTimersByTime(4000);
+    expect(envios()).toHaveLength(3);
+    expect(envios()[2].TEMPLATES).toEqual({ t1: { name: "B" } });
+  });
+
+  it("B5: renomear que falha 3 vezes seguidas aparece na linha de avisos; some quando da certo", () => {
+    const falhar = () =>
+      respostaMusicas([], {
+        aliancaRenomearFalhou: [{ id: "s2", name: "Hino", oldName: "Salmo" }],
+        aliancaFalhas: [{ chave: "SHOW", id: "s2", arquivo: "Hino.show", erro: "outro_id" }],
+      });
+    const avisouRenomear = () => (avisar as any).mock.calls.some((c: any[]) => c[2] === "renomear-musica");
+    renamedShows.set([{ id: "s2", name: "Hino", oldName: "Salmo" }]);
+    vi.advanceTimersByTime(4000);
+    falhar();
+    expect(avisouRenomear()).toBe(false);
+    vi.advanceTimersByTime(35000);
+    falhar();
+    vi.advanceTimersByTime(35000);
+    falhar();
+    expect(avisar).toHaveBeenCalledWith(expect.stringContaining("já existe outra música com esse nome"), "erro", "renomear-musica", { soma: false, unicoNoHistorico: true });
+    vi.advanceTimersByTime(35000);
+    respostaMusicas(["s2"]);
+    expect(resolverAviso).toHaveBeenCalledWith("renomear-musica");
+  });
+
+  it("B7: depois do save completo, ir ao ar nao regrava a musica editada (a base andou)", () => {
+    editar("s1", "v2");
+    respostaCompleta(); // Ctrl+S antes da leve
+    for (let i = 0; i < 6; i++) {
+      irAoAr("s1");
+      vi.advanceTimersByTime(500);
+    }
+    vi.advanceTimersByTime(20000);
+    expect(envios()).toHaveLength(0);
+  });
+
+  it("estrutura: variavel nova manda SYNCED_SETTINGS; start/end de timer e valor de variavel do Sirvo nao", () => {
+    timers.set({ t: { name: "T", type: "counter", start: 5, end: 9 } } as any);
+    variables.set({ sirvo_fim: { name: "fim", type: "text", text: "10:00" } } as any);
+    vi.advanceTimersByTime(20000);
+    expect(envios()).toHaveLength(0);
+    variables.update((v: any) => ({ ...v, v1: { name: "Contagem", type: "number", number: 0 } }));
+    vi.advanceTimersByTime(4000);
+    expect(envios()).toHaveLength(1);
+    expect(envios()[0].SYNCED_SETTINGS.variables.v1.name).toBe("Contagem");
   });
 });
 

@@ -9,7 +9,7 @@ import { startBackup } from "../data/backup"
 import { defaultSettings, defaultSyncedSettings } from "../data/defaults"
 import { _store, safeStoreSet } from "../data/store"
 import { sendMain, sendToMain } from "../IPC/main"
-import { deleteFile, doesPathExist, fileContentMatches, getDataFolderPath, parseShow, readFile, writeFile } from "../utils/files"
+import { deleteFile, deleteFileAsync, doesPathExist, doesPathExistAsync, fileContentMatches, getDataFolderPath, moveFileAsync, parseShow, readFile, readFileAsync, writeFile, writeFileAsync } from "../utils/files"
 import { checkIfMatching, clone, wait } from "../utils/helpers"
 import { marcarGravacaoPropria, renameShows } from "../utils/shows"
 import { chavesLevesPresentes, juntarNaFila } from "./aliancaGravacaoLogica"
@@ -46,6 +46,9 @@ export async function save(data: SaveData) {
     if (prox) await save(prox)
 }
 
+/** fechar (close.ts exitApp): ha gravacao rodando ou na fila? */
+export const gravacaoEmAndamento = () => isSaving || fila.length > 0
+
 /** so testes: zera a trava e a fila */
 export function _zerarGravacao() {
     isSaving = false
@@ -74,7 +77,11 @@ async function gravarLoja(key: string, store: any, newData: any, reset: boolean)
     return { falha: null, ms: msLeitura + r.ms }
 }
 
-/** gravacao leve: so as lojas de configuracao que vieram (CHAVES_LEVES). Nao grava shows, Biblias, renomear/apagar, backup, nem espera */
+/**
+ * gravacao leve: as lojas que vieram (CHAVES_LEVES) e, no salvar logo ampliado, as musicas (`showsCache`, so as mandadas), renomear e
+ * apagar. Ordem: lojas, renomear, musicas, apagar. Musicas e renomear sao ASSINCRONOS (nao prendem o laco do main, que leva o slide ao
+ * telao). Nao grava Biblias, nao faz backup, nem espera. Renomear/apagar que falham voltam no SAVE2 (o front devolve a loja).
+ */
 async function salvarLeve(data: SaveData) {
     const chaves = chavesLevesPresentes(data)
     const falhas: FalhaDeGravacao[] = []
@@ -85,7 +92,110 @@ async function salvarLeve(data: SaveData) {
         if (ms > 50) console.warn("[salvar-logo] " + k + " levou " + ms + " ms no main")
         if (falha) falhas.push(falha)
     }
-    sendToMain(ToMain.SAVE2, { closeWhenFinished: false, customTriggers: { aliancaLeve: true, aliancaChaves: chaves, aliancaFalhas: falhas, aliancaTempos: tempos } })
+
+    const gravados: string[] = []
+    const renomearFalhou: { id: string; name: string; oldName: string }[] = []
+    const apagarFalhou: { id: string; name: string }[] = []
+    const musicas = Object.entries(data.showsCache || {})
+    const renomear = (data.renamedShows || []).filter(({ id }) => !data.deletedShows?.find((a) => a.id === id))
+    const apagar = data.deletedShows || []
+    if (musicas.length || renomear.length || apagar.length) {
+        const showsPath = getDataFolderPath("shows")
+        // B4: avisa o observador da pasta ANTES de cada operacao de arquivo (ele ignora 3 s; as operacoes sao assincronas e podem demorar)
+
+        // renomear: SEQUENCIAL (nao usa renameShows, que roda em paralelo e nao devolve falha). Destino com outro id: recusa
+        for (const r of renomear) {
+            const de = path.join(showsPath, r.oldName + ".show")
+            const para = path.join(showsPath, (r.name || r.id) + ".show")
+            if (de === para || !(await doesPathExistAsync(de))) continue
+            if (await doesPathExistAsync(para)) {
+                const idNoDestino = parseShow((await readFileAsync(para)) || "{}")?.[0]
+                if (idNoDestino && idNoDestino !== r.id) {
+                    renomearFalhou.push(r)
+                    falhas.push({ chave: "SHOW", id: r.id, arquivo: path.basename(para), erro: "outro_id" })
+                    continue
+                }
+                // B1: o destino ja e esta musica (renomear repetido, ou maiuscula/minuscula no Windows): nao move; apaga a origem se ela
+                // tambem for esta musica (senao a origem e de outra musica e fica)
+                if (idNoDestino === r.id && de.toLowerCase() !== para.toLowerCase()) {
+                    const idNaOrigem = parseShow((await readFileAsync(de)) || "{}")?.[0]
+                    if (idNaOrigem === r.id) {
+                        marcarGravacaoPropria()
+                        if (!(await deleteFileAsync(de))) {
+                            renomearFalhou.push(r)
+                            falhas.push({ chave: "SHOW", id: r.id, arquivo: path.basename(de), erro: "rename" })
+                        }
+                    }
+                    continue
+                }
+            }
+            marcarGravacaoPropria()
+            if (!(await moveFileAsync(de, para))) {
+                renomearFalhou.push(r)
+                falhas.push({ chave: "SHOW", id: r.id, arquivo: path.basename(de), erro: "rename" })
+            }
+        }
+
+        // musicas: assincrono. Mesmo nome de arquivo do save completo
+        const naoRenomeou = new Set(renomearFalhou.map((r) => r.id))
+        for (const [id, show] of musicas) {
+            if (!show || !isValidJSON(show)) continue
+            // B1: o renomear dela falhou: gravar com o nome novo deixaria dois arquivos com o mesmo id. Conta como falha (tenta de novo)
+            if (naoRenomeou.has(id)) {
+                falhas.push({ chave: "SHOW", id, arquivo: String(show.name || id) + ".show", erro: "rename_pendente" })
+                continue
+            }
+            const t0 = Date.now()
+            const arquivo = path.join(showsPath, String(show.name || id) + ".show")
+            const conteudo = JSON.stringify([id, show])
+            const atual = (await doesPathExistAsync(arquivo)) ? await readFileAsync(arquivo) : null
+            if (atual === conteudo) {
+                gravados.push(id)
+                continue
+            }
+            const idNoArquivo = atual ? parseShow(atual)?.[0] : null
+            if (idNoArquivo && idNoArquivo !== id) {
+                sendToMain(ToMain.SHOW2, { error: "outro_id", id })
+                falhas.push({ chave: "SHOW", id, arquivo: path.basename(arquivo), erro: "outro_id" })
+                continue
+            }
+            marcarGravacaoPropria()
+            if (await writeFileAsync(arquivo, conteudo, id)) gravados.push(id)
+            else falhas.push({ chave: "SHOW", id, arquivo: path.basename(arquivo), erro: "no_write" }) // o SHOW2 no_write ja sai do writeFileAsync
+            const ms = Date.now() - t0
+            tempos["SHOW:" + path.basename(arquivo)] = ms
+            if (ms > 50) console.warn("[salvar-logo] a musica " + path.basename(arquivo) + " levou " + ms + " ms (assincrono)")
+        }
+
+        // apagar: a mesma regra do completo (confere o id no arquivo; musica de volta no cache nao apaga); falha volta
+        for (const a of apagar) {
+            if (!a?.id || data.showsCache?.[a.id]) continue
+            const arquivo = path.join(showsPath, (a.name || a.id) + ".show")
+            if (!(await doesPathExistAsync(arquivo))) continue
+            const idNoArquivo = parseShow((await readFileAsync(arquivo)) || "{}")?.[0]
+            if (idNoArquivo !== a.id) continue
+            marcarGravacaoPropria()
+            if (await deleteFileAsync(arquivo)) currentlyDeletedShows.push(a.id)
+            else {
+                apagarFalhou.push(a)
+                falhas.push({ chave: "SHOW", id: a.id, arquivo: path.basename(arquivo), erro: "delete" })
+            }
+        }
+    }
+
+    sendToMain(ToMain.SAVE2, {
+        closeWhenFinished: false,
+        customTriggers: {
+            aliancaLeve: true,
+            aliancaLeveN: data.customTriggers?.aliancaLeveN,
+            aliancaChaves: chaves,
+            aliancaFalhas: falhas,
+            aliancaTempos: tempos,
+            aliancaShowsGravados: gravados,
+            aliancaRenomearFalhou: renomearFalhou,
+            aliancaApagarFalhou: apagarFalhou
+        }
+    })
 }
 
 async function salvarCompleto(data: SaveData) {
