@@ -3,7 +3,7 @@
 // https://www.npmjs.com/package/electron-store
 
 import Store from "electron-store"
-import { mkdirSync, statSync } from "fs"
+import { copyFileSync, mkdirSync, renameSync, statSync } from "fs"
 import path from "path"
 import type { Event } from "../../types/Calendar"
 import type { History } from "../../types/History"
@@ -65,7 +65,7 @@ export async function setupStores() {
 }
 
 // Check that files are parsed properly!
-function checkStores(dataPath: string) {
+export function checkStores(dataPath: string) {
     // remove any leftover .tmp files that could cause permission issues
     try {
         if (doesPathExist(dataPath)) {
@@ -100,10 +100,33 @@ function checkStores(dataPath: string) {
             JSON.parse(jsonData)
         } catch (err) {
             console.error("Could not read the " + fileName + ".json settings file, probably wrong JSON format!", err)
-            // auto delete files that can't be parsed!
-            deleteFile(filePath)
+            // AliancaShow (leva B): nunca apagar configuracao ilegivel; guarda ao lado (nome que nao e .json.tmp- nem de loja) para recuperar a mao
+            guardarArquivoIlegivel(dataPath, fileName, filePath)
         }
     })
+}
+
+/** AAAAMMDD-HHMM (hora local) */
+export function carimboDoArquivo(d = new Date()): string {
+    const p = (n: number) => String(n).padStart(2, "0")
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
+}
+
+/** renomeia o JSON ilegivel para `<nome>.corrompido-<carimbo>.json`; sem rename, copia e apaga; se nem copiar der, o arquivo FICA (antes era apagado) */
+function guardarArquivoIlegivel(dataPath: string, fileName: string, filePath: string) {
+    const destino = path.join(dataPath, `${fileName}.corrompido-${carimboDoArquivo()}.json`)
+    try {
+        renameSync(filePath, destino)
+        console.error("Arquivo ilegivel guardado como " + destino)
+    } catch (e) {
+        try {
+            copyFileSync(filePath, destino)
+            deleteFile(filePath)
+            console.error("Arquivo ilegivel copiado para " + destino, e)
+        } catch (e2) {
+            console.error("Nao consegui guardar o arquivo ilegivel; ele fica como esta: " + filePath, e2)
+        }
+    }
 }
 
 export const _store: { [key in keyof typeof storeFilesData]?: Store<any> } = {}
@@ -195,25 +218,35 @@ function getWritableConfigPath(previousLocation?: string | null, setup = false):
 
 // ----- SET STORE -----
 
-// store file, retry if failed
-export async function safeStoreSet(store: any, newData: any, key: string): Promise<void> {
+export type ResultadoDaGravacao = { ok: true; ms: number } | { ok: false; arquivo: string; erro: string }
+
+/**
+ * grava a loja; arquivo preso (OneDrive/antivirus: EPERM/EBUSY/EACCES) tenta 3 vezes. Devolve ok (com o tempo SINCRONO da escrita, sem a
+ * espera de 100 ms) ou a falha. AliancaShow (leva B): `avisar` manda o ALERT em pt-BR (a nuvem usa); o save passa false (o aviso dele vem pelo SAVE2)
+ */
+export async function safeStoreSet(store: any, newData: any, key: string, avisar = true): Promise<ResultadoDaGravacao> {
+    let erro = "sem resposta"
     for (let attempt = 0; attempt < 3; attempt++) {
         try {
+            const t0 = Date.now()
             store.store = newData
+            const ms = Date.now() - t0
             await wait(100)
-            return
+            return { ok: true, ms }
         } catch (err: any) {
-            const isLastAttempt = attempt === 2
-            // Windows permission error, likely due to permission set to read-only
-            if ((err?.code === "EPERM" || err?.message?.includes("EPERM")) && !isLastAttempt) {
+            erro = String(err?.code || err?.message || err)
+            const preso = /EPERM|EBUSY|EACCES/.test(erro) || /EPERM|EBUSY|EACCES/.test(String(err?.message || ""))
+            if (preso && attempt < 2) {
                 await wait(200 * Math.pow(2, attempt))
-            } else {
-                console.error(`Failed to save ${key}:`, err)
-                sendToMain(ToMain.ALERT, `Failed to save ${key}. Please check file permissions or try running as administrator.`)
-                return
+                continue
             }
+            console.error(`Failed to save ${key}:`, err)
+            break
         }
     }
+    const arquivo = String(store?.path || key)
+    if (avisar) sendToMain(ToMain.ALERT, `Não consegui gravar ${path.basename(arquivo)}. O arquivo pode estar preso pelo OneDrive ou pelo antivírus.`)
+    return { ok: false, arquivo, erro }
 }
 
 // ----- GET STORE -----

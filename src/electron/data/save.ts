@@ -2,35 +2,106 @@ import type { Bible } from "json-bible/lib/Bible"
 import path from "path"
 import type { Main } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
-import type { SaveData } from "../../types/Save"
+import type { FalhaDeGravacao, SaveData } from "../../types/Save"
 import { currentlyDeletedShows } from "../cloud/drive"
 import { setLocalFileModified } from "../cloud/syncManager"
 import { startBackup } from "../data/backup"
 import { defaultSettings, defaultSyncedSettings } from "../data/defaults"
 import { _store, safeStoreSet } from "../data/store"
 import { sendMain, sendToMain } from "../IPC/main"
-import { deleteFile, doesPathExist, getDataFolderPath, parseShow, readFile, writeFile } from "../utils/files"
+import { deleteFile, doesPathExist, fileContentMatches, getDataFolderPath, parseShow, readFile, writeFile } from "../utils/files"
 import { checkIfMatching, clone, wait } from "../utils/helpers"
 import { marcarGravacaoPropria, renameShows } from "../utils/shows"
+import { chavesLevesPresentes, juntarNaFila } from "./aliancaGravacaoLogica"
 
 // Full-file stores that use real edit timestamps instead of file mtime for cloud sync comparison.
 // Prevents sync writes from falsely flagging stores as newer.
 const TRACK_FILE_MODIFIED = ["EVENTS", "THEMES", "MEDIA"]
 
+// AliancaShow (leva B, configuracoes perdidas):
+// - um pedido que chega com outro gravando entra na FILA (antes: `return`, o pedido sumia e o front ficava "salvando" ate 60 s);
+// - try/finally: uma excecao no meio nao trava mais `isSaving` para sempre, e o front recebe SAVE2 com a falha "geral";
+// - cada loja que nao foi ao disco volta no SAVE2 (`aliancaFalhas`): o front fica "nao salvo" e nao fecha;
+// - a gravacao LEVE (`customTriggers.aliancaLeve`, do aliancaSalvarLogo do front) grava so as lojas de configuracao que mudaram.
 let isSaving = false
+const fila: SaveData[] = []
 export async function save(data: SaveData) {
-    if (isSaving) return
+    if (isSaving) return juntarNaFila(fila, data)
     isSaving = true
+
+    try {
+        if (data.customTriggers?.aliancaLeve) await salvarLeve(data)
+        else await salvarCompleto(data)
+    } catch (err) {
+        console.error("[salvar] erro inesperado:", err)
+        if (!data.customTriggers?.reset) {
+            const falha: FalhaDeGravacao = { chave: "geral", arquivo: "", erro: String((err as any)?.message || err) }
+            sendToMain(ToMain.SAVE2, { closeWhenFinished: !!data.closeWhenFinished, customTriggers: { ...data.customTriggers, aliancaChaves: [], aliancaFalhas: [falha] } })
+        }
+    } finally {
+        isSaving = false
+    }
+
+    const prox = fila.shift()
+    if (prox) await save(prox)
+}
+
+/** so testes: zera a trava e a fila */
+export function _zerarGravacao() {
+    isSaving = false
+    fila.length = 0
+}
+
+/** grava uma loja; devolve a falha (ou null) e `ms` = tempo SINCRONO no main (ler + comparar + gravar, sem a espera de 100 ms) */
+async function gravarLoja(key: string, store: any, newData: any, reset: boolean): Promise<{ falha: FalhaDeGravacao | null; ms: number }> {
+    if (!store || !newData || !isValidJSON(newData)) return { falha: null, ms: 0 }
+
+    const t0 = Date.now()
+    let currentData
+    try {
+        currentData = store.store
+    } catch {
+        currentData = {}
+    }
+    if (checkIfMatching(currentData, newData)) return { falha: null, ms: Date.now() - t0 }
+    const msLeitura = Date.now() - t0
+
+    const r = await safeStoreSet(store, newData, key, false)
+    if (!r.ok) return { falha: { chave: key, arquivo: path.basename(r.arquivo), erro: r.erro }, ms: msLeitura }
+    if (TRACK_FILE_MODIFIED.includes(key)) await setLocalFileModified(key, Date.now())
+
+    if (reset) sendMain(key as Main, newData)
+    return { falha: null, ms: msLeitura + r.ms }
+}
+
+/** gravacao leve: so as lojas de configuracao que vieram (CHAVES_LEVES). Nao grava shows, Biblias, renomear/apagar, backup, nem espera */
+async function salvarLeve(data: SaveData) {
+    const chaves = chavesLevesPresentes(data)
+    const falhas: FalhaDeGravacao[] = []
+    const tempos: { [chave: string]: number } = {}
+    for (const k of chaves) {
+        const { falha, ms } = await gravarLoja(k, (_store as any)[k], (data as any)[k], false)
+        tempos[k] = ms
+        if (ms > 50) console.warn("[salvar-logo] " + k + " levou " + ms + " ms no main")
+        if (falha) falhas.push(falha)
+    }
+    sendToMain(ToMain.SAVE2, { closeWhenFinished: false, customTriggers: { aliancaLeve: true, aliancaChaves: chaves, aliancaFalhas: falhas, aliancaTempos: tempos } })
+}
+
+async function salvarCompleto(data: SaveData) {
+    const falhas: FalhaDeGravacao[] = []
 
     // auto backup right after startup does not need to write again
     const isAutoBackupOnly = !!data.customTriggers?.backup && !!data.customTriggers?.isAutoBackup && !data.customTriggers?.autosave && !data.closeWhenFinished
     if (isAutoBackupOnly) {
         // write SETTINGS to disk on backup only to keep "special.autoBackupPrevious" up to date
-        if (_store.SETTINGS && data.SETTINGS && isValidJSON(data.SETTINGS)) await safeStoreSet(_store.SETTINGS, data.SETTINGS, "SETTINGS")
+        if (_store.SETTINGS && data.SETTINGS && isValidJSON(data.SETTINGS)) {
+            const r = await safeStoreSet(_store.SETTINGS, data.SETTINGS, "SETTINGS", false)
+            if (!r.ok) falhas.push({ chave: "SETTINGS", arquivo: path.basename(r.arquivo), erro: r.erro })
+        }
 
         startBackup({ customTriggers: data.customTriggers }).catch((err) => console.error("Backup failed:", err))
-        sendToMain(ToMain.SAVE2, { closeWhenFinished: false, customTriggers: data.customTriggers })
-        isSaving = false
+        sendToMain(ToMain.SAVE2, { closeWhenFinished: false, customTriggers: { ...data.customTriggers, aliancaChaves: data.SETTINGS ? ["SETTINGS"] : [], aliancaFalhas: falhas } })
         return
     }
 
@@ -41,28 +112,12 @@ export async function save(data: SaveData) {
     }
 
     // save to files
-    for (const entry of Object.entries(_store)) {
-        await storeData(entry as any)
-    }
-    async function storeData([key, store]: [keyof typeof _store, any]) {
-        const newData = (data as any)[key]
-        if (!newData || !isValidJSON(newData)) return
-
-        let currentData
-        try {
-            currentData = store.store
-        } catch {
-            currentData = {}
-        }
-        if (checkIfMatching(currentData, newData)) return
-
-        await safeStoreSet(store, newData, key)
-        if (TRACK_FILE_MODIFIED.includes(key)) await setLocalFileModified(key, Date.now())
-
-        if (reset) sendMain(key as Main, newData)
+    for (const [key, store] of Object.entries(_store)) {
+        const { falha } = await gravarLoja(key, store, (data as any)[key], reset)
+        if (falha) falhas.push(falha)
     }
 
-    // scriptures
+    // scriptures (igual a antes: `writeFile` devolve false tambem quando o conteudo e igual ao disco, e o erro de verdade ja vem por SHOW2)
     const scriptureFolderPath = getDataFolderPath("scriptures")
     if (data.scripturesCache) Object.entries(data.scripturesCache).forEach(saveScripture)
     function saveScripture([id, value]: [string, Bible]) {
@@ -86,7 +141,10 @@ export async function save(data: SaveData) {
     function saveShow([id, value]: [string, any]) {
         if (!value || !isValidJSON(value)) return
         const filePath: string = path.join(showsPath, String(value.name || id) + ".show")
-        writeFile(filePath, JSON.stringify([id, value]), id)
+        const conteudo = JSON.stringify([id, value])
+        // leva B: igual ao disco nao e falha; diferente e `writeFile` devolvendo false e falha de verdade (o SHOW2 do writeFile da o aviso da musica)
+        if (fileContentMatches(conteudo, filePath)) return
+        if (!writeFile(filePath, conteudo, id)) falhas.push({ chave: "SHOW", arquivo: path.basename(filePath), erro: "no_write" })
     }
 
     // delete shows
@@ -113,9 +171,8 @@ export async function save(data: SaveData) {
     if (data.customTriggers?.backup) startBackup({ customTriggers: data.customTriggers }).catch((err) => console.error("Backup failed:", err))
 
     if (data.closeWhenFinished) await wait(300) // make sure files are written before closing
-    if (!reset) sendToMain(ToMain.SAVE2, { closeWhenFinished: data.closeWhenFinished, customTriggers: data.customTriggers })
-
-    isSaving = false
+    const aliancaChaves = Object.keys(_store).filter((k) => !!(data as any)[k])
+    if (!reset) sendToMain(ToMain.SAVE2, { closeWhenFinished: data.closeWhenFinished, customTriggers: { ...data.customTriggers, aliancaChaves, aliancaFalhas: falhas } })
 }
 
 function isValidJSON(object: any) {

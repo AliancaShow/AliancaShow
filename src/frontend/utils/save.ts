@@ -118,11 +118,23 @@ import { newToast, setStatus, startAutosave } from "./common"
 import { syncDrive } from "./drive"
 import { autoDisableRemoteController, stopRemoteController } from "./remoteController"
 
+// AliancaShow (leva B, "aprovo salvar-logo"): um pedido de save durante outro nao some mais (roda quando o atual responder);
+// "salvo" vale a partir do clone; falha de gravacao do main deixa "nao salvo" e nunca fecha o app
+let pedidoNaFila: { close: boolean; triggers: SaveActions } | null = null
+let estavaSalvo = true
+let emVoo = 0
+let ultimaFalhou = false
+/** um save completo ja clonou os dados e o main ainda nao respondeu (a gravacao leve espera por ele: aliancaSalvarLogo) */
+export const salvamentoEmVoo = () => emVoo > 0
+
 export function save(closeWhenFinished = false, customTriggers: SaveActions = {}) {
     startAutosave() // reset auto save timer
 
-    // don't save again while saving
-    if (get(statusIndicator) === "saving") return
+    // salvando: guarda o pedido (varios viram um save normal; fechar vence) e roda quando o atual responder
+    if (get(statusIndicator) === "saving") {
+        pedidoNaFila = { close: !!pedidoNaFila?.close || closeWhenFinished, triggers: pedidoNaFila ? {} : customTriggers }
+        return
+    }
 
     console.info("SAVING...")
     if ((!customTriggers.autosave || !get(saved)) && !customTriggers.backup) {
@@ -144,6 +156,57 @@ export function save(closeWhenFinished = false, customTriggers: SaveActions = {}
         })
     }
 
+    const { SETTINGS: settings, SYNCED_SETTINGS: syncedSettings } = montarConfiguracoes()
+
+    const allSavedData: SaveData = {
+        // SETTINGS
+        SETTINGS: settings,
+        SYNCED_SETTINGS: syncedSettings,
+        // SHOWS
+        SHOWS: get(shows),
+        STAGE: get(stageShows),
+        // STORES
+        PROJECTS: { projects: get(projects), folders: get(folders), projectTemplates: get(projectTemplates) },
+        OVERLAYS: get(overlays),
+        TEMPLATES: get(templates),
+        EVENTS: get(events),
+        MEDIA: get(media),
+        THEMES: get(themes),
+        DRIVE_API_KEY: get(driveKeys),
+        // CACHES SAVED TO MULTIPLE FILES
+        showsCache: get(showsCache),
+        scripturesCache: get(scripturesCache),
+        deletedShows: get(deletedShows),
+        renamedShows: get(renamedShows),
+        // CACHES
+        CACHE: { text: get(textCache) },
+        HISTORY: { undo: get(undoHistory), redo: get(redoHistory) },
+        USAGE: get(usageLog),
+        // SAVE INFO DATA
+        closeWhenFinished,
+        customTriggers
+    }
+
+    // catálogo do Sirvo: guarda o que está indo para o disco (vira "salvo" quando o main confirmar)
+    if (!customTriggers.backup) rastreioDeSalvos.salvando(get(showsCache))
+
+    const saveData = clone(allSavedData)
+
+    deletedShows.set([])
+    renamedShows.set([])
+    // "salvo" vale a partir do CLONE: o que mudar enquanto o disco grava poe `saved` em false de novo e fica false depois da resposta.
+    // O backup automatico so grava o SETTINGS no main (isAutoBackupOnly): esse nao marca salvo.
+    estavaSalvo = get(saved)
+    if (!(customTriggers.backup && customTriggers.isAutoBackup && !customTriggers.autosave && !closeWhenFinished)) saved.set(true)
+    emVoo++
+
+    if (customTriggers.backup) newToast("settings.backup_started")
+    // trigger toast before saving
+    setTimeout(() => sendMain(Main.SAVE, saveData))
+}
+
+/** AliancaShow (leva B): SETTINGS e SYNCED_SETTINGS como o save grava (so mudou de lugar); a gravacao leve (aliancaSalvarLogo) usa a mesma montagem */
+export function montarConfiguracoes(): { SETTINGS: { [key in SaveListSettings]: any }; SYNCED_SETTINGS: { [key: string]: any } } {
     // strip runtime state that should not save
     const sanitizedOutputs = clone(get(outputs))
     Object.values(sanitizedOutputs).forEach((out: any) => {
@@ -211,46 +274,7 @@ export function save(closeWhenFinished = false, customTriggers: SaveActions = {}
         syncedSettings[key] = get(store)
     })
 
-    const allSavedData: SaveData = {
-        // SETTINGS
-        SETTINGS: settings,
-        SYNCED_SETTINGS: syncedSettings,
-        // SHOWS
-        SHOWS: get(shows),
-        STAGE: get(stageShows),
-        // STORES
-        PROJECTS: { projects: get(projects), folders: get(folders), projectTemplates: get(projectTemplates) },
-        OVERLAYS: get(overlays),
-        TEMPLATES: get(templates),
-        EVENTS: get(events),
-        MEDIA: get(media),
-        THEMES: get(themes),
-        DRIVE_API_KEY: get(driveKeys),
-        // CACHES SAVED TO MULTIPLE FILES
-        showsCache: get(showsCache),
-        scripturesCache: get(scripturesCache),
-        deletedShows: get(deletedShows),
-        renamedShows: get(renamedShows),
-        // CACHES
-        CACHE: { text: get(textCache) },
-        HISTORY: { undo: get(undoHistory), redo: get(redoHistory) },
-        USAGE: get(usageLog),
-        // SAVE INFO DATA
-        closeWhenFinished,
-        customTriggers
-    }
-
-    // catálogo do Sirvo: guarda o que está indo para o disco (vira "salvo" quando o main confirmar)
-    if (!customTriggers.backup) rastreioDeSalvos.salvando(get(showsCache))
-
-    const saveData = clone(allSavedData)
-
-    deletedShows.set([])
-    renamedShows.set([])
-
-    if (customTriggers.backup) newToast("settings.backup_started")
-    // trigger toast before saving
-    setTimeout(() => sendMain(Main.SAVE, saveData))
+    return { SETTINGS: settings, SYNCED_SETTINGS: syncedSettings }
 }
 
 export function getSyncedSettings(): { [key in SaveListSyncedSettings]: any } {
@@ -291,12 +315,48 @@ export function getSyncedSettings(): { [key in SaveListSyncedSettings]: any } {
 }
 
 export async function saveComplete({ closeWhenFinished, customTriggers }: { closeWhenFinished: boolean; customTriggers?: SaveActions }) {
-    const alreadySaved = get(saved)
+    // a gravacao leve (aliancaSalvarLogo) tem ouvinte proprio do SAVE2: aqui nada muda
+    if (customTriggers?.aliancaLeve) return
+    // o SAVE2 do main sempre traz customTriggers; a janela Sair e o Unsaved chamam direto, sem
+    const doMain = !!customTriggers
+    if (doMain) {
+        if (emVoo > 0) emVoo--
+        ultimaFalhou = !!customTriggers?.aliancaFalhas?.length
+    } else if (closeWhenFinished) {
+        // fechar com tudo "salvo" enquanto um save ainda grava: espera a resposta dele (ate 10 s) antes de fechar
+        const esperou = emVoo > 0
+        const t0 = Date.now()
+        while (emVoo > 0 && Date.now() - t0 < 10000) await new Promise((r) => setTimeout(r, 100))
+        // a ultima gravacao falhou: nunca fecha calado, mesmo que algo tenha posto `saved` em true depois
+        // (volta `saved` a false para a janela mostrar "Salvar e sair" de novo e "Sair sem salvar", nunca um laco de "Sair")
+        if (ultimaFalhou) {
+            saved.set(false)
+            return activePopup.set("unsaved")
+        }
+        // o que mudou enquanto o save em voo gravava ainda nao esta no disco: grava e so entao fecha
+        if (esperou && !get(saved)) return save(true)
+    }
+    if (doMain && ultimaFalhou) {
+        // o main nao conseguiu gravar (arquivo preso, disco): fica "nao salvo" e nunca fecha; o aviso em pt-BR e do aliancaSalvarLogo
+        saved.set(false)
+        const fecharNaFila = !!pedidoNaFila?.close
+        pedidoNaFila = null
+        setStatus("", 0)
+        if (closeWhenFinished || fecharNaFila) activePopup.set("unsaved")
+        return
+    }
+    if (doMain && pedidoNaFila) {
+        const p = pedidoNaFila
+        pedidoNaFila = null
+        setStatus("", 0)
+        save(p.close || closeWhenFinished, p.triggers)
+        return
+    }
+    const alreadySaved = doMain ? estavaSalvo : get(saved)
     if (!customTriggers?.backup) rastreioDeSalvos.salvo()
     if (!closeWhenFinished) {
         if ((!customTriggers?.autosave || !alreadySaved) && !customTriggers?.backup) setStatus("saved", 1)
 
-        saved.set(true)
         console.info("SAVED!")
     }
 
@@ -384,6 +444,8 @@ export function unsavedUpdater() {
             }
 
             if (!initialized) return
+            // o save esvazia deletedShows/renamedShows depois do clone: isso nao e mudanca (leva B)
+            if ((id === "deletedShows" || id === "renamedShows") && !a?.length) return
 
             saved.set(false)
             if (id === "deletedShows" || id === "renamedShows") {
