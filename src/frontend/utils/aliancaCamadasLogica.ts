@@ -27,6 +27,15 @@ export function camadasDoNoAr(e: EntradaCamadas): Camada[] {
     ]
 }
 
+/**
+ * "Limpar tudo (preto)" no menu da pilula do telao (leva B): a MESMA regra do botao "Limpar tudo" que saiu da faixa.
+ * O microfone NAO conta (clearAll nao o para: contar deixaria o item clicavel para sempre e o clique gravaria saidas vazias
+ * por cima do "Voltar o que foi limpo"); o Spotify tocando conta (o clique o para).
+ */
+export function limparTudoInerte(e: { telaoLimpo: boolean; audioSemMicrofoneLimpo: boolean; travada: boolean; spotifyTocando?: boolean }): boolean {
+    return e.travada || (e.telaoLimpo && e.audioSemMicrofoneLimpo && !e.spotifyTocando)
+}
+
 /** "16:9", "3:1"... a partir da resolucao da saida (reduz por MDC; resolucao estranha vira "w×h"). */
 export function proporcaoDaSaida(w: number, h: number): string {
     if (!w || !h) return "16:9"

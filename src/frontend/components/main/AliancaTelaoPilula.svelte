@@ -11,7 +11,7 @@
     // para problema de verdade do Visual (modelo ou leiaute apagado, saida fora do Visual).
     import { onDestroy, onMount } from "svelte"
     import { get } from "svelte/store"
-    import { activePage, drawSettings, drawTool, outLocked, outputCache, outputDisplay, outputs, paintCache, settingsTab, special, stageShows, styles, templates } from "../../stores"
+    import { activePage, drawSettings, drawTool, outLocked, outputCache, outputDisplay, outputs, paintCache, playingAudio, playingMetronome, settingsTab, special, stageShows, styles, templates } from "../../stores"
     import { configSecao } from "../../utils/aliancaConfigSecao"
     import { tela, trocarTela } from "../../utils/aliancaTela"
     import { escFechou } from "../../utils/aliancaToque"
@@ -21,8 +21,12 @@
     import { criarMaquinaDaSaida, itemDesabilitado, ROTULO_DESLIGAR_MESMO, ROTULOS, rotuloCurtoDoTelao, temSaidaHabilitada, type EstadoSaida } from "../../utils/aliancaSaidaMenuLogica"
     import { ativarVisual, aplicarVisualAtivo, visualPendente } from "../../utils/aliancaVisualAplicador"
     import { divergencias, lerVisuais, planoDeEscrita, visualAtivo } from "../../utils/aliancaVisualLogica"
-    import { toggleOutputs } from "../helpers/output"
-    import { restoreOutput } from "../output/clear"
+    import { isOutCleared, toggleOutputs } from "../helpers/output"
+    import { clearAll, restoreOutput } from "../output/clear"
+    import { pararSpotifyComoAudio } from "../../utils/aliancaSpotifyCartao"
+    import { spotifyNaCamadaAudio } from "../../utils/aliancaSpotifyCartaoLogica"
+    import { spotifyState } from "../output/preview/SpotifyManager"
+    import { limparTudoInerte } from "../../utils/aliancaCamadasLogica"
     import { falhaAlta } from "../../utils/aliancaFalha"
     import { iniciarSoRetorno, soRetorno } from "../../utils/aliancaSoRetorno"
     import { ROTULO_FAIXA } from "../../utils/aliancaSoRetornoLogica"
@@ -136,6 +140,21 @@
         menuAberto = false
         maquina.cliqueNoItem()
     }
+    // Limpar tudo (preto): o "Limpar tudo" que saiu da faixa quando o Logo entrou no lugar dele (leva B). Mesmo efeito do botao antigo:
+    // clearAll(true) (guarda o "Voltar o que foi limpo") e para o Spotify que esta como audio.
+    $: limparInerte = limparTudoInerte({
+        telaoLimpo: isOutCleared(null, $outputs),
+        audioSemMicrofoneLimpo: !Object.values($playingAudio || {}).some((a: any) => !a?.isMic) && !$playingMetronome,
+        travada: $outLocked,
+        spotifyTocando: spotifyNaCamadaAudio($activePage, $spotifyState)
+    })
+    $: subLimpar = $outLocked ? "o telão está congelado" : limparInerte ? "o telão já está limpo" : "tira tudo do telão, como o Esc"
+    function limparTudo() {
+        if (limparInerte) return
+        menuAberto = false
+        clearAll(true)
+        pararSpotifyComoAudio()
+    }
     function restaurar() {
         if (!podeRestaurar) return
         restoreOutput()
@@ -208,6 +227,9 @@
             >
             <button role="menuitem" class="item" data-item={ligado ? "desligar" : "ligar"} aria-disabled={ligarDesabilitado} class:inerte={ligarDesabilitado} tabindex="-1" on:mousedown|preventDefault on:click={ligarOuDesligar}
                 ><span class="it">{rotuloLigar}</span><span class="sub" class:motivo={ligarDesabilitado}>{subLigar}</span></button
+            >
+            <button role="menuitem" class="item" data-item="limpar-tudo" aria-disabled={limparInerte} class:inerte={limparInerte} tabindex="-1" on:mousedown|preventDefault on:click={limparTudo}
+                ><span class="it">Limpar tudo (preto)</span><span class="sub" class:motivo={limparInerte}>{subLimpar}</span></button
             >
             <button role="menuitem" class="item" data-item="restaurar" aria-disabled={!podeRestaurar} class:inerte={!podeRestaurar} title={motivoRestaurar} tabindex="-1" on:mousedown|preventDefault on:click={restaurar}
                 ><span class="it">Voltar o que foi limpo</span><span class="sub" class:motivo={!podeRestaurar}>{podeRestaurar ? "traz de volta o último conteúdo limpo" : motivoRestaurar}</span></button

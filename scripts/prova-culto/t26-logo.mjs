@@ -506,6 +506,34 @@ S.stageShows.update(s=>({...s, ${JSON.stringify(LAYOUT_RET)}:{name:"Retorno t26"
         await j.ev(`${MODS} await LG.carregarLogo(true); await esp(500); return 1`)
     }
 
+    // L19b: "Limpar tudo (preto)" no menu da pilula (no lugar do antigo "Limpar tudo" da faixa): limpa o logo e o "Voltar" o traz
+    const itemLimpar = `document.querySelector('[data-acao="telao-menu-pop"] [data-item="limpar-tudo"]')`
+    const abrirMenu = async () => {
+        if (!(await dom(`!!document.querySelector('[data-acao="telao-menu-pop"]')`))) await clique(`document.querySelector('[data-acao="telao-menu"]')`)
+        await esperar(300)
+    }
+    await f6()
+    const s19b = await saidas()
+    ok("L19b F6 pos o logo no ar", Object.values(s19b).some((o) => ehLogo(o.background)), JSON.stringify(s19b))
+    await abrirMenu()
+    const it19b = await dom(`(()=>{const b=${itemLimpar}; return b ? {txt:b.innerText, inerte:b.getAttribute("aria-disabled")} : null})()`)
+    ok("L19b o menu da pilula tem 'Limpar tudo (preto)', clicavel com o logo no ar", /Limpar tudo \(preto\)/.test(it19b?.txt || "") && it19b?.inerte === "false", JSON.stringify(it19b))
+    await clique(itemLimpar)
+    await esperar(900)
+    const s19c = await saidas()
+    ok("L19b o clique deixa o telao limpo (sem fundo, sem slide)", Object.values(s19c).every((o) => !o.background && !o.slide), JSON.stringify(s19c))
+    ok("L19b o menu fechou depois do clique", !(await dom(`!!document.querySelector('[data-acao="telao-menu-pop"]')`)))
+    await abrirMenu()
+    const it19c = await dom(`(()=>{const b=${itemLimpar}; return b ? {txt:b.innerText, inerte:b.getAttribute("aria-disabled")} : null})()`)
+    ok("L19b com o telao limpo o item fica inerte: 'o telao ja esta limpo'", it19c?.inerte === "true" && /já está limpo/.test(it19c?.txt || ""), JSON.stringify(it19c))
+    await esperar(1300) // carencia de 1 s do "Voltar"
+    await clique(`document.querySelector('[data-acao="telao-menu-pop"] [data-item="restaurar"]')`)
+    await esperar(900)
+    ok("L19b 'Voltar o que foi limpo' traz o logo de volta", Object.values(await saidas()).some((o) => ehLogo(o.background)))
+    await abrirMenu()
+    await clique(itemLimpar)
+    await esperar(900)
+
     // L20: Tirar (clique real em Configuracoes › Visual)
     await clique(`document.querySelector('[data-acao="telao-menu"]')`)
     await esperar(300)

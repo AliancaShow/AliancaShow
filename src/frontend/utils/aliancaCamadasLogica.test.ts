@@ -45,3 +45,13 @@ describe("proporcaoDaSaida", () => {
         expect(proporcaoDaSaida(0, 0)).toBe("16:9")
     })
 })
+
+import { limparTudoInerte } from "./aliancaCamadasLogica"
+describe("limparTudoInerte (Limpar tudo no menu da pilula)", () => {
+    const base = { telaoLimpo: true, audioSemMicrofoneLimpo: true, travada: false, spotifyTocando: false }
+    it("telao limpo e sem audio: inerte", () => expect(limparTudoInerte(base)).toBe(true))
+    it("algo no telao: clicavel", () => expect(limparTudoInerte({ ...base, telaoLimpo: false })).toBe(false))
+    it("audio (nao microfone) tocando: clicavel", () => expect(limparTudoInerte({ ...base, audioSemMicrofoneLimpo: false })).toBe(false))
+    it("Spotify tocando com o telao limpo: clicavel (o clique para o Spotify)", () => expect(limparTudoInerte({ ...base, spotifyTocando: true })).toBe(false))
+    it("congelado: inerte mesmo com algo no ar", () => expect(limparTudoInerte({ ...base, telaoLimpo: false, travada: true })).toBe(true))
+})
