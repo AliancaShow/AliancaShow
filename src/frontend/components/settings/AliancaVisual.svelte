@@ -3,7 +3,14 @@
     // ("Sem modelo" ou um modelo) e, para cada saida de retorno, o leiaute do retorno (campo separado, D16). Aqui e onde manda (D13).
     // Tudo vale na hora (nao conta como "alteracao nao salva"; o Descartar nao desfaz): quem escreve e aliancaVisualAplicador.ts.
     // O operador nunca pensa em "estilo" (Andre, 23/nov): a saida que divide estilo ganha um so dela sozinha (copia exata), sem pergunta.
+    import { onDestroy, onMount } from "svelte"
     import { uid } from "uid"
+    import { Main } from "../../../types/IPC/Main"
+    import { ToMain } from "../../../types/IPC/ToMain"
+    import { destroyMain, receiveToMain, sendMain } from "../../IPC/main"
+    import { encodeFilePath } from "../helpers/media"
+    import { carregarLogo, escolherLogo, logoDaIgreja, tirarLogo } from "../../utils/aliancaLogo"
+    import { EXTENSOES_DO_LOGO } from "../../utils/aliancaLogoLogica"
     import Icon from "../helpers/Icon.svelte"
     import { indiceDaLetra } from "../../utils/aliancaTextoLigadoLogica"
     import AliancaEscolha from "./AliancaEscolha.svelte"
@@ -137,10 +144,69 @@
         }
         mudarVisual(v)
     }
+    // ---- Logo (F6), leva 31: a arte do "Limpar para logo". Um logo para a igreja toda. Escolher COPIA a imagem para <pasta de dados>/Logo
+    // e grava logo.json no mesmo clique (processo principal): nao depende de Salvar nem do autosave, e o Descartar nao desfaz.
+    // Dialogo com canal proprio e UM arquivo (A3). Ao abrir esta pagina o logo e relido (a pasta de dados pode ter mudado).
+    const LOGO_CANAL = "ALIANCA_LOGO"
+    const LOGO_PICK = uid()
+    let logoOcupado = false
+    onMount(() => void carregarLogo(true))
+    function escolherImagemDoLogo() {
+        if (logoOcupado) return
+        sendMain(Main.OPEN_FILE, { channel: LOGO_CANAL, id: LOGO_PICK, title: "Escolher o logo", filter: { name: "Imagem", extensions: [...EXTENSOES_DO_LOGO] }, multiple: false })
+    }
+    const ouvinteDoLogo = receiveToMain(ToMain.OPEN_FILE2, async (data) => {
+        if (data.channel !== LOGO_CANAL || data.id !== LOGO_PICK) return
+        const origem = data.files?.[0]
+        if (!origem) return // cancelou
+        logoOcupado = true
+        try {
+            await escolherLogo(origem)
+        } finally {
+            logoOcupado = false
+        }
+    })
+    onDestroy(() => destroyMain(ouvinteDoLogo))
+    async function tirarOLogo() {
+        if (logoOcupado) return
+        logoOcupado = true
+        try {
+            await tirarLogo()
+        } finally {
+            logoOcupado = false
+        }
+    }
+    $: logoAtual = "logo" in $logoDaIgreja ? $logoDaIgreja.logo : null
+    $: logoAviso =
+        $logoDaIgreja.fase === "carregando"
+            ? "Carregando…"
+            : $logoDaIgreja.fase === "sem"
+              ? "Nenhum logo escolhido. Sem ele, o botão Logo (F6) avisa e o telão não muda."
+              : $logoDaIgreja.fase === "sumido"
+                ? "O arquivo do logo não foi encontrado" + ($logoDaIgreja.motivo ? " (" + $logoDaIgreja.motivo + ")" : "") + ": " + $logoDaIgreja.logo.caminho
+                : $logoDaIgreja.fase === "ilegivel"
+                  ? "O logo não abre no programa (" + $logoDaIgreja.motivo + "). Escolha a arte de novo."
+                  : $logoDaIgreja.fase === "invalido"
+                    ? "O registro do logo está com problema (" + $logoDaIgreja.motivo + "). Escolha a arte de novo."
+                    : ""
 </script>
 
 <div class="visual" data-acao="visual-pagina">
     <p class="cota">Um Visual diz, para cada saída, que camadas aparecem e que modelo veste cada tipo de conteúdo (como os Looks do ProPresenter). Só um vale por vez; troca-se aqui ou no botão do telão, na barra de cima.</p>
+
+    <section class="logo" data-acao="visual-logo" data-fase={$logoDaIgreja.fase}>
+        <div class="logoTitulo">Logo (F6)</div>
+        <div class="logoMini" class:logoVazio={$logoDaIgreja.fase !== "pronto"}>
+            {#if $logoDaIgreja.fase === "pronto" && logoAtual}<img src={encodeFilePath(logoAtual.caminho)} alt="" />{/if}
+        </div>
+        <div class="logoInfo">
+            {#if logoAtual && $logoDaIgreja.fase === "pronto"}<b data-acao="visual-logo-nome">{logoAtual.nome}</b>{/if}
+            {#if logoAviso}<span class="logoAviso" class:logoProblema={["sumido", "ilegivel", "invalido"].includes($logoDaIgreja.fase)} data-acao="visual-logo-aviso">{logoAviso}</span>{/if}
+            <span class="cota">A arte é copiada para a pasta de dados da igreja. Aparece nas saídas com a camada Fundo ligada.</span>
+        </div>
+        <button type="button" class="bt" data-acao="visual-logo-escolher" tabindex="-1" disabled={logoOcupado} on:click={escolherImagemDoLogo}>Escolher imagem…</button>
+        <button type="button" class="bt" data-acao="visual-logo-tirar" tabindex="-1" disabled={logoOcupado || $logoDaIgreja.fase === "sem" || $logoDaIgreja.fase === "carregando"} on:click={tirarOLogo}>Tirar</button>
+    </section>
 
     <div class="corpo">
         <div class="lista" data-acao="visual-lista">
@@ -276,6 +342,68 @@
 </div>
 
 <style>
+    /* Logo (F6): so tokens --luz-* (cores e raios) */
+    .logo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: var(--luz-raio-cartao);
+        background: var(--luz-campo);
+        box-shadow: inset 0 0 0 1px var(--luz-linha);
+    }
+    .logoTitulo {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        color: var(--luz-mudo);
+        white-space: nowrap;
+    }
+    .logoMini {
+        width: 96px;
+        height: 54px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border-radius: var(--luz-raio-thumb);
+        background: var(--luz-fundo);
+        box-shadow: inset 0 0 0 1px var(--luz-borda);
+    }
+    .logoMini.logoVazio {
+        box-shadow: inset 0 0 0 1px var(--luz-linha);
+    }
+    .logoMini img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+    .logoInfo {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .logoInfo b {
+        font-size: 13px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--luz-texto);
+    }
+    .logoAviso {
+        font-size: 12px;
+        color: var(--luz-texto-60);
+        overflow-wrap: anywhere;
+    }
+    .logoAviso.logoProblema {
+        color: var(--luz-laranja);
+    }
+    .logo .bt {
+        align-self: center;
+    }
     .visual {
         display: flex;
         flex-direction: column;

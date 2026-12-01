@@ -106,6 +106,7 @@ export enum Main {
     ALIANCA_CRIAR_PASTAS = "ALIANCA_CRIAR_PASTAS",
     ALIANCA_APAGAR = "ALIANCA_APAGAR",
     ALIANCA_LIXEIRA = "ALIANCA_LIXEIRA",
+    ALIANCA_LOGO = "ALIANCA_LOGO",
     MEDIA_IS_DOWNLOADED = "MEDIA_IS_DOWNLOADED",
     NOW_PLAYING = "NOW_PLAYING",
     NOW_PLAYING_UNSET = "NOW_PLAYING_UNSET",
@@ -236,6 +237,7 @@ export interface MainSendPayloads {
     [Main.ALIANCA_CRIAR_PASTAS]: string[]
     [Main.ALIANCA_APAGAR]: { caminho: string }
     [Main.ALIANCA_LIXEIRA]: { caminho: string }
+    [Main.ALIANCA_LOGO]: { acao: "ler"; limparVelhas?: boolean } | { acao: "guardar"; origem: string } | { acao: "tirar" }
     [Main.MEDIA_IS_DOWNLOADED]: { url: string; contentFile?: any }
     [Main.NOW_PLAYING]: { filePath: string; name: string; unknownLang: string[]; format: string; duration: number }
     // [Main.MEDIA_BASE64]: { id: string; path: string }[]
@@ -364,6 +366,7 @@ export interface MainReturnPayloads {
     [Main.MEDIA_CODEC]: Promise<MediaCodecInfo>
     [Main.MEDIA_TRACKS]: Promise<{ path: string; tracks: Subtitle[] }>
     [Main.MEDIA_IS_DOWNLOADED]: Promise<{ path: string; buffer: Buffer | null; protectedUrl?: string | null; isDownloading?: boolean } | null>
+    [Main.ALIANCA_LOGO]: Promise<{ ok: true; logo: { caminho: string; nome: string } | null } | { ok: false; erro: string }>
     // [Main.MEDIA_BASE64]: { id: string; content: string }[]
     [Main.READ_AUDIO_METADATA]: Promise<any>
     [Main.CAPTURE_SLIDE]: Promise<{ base64: string } | null>

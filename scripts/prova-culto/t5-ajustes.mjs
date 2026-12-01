@@ -1,6 +1,6 @@
 // Ajustes do teste 1 do Andre (feat/layout-v2-4), contra o Show de dev (CDP, FS_CDP_PORTA). Cliques e teclas REAIS, nunca force.
 //   node scripts/prova-culto/t5-ajustes.mjs <pasta-de-prints>
-//   A. o X de limpar tudo limpa com UM clique; "Voltar o que foi limpo" volta; indisponivel diz o motivo (nada limpo / saida travada)
+//   A. o Logo (F6) ocupa o lugar do X de limpar tudo; o Esc limpa tudo; "Voltar o que foi limpo" volta; indisponivel diz o motivo (nada limpo / saida travada)
 //   B. a seta da pilula do telao e visivel (>= 28 px de area de clique) e abre o menu
 //   C. resultado da busca da biblioteca: ＋ roteiro e ▶ (entra no roteiro e manda o 1o slide ao ar; travada recusa; toque repetido nao duplica)
 //   D. Configuracoes: Salvar confirma; Fechar volta a Mostrar, e a Editar quando veio de Editar
@@ -36,10 +36,17 @@ S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.activeDrawerTa
     { const a = await localizar(j, `document.querySelectorAll("#showArea .slide")[1]`); await clicarEm(j, a.x, a.y) }
     await esperar(600)
     ok("A0 slide no ar antes do X", (await noAr()) !== null, String(await noAr()))
-    ok("A1 o X tem a dica 'Limpar tudo (Esc)'", await dom(`document.querySelector('[data-camada=tudo]')?.dataset.title==="Limpar tudo (Esc)"`))
-    await clique(`document.querySelector('[data-camada=tudo]')`)
+    // leva 31 (logo, F6): o X "Limpar tudo" saiu da faixa e virou o botao Logo; limpar tudo agora e o Esc (o perfil de teste nao tem logo)
+    // revisao M6: espera a carga do logo sair de "carregando" (ate 5 s) e aceita qualquer dica valida (o perfil pode ter um Logo/ de outra fumaca)
+    const dicaLogo = () => dom(`document.querySelector('[data-acao=camadas] [data-camada=logo]')?.dataset.title || ""`)
+    for (let t = 0; t < 25 && /carregando/i.test(await dicaLogo()); t++) await esperar(200)
+    const dicaA1 = await dicaLogo()
+    ok("A1 a faixa tem o Logo (com dica valida, fora de 'carregando') e nao tem mais o X de limpar tudo", (await dom(`!document.querySelector('[data-camada=tudo]')`)) && /^(Sem logo|Limpar para logo|Logo no ar|Logo com problema|Logo não encontrado|Logo sem resposta|O logo não abre)/.test(dicaA1), dicaA1)
+    // o clique no slide deixa a selecao (o 1o Esc so a tiraria): solta a selecao como o operador faria antes do Esc
+    await j.ev(`document.activeElement?.blur?.(); S.selected.set({id:null,data:[]}); await esp(100); return 1`)
+    await tecla(j, "Escape")
     await esperar(500)
-    ok("A2 UM clique no X limpa tudo", (await noAr()) === null, String(await noAr()))
+    ok("A2 o Esc limpa tudo", (await noAr()) === null, String(await noAr()))
     await esperar(1300)
     const seta = await dom(`JSON.stringify((()=>{const r=document.querySelector('[data-acao=telao-menu]').getBoundingClientRect(); return {w:r.width,h:r.height}})())`)
     const { w, h } = JSON.parse(seta)

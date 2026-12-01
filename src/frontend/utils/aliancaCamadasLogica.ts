@@ -1,4 +1,4 @@
-// Leiaute v2, coluna No ar: as quatro camadas (sobreposicao F3, texto F2, fundo F1, audio F4) e o "limpar tudo", derivadas dos MESMOS stores
+// Leiaute v2, coluna No ar: as quatro camadas (sobreposicao F3, texto F2, fundo F1, audio F4), derivadas dos MESMOS stores
 // que o ClearButtons le (expressoes de ClearButtons.svelte). Pura: quem le os stores e o componente. Nao toca no estado do Preview.
 export type EntradaCamadas = {
     fundoLimpo: boolean
@@ -6,9 +6,8 @@ export type EntradaCamadas = {
     sobreposicaoLimpa: boolean
     efeitosLimpos: boolean
     audioLimpo: boolean
-    tudoLimpo: boolean
     travada: boolean
-    /** D9: o Spotify tocando conta como audio no ar (acende a camada Audio, habilita F4 e "Limpar tudo") */
+    /** D9: o Spotify tocando conta como audio no ar (acende a camada Audio e habilita F4); o antigo "Limpar tudo" virou o Logo (F6, aliancaLogoLogica) */
     spotifyTocando?: boolean
 }
 
@@ -27,8 +26,6 @@ export function camadasDoNoAr(e: EntradaCamadas): Camada[] {
         { id: "audio", tecla: "F4", rotulo: "Parar áudio · F4", noAr: !e.audioLimpo || !!e.spotifyTocando, desabilitada: e.travada || (e.audioLimpo && !e.spotifyTocando) }
     ]
 }
-
-export const tudoDesabilitado = (e: EntradaCamadas) => e.travada || (e.tudoLimpo && !e.spotifyTocando)
 
 /** "16:9", "3:1"... a partir da resolucao da saida (reduz por MDC; resolucao estranha vira "w×h"). */
 export function proporcaoDaSaida(w: number, h: number): string {

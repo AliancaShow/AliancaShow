@@ -37,7 +37,8 @@ export function clearAll(button = false) {
     clearTimers()
 }
 
-function storeCache() {
+// AliancaShow (logo, F6): exportada para o "Limpar para logo" guardar o "Voltar o que foi limpo" (aliancaLogo.ts)
+export function storeCache() {
     if (!get(outputCache)) outputCache.set({})
 
     const activeOutputs = getAllActiveOutputs()

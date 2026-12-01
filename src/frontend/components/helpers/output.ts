@@ -172,6 +172,11 @@ export function setOutput(type: string, data: any, toggle = false, outputId = ""
             const mediaData = get(media)[currentBackground.path || ""] || {}
             const mediaType = getMediaLayerType(currentBackground.path || "", mediaData)
             if (mediaType === "foreground" && !modo) clearBackground()
+            else if (!modo) {
+                // AliancaShow (logo, F6): slide novo tira o logo SO das saidas que recebem este slide (outs: respeita bindings); a letra nunca fica por cima do logo
+                // (escreve direto no `a` deste update: clearBackground dispararia "background_cleared" e zeraria os creditos a cada slide)
+                for (const id of outs) if ((a[id]?.out?.background as any)?.aliancaLogo === true) a[id].out!.background = null
+            }
         }
 
         let toggleState = false
