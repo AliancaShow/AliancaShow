@@ -1,6 +1,6 @@
 // Configuracoes (C4): "N alteracoes nao salvas" e Descartar. Parte pura.
 import { describe, expect, it } from "vitest"
-import { aceitarCaminho, contarMudancas, lojasMudadas, mudancasDaLoja, restaurarSaidas, textoDeAlteracoes, vistaDasSaidas } from "./aliancaConfigRascunhoLogica"
+import { aceitarCaminho, caminhosMudados, contarMudancas, contarTocados, eDaPagina, filtroDeSaidas, juntarCaminhos, lojaDescartada, lojasMudadas, mudancasDaLoja, renovarForaDosTocados, restaurarSaidas, textoDeAlteracoes, valorNoCaminho, vistaDasSaidas } from "./aliancaConfigRascunhoLogica"
 
 describe("aceitarCaminho (cabine 6, Visual)", () => {
     it("so o caminho entra na foto; o resto da loja continua contando", () => {
@@ -59,8 +59,8 @@ describe("contagem", () => {
 describe("texto do cabecalho", () => {
     it("some com zero, singular e plural", () => {
         expect(textoDeAlteracoes(0)).toBe("")
-        expect(textoDeAlteracoes(1)).toBe("1 alteração não salva")
-        expect(textoDeAlteracoes(2)).toBe("2 alterações não salvas")
+        expect(textoDeAlteracoes(1)).toBe("1 alteração nesta página")
+        expect(textoDeAlteracoes(2)).toBe("2 alterações nesta página")
     })
 })
 
@@ -123,5 +123,63 @@ describe("restaurarSaidas", () => {
         expect(ef.sempreNoTopo).toEqual([{ id: "a", valor: true }])
         // e depois de restaurar a contagem e zero
         expect(contarMudancas({ outputs: foto }, { outputs: vistaDasSaidas(vivo) })).toBe(0)
+    })
+})
+
+describe("leva B (I3): caminhos tocados", () => {
+    it("caminhosMudados: loja simples, objeto por chave, outputs por id+chave, chave nova e apagada; saida so de um lado fica fora", () => {
+        const antes = { language: "pt", special: { a: 1, b: 2 }, outputs: { o: { name: "A", style: "s" }, velha: { name: "V" } } }
+        const depois = { language: "en", special: { a: 1, c: 3 }, outputs: { o: { name: "B", style: "s" }, nova: { name: "N" } } }
+        expect(caminhosMudados(antes, depois)).toEqual([["language"], ["special", "b"], ["special", "c"], ["outputs", "o", "name"]])
+        expect(caminhosMudados(antes, depois, ["language"])).toEqual([["language"]])
+    })
+    it("valorNoCaminho e juntarCaminhos (sem repetir)", () => {
+        expect(valorNoCaminho({ s: { a: { b: 2 } } }, ["s", "a", "b"])).toBe(2)
+        expect(valorNoCaminho({ s: 1 }, ["s", "a"])).toBeUndefined()
+        expect(juntarCaminhos([["a"], ["b", "c"]], [["b", "c"], ["d"]])).toEqual([["a"], ["b", "c"], ["d"]])
+    })
+    it("renovarForaDosTocados aceita o de fora e guarda o tocado; contarTocados conta so tocado diferente", () => {
+        const foto: any = { language: "pt", special: { a: 1, b: 1 } }
+        const agora = { language: "en", special: { a: 2, b: 2 } }
+        const tocados = [["special", "a"]]
+        renovarForaDosTocados(foto, agora, tocados)
+        expect(foto).toEqual({ language: "en", special: { a: 1, b: 2 } })
+        expect(contarTocados(foto, agora, tocados)).toBe(1)
+        expect(contarTocados(foto, agora, [["language"]])).toBe(0)
+    })
+    it("lojaDescartada devolve so os tocados (apaga a chave que a foto nao tinha)", () => {
+        const foto = { special: { a: 1, b: 1 } }
+        const agora = { special: { a: 2, b: 2, novo: 9, auto: 5 } }
+        expect(
+            lojaDescartada(foto, agora, "special", [
+                ["special", "a"],
+                ["special", "novo"]
+            ])
+        ).toEqual({ a: 1, b: 2, auto: 5 })
+        expect(lojaDescartada({ language: "pt" }, { language: "en" }, "language", [["language"]])).toBe("pt")
+    })
+    it("filtroDeSaidas: por id e chave; a saida inteira vira null; outputs inteiro tira o filtro", () => {
+        expect(
+            filtroDeSaidas([
+                ["outputs", "o", "name"],
+                ["outputs", "o", "style"],
+                ["outputs", "p"],
+                ["special", "a"]
+            ])
+        ).toEqual({ o: ["name", "style"], p: null })
+        expect(filtroDeSaidas([["outputs"]])).toBeUndefined()
+    })
+    it("restaurarSaidas com filtro so mexe no que foi pedido", () => {
+        const foto = vistaDasSaidas({ a: { name: "A", style: "s1" }, b: { name: "B" } })
+        const vivo: any = { a: { name: "Z", style: "s2" }, b: { name: "Y" } }
+        restaurarSaidas(vivo, foto, { a: ["name"] })
+        expect(vivo).toEqual({ a: { name: "A", style: "s2" }, b: { name: "Y" } })
+    })
+    it("eDaPagina: 0..400 ms sim, 401 ms nao, notificacao antes do gesto nao, sem notificacao nao", () => {
+        expect(eDaPagina(1000, 1000)).toBe(true)
+        expect(eDaPagina(1400, 1000)).toBe(true)
+        expect(eDaPagina(1401, 1000)).toBe(false)
+        expect(eDaPagina(999, 1000)).toBe(false)
+        expect(eDaPagina(undefined, 1000)).toBe(false)
     })
 })

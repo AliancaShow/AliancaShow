@@ -16,7 +16,7 @@ vi.mock("./save", async () => {
 })
 
 import { loaded, loadedState, outputs, special, stageShows, styles, templates } from "../stores"
-import { alteracoesNaoSalvas, descartarAlteracoes, iniciarRascunho, pararRascunho, tirarFoto } from "./aliancaConfigRascunho"
+import { alteracoesNaoSalvas, descartarAlteracoes, iniciarRascunho, marcarGestoNaPagina, pararRascunho, tirarFoto } from "./aliancaConfigRascunho"
 import { ativarVisual, cancelarPendenciasDoVisual, darEstiloProprio, iniciarVisual, mudarCasa, mudarTelaFisica, mudarVisual, problemasDoVisual, visualPendente } from "./aliancaVisualAplicador"
 import { lerVisuais, type Visual } from "./aliancaVisualLogica"
 
@@ -86,6 +86,7 @@ describe("ativar um Visual", () => {
     })
     it("com Configurações aberta: não conta como não salvo e Descartar não desfaz; o que o operador mexeu à mão continua no rascunho", async () => {
         iniciarRascunho()
+        marcarGestoNaPagina() // leva B (I3): so conta o que vem logo depois de um gesto no painel
         special.update((s) => ({ ...s, outra: 2 })) // mexida à mão
         ativarVisual("imp")
         await new Promise((r) => setTimeout(r, 200))

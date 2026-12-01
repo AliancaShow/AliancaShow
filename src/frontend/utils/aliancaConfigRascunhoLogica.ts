@@ -59,10 +59,13 @@ export function contarMudancas(foto: Foto, agora: Foto): number {
     return n
 }
 
-/** "2 alterações não salvas" / "1 alteração não salva" / "" (nada) */
+/**
+ * "2 alterações nesta página" / "1 alteração nesta página" / "" (nada). Leva B: com o salvar logo a configuracao ja vai ao disco em ~3 s,
+ * entao "nao salva" deixou de ser verdade; o numero e o que o Descartar desfaz. Texto provisorio (pergunta ao Andre).
+ */
 export function textoDeAlteracoes(n: number): string {
     if (!n) return ""
-    return n === 1 ? "1 alteração não salva" : `${n} alterações não salvas`
+    return n === 1 ? "1 alteração nesta página" : `${n} alterações nesta página`
 }
 
 /** lojas que diferem (para o Descartar saber o que devolver) */
@@ -79,12 +82,16 @@ export type EfeitosDeSaida = {
  * devolve, DENTRO de `atual` (as saidas vivas), cada chave de papel ao que a foto guardou. So mexe em saida que existe nos dois lados
  * (saida criada ou apagada depois da foto vale na hora) e preserva o estado vivo da transmissao. Devolve o que a UI precisa refazer.
  */
-export function restaurarSaidas(atual: { [id: string]: any }, fotoSaidas: { [id: string]: any }): EfeitosDeSaida {
+export function restaurarSaidas(atual: { [id: string]: any }, fotoSaidas: { [id: string]: any }, filtro?: { [id: string]: string[] | null }): EfeitosDeSaida {
     const efeitos: EfeitosDeSaida = { estilo: false, sempreNoTopo: [] }
     for (const [id, v] of Object.entries(fotoSaidas || {})) {
         const o = atual[id]
         if (!o) continue
+        // leva B (I3): com filtro, so as saidas/chaves que a pagina mexeu (null = a saida inteira)
+        if (filtro && !(id in filtro)) continue
+        const soEstas = filtro?.[id]
         for (const k of CHAVES_DE_SAIDA) {
+            if (soEstas && !soEstas.includes(k)) continue
             const guardado = (v as any)[k]
             const viva = vistaDasSaidas({ [id]: o })[id][k]
             if (igual(guardado, viva)) continue
@@ -130,4 +137,96 @@ export function aceitarCaminho(foto: Foto, agora: Foto, caminho: string[]): void
     const v = ehObjeto(a) ? a[ult] : undefined
     if (v === undefined) delete f[ult]
     else f[ult] = JSON.parse(JSON.stringify(v))
+}
+
+// ----- leva B (I3): descartar so o que a PAGINA mexeu -----
+// Antes, tudo que mudava com Configuracoes aberta contava e o Descartar desfazia, inclusive o que o app escreve sozinho (migracoes, Sirvo,
+// biblioteca de midia, backup automatico). Agora so conta como "tocado" o caminho cuja loja mudou ate JANELA_DA_PAGINA_MS depois de um
+// gesto no painel de Configuracoes; o resto entra na foto. Se errar, erra para o lado seguro: algo da pagina que demora mais que a janela
+// nao pode ser descartado, mas ja esta gravado (salvar logo). Nunca o contrario.
+
+/** ["language"], ["special", "aliancaX"], ["styles", id], ["outputs", id, "style"] */
+export type Caminho = string[]
+
+/** caminhos que mudaram: loja simples -> [loja]; objeto -> [loja, chave]; outputs (vista) -> [outputs, id, chave], so ids nos dois lados */
+export function caminhosMudados(antes: Foto, depois: Foto, lojas?: string[]): Caminho[] {
+    const r: Caminho[] = []
+    for (const loja of lojas || Object.keys(antes)) {
+        if (loja === "outputs") {
+            const [a, d] = saidasEmComum(antes[loja], depois[loja])
+            if (!ehObjeto(a) || !ehObjeto(d)) {
+                if (!igual(a, d)) r.push([loja])
+                continue
+            }
+            for (const id of Object.keys(a)) for (const k of mudancasDaLoja(a[id], d[id])) r.push(k ? [loja, id, k] : [loja, id])
+            continue
+        }
+        for (const k of mudancasDaLoja(antes[loja], depois[loja])) r.push(k ? [loja, k] : [loja])
+    }
+    return r
+}
+
+export function valorNoCaminho(f: Foto, c: Caminho): unknown {
+    let v: any = f
+    for (const k of c) {
+        if (!ehObjeto(v)) return undefined
+        v = v[k]
+    }
+    return v
+}
+
+const mesmoCaminho = (a: Caminho, b: Caminho) => a.length === b.length && a.every((k, i) => k === b[i])
+const prefixo = (curto: Caminho, longo: Caminho) => curto.length <= longo.length && curto.every((k, i) => k === longo[i])
+/** o caminho esta coberto por algum tocado (um e prefixo do outro) */
+export function coberto(c: Caminho, tocados: Caminho[]): boolean {
+    return tocados.some((t) => prefixo(t, c) || prefixo(c, t))
+}
+
+/** junta sem repetir */
+export function juntarCaminhos(a: Caminho[], b: Caminho[]): Caminho[] {
+    const r = [...a]
+    for (const c of b) if (!r.some((x) => mesmoCaminho(x, c))) r.push(c)
+    return r
+}
+
+/** ao reabrir a pagina: o que mudou fora dela (nao tocado) entra na foto */
+export function renovarForaDosTocados(foto: Foto, agora: Foto, tocados: Caminho[]): void {
+    for (const c of caminhosMudados(foto, agora)) if (!coberto(c, tocados)) aceitarCaminho(foto, agora, c)
+}
+
+/** quantas alteracoes da pagina ha: so caminho tocado e diferente da foto */
+export function contarTocados(foto: Foto, agora: Foto, tocados: Caminho[]): number {
+    return caminhosMudados(foto, agora).filter((c) => coberto(c, tocados)).length
+}
+
+/** tocados que ainda diferem da foto (o resto pode sair da lista) */
+export function tocadosDiferentes(foto: Foto, agora: Foto, tocados: Caminho[]): Caminho[] {
+    return tocados.filter((t) => caminhosMudados(foto, agora, [t[0]]).some((c) => prefixo(t, c) || prefixo(c, t)))
+}
+
+/** valor da loja com os tocados devolvidos ao que a foto guardou (apaga a chave se a foto nao a tinha) */
+export function lojaDescartada(foto: Foto, agora: Foto, loja: string, tocados: Caminho[]): unknown {
+    const alvo: Foto = { [loja]: agora[loja] === undefined ? undefined : JSON.parse(JSON.stringify(agora[loja])) }
+    for (const c of tocados) if (c[0] === loja) aceitarCaminho(alvo, foto, c)
+    return alvo[loja]
+}
+
+/** filtro do restaurarSaidas a partir dos tocados de `outputs` (null = a saida inteira) */
+export function filtroDeSaidas(tocados: Caminho[]): { [id: string]: string[] | null } | undefined {
+    const doOut = tocados.filter((c) => c[0] === "outputs")
+    if (doOut.some((c) => c.length === 1)) return undefined
+    const f: { [id: string]: string[] | null } = {}
+    for (const [, id, k] of doOut) {
+        if (!k) f[id] = null
+        else if (f[id] !== null) f[id] = [...(f[id] || []), k]
+    }
+    return f
+}
+
+/** a mudanca e da pagina? a loja notificou ate JANELA_DA_PAGINA_MS depois do ultimo gesto no painel */
+export const JANELA_DA_PAGINA_MS = 400
+export function eDaPagina(notificouEm: number | undefined, ultimoGesto: number): boolean {
+    if (notificouEm === undefined) return false
+    const d = notificouEm - ultimoGesto
+    return d >= 0 && d <= JANELA_DA_PAGINA_MS
 }

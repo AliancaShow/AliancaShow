@@ -120,4 +120,15 @@ export interface SaveData {
     closeWhenFinished: boolean
     customTriggers: SaveActions
 }
-export type SaveActions = { backup?: boolean; isAutoBackup?: boolean; autosave?: boolean; reset?: boolean }
+export type FalhaDeGravacao = { chave: string; arquivo: string; erro: string }
+export type SaveActions = {
+    backup?: boolean
+    isAutoBackup?: boolean
+    autosave?: boolean
+    reset?: boolean
+    // AliancaShow (leva B): gravacao leve (so lojas de configuracao) e a resposta do main
+    aliancaLeve?: boolean
+    aliancaChaves?: string[]
+    aliancaFalhas?: FalhaDeGravacao[]
+    aliancaTempos?: { [chave: string]: number }
+}
