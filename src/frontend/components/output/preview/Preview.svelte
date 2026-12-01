@@ -3,6 +3,7 @@
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
+    import { limparParaLogo } from "../../../utils/aliancaLogo"
     import { pararSpotifyComoAudio, pararSpotifyNoEsc } from "../../../utils/aliancaSpotifyCartao"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
     import { runAction } from "../../actions/actions"
@@ -57,6 +58,15 @@
 
         const functionKey = /^F(?:[1-9]|1[0-9]|2[0-4])$/
         if ((e.target?.closest?.("input") || e.target?.closest?.(".edit")) && !functionKey.test(e.key)) return
+
+        // AliancaShow (logo, leva 31): F6 = limpar para o logo. Antes das acoes e dos atalhos de slide/grupo: o F6 e da cabine (uma acao ou
+        // slide com atalho "F6" nao dispara mais pela tecla). Como F1-F5, passa tambem dentro de campo de texto em Mostrar; em Editar o
+        // teclaIgnorada ja barrou acima. Na janela do telao nao funciona (shortcuts.ts e vigiado: fica para depois)
+        if (e.key === "F6" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+            e.preventDefault()
+            limparParaLogo()
+            return
+        }
 
         // start action with custom shortcut key
         // /^[A-Z]{1}$/i.test(e.key) &&

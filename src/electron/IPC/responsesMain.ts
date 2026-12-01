@@ -14,6 +14,7 @@ import { CaptureHelper } from "../capture/CaptureHelper"
 import { canSync, getSyncTeams, hasDataChanged, hasTeamData, markAsNewSync, restoreCloudBackup, syncData } from "../cloud/syncManager"
 import { ContentProviderRegistry } from "../contentProviders"
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
+import { aliancaLogo } from "../data/aliancaLogoArquivo"
 import { deleteBackup, getBackups, restoreFiles } from "../data/backup"
 import { getLocalIPs } from "../data/bonjour"
 import { apagarDaPastaOnline, baixarParaPasta, checkIfMediaDownloaded, criarPastasOnline, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
@@ -130,6 +131,7 @@ export const mainResponses: MainResponses = {
     [Main.ALIANCA_CRIAR_PASTAS]: (data) => criarPastasOnline(data),
     [Main.ALIANCA_APAGAR]: (data) => apagarDaPastaOnline(data.caminho),
     [Main.ALIANCA_LIXEIRA]: (data) => mandarParaLixeira(data.caminho),
+    [Main.ALIANCA_LOGO]: (data) => aliancaLogo(data),
     [Main.MEDIA_IS_DOWNLOADED]: async (data) => await checkIfMediaDownloaded(data),
     [Main.NOW_PLAYING]: (data) => setPlayingState(data),
     [Main.NOW_PLAYING_UNSET]: () => unsetPlayingAudio(),
