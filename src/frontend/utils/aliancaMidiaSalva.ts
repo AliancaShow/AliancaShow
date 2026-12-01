@@ -9,15 +9,15 @@ import { media, saved } from "../stores"
 /** chaves que o app escreve sozinho ao navegar (cache de leitura do arquivo): mudar só elas não é alteração do André */
 export const CHAVES_DE_CACHE = ["info", "creationTime", "contentFile", "licenseExpiresAt", "name"]
 
-/** a assinatura do que o André ajustou, sem o cache; `null` se não dá para comparar */
-export function assinaturaDosAjustes(m: Record<string, any> | null | undefined): string | null {
+/** a assinatura do que o André ajustou, sem o cache; `null` se não dá para comparar. `chavesFora`: o salvar logo tira também as `tracks` */
+export function assinaturaDosAjustes(m: Record<string, any> | null | undefined, chavesFora: string[] = CHAVES_DE_CACHE): string | null {
     if (!m || typeof m !== "object") return null
     const limpo: Record<string, any> = {}
     for (const caminho of Object.keys(m).sort()) {
         const v = m[caminho]
         if (!v || typeof v !== "object") continue
         const campos: Record<string, any> = {}
-        for (const k of Object.keys(v).sort()) if (!CHAVES_DE_CACHE.includes(k)) campos[k] = v[k]
+        for (const k of Object.keys(v).sort()) if (!chavesFora.includes(k)) campos[k] = v[k]
         if (Object.keys(campos).length) limpo[caminho] = campos
     }
     try {

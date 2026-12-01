@@ -2,6 +2,7 @@ import { app, screen, type BrowserWindow } from "electron"
 import { isProd, isWindows, setAutoProfile } from ".."
 import { catchErrors } from "../IPC/responsesMain"
 import { OutputHelper } from "../output/OutputHelper"
+import { ligarFimDeSessao } from "./aliancaFimDeSessao"
 import { detectNewFiles } from "./files"
 import { initSpotify } from "./spotify"
 
@@ -23,6 +24,9 @@ export function parseCommandLineArgs() {
 
 // get LOADED message from frontend
 export function mainWindowInitialize() {
+    // AliancaShow (A2): desligar/reiniciar o Windows com o app aberto grava antes de fechar
+    ligarFimDeSessao()
+
     // midi
     // createVirtualMidi()
 

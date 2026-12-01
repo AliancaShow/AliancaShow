@@ -120,7 +120,8 @@ export interface SaveData {
     closeWhenFinished: boolean
     customTriggers: SaveActions
 }
-export type FalhaDeGravacao = { chave: string; arquivo: string; erro: string }
+// `id`: a musica que falhou (salvar logo), para tentar de novo so ela
+export type FalhaDeGravacao = { chave: string; arquivo: string; erro: string; id?: string }
 export type SaveActions = {
     backup?: boolean
     isAutoBackup?: boolean
@@ -131,4 +132,12 @@ export type SaveActions = {
     aliancaChaves?: string[]
     aliancaFalhas?: FalhaDeGravacao[]
     aliancaTempos?: { [chave: string]: number }
+    /** riscos do fechar: o numero do fechar que pediu este save (so ele fecha o app) */
+    aliancaFechar?: number
+    /** salvar logo: ids das musicas que a gravacao leve gravou; renomear/apagar que falharam (devolvidos a loja) */
+    aliancaShowsGravados?: string[]
+    aliancaRenomearFalhou?: { id: string; name: string; oldName: string }[]
+    aliancaApagarFalhou?: { id: string; name: string }[]
+    /** salvar logo: o numero da gravacao leve (o main devolve no SAVE2; o front so aplica a resposta da leve em voo) */
+    aliancaLeveN?: number
 }

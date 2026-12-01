@@ -430,8 +430,8 @@ export const EXCECOES = {
         sha: "8eb4378bc0c96d8822dce552a08383b44da979e021405c78122e4eb38fc1aac4"
     },
     "src/frontend/utils/save.ts": {
-        motivo: "aprovo salvar-logo e correcao de 2 linhas (André 30/nov, leva B configuracoes): save pedido durante outro entra na fila; saved vale a partir do clone; falha de gravacao do main (aliancaFalhas no SAVE2) deixa nao salvo e nunca fecha calado; backup automatico nao marca salvo; fechar espera ate 10 s o save em voo; montarConfiguracoes extraida para a gravacao leve (aliancaSalvarLogo)",
-        sha: "2944cff2aeb15153709f35e7fe71b4e50e8c8a27ddbc93646bb8cd7aa2844dd1"
+        motivo: "aprovo salvar-logo e correcao de 2 linhas (André 30/nov, leva B configuracoes): save pedido durante outro entra na fila; saved vale a partir do clone; falha de gravacao do main (aliancaFalhas no SAVE2) deixa nao salvo e nunca fecha calado; backup automatico nao marca salvo; fechar espera ate 10 s o save em voo; montarConfiguracoes extraida para a gravacao leve (aliancaSalvarLogo); aprovo André 1/dez (leva C, riscos do fechar): um fechar de cada vez com numero e fase, teto de 20 s esperando o save e depois a janela Sair com 'nao respondeu', resposta atrasada nao fecha, fechar pedido pelo sistema (desligar o Windows) grava sem nuvem e fecha sempre",
+        sha: "81b3eec6754df4e0fe134066b4c798cb439188b9b5236ba67957b75077fc2cc2"
     }
 }
 
@@ -530,7 +530,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "a0691ce8897d4dbaffa07541bf3c9d78e8e1e0938074bf67412fb6118e1bf153"
+export const SHA_EXCECOES = "e2ae88124c838808924c273d29074d463fff15675fcdd25870eabe580d252c56"
 export const SHA_NOVOS = "98c4dfaaa60df1d97e778fa72c9b3afd21ffad54ef2e6fa90a30943806f0f393"
 export const SHA_TRAVADOS = "cbdc8799f8567694b1e0e300ae2356e5ca998c4d1f506eb5c2aea2add7fc5b0e"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
