@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
     decodeImpl: null as any,
     avisos: [] as { texto: string; nivel: string; chave: string }[],
     falhas: [] as string[],
+    resolvidos: [] as string[],
     stores: null as any
 }))
 
@@ -62,7 +63,7 @@ vi.mock("./aliancaSoRetorno", () => ({
 vi.mock("./aliancaMidiaSumida", () => ({ decidirAntesDoAr: (...a: any[]) => h.decidirAntesDoAr(...a) }))
 vi.mock("./aliancaAvisos", () => ({
     avisar: (texto: string, nivel: string, chave: string) => h.avisos.push({ texto, nivel, chave }),
-    resolverAviso: () => {}
+    resolverAviso: (chave: string) => h.resolvidos.push(chave)
 }))
 vi.mock("./aliancaFalha", () => ({ falhaAlta: (o: string) => h.falhas.push(o) }))
 
@@ -88,6 +89,7 @@ beforeEach(() => {
     h.ordem.length = 0
     h.avisos.length = 0
     h.falhas.length = 0
+    h.resolvidos.length = 0
     h.decodeImpl = null
     h.requestMain = vi.fn(async () => ({ ok: true, logo: LOGO }))
     h.decidirAntesDoAr = vi.fn(async () => "ao-ar")
@@ -282,6 +284,25 @@ describe("escolherLogo", () => {
         h.requestMain = vi.fn(async () => ({ ok: true, logo: null }))
         expect(await m.tirarLogo()).toBe(true)
         expect(get(m.logoDaIgreja).fase).toBe("sem")
+    })
+    it("tirar um logo que estava 'nao encontrado': o aviso de midia offline dele e o do F6 saem", async () => {
+        h.decidirAntesDoAr = vi.fn(async () => "offline")
+        const m = await carregarModulo()
+        await m.carregarLogo()
+        expect(get(m.logoDaIgreja).fase).toBe("sumido")
+        h.requestMain = vi.fn(async () => ({ ok: true, logo: null }))
+        expect(await m.tirarLogo()).toBe(true)
+        expect(h.resolvidos).toContain("midia-offline:" + LOGO.caminho)
+        expect(h.resolvidos).toContain("logo-f6")
+        expect(get(m.logoDaIgreja).fase).toBe("sem")
+    })
+    it("tirar falhou no disco: nenhum aviso e resolvido", async () => {
+        const m = await carregarModulo()
+        await m.carregarLogo()
+        h.resolvidos.length = 0
+        h.requestMain = vi.fn(async () => ({ ok: false, erro: "sem permissao" }))
+        expect(await m.tirarLogo()).toBe(false)
+        expect(h.resolvidos).toEqual([])
     })
 })
 

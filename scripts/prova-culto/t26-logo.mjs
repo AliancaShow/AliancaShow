@@ -10,6 +10,9 @@
 // ANTES DE TUDO: a pasta de dados do app aberto tem de estar DENTRO de FS_PERFIL_DIR (a fumaca grava em <pasta de dados>/Logo). Vazia (o
 // padrao e Documentos/AliancaShow) ou fora: para alto.
 //
+// O perfil volta como estava: o que a fumaca cria (saida B com janela, retorno temporario, show com video, estilos que o Visual der a B) e
+// apagado no fim, e o Visual e os estilos das saidas voltam a foto tirada antes do L10 (tambem no finally).
+//
 // Fora daqui (de proposito):
 //   - L16 "disco lento": o canal do Electron (window.api, contextBridge) e congelado; nao ha como atrasar so o DOES_MEDIA_EXIST por CDP.
 //     Coberto em src/frontend/utils/aliancaLogo.test.ts ("disco lento (> 1,5 s)").
@@ -107,8 +110,9 @@ const estadoLogo = () => j.ev(`${MODS} return get(LG.logoDaIgreja)`)
 const saidas = () => j.ev(`return Object.fromEntries(Object.entries(get(S.outputs)).filter(([,o])=>o.enabled&&!o.stageOutput).map(([k,o])=>[k,JSON.parse(JSON.stringify(o.out||{}))]))`)
 const ativas = () => j.ev(`return Object.entries(get(S.outputs)).filter(([,o])=>o.enabled&&o.active&&!o.stageOutput).map(([k])=>k).sort()`)
 const avisos = () => j.ev(`${MODS} return get(AV.avisos).map(a=>({chave:a.chave,nivel:a.nivel,texto:a.texto}))`)
-const historicoDepois = (n) => j.ev(`${MODS} return get(AV.historicoDeAvisos).slice(${n}).map(a=>a.chave+" | "+a.texto)`)
-const nHistorico = () => j.ev(`${MODS} return get(AV.historicoDeAvisos).length`)
+// o historico cresce no COMECO (o mais novo em cima, no maximo 30): marca o maior id antes e le so o que veio depois
+const historicoDepois = (id) => j.ev(`${MODS} return get(AV.historicoDeAvisos).filter(a=>a.id>${Number(id) || 0}).map(a=>a.chave+" | "+a.texto)`)
+const idDoHistorico = () => j.ev(`${MODS} return Math.max(0,...get(AV.historicoDeAvisos).map(a=>a.id))`)
 const botao = () => j.ev(`const b=document.querySelector('[data-acao=camadas] [data-camada=logo]'); return b ? {titulo:b.dataset.title, marca:b.dataset.marca, aceso:b.dataset.aceso==="1", desab:b.disabled} : null`)
 const ehLogo = (b) => !!b && b.aliancaLogo === true
 const soltarSelecao = () => j.ev(`document.activeElement?.blur?.(); S.selected.set({id:null,data:[]}); await esp(150); return 1`)
@@ -166,7 +170,7 @@ if (fase === "antes") {
         // L02
         await porSlide(1)
         const antes2 = JSON.stringify(await saidas())
-        const h2 = await nHistorico()
+        const h2 = await idDoHistorico()
         await clique(`document.querySelector('[data-acao=camadas] [data-camada=logo]')`)
         await esperar(800)
         ok("L02 sem logo: o clique avisa e o telao nao muda", JSON.stringify(await saidas()) === antes2 && (await historicoDepois(h2)).some((l) => l.includes("Nenhum logo escolhido")), (await historicoDepois(h2)).join(" || "))
@@ -210,11 +214,30 @@ if (fase === "antes") {
 const anterior = existsSync(ESTADO) ? JSON.parse(readFileSync(ESTADO, "utf8")) : null
 let overlaysOriginais = null
 let saidaBCriada = false
-let camadasOriginais = undefined
-let camadasOriginaisA = undefined
-let saidaA = ""
+let fotoVisual = null
+let retornoCriado = false
+let showVideoCriado = false
 let visualAtivo = ""
 const SAIDA_B = "t26b"
+const SAIDA_RET = "ret_t26"
+const LAYOUT_RET = "L_t26"
+const SHOW_VIDEO = "t26v"
+/** foto do Visual e dos estilos ANTES de mexer: o Visual pode dar a B um estilo so dela, e a fumaca muda as camadas de A e B */
+const fotografarVisual = () =>
+    j.ev(`return JSON.parse(JSON.stringify({visuais:get(S.special)?.aliancaVisuais ?? null, styles:get(S.styles)||{}, estilos:Object.fromEntries(Object.entries(get(S.outputs)).map(([k,o])=>[k,o.style ?? null]))}))`)
+/** devolve o Visual, os estilos (tira os que nasceram, volta os mudados) e o estilo de cada saida que existia; a foto do rascunho aceita */
+const devolverVisual = (f) =>
+    j.ev(`const f=${JSON.stringify(f)}; const RAS=await import(U("utils/aliancaConfigRascunho")); const cam=[["special","aliancaVisuais"]]
+S.special.update(s=>{const n={...s}; if(f.visuais===null) delete n.aliancaVisuais; else n.aliancaVisuais=f.visuais; return n})
+S.styles.update(a=>{for(const k of Object.keys(a)) if(!(k in f.styles)){delete a[k]; cam.push(["styles",k])} for(const [k,v] of Object.entries(f.styles)) if(JSON.stringify(a[k])!==JSON.stringify(v)){a[k]=v; cam.push(["styles",k])} return a})
+S.outputs.update(a=>{for(const [k,st] of Object.entries(f.estilos)) if(a[k] && (a[k].style ?? null)!==st){ if(st===null) delete a[k].style; else a[k].style=st; cam.push(["outputs",k,"style"]) } return a})
+RAS.aceitarCaminhosNaFoto(cam); await esp(800); return cam.length`)
+const apagarSaidaB = () =>
+    j.ev(`const O=await import(U("components/helpers/output")); O.toggleOutputs([${JSON.stringify(SAIDA_B)}],{state:false, force:true}); await esp(800); S.outputs.update(a=>{delete a[${JSON.stringify(SAIDA_B)}]; return a}); await esp(1500); return 1`)
+const apagarRetorno = () =>
+    j.ev(`const SR=await import(U("utils/aliancaSoRetorno")); SR.desligarSoRetorno(); await esp(300); S.outputs.update(a=>{delete a[${JSON.stringify(SAIDA_RET)}]; return a}); S.stageShows.update(s=>{const n={...s}; delete n[${JSON.stringify(LAYOUT_RET)}]; return n}); await esp(300); return 1`)
+const apagarShowVideo = (ids) =>
+    j.ev(`S.outputs.update(a=>{for(const id of ${JSON.stringify(ids)}) if(a[id]?.out?.slide?.id===${JSON.stringify(SHOW_VIDEO)}) a[id].out={...a[id].out, slide:null}; return a}); await esp(300); S.showsCache.update(s=>{delete s[${JSON.stringify(SHOW_VIDEO)}]; return s}); return 1`)
 try {
     if (!anterior?.arquivo) throw new Error("rode a fase 'antes' primeiro (falta " + ESTADO + ")")
     await j.enviar("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
@@ -280,10 +303,14 @@ try {
         anotar("L08b (A12) Biblia no ar + F6 + →", `depois da seta: slide=${JSON.stringify(s8b[ids[0]]?.slide?.id ?? null)} index=${s8b[ids[0]]?.slide?.index ?? "-"} (a seta nao volta a Biblia; igual ao F2)`)
     } else anotar("L08b (A12)", "perfil sem Biblia: nao registrado")
 
-    // L09: slide com video depois do logo: o video do slide toca na janela do telao
-    const comVideo = await j.ev(`const sh=get(S.shows); for(const [id,s] of Object.entries(sh)){ const sl=s.slides||{}; for(const [lid,l] of Object.entries(s.layouts||{})){ const i=(l.slides||[]).findIndex(r=>(sl[r.id]?.items||[]).some(it=>it.type==="media" && /\\.(mp4|webm|mov|mkv)$/i.test(it.src||""))); if(i>-1) return {id,layout:lid,index:i} } } return null`)
-    if (!comVideo) ok("L09 o perfil de teste precisa de um show com video dentro do slide", false, "nenhum achado")
+    // L09: slide com video depois do logo: o video do slide toca na janela do telao. O show e TEMPORARIO (so no showsCache, com o video de
+    // teste do perfil dentro do slide) e sai no fim do passo (e no finally)
+    const VIDEO = [join(PERFIL, "midia", "v1.mp4"), "C:/prova-perfil/midia/v1.mp4"].find((p) => existsSync(p))
+    if (!VIDEO) anotar("L09", "sem o video de teste (midia/v1.mp4 no perfil): nao conferido")
     else {
+        showVideoCriado = true
+        await j.ev(`S.showsCache.update(s=>{s[${JSON.stringify(SHOW_VIDEO)}]={name:"T26 video",category:null,settings:{activeLayout:"l1",template:null},timestamps:{created:1,modified:1,used:1},meta:{},slides:{s1:{group:"",color:null,settings:{},notes:"",items:[{type:"media",src:${JSON.stringify(barra(VIDEO))},style:"left:0px;top:0px;width:1920px;height:1080px;",muted:true,loop:true}]}},layouts:{l1:{name:"",notes:"",slides:[{id:"s1"}]}},media:{}}; return s}); await esp(500); return 1`)
+        const comVideo = { id: SHOW_VIDEO, layout: "l1", index: 0 }
         await porSlide(1)
         await f6()
         await j.ev(`const H=await import(U("components/helpers/output")); H.setOutput("slide", ${JSON.stringify(comVideo)}); await esp(1500); return 1`)
@@ -303,13 +330,19 @@ try {
         }
         const v9 = await tocando()
         ok("L09 slide com video (gesto programatico: setOutput do slide) tira o logo e o video toca", ids.every((id) => !ehLogo(s9[id]?.background)) && v9 && !v9.sem && !v9.paused && v9.anda, JSON.stringify(v9))
+        await apagarShowVideo(ids)
+        showVideoCriado = false
     }
 
     // L10: bindings (duas saidas normais; a B e criada no perfil de teste e apagada no fim)
     const A = ids[0]
+    visualAtivo = await j.ev(`return get(S.special)?.aliancaVisualAtivo || ""`)
+    fotoVisual = await fotografarVisual()
     if (!ids.includes(SAIDA_B)) {
         saidaBCriada = true
-        await j.ev(`S.outputs.update(a=>({...a, ${SAIDA_B}:{...JSON.parse(JSON.stringify(a[${JSON.stringify(A)}])), name:"T26 B", out:{}, enabled:true, active:true}})); await esp(2500); return 1`)
+        // copia de A (mesmo estilo), numa janela pequena e sem envio externo; a janela nasce de verdade pelo toggleOutputs (como a t10)
+        await j.ev(`S.outputs.update(a=>{const c=JSON.parse(JSON.stringify(a[${JSON.stringify(A)}])); delete c.id; return {...a, ${SAIDA_B}:{...c, name:"T26 B", out:{}, enabled:true, active:true, bounds:{x:40,y:40,width:640,height:360}, screen:null, alwaysOnTop:false, ndi:false, blackmagic:false, webrtc:false, rtmp:false}}}); await esp(800)
+const O=await import(U("components/helpers/output")); O.toggleOutputs([${JSON.stringify(SAIDA_B)}],{state:true, force:true}); await esp(3500); return 1`)
     }
     await porSlide(1)
     await f6()
@@ -318,8 +351,6 @@ try {
     ok("L10 slide com bindings:[A]: A sem logo e com o slide; B ainda com o logo", r10 && !ehLogo(s10[A]?.background) && !!s10[A]?.slide && ehLogo(s10[SAIDA_B]?.background), JSON.stringify({ A: [s10[A]?.background?.path, !!s10[A]?.slide], B: s10[SAIDA_B]?.background?.path }))
 
     // L11: saida sem a camada Fundo (como a do NDI): o logo nao aparece nela
-    visualAtivo = await j.ev(`return get(S.special)?.aliancaVisualAtivo || ""`)
-    camadasOriginais = await j.ev(`const v=(get(S.special)?.aliancaVisuais||[]).find(v=>v.id===${JSON.stringify(visualAtivo)}); return JSON.parse(JSON.stringify(v?.saidas?.[${JSON.stringify(SAIDA_B)}]?.aparencia?.layers ?? null))`)
     await j.ev(`const VA=await import(U("utils/aliancaVisualAplicador")); VA.mudarLinha(${JSON.stringify(visualAtivo)}, ${JSON.stringify(SAIDA_B)}, (l)=>{l.aparencia={...(l.aparencia||{}), layers:["slide","overlays"]}}); await esp(800); return 1`)
     await porSlide(1)
     await f6()
@@ -327,23 +358,21 @@ try {
     const jan11 = await janelasDeSaida(anterior.arquivo)
     ok("L11 a saida B tem o fundo de logo no estado, mas a janela dela nao desenha (sem camada Fundo); a A desenha", ehLogo(s11[SAIDA_B]?.background) && jan11[SAIDA_B] === false && jan11[A] === true, JSON.stringify(jan11))
     // L11b (revisao I2): A e B sem a camada Fundo -> o F6 avisa e o telao nao muda (a letra fica)
-    saidaA = A
-    camadasOriginaisA = await j.ev(`const v=(get(S.special)?.aliancaVisuais||[]).find(v=>v.id===${JSON.stringify(visualAtivo)}); return JSON.parse(JSON.stringify(v?.saidas?.[${JSON.stringify(A)}]?.aparencia?.layers ?? null))`)
     await j.ev(`const VA=await import(U("utils/aliancaVisualAplicador")); VA.mudarLinha(${JSON.stringify(visualAtivo)}, ${JSON.stringify(A)}, (l)=>{l.aparencia={...(l.aparencia||{}), layers:["slide","overlays"]}}); await esp(800); return 1`)
     await porSlide(1)
-    const n11b = await nHistorico()
+    const n11b = await idDoHistorico()
     await f6()
     const s11b = await saidas()
     const h11b = await historicoDepois(n11b)
     ok("L11b nenhuma saida ativa com Fundo: aviso 'camada Fundo' e o slide continua no ar em A e B, sem logo", [A, SAIDA_B].every((id) => !!s11b[id]?.slide && !ehLogo(s11b[id]?.background)) && h11b.some((x) => x.includes("camada Fundo")), JSON.stringify(h11b))
-    await j.ev(`const VA=await import(U("utils/aliancaVisualAplicador")); VA.mudarLinha(${JSON.stringify(visualAtivo)}, ${JSON.stringify(A)}, (l)=>{const a={...(l.aparencia||{})}; const c=${JSON.stringify(camadasOriginaisA)}; if(c===null) delete a.layers; else a.layers=c; l.aparencia=a}); await esp(500); return 1`)
-    camadasOriginaisA = undefined
-    await j.ev(`const VA=await import(U("utils/aliancaVisualAplicador")); VA.mudarLinha(${JSON.stringify(visualAtivo)}, ${JSON.stringify(SAIDA_B)}, (l)=>{const a={...(l.aparencia||{})}; const c=${JSON.stringify(camadasOriginais)}; if(c===null) delete a.layers; else a.layers=c; l.aparencia=a}); await esp(500); return 1`)
-    camadasOriginais = undefined
+    // devolve: B sai (janela e saida), depois o Visual e os estilos voltam a foto (a Primary volta a ter o Fundo)
     if (saidaBCriada) {
-        await j.ev(`S.outputs.update(a=>{delete a[${JSON.stringify(SAIDA_B)}]; return a}); await esp(1500); return 1`)
+        await apagarSaidaB()
         saidaBCriada = false
     }
+    await devolverVisual(fotoVisual)
+    fotoVisual = null
+    ok("L11c a Primary voltou a mostrar a camada Fundo", await j.ev(`${MODS} const ids=Object.entries(get(S.outputs)).filter(([,o])=>o.enabled&&o.active&&!o.stageOutput).map(([k])=>k); return LL.algumaSaidaMostraFundo(get(S.outputs), get(S.styles), ids)`))
 
     // L12: voltar o que foi limpo
     await prepararShow()
@@ -361,6 +390,9 @@ try {
     // L13: Esc com o logo no ar
     await f6()
     await soltarSelecao()
+    const s13a = await saidas()
+    const menu13 = await dom(`!!document.querySelector('[data-acao="telao-menu-pop"]')`)
+    ok("L13 antes do Esc: o logo esta no ar e o menu da pilula esta fechado", ids.every((id) => ehLogo(s13a[id]?.background)) && !menu13, JSON.stringify({ menu: menu13, fundo: ids.map((id) => s13a[id]?.background?.path) }))
     await tecla(j, "Escape")
     await esperar(800)
     const s13 = await saidas()
@@ -370,9 +402,15 @@ try {
         JSON.stringify(s13)
     )
 
-    // L14: so retorno
+    // L14: so retorno. Sem retorno ligado no perfil: um TEMPORARIO, como a t10 (saida stageOutput + layout de palco vazio, sem janela), apagado no fim
+    const motivoRet = await j.ev(`const SR=await import(U("utils/aliancaSoRetorno")); return SR.porQueNaoLigarSoRetorno()`)
+    if (motivoRet) {
+        retornoCriado = true
+        await j.ev(`S.outputs.update(a=>({...a, ${JSON.stringify(SAIDA_RET)}:{enabled:true,active:false,name:"Retorno t26",color:"#000",bounds:{x:0,y:0,width:1280,height:720},screen:null,stageOutput:${JSON.stringify(LAYOUT_RET)},out:{}}}))
+S.stageShows.update(s=>({...s, ${JSON.stringify(LAYOUT_RET)}:{name:"Retorno t26",disabled:false,settings:{color:"#000"},items:{}}})); await esp(500); return 1`)
+    }
     const lig = await j.ev(`const SR=await import(U("utils/aliancaSoRetorno")); return SR.ligarSoRetorno()`)
-    if (!lig?.ok) ok("L14 o perfil de teste precisa de um retorno ligado para o 'so retorno'", false, lig?.motivo)
+    if (!lig?.ok) ok("L14 o 'so retorno' liga (com o retorno temporario)", false, lig?.motivo)
     else {
         try {
             await porSlide(1) // com o modo ligado vai ao retorno; o telao fica como estava
@@ -406,6 +444,10 @@ try {
             JSON.stringify(ids.map((id) => [s14c[id]?.background?.path, !!s14c[id]?.slide]))
         )
     }
+    if (retornoCriado) {
+        await apagarRetorno()
+        retornoCriado = false
+    }
 
     // L15: arquivo sumido e de volta
     await prepararShow()
@@ -430,7 +472,7 @@ try {
     await prepararShow()
     await porSlide(1)
     await j.ev(`window.__t26n=0; window.__t26d=S.outputs.subscribe(o=>{const b=o[${JSON.stringify(A)}]?.out?.background; const e=!!b&&b.aliancaLogo===true; if(e&&!window.__t26e) window.__t26n++; window.__t26e=e}); return 1`)
-    const h17 = await nHistorico()
+    const h17 = await idDoHistorico()
     await soltarSelecao()
     await tecla(j, "F6")
     await tecla(j, "F6")
@@ -477,7 +519,9 @@ try {
     await clique(`document.querySelector('[data-acao="pagina-fechar"]')`)
     await esperar(900)
     const b20 = await botao()
-    ok("L20 o botao volta a pendente e nao ha aviso de 'sumiu'", b20?.marca === "pendente" && !(await avisos()).some((a) => /sumiu/.test(a.texto)), JSON.stringify(b20))
+    // so os avisos DO LOGO (logo-* e o midia-offline da copia); outros avisos do perfil (ex.: tela-visual:...:sumiu) nao contam
+    const av20 = (await avisos()).filter((a) => a.chave.startsWith("logo-") || (a.chave.startsWith("midia-offline:") && /[\\/]Logo[\\/]logo-/.test(a.chave)))
+    ok("L20 o botao volta a pendente e nenhum aviso do logo fica aceso", b20?.marca === "pendente" && !av20.length, JSON.stringify({ b20, av: av20.map((a) => a.chave) }))
 
     // fim: rodada limpa (como a t24-limpa)
     const fal = await j.ev(`const F=await import(U("utils/aliancaFalha")); return get(F.falhas)`)
@@ -488,9 +532,10 @@ try {
 } finally {
     await j.ev(`S.outLocked.set(false); S.activePopup.set(null); T.trocarTela("show","segmentado"); return 1`).catch(() => {})
     if (overlaysOriginais) await j.ev(`S.overlays.set(${JSON.stringify(overlaysOriginais)}); return 1`).catch(() => {})
-    if (camadasOriginaisA !== undefined && visualAtivo && saidaA) await j.ev(`const VA=await import(U("utils/aliancaVisualAplicador")); VA.mudarLinha(${JSON.stringify(visualAtivo)}, ${JSON.stringify(saidaA)}, (l)=>{const a={...(l.aparencia||{})}; const c=${JSON.stringify(camadasOriginaisA)}; if(c===null) delete a.layers; else a.layers=c; l.aparencia=a}); return 1`).catch(() => {})
-    if (camadasOriginais !== undefined && visualAtivo) await j.ev(`const VA=await import(U("utils/aliancaVisualAplicador")); VA.mudarLinha(${JSON.stringify(visualAtivo)}, ${JSON.stringify(SAIDA_B)}, (l)=>{const a={...(l.aparencia||{})}; const c=${JSON.stringify(camadasOriginais)}; if(c===null) delete a.layers; else a.layers=c; l.aparencia=a}); return 1`).catch(() => {})
-    if (saidaBCriada) await j.ev(`S.outputs.update(a=>{delete a[${JSON.stringify(SAIDA_B)}]; return a}); return 1`).catch(() => {})
+    if (saidaBCriada) await apagarSaidaB().catch(() => {})
+    if (fotoVisual) await devolverVisual(fotoVisual).catch(() => {})
+    if (retornoCriado) await apagarRetorno().catch(() => {})
+    if (showVideoCriado) await apagarShowVideo(Object.keys(await j.ev(`return get(S.outputs)`).catch(() => ({})))).catch(() => {})
     await j.ev(`S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a}); S.outputCache.set(null); return 1`).catch(() => {})
     // o perfil volta como estava: sem Logo/ e sem logo-teste/ (so dentro do perfil de teste: a guarda do inicio ja conferiu)
     rmSync(PASTA_LOGO, { recursive: true, force: true })

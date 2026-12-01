@@ -166,6 +166,7 @@ S.activeEdit.set({type:"show",slide:0,items:[0],showId:get(S.activeShow).id}); a
 
 
     // ---------- G: rascunho completo
+    // leva B (I3): so conta o que mudar ate 400 ms depois de um gesto no painel; a fumaca marca o gesto (marcarGestoNaPagina) antes de cada mudanca "da pagina"
     // le a loja (o cabecalho troca o numero por "Alteracoes descartadas" por 3 s depois de um Descartar)
     const contagem = async () => String(await j.ev(`const R=await import(U("utils/aliancaConfigRascunho")); return get(R.alteracoesNaoSalvas)`))
     const descartarUI = async () => {
@@ -175,18 +176,18 @@ S.activeEdit.set({type:"show",slide:0,items:[0],showId:get(S.activeShow).id}); a
     await j.ev(`S.activePopup.set(null); S.outputs.update(a=>{for(const k of Object.keys(a)) if(k.startsWith("c4_")) delete a[k]; return a}); T.trocarTela("settings","menu-app"); S.settingsTab.set("general"); await esp(1500); return 1`)
     const vG = await valor()
     ok("G0 ao entrar, nada pendente", (await contagem()) === "0", await cabine())
-    await j.ev(`S.special.update(a=>({...a, c4_teste: 1})); await esp(500); return 1`)
+    await j.ev(`const R0=await import(U("utils/aliancaConfigRascunho")); R0.marcarGestoNaPagina(); S.special.update(a=>({...a, c4_teste: 1})); await esp(500); return 1`)
     ok("G1 uma opcao de `special` (a maior parte de Geral/Outros/Arquivos) conta como alteracao", (await contagem()) === "1", await cabine())
     await j.ev(`S.outputs.update(a=>{a.c4_nova={name:"Nova C4",enabled:false,out:{}}; return a}); await esp(500); S.outputs.update(a=>{delete a.c4_nova; return a}); await esp(500); S.outputs.update(a=>{a.c4_nova={name:"Nova C4",enabled:false,out:{}}; return a}); await esp(500); return 1`)
     ok("G2 criar e apagar saida vale na hora: nao entra na contagem (segue 1)", (await contagem()) === "1", await cabine())
     await descartarUI()
     ok("G3 Descartar devolve o `special`, deixa a saida criada em paz e a contagem volta a 0 de verdade", (await dom(`get(S.special).c4_teste === undefined && !!get(S.outputs).c4_nova`)) && (await contagem()) === "0" && (await dom(`document.querySelector('[data-acao=pagina-descartar]').disabled`)), await cabine())
-    await j.ev(`S.outputs.update(a=>{a.default.name="Renomeada C4"; a.default.alwaysOnTop=false; return a}); await esp(500); return 1`)
+    await j.ev(`const R0=await import(U("utils/aliancaConfigRascunho")); R0.marcarGestoNaPagina(); S.outputs.update(a=>{a.default.name="Renomeada C4"; a.default.alwaysOnTop=false; return a}); await esp(500); return 1`)
     ok("G4 nome e sempre-no-topo da saida contam (uma saida = 1)", (await contagem()) === "1", await cabine())
     await descartarUI()
     ok("G5 Descartar devolve o nome e o sempre-no-topo da saida", await dom(`get(S.outputs).default.name==="Primary" && get(S.outputs).default.alwaysOnTop===undefined`) || (await dom(`get(S.outputs).default.name!=="Renomeada C4"`)), JSON.stringify(await dom(`({n:get(S.outputs).default.name,a:get(S.outputs).default.alwaysOnTop})`)))
     ok("G6 ligar/desligar a saida vale na hora: nao conta e o Descartar nao o desfaz", await (async () => {
-        await j.ev(`S.outputs.update(a=>{a.c4_nova.enabled=false; a.c4_nova.ndi=true; return a}); await esp(500); return 1`)
+        await j.ev(`const R0=await import(U("utils/aliancaConfigRascunho")); R0.marcarGestoNaPagina(); S.outputs.update(a=>{a.c4_nova.enabled=false; a.c4_nova.ndi=true; return a}); await esp(500); return 1`)
         const n = await contagem()
         await descartarUI()
         return n === "0" && (await dom(`get(S.outputs).c4_nova.ndi===true`))
@@ -197,7 +198,7 @@ S.activeEdit.set({type:"show",slide:0,items:[0],showId:get(S.activeShow).id}); a
     })())
     await aba("general")
     // autosave nao zera a foto
-    await j.ev(`S.labelsDisabled.update(v=>!v); await esp(500); S.statusIndicator.set("saved"); await esp(500); return 1`)
+    await j.ev(`const R0=await import(U("utils/aliancaConfigRascunho")); R0.marcarGestoNaPagina(); S.labelsDisabled.update(v=>!v); await esp(500); S.statusIndicator.set("saved"); await esp(500); return 1`)
     ok("G8 o autosave (statusIndicator=saved) nao zera o que esta pendente", (await contagem()) === "1", await cabine())
     // sair sem Fechar e reabrir nao renova a foto
     await j.ev(`T.trocarTela("show","segmentado"); await esp(700); T.trocarTela("settings","menu-app"); S.settingsTab.set("general"); await esp(1200); return 1`)

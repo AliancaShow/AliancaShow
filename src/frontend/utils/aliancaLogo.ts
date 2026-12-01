@@ -23,6 +23,7 @@ import { getActiveTimelinePlayback } from "../components/timeline/TimelinePlayba
 import { destinoRecusaTecla } from "./aliancaModo"
 import { suspenderDesvio } from "./aliancaSoRetorno"
 import { decidirAntesDoAr } from "./aliancaMidiaSumida"
+import { chaveDeOffline } from "./aliancaMidiaSumidaLogica"
 import { avisar, resolverAviso } from "./aliancaAvisos"
 import { falhaAlta } from "./aliancaFalha"
 import * as L from "./aliancaLogoLogica"
@@ -147,7 +148,12 @@ export async function tirarLogo(): Promise<boolean> {
         const antes = get(logoDaIgreja)
         geracao++
         carga = Promise.resolve()
-        if ("logo" in antes) resolverAviso(L.chaveIlegivel(antes.logo.caminho))
+        if ("logo" in antes) {
+            resolverAviso(L.chaveIlegivel(antes.logo.caminho))
+            // a arte tirada nao existe mais para o programa: o aviso "Midia offline... Logo (x)" nao fica aceso falando dela
+            resolverAviso(chaveDeOffline(antes.logo.caminho))
+        }
+        resolverAviso(L.CHAVE_F6)
         resolverAviso(L.CHAVE_INVALIDO)
         resolverAviso(L.CHAVE_LENTO)
         resolverAviso("logo-escolha")

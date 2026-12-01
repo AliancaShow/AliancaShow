@@ -145,7 +145,8 @@ const eTroca = await ler()
 ok("E3 'Usar este agora' troca e aplica (Primary sem modelo)", eTroca.vis.find((v) => v.id === eTroca.ativo)?.nome === "Visual novo" && !eTroca.saidas.default.tpl, JSON.stringify(eTroca.saidas.default))
 ok("E4 trocar o ativo nao acende 'nao salvo'", (await pendentes()).texto === pend0.texto, JSON.stringify(await pendentes()))
 // mudanca de outra opcao (faz o Descartar ter o que desfazer) e Descartar
-await j.ev(`S.special.update(s=>({...s, t16outra:true})); await esp(400); return 1`)
+// leva B (I3): so conta o que muda logo depois de um gesto no painel; a fumaca marca o gesto
+await j.ev(`const R0=await import(U("utils/aliancaConfigRascunho")); R0.marcarGestoNaPagina(); S.special.update(s=>({...s, t16outra:true})); await esp(400); return 1`)
 const pendO = await pendentes()
 console.log("     depois de mudar outra opcao: " + JSON.stringify(pendO))
 const visAntesDesc = JSON.stringify((await ler()).vis)

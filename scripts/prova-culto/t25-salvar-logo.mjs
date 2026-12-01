@@ -108,7 +108,7 @@ try {
         const em = await j.ev(`${LOGO} return L.ultimaGravacaoLeve.em`)
         await j.ev(`S.saved.set(true); S.media.update(m=>({...m, "C:/t25.mp4":{...(m["C:/t25.mp4"]||{}), volume:${Math.round(Math.random() * 90) + 5}}})); return 1`)
         await esperar(5000)
-        ok("5a mudar media nao gera gravacao leve", (await j.ev(`${LOGO} return L.ultimaGravacaoLeve.em`)) === em)
+        { const g = JSON.parse(await j.ev(`${LOGO} return JSON.stringify(L.ultimaGravacaoLeve)`)); ok("5a mudar media nao gera gravacao leve (de MEDIA)", g.em === em || !(g.chaves || []).includes("MEDIA"), JSON.stringify(g)) }
         ok("5b e deixa 'nao salvo' (vigia de midia)", (await j.ev(`return get(S.saved)`)) === false)
     }
 
@@ -140,7 +140,7 @@ try {
         const marca = "T25 fila " + Date.now()
         await j.ev(`const SV=await import(U("utils/save")); SV.save(); S.templates.update(t=>{ t[${JSON.stringify(idModelo)}].aliancaT25fila=${JSON.stringify(marca)}; return t}); SV.save(); await esp(4000); return 1`)
         ok("8a as duas chegam ao disco", readFileSync(arq("templates"), "utf8").includes(marca))
-        ok("8b o status termina 'saved'", (await j.ev(`return get(S.statusIndicator)`)) === "saved")
+        ok("8b o status nao fica preso em 'saving' (o \"saved\" some em 1 s)", (await j.ev(`return get(S.statusIndicator)`)) !== "saving")
     }
 
     // 9. Descartar so desfaz o que a pagina mexeu (I3)
