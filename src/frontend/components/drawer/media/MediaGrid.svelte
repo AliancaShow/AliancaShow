@@ -1,12 +1,17 @@
 <script lang="ts">
-    import { debounce } from "@tanstack/pacer"
+    import { onDestroy, onMount } from "svelte"
+    import { chegou, janelaDaGrade, proximoPasso } from "../../../utils/aliancaGradeLogica"
 
+    // leva 33 (miniaturas sem piscar): um passo por quadro DURANTE a rolagem (antes, um debounce de 32 ms sem maxWait so atualizava quando a
+    // rolagem parava e a tela mostrava reservas vazias). A parte visivel entra inteira; a folga (fileiras a mais) cresce uma por quadro.
     export let items: any[] = []
     export let columns = 1
+    /** fileiras a mais acima e abaixo da parte visivel */
+    export let folga = 2
 
-    let cardHeight = 0
-
+    let gradeElem: HTMLDivElement | undefined
     let customCard: HTMLDivElement | undefined
+    let cardHeight = 0
     let ready = false
     $: if (customCard && columns) initialize()
     function initialize() {
@@ -15,132 +20,76 @@
         ready = true
     }
 
-    let scrollYPos = 0
-    let lastUpdate = 0
-    let scrollUpdateFrame: number | null = null
+    let primeiro = 0
+    let ultimo = -1
+    let quadro: number | null = null
 
-    const debouncedScroll = debounce(
-        (scrollTop: number) => {
-            scrollYPos = scrollTop
-
-            // update if scrolling more than 0.4 card up/down
-            let extraMargin = cardHeight * 0.4
-            if (scrollYPos > lastUpdate + extraMargin || scrollYPos < lastUpdate - extraMargin) {
-                lastUpdate = scrollYPos
-
-                if (scrollUpdateFrame) cancelAnimationFrame(scrollUpdateFrame)
-                scrollUpdateFrame = requestAnimationFrame(() => {
-                    updateVisibleItems()
-                    scrollUpdateFrame = null
-                })
-            }
-        },
-        { wait: 32 }
-    ) // ~30fps debouncing for smooth scrolling
-
-    function scroll(e) {
-        debouncedScroll(e.target.scrollTop)
+    function passo() {
+        quadro = null
+        if (!gradeElem) return
+        // a altura do cartao muda com a largura (o cartao segue a proporcao da tela): relida a cada passo
+        const altura = customCard?.offsetHeight || cardHeight
+        if (altura !== cardHeight) cardHeight = altura
+        const alvo = janelaDaGrade({ scrollTop: gradeElem.scrollTop, alturaVista: gradeElem.clientHeight, alturaCartao: cardHeight, colunas: columns, folga, total: items.length })
+        const novo = proximoPasso({ primeiro, ultimo }, alvo, columns)
+        if (novo.primeiro !== primeiro) primeiro = novo.primeiro
+        if (novo.ultimo !== ultimo) ultimo = novo.ultimo
+        if (!chegou(novo, alvo)) quadro = requestAnimationFrame(passo)
     }
 
-    const margin = 250
-
-    let viewHeight = 0
-    let verticalCardsVisible = 0
-    $: verticalCardsVisible = Math.ceil((viewHeight + margin * 2) / cardHeight)
-
-    let firstItemIndex = 0
-    let lastItemIndex = 0
-
-    // update on ready, items changed, or columns changed
-    $: if (ready && items && columns) updateVisibleItems(true)
-    function updateVisibleItems(update = false) {
-        let top = Math.max(0, scrollYPos - margin)
-        let firstVerticalItemIndex = Math.floor(top / cardHeight)
-        let lastVerticalItemIndex = firstVerticalItemIndex + verticalCardsVisible
-
-        let newFirst = firstVerticalItemIndex * columns
-        let newLast = lastVerticalItemIndex * columns + columns
-
-        if (update) {
-            firstItemIndex = newFirst
-            lastItemIndex = newLast
-            return
-        }
-
-        if (newLast > lastItemIndex) {
-            // scrolling down
-            firstItemIndex = newFirst
-            if (newLast > items.length) {
-                lastItemIndex = items.length
-                return
-            }
-            lastItemIndex = newLast - columns
-
-            slowlyChange("last")
-            return
-        }
-
-        if (newFirst < firstItemIndex) {
-            // scrolling up
-            lastItemIndex = newLast
-            if (newFirst < 1) {
-                firstItemIndex = 0
-                return
-            }
-            firstItemIndex = newFirst + columns - 1
-
-            slowlyChange("first")
-            return
-        }
+    function scroll() {
+        if (!quadro) quadro = requestAnimationFrame(passo)
     }
 
-    let animationFrame: number | null = null
-    function slowlyChange(type: "last" | "first", steps: number = columns - 1) {
-        if (steps < 1) return
+    // na abertura a primeira tela entra inteira (passo na hora, antes da pintura) e a folga entra uma fileira por quadro. Depois, mudar a lista,
+    // as colunas ou a folga AGENDA o passo (o rAF le depois de o Svelte aplicar a largura nova; lido agora, o cartao teria a altura velha)
+    let abriu = false
+    $: if (ready && items && columns && folga >= 0) refazer()
+    function refazer() {
+        if (!abriu) {
+            abriu = true
+            if (quadro) cancelAnimationFrame(quadro)
+            return passo()
+        }
+        if (quadro) cancelAnimationFrame(quadro)
+        quadro = requestAnimationFrame(passo)
+    }
 
-        if (animationFrame) cancelAnimationFrame(animationFrame)
-
-        animationFrame = requestAnimationFrame(() => {
-            if (type === "last") lastItemIndex++
-            else if (type === "first") firstItemIndex--
-
-            if (steps > 1) {
-                slowlyChange(type, steps - 1)
-            } else {
-                animationFrame = null
-            }
+    // revisao I2: a area da grade (divisoria da biblioteca, janela maximizada) e a altura do cartao (largura nova com as mesmas colunas) mudam
+    // sem rolar: o ResizeObserver roda depois do layout e antes da pintura; o passo ali refaz a janela no mesmo quadro (sem reserva vazia na
+    // parte nova); o resto da folga segue um passo por quadro
+    let observador: ResizeObserver | null = null
+    onMount(() => {
+        observador = new ResizeObserver(() => {
+            if (quadro) cancelAnimationFrame(quadro)
+            passo()
         })
+        if (gradeElem) observador.observe(gradeElem)
+    })
+    let observado: HTMLDivElement | undefined
+    $: if (observador && customCard !== observado) {
+        if (observado) observador.unobserve(observado)
+        observado = customCard
+        if (customCard) observador.observe(customCard)
     }
 
-    let lazyLoader = 0
-    let lazyLoadFrame: number | null = null
-    $: if (ready && items?.length) lazyLoad(true)
-    function lazyLoad(start = false) {
-        if (start) {
-            lazyLoader = 0
-            if (lazyLoadFrame) cancelAnimationFrame(lazyLoadFrame)
-        }
-
-        lazyLoader++
-
-        if (lazyLoader > lastItemIndex) {
-            lazyLoader = items.length
-        } else if (lazyLoader < items.length) {
-            lazyLoadFrame = requestAnimationFrame(() => lazyLoad())
-        }
-    }
+    onDestroy(() => {
+        observador?.disconnect()
+        observador = null
+        if (quadro) cancelAnimationFrame(quadro)
+        quadro = null
+    })
 </script>
 
-<div class="grid" on:scroll={scroll} bind:clientHeight={viewHeight}>
+<div class="grid" data-grade-virtual bind:this={gradeElem} on:scroll={scroll}>
     {#each items as item, i}
         {#if i === 0}
             <div bind:this={customCard} class="card" style="width: {100 / columns}%;">
                 <slot {item} />
             </div>
-        {:else if i > lazyLoader || i < firstItemIndex || i > lastItemIndex}
-            <div style="width: {100 / columns}%;height: {cardHeight}px;"></div>
+        {:else if i < primeiro || i > ultimo}
+            <div class="reserva" style="width: {100 / columns}%;height: {cardHeight}px;"></div>
         {:else}
-            <!-- WIP fade in -->
             <div class="card" style="width: {100 / columns}%;">
                 <slot {item} />
             </div>
@@ -170,5 +119,8 @@
         flex-direction: column;
         box-sizing: border-box;
         padding: 5px;
+    }
+    .reserva {
+        flex-shrink: 0;
     }
 </style>

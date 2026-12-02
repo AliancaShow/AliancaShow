@@ -9,7 +9,7 @@
     import { requestMain } from "../../../IPC/main"
     import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
     import { falhaAlta } from "../../../utils/aliancaFalha"
-    import { activeDrawerTab, activeEdit, activeFocus, activeMediaTagFilter, activePopup, activeShow, audioFolders, cloudSyncData, drawerTabsData, focusMode, labelsDisabled, media, mediaFolders, mediaOptions, mediaTags, openedMediaFolders, outLocked, outputs, popupData, providerConnections, selectAllMedia, selected, sorted, special, styles } from "../../../stores"
+    import { activeDrawerTab, activeEdit, activeRename, activeFocus, activeMediaTagFilter, activePopup, activeShow, audioFolders, cloudSyncData, drawerTabsData, focusMode, labelsDisabled, media, mediaFolders, mediaOptions, mediaTags, openedMediaFolders, outLocked, outputs, popupData, providerConnections, selectAllMedia, selected, sorted, special, styles } from "../../../stores"
     import { tela } from "../../../utils/aliancaTela"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
     import { membros, pastaParaConfigurar } from "../../../utils/aliancaPastasMidiaEstado"
@@ -42,7 +42,10 @@
     import ContentLibraryBrowser from "./ContentLibraryBrowser.svelte"
     import AliancaMidiaListaCab from "./AliancaMidiaListaCab.svelte"
     import { compararPorData, infoDeMidia, pedirVarios } from "../../../utils/aliancaMidiaInfo"
-    import AliancaPastaCfg from "./AliancaPastaCfg.svelte"
+    import HiddenInput from "../../inputs/HiddenInput.svelte"
+    import { renomearPasta } from "../../../utils/aliancaPastasMidia"
+    import { resumoDaPasta as resumoDe } from "../../../utils/aliancaMenuCategoriaLogica"
+    import { getAccess } from "../../../utils/profile"
     import Folder from "./Folder.svelte"
     import Media from "./MediaCard.svelte"
     import MediaGrid from "./MediaGrid.svelte"
@@ -77,18 +80,22 @@
     $: pastaId = idDaAba(active)
     $: tagDaPasta = pastaId ? $mediaTags[pastaId] : null
     // cabine 27/nov: o resumo diz tambem o ajuste na tela (quando a categoria pede um)
-    const NOME_DO_AJUSTE: { [k: string]: string } = { contain: "encaixar", cover: "preencher", fill: "esticar", blur: "fundo desfocado" }
-    $: resumoDaPasta = tagDaPasta?.aliancaPasta ? (tagDaPasta.aliancaPasta.fim === "repetir" ? "repete" : "para no último quadro") + " · " + (tagDaPasta.aliancaPasta.camada === "frente" ? "frente" : "fundo") + (tagDaPasta.aliancaPasta.ajuste && NOME_DO_AJUSTE[tagDaPasta.aliancaPasta.ajuste] ? " · " + NOME_DO_AJUSTE[tagDaPasta.aliancaPasta.ajuste] : "") : ""
+    $: resumoDaPasta = resumoDe(tagDaPasta?.aliancaPasta)
     let audiosDaPasta: { path: string; name: string }[] = []
-    let cfgAberta = false
-    let cfgDe = ""
-    $: if ((pastaId || "") !== cfgDe) {
-        cfgDe = pastaId || ""
-        cfgAberta = false
+    // leva 33: o painel ⚙ saiu. O ⚙ e o resumo abrem o MESMO menu do botao direito, ancorado neles (stopPropagation: o clique nao fecha o menu)
+    const readOnlyMidia = getAccess("media").global === "read"
+    $: soVer = $tela === "mostrar" || readOnlyMidia
+    $: ehCategoria = ehPastaView && active !== PASTA_RAIZ && active !== PASTA_SIRVO && !!pastaId && !!tagDaPasta?.aliancaPasta
+    function abrirMenuDaCategoria(e: MouseEvent) {
+        e.stopPropagation()
+        const topo = (e.currentTarget as HTMLElement).closest(".pastaTopo")
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+        topo?.dispatchEvent(new MouseEvent("contextmenu", { clientX: r.left, clientY: r.bottom + 2, bubbles: true, cancelable: true }))
     }
+    // categoria nova (o ＋ da arvore ou da barra): nasce com o nome do cabecalho em edicao
     $: if (pastaId && $pastaParaConfigurar === pastaId) {
-        cfgAberta = true
         pastaParaConfigurar.set(null)
+        activeRename.set("alianca_pasta_topo_" + pastaId)
     }
     const listaFixa = () => ehTodos || active === "favourites" || ehPastaView
 
@@ -395,6 +402,8 @@
     // arrow selector
     let activeFile: null | number = null
     $: mediaFilesOnly = searchedFiles.filter((a) => !a.isFolder)
+    // leva 33 (I3e): a faixa do Shift+clique e calculada UMA vez (antes, uma copia da lista inteira por cartao a cada render)
+    $: faixaShift = mediaFilesOnly.map((a) => ({ ...a, type: getMediaType(getExtension(a.name)), name: removeExtension(a.name) }))
     function hightlightActive() {
         if (!Array.isArray(mediaFilesOnly)) return
         const activeShowPath = $activeShow?.type === "image" || $activeShow?.type === "video" ? $activeShow?.id : ""
@@ -679,16 +688,20 @@
 
 <!-- AliancaShow F7: a pasta aberta (nome, o que ela faz, ⚙ so no Preparar) -->
 {#if ehPastaView && active !== PASTA_RAIZ}
-    <div class="pastaTopo" data-pasta-topo>
-        <span class="pastaNome">{active === PASTA_SIRVO ? "Do Sirvo" : tagDaPasta?.name || "Pasta"}</span>
-        {#if $tela !== "mostrar" && pastaId && tagDaPasta}
-            <!-- cabine 27/nov: clicar no resumo abre as propriedades (o mesmo do ⚙) -->
-            <button type="button" class="pastaResumo clicavel" data-acao="pasta-resumo" title="Propriedades da categoria" on:click={() => (cfgAberta = !cfgAberta)}>{resumoDaPasta}</button>
+    <div class="pastaTopo {ehCategoria ? (soVer ? 'context #alianca_categoria_mostrar' : 'context #alianca_categoria') : ''}" data-pasta-topo data-categoria={ehCategoria ? pastaId : undefined} data-menu-titulo={ehCategoria ? "Categoria: " + (tagDaPasta?.name || "") : undefined}>
+        {#if ehCategoria}
+            <span class="pastaNome"><HiddenInput value={tagDaPasta?.name || "Pasta"} id={"alianca_pasta_topo_" + pastaId} allowEdit={!soVer} allowEmpty={false} on:edit={(e) => renomearPasta(pastaId || "", e.detail.value)} /></span>
+        {:else}
+            <span class="pastaNome">{active === PASTA_SIRVO ? "Do Sirvo" : tagDaPasta?.name || "Pasta"}</span>
+        {/if}
+        {#if !soVer && ehCategoria}
+            <!-- cabine 27/nov: clicar no resumo abre as propriedades (leva 33: o menu do botao direito da categoria) -->
+            <button type="button" class="pastaResumo clicavel" data-acao="pasta-resumo" title="Propriedades da categoria" on:click={abrirMenuDaCategoria}>{resumoDaPasta}</button>
         {:else}
             <span class="pastaResumo" title={active === PASTA_SIRVO ? "" : "As propriedades da categoria mudam no Editar"}>{active === PASTA_SIRVO ? "só para ver" : resumoDaPasta}</span>
         {/if}
-        {#if $tela !== "mostrar" && pastaId && tagDaPasta}
-            <button type="button" class="pastaGear" class:ligado={cfgAberta} data-pasta-gear title="Comportamento da pasta" on:click={() => (cfgAberta = !cfgAberta)}>
+        {#if !soVer && ehCategoria}
+            <button type="button" class="pastaGear" data-pasta-gear title="Propriedades da categoria" on:click={abrirMenuDaCategoria}>
                 <Icon id="settings" size={1.1} white />
             </button>
         {/if}
@@ -698,10 +711,6 @@
 <!-- MAIN -->
 
 <div class="scroll" style="flex: 1;overflow-y: auto;" bind:this={scrollElem} on:dragover={arrastandoDoComputador} on:drop={soltarDoComputador}>
-    <!-- o painel da pasta rola junto com a grade: numa gaveta baixa o rodape dele nao fica escondido atras do zoom -->
-    {#if ehPastaView && cfgAberta && $tela !== "mostrar" && pastaId && tagDaPasta}
-        <AliancaPastaCfg {pastaId} />
-    {/if}
     <div class="grid" class:list={$mediaOptions.mode === "list"} style="height: 100%;" bind:clientWidth={larguraGrade}>
         <!-- AliancaShow F7: os audios da pasta ficam em cima (a grade de video/foto ocupa a altura toda e empurraria a lista para fora da tela) -->
         {#if audiosVisiveis.length}
@@ -749,7 +758,7 @@
             <div class="context #media" style="display: contents;">
                 {#key searchedFiles}
                     {#if $mediaOptions.mode === "grid"}
-                        <MediaGrid items={searchedFiles} columns={colunasAuto} let:item>
+                        <MediaGrid items={searchedFiles} columns={colunasAuto} folga={$tela === "mostrar" || $mediaOptions.columns < 3 ? 1 : 3} let:item>
                             {#if item.isFolder}
                                 <Folder
                                     name={item.name}
@@ -763,7 +772,7 @@
                                     on:open={(e) => (path = e.detail)}
                                 />
                             {:else}
-                                <Media credits={item.credits || {}} name={item.name || ""} path={item.path} thumbnailPath={item.previewUrl || item.thumbnailPath} loadFullImage={$mediaOptions.columns < 3} type={getMediaType(item.extension || getExtension(item.name))} shiftRange={mediaFilesOnly.map((a) => ({ ...a, type: getMediaType(getExtension(a.name)), name: removeExtension(a.name) }))} {active} />
+                                <Media credits={item.credits || {}} name={item.name || ""} path={item.path} thumbnailPath={item.previewUrl || item.thumbnailPath} loadFullImage={$mediaOptions.columns < 3} type={getMediaType(item.extension || getExtension(item.name))} shiftRange={faixaShift} {active} />
                             {/if}
                         </MediaGrid>
                     {:else}
@@ -772,7 +781,7 @@
                             {#if file.isFolder}
                                 <Folder name={file.name} path={file.path} mode={$mediaOptions.mode} on:open={(e) => (path = e.detail)} />
                             {:else}
-                                <Media credits={file.credits || {}} thumbnail={$mediaOptions.mode !== "list"} name={file.name || ""} path={file.path} loadFullImage={$mediaOptions.columns < 3} type={getMediaType(file.extension || getExtension(file.name))} shiftRange={mediaFilesOnly.map((a) => ({ ...a, type: getMediaType(getExtension(a.name)), name: removeExtension(a.name) }))} {active} />
+                                <Media credits={file.credits || {}} thumbnail={$mediaOptions.mode !== "list"} name={file.name || ""} path={file.path} loadFullImage={$mediaOptions.columns < 3} type={getMediaType(file.extension || getExtension(file.name))} shiftRange={faixaShift} {active} />
                             {/if}
                         </VirtualList>
                     {/if}
@@ -894,6 +903,24 @@
     }
     .pastaNome {
         font-weight: 500;
+        min-width: 0;
+    }
+    /* leva 33 (revisao M9): o nome editavel nao cresce o cabecalho; em edicao, o campo segue a pele Luz */
+    .pastaNome :global(p._rename) {
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pastaNome :global(input._rename) {
+        margin: 0;
+        padding: 2px 6px;
+        font: inherit;
+        color: var(--luz-texto);
+        background: var(--luz-campo);
+        border: 1px solid var(--luz-borda-forte);
+        border-radius: var(--luz-raio-campo);
+        outline: none;
     }
     .erroDaPasta {
         text-align: center;
@@ -923,10 +950,6 @@
         border-radius: 6px;
         border: 1px solid transparent;
         background: transparent;
-    }
-    .pastaGear.ligado {
-        background: var(--secondary-opacity);
-        border-color: var(--secondary);
     }
     .audiosDaPasta :global(.selectElem),
     .audiosDaPasta :global(.selectElem > button) {

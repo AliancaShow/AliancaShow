@@ -10,6 +10,10 @@
     import { metadataDisplayValues } from "../helpers/show"
     import HiddenInput from "../inputs/HiddenInput.svelte"
     import SelectElem from "../system/SelectElem.svelte"
+    import { tela } from "../../utils/aliancaTela"
+    import { getAccess } from "../../utils/profile"
+    import { renomearPasta } from "../../utils/aliancaPastasMidia"
+    import { idDaAba } from "../../utils/aliancaPastasMidiaLogica"
 
     export let category: any
 
@@ -68,7 +72,10 @@
     // cabine 27/nov ("botao direito na categoria so mostra NOVO DIRETORIO"): a categoria de midia (pasta:<id>) ganha o proprio menu, com as propriedades
     $: ehCategoriaDeMidia = drawerId === "media" && String(id).startsWith("pasta:") && id !== "pasta:raiz" && id !== "pasta:sirvo"
     $: noEdit = !tabsWithCategories.includes(drawerId) || defaultFolders.includes(id) || String(id).startsWith("pasta:")
-    $: className = ehCategoriaDeMidia ? "context #alianca_categoria" : noEdit ? "" : $audioPlaylists[id] ? "context #playlist" : `context #category_${drawerId}_button${readOnly ? "_readonly" : ""}`
+    // leva 33: tudo da categoria no botao direito (o painel ⚙ saiu); no Mostrar e no perfil so-leitura, uma linha so e o nome nao edita
+    const readOnlyMidia = getAccess("media").global === "read"
+    $: soVer = $tela === "mostrar" || readOnlyMidia
+    $: className = ehCategoriaDeMidia ? (soVer ? "context #alianca_categoria_mostrar" : "context #alianca_categoria") : noEdit ? "" : $audioPlaylists[id] ? "context #playlist" : `context #category_${drawerId}_button${readOnly ? "_readonly" : ""}`
 
     // drag and drop audio playlists
     $: draggable = !!(drawerId === "audio" && $audioPlaylists[id])
@@ -100,9 +107,11 @@
 <!-- leiaute v2: linha compacta da arvore (26 px; 28 nas pastas), sem icone de pasta e sem marcador vermelho. Contador a direita. -->
 <SelectElem style="width: 100%;" id={selectId} selectable={!noEdit} {draggable} borders="center" trigger="column" data={id}>
     <div class="envolve">
-    <button type="button" class="linha {className}" class:ativo={isActive} class:contorno={showOutline} class:sub={isSubmenu} tabindex="-1" on:click={(e) => (click({ detail: { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey } }), (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : null))} on:dblclick={dblclick} data-title={translateText(label)} data-aba={id}>
+    <button type="button" class="linha {className}" class:ativo={isActive} class:contorno={showOutline} class:sub={isSubmenu} tabindex="-1" on:click={(e) => (click({ detail: { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey } }), (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : null))} on:dblclick={dblclick} data-title={translateText(label)} data-aba={id} data-menu-titulo={ehCategoriaDeMidia ? "Categoria: " + label : undefined}>
         <span class="rotulo">
-            {#if noEdit || isSubmenu}
+            {#if ehCategoriaDeMidia}
+                <HiddenInput value={label} id={"alianca_pasta_" + idDaAba(id)} allowEdit={!soVer} allowEmpty={false} on:edit={(e) => renomearPasta(idDaAba(id) || "", e.detail.value)} />
+            {:else if noEdit || isSubmenu}
                 {#if label}
                     {translateText(label)}
                 {:else}

@@ -4,6 +4,8 @@
 //   B  arvore da Biblia sem "Colecoes"/"Nova colecao"; "＋ biblia" no fim
 //   C  biblioteca de midia: a pasta do disco virou categoria; nenhuma pasta do disco na arvore; tirar da biblioteca + Ctrl+Z; offline aparece
 //   D  Configuracoes > Geral: "Troca de fundo" (Fade / Corte seco) grava a transicao global de midia
+//   C9-C16 (leva 33): Lixeira em lote (recusa sem caixa); apagar categoria vinda do disco nao renasce; Ctrl+Z; nada destrutivo no Mostrar;
+//          o que esta no ar sai do lote
 import { abrir, clicarEm, esperar, localizar } from "./lib.mjs"
 
 const falhas = []
@@ -89,11 +91,82 @@ ok("C8 offline marcado como OFFLINE", off.estado === "falta" && /OFFLINE/.test(o
 const lix = await j.ev(`
   const {requestMain}=await import(U("IPC/main")); const {Main}=await import(BASE.replace("/src/frontend/","/src/types/IPC/Main.ts"))
   const r=Object.values(get(S.mediaFolders))[0].path
-  const recusa=await requestMain(Main.ALIANCA_LIXEIRA,{caminho:r+"/sumiu-de-proposito.mp4"})
+  const recusa=await requestMain(Main.ALIANCA_LIXEIRA,{caminhos:[r+"/sumiu-de-proposito.mp4", r+"/nao-midia.txt"], usos:{noRoteiroOuShows:0}})
   const L=await import(U("components/context/contextMenus"))
   return {recusa, menu:L.contextMenuLayouts.media_card}`)
-ok("C9 Lixeira recusa arquivo que nao existe (sem caixa)", lix.recusa && lix.recusa.ok === false && /Recusado/.test(lix.recusa.mensagem), JSON.stringify(lix.recusa))
+ok("C9 Lixeira recusa o que nao existe e o que nao e midia (sem caixa)", !!lix.recusa && lix.recusa.apagados.length === 0 && lix.recusa.falhas.length === 2 && lix.recusa.falhas.every((f) => /Recusado/.test(f.mensagem)) && lix.recusa.cancelado === false, JSON.stringify(lix.recusa))
 ok("C10 menu da midia tem Tirar da biblioteca e Apagar do computador", lix.menu.includes("alianca_tirar_bib") && lix.menu.includes("alianca_apagar_pc"), JSON.stringify(lix.menu))
+
+// ---------------------------------------------------------------- C11-C14 (leva 33): apagar categoria que veio do disco nao renasce
+const catId = mig?.cat || "cat_f7"
+const c11 = await j.ev(`
+  MODO("preparar"); await esp(400)
+  const B=await import(U("utils/aliancaBibliotecaMidia"))
+  const membros=Object.entries(get(S.media)).filter(([,m])=>(m.tags||[]).includes(${JSON.stringify(catId)})).map(([c])=>c)
+  const r=B.apagarCategoria(${JSON.stringify(catId)}); await esp(400)
+  return {r, reg:(get(S.special).aliancaCategoriaApagada||{})[${JSON.stringify(catId)}]||null, existe:!!get(S.mediaTags)[${JSON.stringify(catId)}], membros}`)
+ok("C11 apagar registra a pasta do disco em special.aliancaCategoriaApagada", c11.r === true && !c11.existe && Array.isArray(c11.reg) && c11.reg.includes("f7"), JSON.stringify(c11))
+const c12 = await j.ev(`
+  S.activeDrawerTab.set("shows"); await esp(600); S.activeDrawerTab.set("media"); await esp(900)
+  const B=await import(U("utils/aliancaBibliotecaMidia")); await B.migrarPastasDoDisco(); await esp(500)
+  const L=await import(U("utils/aliancaBibliotecaMidiaLogica"))
+  const raiz=L.caminhosDaRaiz(get(S.media), get(S.mediaTags))
+  return {existe:!!get(S.mediaTags)[${JSON.stringify(catId)}], outra:Object.entries(get(S.mediaTags)).filter(([,t])=>t.aliancaPasta && (t.aliancaDeDisco||[]).includes("f7")).map(([id])=>id), naRaiz:${JSON.stringify(c11.membros)}.every(c=>raiz.includes(c))}`)
+ok("C12 trocar de aba e voltar: a migracao nao recria a categoria", !c12.existe && !c12.outra.length, JSON.stringify(c12))
+ok("C12 as midias da categoria apagada estao na raiz", c12.naRaiz, JSON.stringify(c12))
+const c13 = await j.ev(`
+  const H=await import(U("components/helpers/history")); H.undo(); await esp(600)
+  const membros=Object.entries(get(S.media)).filter(([,m])=>(m.tags||[]).includes(${JSON.stringify(catId)})).map(([c])=>c)
+  return {existe:!!get(S.mediaTags)[${JSON.stringify(catId)}], n:membros.length}`)
+ok("C13 Ctrl+Z repoe a categoria com as midias", c13.existe && c13.n === c11.membros.length, JSON.stringify(c13) + " antes=" + c11.membros.length)
+const c14 = await j.ev(`
+  T.trocarTela("settings","segmentado"); await esp(500)
+  const B=await import(U("utils/aliancaBibliotecaMidia")); const r=B.apagarCategoria(${JSON.stringify(catId)}); await esp(200)
+  const existe=!!get(S.mediaTags)[${JSON.stringify(catId)}]
+  MODO("preparar"); await esp(400)
+  return {r, existe}`)
+ok("C14 com Configuracoes aberta apagarCategoria recusa", c14.r === false && c14.existe, JSON.stringify(c14))
+
+// ---------------------------------------------------------------- C15-C16 (leva 33): nada destrutivo no Mostrar; o que esta no ar sai do lote
+const v1 = await j.ev(`return Object.keys(get(S.media)).find(k=>/v1\.mp4$/i.test(k)) || (Object.values(get(S.mediaFolders))[0].path+"/v1.mp4")`)
+const f1c = mig?.f1 || (await j.ev(`return Object.keys(get(S.media)).find(k=>/f1\.png$/i.test(k)) || ""`))
+const c15menu = await j.ev(`
+  MODO("culto"); await esp(500)
+  S.activeDrawerTab.set("media"); S.drawerTabsData.update(a=>{a.media={...(a.media||{}),activeSubTab:"pasta:${catId}"};return a}); await esp(1500)
+  const card=[...document.querySelectorAll('[data-acao=midia-cartao]')][0]
+  if(!card) return {sem:true}
+  card.scrollIntoView({block:"center"}); await esp(300)
+  const r=card.getBoundingClientRect(); return {x:r.x+r.width/2, y:r.y+r.height/2}`)
+if (!c15menu.sem) {
+    await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: c15menu.x, y: c15menu.y })
+    await j.enviar("Input.dispatchMouseEvent", { type: "mousePressed", x: c15menu.x, y: c15menu.y, button: "right", clickCount: 1 })
+    await j.enviar("Input.dispatchMouseEvent", { type: "mouseReleased", x: c15menu.x, y: c15menu.y, button: "right", clickCount: 1 })
+    await esperar(500)
+}
+const c15 = await j.ev(`
+  const m=document.querySelector(".contextMenu")
+  const vis=m?[...m.querySelectorAll('[role=menuitem]')].filter(e=>getComputedStyle(e).display!=="none").map(e=>e.innerText.trim()):null
+  document.body.click(); await esp(300)
+  const I=await import(U("components/context/aliancaMenusItens")); const f1=${JSON.stringify(f1c)}
+  const antes=JSON.stringify(get(S.media)[f1]?.tags||[])
+  I.acaoDoMenuAlianca({ id:"alianca_tirar_bib", menu:{}, contextElem:null, sel:{ id:"media", data:[{ path:f1 }] } }); await esp(400)
+  const depois=JSON.stringify(get(S.media)[f1]?.tags||[])
+  const B=await import(U("utils/aliancaBibliotecaMidia")); const t0=performance.now(); const n=await B.apagarDoComputador([f1]); const ms=performance.now()-t0
+  return {vis, antes, depois, n, ms:Math.round(ms), toasts:await (async()=>{ const A=await import(U("utils/aliancaAvisos")); await esp(200); return get(A.historicoDeAvisos).slice(0, 6).map(a=>a.texto) })()}`)
+ok("C15 no Mostrar o menu do cartao nao mostra Tirar/Apagar", !!c15.vis && c15.vis.length > 0 && !c15.vis.some((t) => /Tirar da biblioteca|Apagar do computador/.test(t)), JSON.stringify(c15.vis))
+ok("C15 no Mostrar a acao Tirar da biblioteca nao muda as tags", c15.antes === c15.depois, c15.antes + " -> " + c15.depois)
+ok("C15 no Mostrar apagarDoComputador devolve 0 sem IPC (sem caixa)", c15.n === 0 && c15.ms < 1000 && c15.toasts.some((t) => /No Mostrar a biblioteca não muda/.test(t)), JSON.stringify(c15))
+const c16 = await j.ev(`
+  MODO("preparar"); await esp(400)
+  const out=Object.keys(get(S.outputs)).find(id=>!get(S.outputs)[id].stageOutput) || Object.keys(get(S.outputs))[0]
+  const v1=${JSON.stringify(v1)}
+  S.outputs.update(o=>{o[out].out={...(o[out].out||{}), background:{path:v1, type:"video"}}; return o}); await esp(500)
+  const B=await import(U("utils/aliancaBibliotecaMidia")); const t0=performance.now(); const n=await B.apagarDoComputador([v1]); const ms=performance.now()-t0
+  const A=await import(U("utils/aliancaAvisos")); await esp(200); const toasts=get(A.historicoDeAvisos).slice(0, 6).map(a=>a.texto)
+  S.outputs.update(o=>{o[out].out={}; return o}); await esp(300)
+  return {n, ms:Math.round(ms), toasts}`)
+ok("C16 o que esta no ar sai do lote: nada apagado, sem caixa, toast 'tudo isso está no ar'", c16.n === 0 && c16.ms < 1000 && c16.toasts.some((t) => /tudo isso está no ar/.test(t)), JSON.stringify(c16))
+await j.ev(`MODO("culto"); return 1`)
 
 // ---------------------------------------------------------------- D
 const d = await j.ev(`

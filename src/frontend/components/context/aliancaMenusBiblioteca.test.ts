@@ -22,12 +22,15 @@ describe("menus da biblioteca e do roteiro (fatia 6)", () => {
         expect(reg).toMatch(/semDestinoPorLayout\(antigos\)[\s\S]*falhaAlta\("menu-biblioteca"/)
     })
     it("todo item do menu novo existe em contextMenuItems (ou e separador/grupo)", () => {
-        const itensDaFatia = ["alianca_roteiro", "alianca_agora", "alianca_agora_item", "alianca_subir", "alianca_descer", "alianca_tirar", "alianca_titulo", "alianca_novo_bloco", "alianca_tirar_bib", "alianca_apagar_pc", "alianca_apagar_show", "alianca_cat_props"]
+        const itensDaFatia = ["alianca_roteiro", "alianca_agora", "alianca_agora_item", "alianca_subir", "alianca_descer", "alianca_tirar", "alianca_titulo", "alianca_novo_bloco", "alianca_tirar_bib", "alianca_apagar_pc", "alianca_apagar_show"]
+        expect(itensDaFatia).not.toContain("alianca_cat_props")
         const registrados = readFileSync(join(__dirname, "aliancaMenusBiblioteca.ts"), "utf8") + readFileSync(join(__dirname, "aliancaMenusEditar.ts"), "utf8")
+        // leva 33: os itens da categoria de midia moram em aliancaMenuCategoria.ts (registrados pelo aliancaMenusBiblioteca.ts)
+        const daCategoria = readFileSync(join(__dirname, "aliancaMenuCategoria.ts"), "utf8")
         for (const [layout, itens] of Object.entries(NOVOS))
             for (const i of itens) {
                 if (i === "SEPARATOR" || i.startsWith("GROUP_")) continue
-                const existe = !!contextMenuItems[i] || (itensDaFatia.includes(i) && registrados.includes(`${i}:`)) || i === "alianca_editar" || i === "alianca_mover" || i === "alianca_fim" || i === "alianca_camada"
+                const existe = !!contextMenuItems[i] || (itensDaFatia.includes(i) && registrados.includes(`${i}:`)) || (i.startsWith("alianca_cat_") && daCategoria.includes(`${i}:`)) || i === "alianca_editar" || i === "alianca_mover" || i === "alianca_fim" || i === "alianca_camada"
                 expect(existe, `${layout}: ${i}`).toBe(true)
             }
     })
@@ -42,7 +45,7 @@ describe("menus da biblioteca e do roteiro (fatia 6)", () => {
             Object.keys(NOVOS)
                 .filter((k) => !antigos[k])
                 .sort()
-        ).toEqual(["alianca_categoria", "project_effect", "show_drawer", "stream_card"])
+        ).toEqual(["alianca_categoria", "alianca_categoria_mostrar", "project_effect", "show_drawer", "stream_card"])
         expect(semDestinoPorLayout(antigos)).toEqual({})
         for (const [layout, declarados] of Object.entries(REMOVIDOS)) for (const [item, destino] of Object.entries(declarados)) expect(destino.length, `${layout}.${item}`).toBeGreaterThan(5)
     })
@@ -126,5 +129,29 @@ describe('cabine 18/nov, A11: o menu da midia nao tem "Mostrar agora (sem pôr n
         expect(NOVOS.media_card).not.toContain("alianca_agora")
         expect(NOVOS.show_drawer).toContain("alianca_agora")
         expect(NOVOS.overlay_card).toContain("alianca_agora")
+    })
+})
+
+describe("leva 33: o menu da categoria e os destrutivos no Mostrar", () => {
+    const reg = readFileSync(join(__dirname, "aliancaMenusBiblioteca.ts"), "utf8")
+    it("o registro junta os itens da categoria com o alvo do ultimo botao direito; alianca_cat_props saiu", () => {
+        expect(reg).toContain("criarItensDaCategoria(() => ultimoAlvo)")
+        expect(reg).not.toContain("alianca_cat_props")
+        expect(reg.indexOf("let ultimoAlvo")).toBeLessThan(reg.indexOf("criarItensDaCategoria(() => ultimoAlvo)"))
+    })
+    it("Tirar da biblioteca e Apagar do computador somem no Mostrar (style) e a acao recusa la", () => {
+        for (const id of ["alianca_tirar_bib", "alianca_apagar_pc"]) {
+            const bloco = reg.slice(reg.indexOf(`${id}: {`), reg.indexOf(`${id}: {`) + 300)
+            expect(bloco, id).toContain("get style() {")
+            expect(bloco, id).toContain('get(tela) === "mostrar" ? "display: none;" : ""')
+        }
+        const d = reg.slice(reg.indexOf("function destrutivo("), reg.indexOf("function mover("))
+        expect(d).toMatch(/get\(tela\) === "mostrar"[\s\S]{0,40}newToast\("No Mostrar a biblioteca não muda/)
+        // o Apagar confirma na caixa unica do processo principal (sem a confirmacao da tela antes)
+        expect(d).toContain('acao === "apagar" ? Promise.resolve(true)')
+    })
+    it("os layouts da categoria: Editar com tudo; Mostrar uma linha so", () => {
+        expect(NOVOS.alianca_categoria).toEqual(["alianca_cat_renomear", "SEPARATOR", "alianca_cat_fim", "alianca_cat_camada", "alianca_cat_ajuste", "alianca_cat_audio", "SEPARATOR", "alianca_cat_voltar", "SEPARATOR", "alianca_cat_apagar"])
+        expect(NOVOS.alianca_categoria_mostrar).toEqual(["alianca_cat_info"])
     })
 })

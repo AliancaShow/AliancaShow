@@ -104,9 +104,35 @@ export function categoriaPeloNome(mediaTags: TagsDeMidia, nome: string): string 
     return null
 }
 
-/** a pasta do disco já virou categoria? (a marca fica na etiqueta da categoria: `aliancaDeDisco: [ids]`) */
-export function pastaJaMigrada(mediaTags: TagsDeMidia, pastaId: string): boolean {
-    return Object.values(mediaTags || {}).some((t: any) => ehPasta(t) && Array.isArray(t.aliancaDeDisco) && t.aliancaDeDisco.includes(pastaId))
+/** categoria apagada -> ids das pastas do disco que estavam marcados nela (`special.aliancaCategoriaApagada`; leva 33) */
+export type CategoriasApagadas = { [catId: string]: string[] }
+
+/**
+ * a pasta do disco já virou categoria? A marca fica na etiqueta da categoria (`aliancaDeDisco: [ids]`) e, depois que a categoria é apagada,
+ * no registro `special.aliancaCategoriaApagada` (leva 33: sem ele a categoria apagada renascia na próxima vez que a Mídia abria)
+ */
+export function pastaJaMigrada(mediaTags: TagsDeMidia, pastaId: string, apagadas: CategoriasApagadas = {}): boolean {
+    if (Object.values(mediaTags || {}).some((t: any) => ehPasta(t) && Array.isArray(t.aliancaDeDisco) && t.aliancaDeDisco.includes(pastaId))) return true
+    return Object.values(apagadas || {}).some((l) => Array.isArray(l) && l.includes(pastaId))
+}
+
+/** as pastas do disco que ainda não viraram categoria (com caminho) */
+export function pastasPendentes(mediaFolders: { [id: string]: any }, mediaTags: TagsDeMidia, apagadas: CategoriasApagadas = {}): PastaDoDisco[] {
+    return Object.entries(mediaFolders || {})
+        .map(([id, f]: any) => ({ id, ...f }))
+        .filter((p) => p.path && !pastaJaMigrada(mediaTags, p.id, apagadas))
+}
+
+/** junta as pastas do disco da categoria apagada no registro, sem duplicar; devolve um objeto novo */
+export function registrarApagada(apagadas: CategoriasApagadas, catId: string, discos: string[]): CategoriasApagadas {
+    const atual = apagadas?.[catId] || []
+    return { ...(apagadas || {}), [catId]: Array.from(new Set([...atual, ...(discos || [])])) }
+}
+
+/** o id da categoria nova da migração: o fixo (`cat_<nome>`), salvo se ele já existe ou já foi de uma categoria apagada (aí `gerar()`) */
+export function idLivreDaCategoria(nome: string, mediaTags: TagsDeMidia, apagadas: CategoriasApagadas, gerar: () => string): string {
+    const fixo = idDaCategoria(nome)
+    return mediaTags?.[fixo] || (apagadas && fixo in apagadas) ? gerar() : fixo
 }
 
 const VIDEO_OU_IMAGEM = /\.(mp4|mov|mkv|avi|webm|m4v|mpg|mpeg|wmv|ogv|flv|3gp|ts|mts|m2ts|jpg|jpeg|png|gif|webp|bmp|svg|tif|tiff|jfif|avif|heic)$/i
@@ -154,4 +180,60 @@ export function planejarPasta(pasta: PastaDoDisco, arquivos: string[], estado: {
         p.midia[c] = jaTemCategoria || !catId ? comBiblioteca(antes) : tagsAoImportar(antes, { ...tags, ...p.mediaTags }, catId)
     }
     return p
+}
+
+// ---------------------------------------------------------------- "Apagar do computador" (leva 33: uma caixa só, no processo principal)
+
+/** quantos desses caminhos estão no roteiro aberto (`item.id`) ou num show carregado (`show.media[*].path`); compara normalizado */
+export function usosDaMidia(caminhos: string[], fontes: { roteiro: any[]; showsCache: { [id: string]: any } }): number {
+    const usados = new Set<string>()
+    for (const item of fontes.roteiro || []) if (typeof item?.id === "string") usados.add(normalizar(item.id))
+    for (const show of Object.values(fontes.showsCache || {})) for (const m of Object.values((show as any)?.media || {})) if (typeof (m as any)?.path === "string") usados.add(normalizar((m as any).path))
+    return Array.from(new Set((caminhos || []).map(normalizar))).filter((c) => usados.has(c)).length
+}
+
+export type RespostaDaLixeira = { apagados: string[]; falhas: { caminho: string; mensagem: string }[]; cancelado: boolean; ocupado?: boolean }
+
+/** o que as saidas ligadas mostram (fundo, slide, sobreposicoes, efeitos), normalizado: "no ar" com outra barra ou maiusculas ainda conta */
+export function noArNormalizado(saidas: any[]): Set<string> {
+    const s = new Set<string>()
+    const por = (v: any) => typeof v === "string" && v && s.add(normalizar(v))
+    for (const o of saidas || []) {
+        if (!o?.enabled) continue
+        por(o.out?.background?.path)
+        por(o.out?.background?.id)
+        por(o.out?.slide?.id)
+        for (const x of o.out?.overlays || []) por(x)
+        for (const x of o.out?.effects || []) por(x)
+    }
+    return s
+}
+
+/** as chaves do `media` que sao o mesmo arquivo dos apagados (barra/maiusculas): todas saem da biblioteca */
+export function chavesDoMesmoArquivo(media: { [c: string]: any }, apagados: string[]): string[] {
+    const alvo = new Set(apagados.map(normalizar))
+    return Array.from(new Set([...apagados, ...Object.keys(media || {}).filter((k) => alvo.has(normalizar(k)))]))
+}
+
+const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios)
+
+/** o toast e a falha alta do fim do "Apagar do computador". `noAr` = quantos saíram do lote antes da caixa por estarem no ar */
+export function resumoDaLixeira(r: RespostaDaLixeira, noAr: number): { toast: string | null; falha: string | null } {
+    const doAr = noAr > 0 ? ` · ${noAr} ${plural(noAr, "está no ar e não foi apagado", "estão no ar e não foram apagados")}` : ""
+    if (r.cancelado) return { toast: null, falha: null }
+    const n = r.apagados.length
+    const f = r.falhas.length
+    let toast: string | null = null
+    if (n && !f) toast = `${n} ${plural(n, "arquivo foi", "arquivos foram")} para a Lixeira do Windows · Ctrl+Z devolve à biblioteca (o arquivo fica na Lixeira)`
+    else if (n && f) toast = `${n} ${plural(n, "foi", "foram")} para a Lixeira; ${f} não ${plural(f, "foi", "foram")} (veja a faixa de falha)`
+    else if (f) toast = `Nada foi para a Lixeira: ${f} ${plural(f, "arquivo não foi", "arquivos não foram")} (veja a faixa de falha)`
+    if (toast) toast += doAr
+    else if (doAr) toast = doAr.slice(3)
+    const falha = f
+        ? `${f} ${plural(f, "arquivo não foi", "arquivos não foram")} para a Lixeira: ${r.falhas
+              .slice(0, 5)
+              .map((x) => x.mensagem || x.caminho)
+              .join("; ")}${f > 5 ? ` … e mais ${f - 5}` : ""}`
+        : null
+    return { toast, falha }
 }

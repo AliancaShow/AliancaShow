@@ -330,7 +330,8 @@ try {
         // (corrigido: o arquivo vai ao disco ANTES da resposta da leve; sem esta folga a resposta da leve do 12a contava como a do 12c)
         await esperar(1500)
         const em0 = await emLeve()
-        const tirou = await j.ev(`${BIBMOD} return B.tirarDaBiblioteca(BL.caminhosDaBiblioteca(get(S.media)).filter(c=>c.toLowerCase()===${JSON.stringify(caminhoBib.toLowerCase())}))`)
+        // leva 33 (B2): no Mostrar a biblioteca nao muda; o "Tirar" e uma acao do Editar
+        const tirou = await j.ev(`${BIBMOD} const _m=MODOATUAL(); MODO("preparar"); await esp(400); const n=B.tirarDaBiblioteca(BL.caminhosDaBiblioteca(get(S.media)).filter(c=>c.toLowerCase()===${JSON.stringify(caminhoBib.toLowerCase())})); MODO(_m); return n`)
         ok("12b tirarDaBiblioteca tirou 1", tirou === 1, String(tirou))
         const saiu = await esperarAte(() => !naBibNoDisco(), 20000, 250)
         await esperar(1500)

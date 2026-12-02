@@ -15,6 +15,7 @@ import { canSync, getSyncTeams, hasDataChanged, hasTeamData, markAsNewSync, rest
 import { ContentProviderRegistry } from "../contentProviders"
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
 import { aliancaLogo } from "../data/aliancaLogoArquivo"
+import { caixaDaLixeira, separarParaLixeira } from "./aliancaLixeiraLogica"
 import { deleteBackup, getBackups, restoreFiles } from "../data/backup"
 import { getLocalIPs } from "../data/bonjour"
 import { apagarDaPastaOnline, baixarParaPasta, checkIfMediaDownloaded, criarPastasOnline, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
@@ -130,7 +131,7 @@ export const mainResponses: MainResponses = {
     [Main.ALIANCA_PASTA_ONLINE]: () => getDataFolderPath("onlineMedia"),
     [Main.ALIANCA_CRIAR_PASTAS]: (data) => criarPastasOnline(data),
     [Main.ALIANCA_APAGAR]: (data) => apagarDaPastaOnline(data.caminho),
-    [Main.ALIANCA_LIXEIRA]: (data) => mandarParaLixeira(data.caminho),
+    [Main.ALIANCA_LIXEIRA]: (data) => mandarParaLixeira(data?.caminhos || [], data?.usos),
     [Main.ALIANCA_LOGO]: (data) => aliancaLogo(data),
     [Main.MEDIA_IS_DOWNLOADED]: async (data) => await checkIfMediaDownloaded(data),
     [Main.NOW_PLAYING]: (data) => setPlayingState(data),
@@ -559,20 +560,38 @@ export function createLog(err: Error) {
 // }
 
 // cabine-5 (aprovado pelo André 19/nov): "Apagar do computador" da biblioteca de midia. Quem decide e o processo principal (caixa nativa), nao a tela.
-const MIDIA_LIXEIRA = /\.(mp4|mov|mkv|avi|webm|m4v|mpg|mpeg|wmv|ogv|flv|3gp|jpg|jpeg|png|gif|webp|bmp|svg|tif|tiff|jfif|avif|heic)$/i
-async function mandarParaLixeira(caminho: string): Promise<{ ok: boolean; mensagem: string }> {
-    const alvo = path.resolve(caminho || "")
-    const st = fs.statSync(alvo, { throwIfNoEntry: false })
-    if (!st || !st.isFile() || !MIDIA_LIXEIRA.test(alvo)) return { ok: false, mensagem: "Recusado: não é um vídeo ou imagem que exista: " + caminho }
-    const opcoes: Electron.MessageBoxOptions = { type: "warning", buttons: ["Apagar (vai para a Lixeira)", "Cancelar"], defaultId: 1, cancelId: 1, title: "Apagar do computador", message: `Mandar "${path.basename(alvo)}" para a Lixeira?`, detail: path.dirname(alvo) }
+// leva 33: o lote inteiro numa caixa so; um arquivo por vez, em sequencia, depois do sim; devolve os caminhos ORIGINAIS que foram apagados
+// revisao M2: um lote por vez tambem aqui (a trava da tela solta no prazo do pedido; a caixa e a Lixeira podem seguir depois dele)
+let lixeiraOcupada = false
+async function mandarParaLixeira(caminhos: string[], usos: { noRoteiroOuShows: number; noAr?: number } | undefined): Promise<{ apagados: string[]; falhas: { caminho: string; mensagem: string }[]; cancelado: boolean; ocupado?: boolean }> {
+    if (lixeiraOcupada) return { apagados: [], falhas: [], cancelado: true, ocupado: true }
+    lixeiraOcupada = true
+    try {
+        return await mandarLote(caminhos, usos)
+    } finally {
+        lixeiraOcupada = false
+    }
+}
+async function mandarLote(caminhos: string[], usos: { noRoteiroOuShows: number; noAr?: number } | undefined): Promise<{ apagados: string[]; falhas: { caminho: string; mensagem: string }[]; cancelado: boolean }> {
+    const ehArquivo = (abs: string) => !!fs.statSync(abs, { throwIfNoEntry: false })?.isFile()
+    const { validos, recusados } = separarParaLixeira(caminhos, ehArquivo, (c) => path.resolve(c || ""))
+    if (!validos.length) return { apagados: [], falhas: recusados, cancelado: false }
+    const opcoes: Electron.MessageBoxOptions = caixaDaLixeira(validos, recusados, usos)
     const janela = getMainWindow()
     const r = janela ? await dialog.showMessageBox(janela, opcoes) : await dialog.showMessageBox(opcoes)
-    if (r.response !== 0) return { ok: false, mensagem: "" }
-    try {
-        await shell.trashItem(alvo)
-    } catch (e) {
-        return { ok: false, mensagem: "A Lixeira não aceitou o arquivo (rede/OneDrive?): " + caminho }
+    if (r.response !== 0) return { apagados: [], falhas: [], cancelado: true }
+    const apagados: string[] = []
+    const falhas: { caminho: string; mensagem: string }[] = []
+    for (const c of validos) {
+        const alvo = path.resolve(c)
+        try {
+            await shell.trashItem(alvo)
+        } catch (e) {
+            falhas.push({ caminho: c, mensagem: "A Lixeira não aceitou o arquivo (rede/OneDrive?): " + c })
+            continue
+        }
+        if (fs.existsSync(alvo)) falhas.push({ caminho: c, mensagem: "O arquivo continua no lugar depois da Lixeira: " + c })
+        else apagados.push(c)
     }
-    if (fs.existsSync(alvo)) return { ok: false, mensagem: "O arquivo continua no lugar depois da Lixeira: " + caminho }
-    return { ok: true, mensagem: "" }
+    return { apagados, falhas: [...recusados, ...falhas], cancelado: false }
 }
