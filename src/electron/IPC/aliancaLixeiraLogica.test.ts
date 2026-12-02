@@ -50,4 +50,9 @@ describe("leva 33: Apagar do computador com UMA caixa (processo principal)", () 
         ]
         expect(caixaDaLixeira(dois, rec, { noRoteiroOuShows: 0 }).detail).toContain("2 não podem ser apagados (não existem ou não são vídeo/imagem) e ficam onde estão.")
     })
+    it("caixaDaLixeira: diz quantos ficaram de fora por estarem no ar (um e varios)", () => {
+        expect(caixaDaLixeira(["C:/a/1.mp4", "C:/a/2.mp4"], [], { noRoteiroOuShows: 0, noAr: 2 }).detail).toContain("2 estão no ar e ficaram de fora (não vão para a Lixeira).")
+        expect(caixaDaLixeira(["C:/a/1.mp4"], [], { noRoteiroOuShows: 0, noAr: 1 }).detail).toContain("1 está no ar e ficou de fora")
+        expect(caixaDaLixeira(["C:/a/1.mp4", "C:/a/2.mp4"], [], { noRoteiroOuShows: 0 }).detail).not.toContain("no ar")
+    })
 })

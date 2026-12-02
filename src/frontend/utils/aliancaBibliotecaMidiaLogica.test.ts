@@ -136,3 +136,18 @@ describe("leva 33: Apagar do computador (usos e resumo)", () => {
         expect(muitas.falha).not.toContain(": 6")
     })
 })
+
+describe("leva 33 (revisao M1/M3): no ar e chaves do mesmo arquivo, normalizados", () => {
+    it("noArNormalizado: fundo com outra barra/maiusculas conta; saida desligada nao", async () => {
+        const { noArNormalizado, normalizar } = await import("./aliancaBibliotecaMidiaLogica")
+        const s = noArNormalizado([{ enabled: true, out: { background: { path: "C:\\Midia\\A.mp4" }, overlays: ["ov1"] } }, { enabled: false, out: { background: { path: "C:/b.mp4" } } }])
+        expect(s.has(normalizar("c:/midia/a.mp4"))).toBe(true)
+        expect(s.has("ov1")).toBe(true)
+        expect(s.has(normalizar("C:/b.mp4"))).toBe(false)
+    })
+    it("chavesDoMesmoArquivo: as duas chaves do mesmo arquivo saem juntas", async () => {
+        const { chavesDoMesmoArquivo } = await import("./aliancaBibliotecaMidiaLogica")
+        const media = { "C:\\a\\X.mp4": {}, "c:/a/x.mp4": {}, "C:/a/y.mp4": {} }
+        expect(chavesDoMesmoArquivo(media, ["C:\\a\\X.mp4"]).sort()).toEqual(["C:\\a\\X.mp4", "c:/a/x.mp4"].sort())
+    })
+})

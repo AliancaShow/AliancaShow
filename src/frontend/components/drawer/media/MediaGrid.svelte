@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from "svelte"
+    import { onDestroy, onMount } from "svelte"
     import { chegou, janelaDaGrade, proximoPasso } from "../../../utils/aliancaGradeLogica"
 
     // leva 33 (miniaturas sem piscar): um passo por quadro DURANTE a rolagem (antes, um debounce de 32 ms sem maxWait so atualizava quando a
@@ -41,14 +41,41 @@
         if (!quadro) quadro = requestAnimationFrame(passo)
     }
 
-    // na abertura (e quando a lista, as colunas ou a folga mudam): a primeira tela entra inteira e a folga entra uma fileira por quadro
-    $: if (ready && items && columns && folga >= 0) passoJa()
-    function passoJa() {
+    // na abertura a primeira tela entra inteira (passo na hora, antes da pintura) e a folga entra uma fileira por quadro. Depois, mudar a lista,
+    // as colunas ou a folga AGENDA o passo (o rAF le depois de o Svelte aplicar a largura nova; lido agora, o cartao teria a altura velha)
+    let abriu = false
+    $: if (ready && items && columns && folga >= 0) refazer()
+    function refazer() {
+        if (!abriu) {
+            abriu = true
+            if (quadro) cancelAnimationFrame(quadro)
+            return passo()
+        }
         if (quadro) cancelAnimationFrame(quadro)
-        passo()
+        quadro = requestAnimationFrame(passo)
+    }
+
+    // revisao I2: a area da grade (divisoria da biblioteca, janela maximizada) e a altura do cartao (largura nova com as mesmas colunas) mudam
+    // sem rolar: o ResizeObserver roda depois do layout e antes da pintura; o passo ali refaz a janela no mesmo quadro (sem reserva vazia na
+    // parte nova); o resto da folga segue um passo por quadro
+    let observador: ResizeObserver | null = null
+    onMount(() => {
+        observador = new ResizeObserver(() => {
+            if (quadro) cancelAnimationFrame(quadro)
+            passo()
+        })
+        if (gradeElem) observador.observe(gradeElem)
+    })
+    let observado: HTMLDivElement | undefined
+    $: if (observador && customCard !== observado) {
+        if (observado) observador.unobserve(observado)
+        observado = customCard
+        if (customCard) observador.observe(customCard)
     }
 
     onDestroy(() => {
+        observador?.disconnect()
+        observador = null
         if (quadro) cancelAnimationFrame(quadro)
         quadro = null
     })

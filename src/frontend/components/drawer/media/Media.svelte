@@ -903,6 +903,24 @@
     }
     .pastaNome {
         font-weight: 500;
+        min-width: 0;
+    }
+    /* leva 33 (revisao M9): o nome editavel nao cresce o cabecalho; em edicao, o campo segue a pele Luz */
+    .pastaNome :global(p._rename) {
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .pastaNome :global(input._rename) {
+        margin: 0;
+        padding: 2px 6px;
+        font: inherit;
+        color: var(--luz-texto);
+        background: var(--luz-campo);
+        border: 1px solid var(--luz-borda-forte);
+        border-radius: var(--luz-raio-campo);
+        outline: none;
     }
     .erroDaPasta {
         text-align: center;

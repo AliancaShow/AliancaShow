@@ -45,6 +45,8 @@ export function criarCacheDeDuracao(ler: (caminho: string) => Promise<number>, l
     const prontos = new Map<string, number>()
     const emCurso = new Map<string, Promise<number>>()
     const fila: { caminho: string; iniciar: () => void; desistir: () => void }[] = []
+    // quantos ainda esperam cada pedido em curso (cartoes, o centro): so quando o ultimo desiste o pedido sai da fila
+    const interessados = new Map<string, number>()
     let rodando = 0
     const proximo = () => {
         while (rodando < limite && fila.length) fila.shift()!.iniciar()
@@ -55,7 +57,11 @@ export function criarCacheDeDuracao(ler: (caminho: string) => Promise<number>, l
         pedir(caminho: string): Promise<number> {
             if (prontos.has(caminho)) return Promise.resolve(prontos.get(caminho)!)
             const feita = emCurso.get(caminho)
-            if (feita) return feita
+            if (feita) {
+                interessados.set(caminho, (interessados.get(caminho) || 0) + 1)
+                return feita
+            }
+            interessados.set(caminho, 1)
             const p = new Promise<number>((resolve) => {
                 fila.push({
                     caminho,
@@ -68,6 +74,7 @@ export function criarCacheDeDuracao(ler: (caminho: string) => Promise<number>, l
                                 // duracao 0 (nao leu) nao entra no cache: o proximo pedido tenta de novo
                                 if (v > 0) prontos.set(caminho, v)
                                 emCurso.delete(caminho)
+                                interessados.delete(caminho)
                                 rodando--
                                 resolve(v)
                                 proximo()
@@ -75,6 +82,7 @@ export function criarCacheDeDuracao(ler: (caminho: string) => Promise<number>, l
                     },
                     desistir: () => {
                         emCurso.delete(caminho)
+                        interessados.delete(caminho)
                         resolve(0)
                     }
                 })
@@ -83,8 +91,10 @@ export function criarCacheDeDuracao(ler: (caminho: string) => Promise<number>, l
             emCurso.set(caminho, p)
             return p
         },
-        /** o pedido desse caminho ainda na fila sai dela e resolve 0; em leitura, segue */
+        /** um interessado a menos; quando ninguem mais espera, o pedido ainda na fila sai dela e resolve 0 (em leitura, segue) */
         desistir(caminho: string): void {
+            const n = interessados.get(caminho) || 0
+            if (n > 1) return void interessados.set(caminho, n - 1)
             const i = fila.findIndex((f) => f.caminho === caminho)
             if (i < 0) return
             const [f] = fila.splice(i, 1)

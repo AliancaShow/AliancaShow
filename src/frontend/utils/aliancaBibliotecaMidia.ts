@@ -13,7 +13,7 @@ import { newToast } from "./common"
 import { falhaAlta } from "./aliancaFalha"
 import { aceitarCaminhosNaFoto, aceitarNaFoto } from "./aliancaConfigRascunho"
 import { capturar } from "./aliancaPastasMidiaLogica"
-import { BIB, caminhosDaBiblioteca, chaveNoMedia, ehVideoOuImagem, idLivreDaCategoria, indiceDoMedia, naBiblioteca, pastasPendentes, planejarPasta, registrarApagada, resumoDaLixeira, tagsAoImportar, tagsAoTirar, usosDaMidia, type CategoriasApagadas, type PlanoDeMigracao } from "./aliancaBibliotecaMidiaLogica"
+import { BIB, caminhosDaBiblioteca, chaveNoMedia, ehVideoOuImagem, chavesDoMesmoArquivo, idLivreDaCategoria, indiceDoMedia, naBiblioteca, noArNormalizado, normalizar, pastasPendentes, planejarPasta, registrarApagada, resumoDaLixeira, tagsAoImportar, tagsAoTirar, usosDaMidia, type CategoriasApagadas, type PlanoDeMigracao } from "./aliancaBibliotecaMidiaLogica"
 
 export { BIB }
 
@@ -70,19 +70,25 @@ export async function apagarDoComputador(caminhos: string[]): Promise<number> {
     if (get(tela) === "mostrar") return (newToast(NO_MOSTRAR), 0)
     if (apagando) return (newToast("Ainda mandando arquivos para a Lixeira. Espere terminar."), 0)
     const unicos = Array.from(new Set(caminhos.filter(Boolean)))
-    const noAr = unicos.filter((c) => findMatchingOut(c, get(outputs)) !== null)
+    // revisao M1: compara normalizado (a saida pode tocar o arquivo com outra barra ou maiusculas)
+    const vivos = noArNormalizado(Object.values(get(outputs)))
+    const noAr = unicos.filter((c) => vivos.has(normalizar(c)) || findMatchingOut(c, get(outputs)) !== null)
     const lote = unicos.filter((c) => !noAr.includes(c))
     if (!lote.length) return (newToast("Nada foi apagado: tudo isso está no ar"), 0)
     if (lote.length >= 20) newToast("Confirme na caixa do Windows. Com muitos arquivos, mandar para a Lixeira pode levar alguns minutos.")
     apagando = true
     try {
         const roteiro = get(projects)[get(activeProject) || ""]?.shows || []
-        const usos = { noRoteiroOuShows: usosDaMidia(lote, { roteiro, showsCache: get(showsCache) }) }
+        // revisao M7: a caixa tambem diz quantos ficaram de fora por estarem no ar
+        const usos = { noRoteiroOuShows: usosDaMidia(lote, { roteiro, showsCache: get(showsCache) }), noAr: noAr.length }
         // a caixa nativa espera o operador: o prazo e longo (o padrao de 15 s dava "a Lixeira nao respondeu" com a caixa ainda aberta)
         const r = await requestMain(Main.ALIANCA_LIXEIRA, { caminhos: lote, usos }, undefined, 10 * 60 * 1000)
         esquecerExistencia()
-        if (!r) return (falhaAlta("biblioteca-midia", "a Lixeira não respondeu"), 0)
-        if (r.apagados.length) tirarSemGuarda(r.apagados, false)
+        // revisao M2: sem resposta no prazo o processo principal pode ter seguido apagando
+        if (!r) return (falhaAlta("biblioteca-midia", "a Lixeira não respondeu a tempo: os arquivos podem ter ido para a Lixeira do Windows; confira lá e na biblioteca"), 0)
+        if (r.ocupado) return (newToast("Ainda mandando arquivos para a Lixeira. Espere terminar."), 0)
+        // revisao M3: o mesmo arquivo com duas chaves no `media` (barra/maiusculas) sai inteiro da biblioteca
+        if (r.apagados.length) tirarSemGuarda(chavesDoMesmoArquivo(get(media), r.apagados), false)
         const { toast, falha } = resumoDaLixeira(r, noAr.length)
         if (toast) newToast(toast)
         if (falha) falhaAlta("biblioteca-midia", falha)
@@ -205,6 +211,8 @@ export async function migrarPastasDoDisco(): Promise<void> {
         aceitarNaFoto("special")
     }
     const apagadas: CategoriasApagadas = get(special).aliancaCategoriaApagada || {}
+    // revisao M4: o id da categoria nova le o registro de apagadas NA HORA (o operador pode apagar uma categoria durante a leitura do disco)
+    const apagadasAgora = (): CategoriasApagadas => get(special).aliancaCategoriaApagada || {}
     const pendentes = pastasPendentes(get(mediaFolders), get(mediaTags), apagadas)
     if (!pendentes.length) return
     migrando = true
@@ -218,12 +226,14 @@ export async function migrarPastasDoDisco(): Promise<void> {
                 falhaAlta("biblioteca-midia", e)
                 continue
             }
-            plano = planejarPasta(p, arquivos, { media: get(media), mediaTags: get(mediaTags) }, (nome) => idLivreDaCategoria(nome, get(mediaTags), apagadas, uid), plano)
+            plano = planejarPasta(p, arquivos, { media: get(media), mediaTags: get(mediaTags) }, (nome) => idLivreDaCategoria(nome, get(mediaTags), apagadasAgora(), uid), plano)
         }
         if (!plano || (!Object.keys(plano.midia).length && !Object.keys(plano.mediaTags).length)) return
         const p = plano
         // a leitura do disco demora: se Configuracoes abriu no meio, nao grava agora (o rascunho dela ja tirou a foto); roda de novo ao sair
         if (get(activePage) === "settings") return
+        // revisao M4: uma categoria do disco apagada durante a leitura nao renasce: nada grava agora; a proxima abertura refaz sem ela
+        if (JSON.stringify(apagadasAgora()) !== JSON.stringify(apagadas)) return
 
         mediaTags.update((t) => {
             for (const [id, tag] of Object.entries(p.mediaTags)) t[id] = tag

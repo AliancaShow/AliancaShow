@@ -85,10 +85,10 @@ if (!centro) process.exit(1)
 
 // medidor: a cada quadro pintado (rAF + mensagem, que roda depois da pintura) conta o que a tela mostra dentro da grade
 const MEDIDOR = `
-  const g=${GRADE}; const R=g.getBoundingClientRect()
-  const dentro=(e)=>{const r=e.getBoundingClientRect(); return r.height>0 && r.bottom>R.top+1 && r.top<R.bottom-1}
+  const g=${GRADE}; let R=g.getBoundingClientRect()
+  const dentro=(e)=>{const r=e.getBoundingClientRect(); return r.height>0 && r.bottom>Math.max(0,R.top)+1 && r.top<Math.min(innerHeight,R.bottom)-1}
   window.__t28={on:true, q:[]}
-  const medir=()=>{ const res=[...g.children].filter(e=>!e.classList.contains("card") && dentro(e)).length
+  const medir=()=>{ R=g.getBoundingClientRect(); const res=[...g.children].filter(e=>!e.classList.contains("card") && dentro(e)).length
     const load=[...g.querySelectorAll('.card .loader')].filter(dentro).length
     const imgl=[...g.querySelectorAll('img.loading')].filter(dentro).length
     const vid=g.querySelectorAll('video').length
@@ -126,6 +126,19 @@ console.log("     M1 subida (ja visto):", JSON.stringify(sobe))
 ok("M1 subida pelo que ja foi visto: 0 reservas vazias", sobe.quadros > 20 && sobe.res === 0, `max ${sobe.res} em ${sobe.quadrosComRes}/${sobe.quadros} quadros`)
 ok("M1 subida pelo que ja foi visto: 0 spinners (.card .loader)", sobe.load === 0, `max ${sobe.load} em ${sobe.quadrosComLoad}/${sobe.quadros} quadros`)
 ok("M1 subida pelo que ja foi visto: 0 img.loading", sobe.imgl === 0, `max ${sobe.imgl} em ${sobe.quadrosComImgl}/${sobe.quadros} quadros`)
+
+// ---------------------------------------------------------------- M1b (revisao I2): a area da biblioteca cresce SEM rolar
+const area = await j.ev(`
+  const E=await import(U("utils/aliancaTelaEstado")); const antes=get(E.aliancaTela)
+  { const g0=${GRADE}; g0.scrollTop=Math.floor(g0.scrollHeight/2) } await esp(1500)
+  window.__t28area={antes}; return {bib:antes.bib}`)
+await j.ev(MEDIDOR)
+await j.ev(`const E=await import(U("utils/aliancaTelaEstado")); E.aliancaTela.update(a=>({...a, bib:(a.bib||300)+400})); await esp(1200); return 1`)
+const cresce = await j.ev(PARAR)
+const depoisArea = await j.ev(`const g=${GRADE}; return Math.round(g.getBoundingClientRect().height)`)
+console.log("     M1b area maior:", JSON.stringify({ bibAntes: area.bib, alturaDaGrade: depoisArea, ...cresce }))
+ok("M1b a biblioteca cresce sem rolar: 0 reservas vazias na vista", cresce.quadros > 10 && cresce.res === 0 && depoisArea > centro.h + 100, `max ${cresce.res} em ${cresce.quadrosComRes}/${cresce.quadros} quadros; grade ${centro.h} -> ${depoisArea} px`)
+await j.ev(`const E=await import(U("utils/aliancaTelaEstado")); E.aliancaTela.set(window.__t28area.antes); await esp(800); return 1`)
 
 if (!so) {
     // ---------------------------------------------------------------- M2

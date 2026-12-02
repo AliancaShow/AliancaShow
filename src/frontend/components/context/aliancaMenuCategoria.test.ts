@@ -67,6 +67,13 @@ describe("leva 33: menu da categoria (botao direito)", () => {
         expect((get(mediaTags) as any).cat_x.aliancaPasta.fim).toBe("parar")
         expect(chamadas.toasts).toContain('Categoria "Fundos": para no último quadro. Ctrl+Z desfaz')
     })
+    it("revisao M5: a opcao que ja tem ✓ nao grava nem da toast", () => {
+        const antes = JSON.stringify(get(mediaTags))
+        acaoDaCategoria({ id: "alianca_cat_fim_repetir", menu: {}, contextElem: el("cat_x"), sel: null })
+        acaoDaCategoria({ id: "alianca_cat_ajuste_seguir", menu: {}, contextElem: el("cat_x"), sel: null })
+        expect(JSON.stringify(get(mediaTags))).toBe(antes)
+        expect(chamadas.toasts).toEqual([])
+    })
     it("no Mostrar o clique nao muda mediaTags (e avisa onde muda)", () => {
         trocarTela("show", "botao-direito")
         const antes = JSON.stringify(get(mediaTags))

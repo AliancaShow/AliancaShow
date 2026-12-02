@@ -125,3 +125,29 @@ describe("leva 33 (I3a): o cartao que sai da tela desiste da leitura da duracao"
         expect(n).toBe(2)
     })
 })
+
+describe("leva 33 (revisao I1): desistir conta os interessados", () => {
+    it("dois pedem o mesmo caminho, um desiste: o outro ainda recebe a duracao lida", async () => {
+        const soltar: (() => void)[] = []
+        const c = criarCacheDeDuracao((p) => new Promise<number>((r) => soltar.push(() => r(p === "b.mp4" ? 33 : 1))), 1)
+        const trava = c.pedir("trava.mp4")
+        const cartao = c.pedir("b.mp4")
+        const centro = c.pedir("b.mp4")
+        c.desistir("b.mp4")
+        soltar[0]()
+        await trava
+        await new Promise((r) => setTimeout(r, 0))
+        soltar[1]()
+        expect(await centro).toBe(33)
+        expect(await cartao).toBe(33)
+    })
+    it("os dois desistem: sai da fila e resolve 0", async () => {
+        const c = criarCacheDeDuracao(() => new Promise<number>(() => {}), 1)
+        c.pedir("trava.mp4")
+        const a = c.pedir("b.mp4")
+        c.pedir("b.mp4")
+        c.desistir("b.mp4")
+        c.desistir("b.mp4")
+        expect(await a).toBe(0)
+    })
+})

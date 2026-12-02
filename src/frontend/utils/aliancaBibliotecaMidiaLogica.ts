@@ -192,7 +192,28 @@ export function usosDaMidia(caminhos: string[], fontes: { roteiro: any[]; showsC
     return Array.from(new Set((caminhos || []).map(normalizar))).filter((c) => usados.has(c)).length
 }
 
-export type RespostaDaLixeira = { apagados: string[]; falhas: { caminho: string; mensagem: string }[]; cancelado: boolean }
+export type RespostaDaLixeira = { apagados: string[]; falhas: { caminho: string; mensagem: string }[]; cancelado: boolean; ocupado?: boolean }
+
+/** o que as saidas ligadas mostram (fundo, slide, sobreposicoes, efeitos), normalizado: "no ar" com outra barra ou maiusculas ainda conta */
+export function noArNormalizado(saidas: any[]): Set<string> {
+    const s = new Set<string>()
+    const por = (v: any) => typeof v === "string" && v && s.add(normalizar(v))
+    for (const o of saidas || []) {
+        if (!o?.enabled) continue
+        por(o.out?.background?.path)
+        por(o.out?.background?.id)
+        por(o.out?.slide?.id)
+        for (const x of o.out?.overlays || []) por(x)
+        for (const x of o.out?.effects || []) por(x)
+    }
+    return s
+}
+
+/** as chaves do `media` que sao o mesmo arquivo dos apagados (barra/maiusculas): todas saem da biblioteca */
+export function chavesDoMesmoArquivo(media: { [c: string]: any }, apagados: string[]): string[] {
+    const alvo = new Set(apagados.map(normalizar))
+    return Array.from(new Set([...apagados, ...Object.keys(media || {}).filter((k) => alvo.has(normalizar(k)))]))
+}
 
 const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios)
 

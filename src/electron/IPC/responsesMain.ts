@@ -561,7 +561,18 @@ export function createLog(err: Error) {
 
 // cabine-5 (aprovado pelo André 19/nov): "Apagar do computador" da biblioteca de midia. Quem decide e o processo principal (caixa nativa), nao a tela.
 // leva 33: o lote inteiro numa caixa so; um arquivo por vez, em sequencia, depois do sim; devolve os caminhos ORIGINAIS que foram apagados
-async function mandarParaLixeira(caminhos: string[], usos: { noRoteiroOuShows: number } | undefined): Promise<{ apagados: string[]; falhas: { caminho: string; mensagem: string }[]; cancelado: boolean }> {
+// revisao M2: um lote por vez tambem aqui (a trava da tela solta no prazo do pedido; a caixa e a Lixeira podem seguir depois dele)
+let lixeiraOcupada = false
+async function mandarParaLixeira(caminhos: string[], usos: { noRoteiroOuShows: number; noAr?: number } | undefined): Promise<{ apagados: string[]; falhas: { caminho: string; mensagem: string }[]; cancelado: boolean; ocupado?: boolean }> {
+    if (lixeiraOcupada) return { apagados: [], falhas: [], cancelado: true, ocupado: true }
+    lixeiraOcupada = true
+    try {
+        return await mandarLote(caminhos, usos)
+    } finally {
+        lixeiraOcupada = false
+    }
+}
+async function mandarLote(caminhos: string[], usos: { noRoteiroOuShows: number; noAr?: number } | undefined): Promise<{ apagados: string[]; falhas: { caminho: string; mensagem: string }[]; cancelado: boolean }> {
     const ehArquivo = (abs: string) => !!fs.statSync(abs, { throwIfNoEntry: false })?.isFile()
     const { validos, recusados } = separarParaLixeira(caminhos, ehArquivo, (c) => path.resolve(c || ""))
     if (!validos.length) return { apagados: [], falhas: recusados, cancelado: false }

@@ -227,7 +227,7 @@ async function captureWithCanvas(data: { input: string; output: string; size: Re
     // console.time("CAPTURING: " + captureIndex + " - " + data.input)
 
     // generate a max amount at the same time
-    if (mediaBeingCaptured > maxAmount) await waitUntilValueIsDefined(() => mediaBeingCaptured < refillMargin)
+    if (mediaBeingCaptured >= maxAmount) await waitUntilValueIsDefined(() => mediaBeingCaptured < refillMargin)
     // while (mediaBeingCaptured >= maxAmount)
 
     // console.timeEnd("CAPTURING: " + captureIndex + " - " + data.input)

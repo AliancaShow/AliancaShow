@@ -40,10 +40,13 @@ const NOMES_NA_CAIXA = 8
 export type CaixaDaLixeira = { type: "warning"; title: string; message: string; detail: string; buttons: string[]; defaultId: number; cancelId: number }
 
 /** a caixa nativa: com um arquivo, o texto de sempre; com vários, uma caixa só com até 8 nomes. Enter cancela (defaultId = cancelId = 1) */
-export function caixaDaLixeira(validos: string[], recusados: Recusado[], usos: { noRoteiroOuShows: number } | undefined): CaixaDaLixeira {
+export function caixaDaLixeira(validos: string[], recusados: Recusado[], usos: { noRoteiroOuShows: number; noAr?: number } | undefined): CaixaDaLixeira {
     const n = validos.length
     const u = usos?.noRoteiroOuShows || 0
+    const ar = usos?.noAr || 0
     const linhas: string[] = []
+    // revisao M7: a tela tira do lote o que esta no ar antes da caixa; a caixa diz quantos ficaram de fora
+    if (ar > 0) linhas.push(`${ar} ${ar === 1 ? "está no ar e ficou de fora (não vai para a Lixeira)." : "estão no ar e ficaram de fora (não vão para a Lixeira)."}`)
     if (u > 0) linhas.push(n === 1 ? "Está no roteiro ou em shows e vai ficar OFFLINE lá." : `${u} ${u === 1 ? "está no roteiro ou em shows e vai ficar OFFLINE lá." : "estão no roteiro ou em shows e vão ficar OFFLINE lá."}`)
     if (recusados.length) linhas.push(`${recusados.length} ${recusados.length === 1 ? "não pode ser apagado (não existe ou não é vídeo/imagem) e fica onde está." : "não podem ser apagados (não existem ou não são vídeo/imagem) e ficam onde estão."}`)
     const base = { type: "warning" as const, title: "Apagar do computador", defaultId: 1, cancelId: 1 }

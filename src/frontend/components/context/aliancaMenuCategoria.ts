@@ -83,7 +83,7 @@ export function criarItensDaCategoria(alvo: () => Element | null): { [id: string
         alianca_cat_ajuste_blur: sub("Encaixar com fundo desfocado", (p) => p.ajuste === "blur"),
         alianca_cat_audio: sub("Repetir também os áudios", (p) => !!p.repetirAudio),
         alianca_cat_voltar: voltar,
-        alianca_cat_apagar: { label: "Apagar categoria…", icon: "delete", color: "#ff6b54", iconColor: "#ff6b54", translate: false },
+        alianca_cat_apagar: { label: "Apagar categoria…", icon: "delete", color: "var(--luz-vermelho-claro)", iconColor: "var(--luz-vermelho-claro)", translate: false },
         alianca_cat_info: info
     }
 }
@@ -119,12 +119,16 @@ export function acaoDaCategoria(chamada: Chamada): boolean {
         const pasta: AliancaPasta = tag.aliancaPasta
         const resto = item.slice(PREFIXO.length)
         if (resto === "renomear") activeRename.set((chamada.contextElem?.closest?.(".pastaTopo") ? "alianca_pasta_topo_" : "alianca_pasta_") + id)
-        else if (resto === "fim_repetir" || resto === "fim_parar") mudar(id, "fim", { fim: resto === "fim_repetir" ? "repetir" : "parar" }, resto === "fim_repetir" ? "repetir" : "parar")
-        else if (resto === "camada_fundo" || resto === "camada_frente") {
+        else if (resto === "fim_repetir" || resto === "fim_parar") {
+            const fim = resto === "fim_repetir" ? "repetir" : "parar"
+            // revisao M5: a opcao que ja tem ✓ nao grava passo de historico nem da toast
+            if (pasta.fim !== fim) mudar(id, "fim", { fim }, fim)
+        } else if (resto === "camada_fundo" || resto === "camada_frente") {
             const camada = resto === "camada_fundo" ? "fundo" : "frente"
             if (pasta.camada !== camada) mudar(id, "camada", { camada }, camada)
         } else if (resto.startsWith("ajuste_") && resto.slice(7) in AJUSTES) {
             const ajuste = AJUSTES[resto.slice(7)]
+            if ((pasta.ajuste || undefined) === ajuste) return true
             mudar(id, "ajuste", { ajuste }, ajuste || "")
         } else if (resto === "audio") mudar(id, "repetirAudio", { repetirAudio: !pasta.repetirAudio }, !pasta.repetirAudio)
         else if (resto === "voltar") {
