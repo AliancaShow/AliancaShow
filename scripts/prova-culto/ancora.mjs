@@ -89,8 +89,8 @@ export const FORA_POR_DECISAO = {
  */
 export const TOPO_FORA_DO_FECHO = {
     "src/frontend/components/context/aliancaMenusBiblioteca.ts": {
-        motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens do botao direito da biblioteca e do roteiro nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida",
-        sha: "d8f651c51cf5b3b937ff55b439fa0540800fdecb515863e57db92eda68c90ebe"
+        motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens do botao direito da biblioteca e do roteiro nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida | leva D (aprovo antecipado André 1/dez): registra tambem os itens da categoria de midia (criarItensDaCategoria, modulo livre sem efeito de topo, com o mesmo Object.assign) e sai alianca_cat_props; Tirar da biblioteca e Apagar do computador somem no Mostrar (getter style) e destrutivo recusa no Mostrar; o Apagar confirma so na caixa unica do processo principal. O efeito de topo nao muda de natureza (o mesmo Object.assign e o mesmo listener)",
+        sha: "bae19f97103eeb590873d76f9d8a1b53ceb2efc7f36400a6cbeb3c67442e7c2c"
     },
     "src/frontend/components/context/aliancaMenusEditar.ts": {
         motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens de Editar nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida",
@@ -182,8 +182,12 @@ export const EXCECOES = {
         sha: "bf96cef8c00bec3e925bd74935e159bba906200eb46851c534480c123b640616"
     },
     "src/types/IPC/Main.ts": {
-        motivo: "fatia 4 (aprovada 18/nov): tipo do canal novo `TOGGLE_DEVTOOLS`; so acrescenta | Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): READ_BIBLES_FOLDER devolve embutida/legado por Biblia | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): tipo do canal novo ALIANCA_LIXEIRA; so acrescenta | (aprovo André 30/nov, leva B logo): canal ALIANCA_LOGO (ler/guardar/tirar a arte do logo em <dados>/Logo), so enum e tipos",
-        sha: "bbd029183b7ef16a9e7b553b3611e0e49b0eb8331b65a5078ac66b5f8b0d39d1"
+        motivo: "fatia 4 (aprovada 18/nov): tipo do canal novo `TOGGLE_DEVTOOLS`; so acrescenta | Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): READ_BIBLES_FOLDER devolve embutida/legado por Biblia | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): tipo do canal novo ALIANCA_LIXEIRA; so acrescenta | (aprovo André 30/nov, leva B logo): canal ALIANCA_LOGO (ler/guardar/tirar a arte do logo em <dados>/Logo), so enum e tipos | leva D (aprovo antecipado André 1/dez): ALIANCA_LIXEIRA leva o lote ({ caminhos, usos }) e devolve { apagados, falhas, cancelado }; so tipos",
+        sha: "0fcf2237fb211d0d2a1d9900ce332fc6abf6b618f791de894b3b5d84e49bb04e"
+    },
+    "src/frontend/components/drawer/media/MediaLoader.svelte": {
+        motivo: "leva D (aprovo antecipado André 1/dez): miniatura que ja esta pronta (cache da sessao) aparece no mesmo quadro (loaded na hora quando img.complete e naturalWidth > 0); prop nova `preguicoso` (padrao true = loading lazy como antes; a grade virtual da Midia pede false). Quem nao passa a prop: o mesmo de antes, salvo o loaded sem esperar o load de imagem ja pronta",
+        sha: "961de7f1c64cc8cc257900dc8dcf954f19ee12fd68c4cc649fb4838b1b0948a6"
     },
     "src/frontend/components/context/contextMenus.ts": {
         motivo: "fatia 4 (aprovada 18/nov): apaga os layouts `file/edit/view/help` da barra de menus que saiu (MenuBar.svelte apagado); nenhum outro layout muda. cabine-6 (aprovado pelo André 25/nov, \"aprovo estilo-menus\"): output_preview perde change_style/edit_style (o estilo virou resultado de Tela + Visual) | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): item novo alianca_ajuste (\"Ajuste na tela\", submenu LOAD_alianca_ajuste); nenhum layout existente muda (o media_card novo mora em aliancaMenusBibliotecaLayouts)",
@@ -530,9 +534,9 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "e2ae88124c838808924c273d29074d463fff15675fcdd25870eabe580d252c56"
+export const SHA_EXCECOES = "a4b981a00dcbd5099b15af32e658d118ff6e60794f205bfa4c72545ba207ff4e"
 export const SHA_NOVOS = "98c4dfaaa60df1d97e778fa72c9b3afd21ffad54ef2e6fa90a30943806f0f393"
-export const SHA_TRAVADOS = "cbdc8799f8567694b1e0e300ae2356e5ca998c4d1f506eb5c2aea2add7fc5b0e"
+export const SHA_TRAVADOS = "f7a338dd7eb2fd93f192415b93974e6401bfe17c1155fc68cafe9c9da46c6962"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
 export const shaDasExcecoes = () => shaJson(EXCECOES)

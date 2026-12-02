@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+    import { onDestroy } from "svelte"
     import { derived, get } from "svelte/store"
     import { soRetornoLigado } from "../../../utils/aliancaSoRetorno"
     import type { ContentFile, ContentProviderId } from "../../../../electron/contentProviders/base/types"
@@ -49,7 +50,9 @@
     export let contentFileData: ContentFile | null = null
 
     let failed = false
-    $: if (thumbnail && !thumbnailPath && !loadFullImage) getThumbnail()
+    // leva 33 (I4): no zoom grande o VIDEO mostra a miniatura de 250 px que ja existe (nenhum <video> por cartao); so foto carrega o original
+    $: cheia = loadFullImage && type !== "video"
+    $: if (thumbnail && !thumbnailPath && !cheia) getThumbnail()
     async function getThumbnail() {
         failed = false
         thumbnailPath = await loadThumbnail(path)
@@ -63,6 +66,11 @@
     $: falta = !contentProvider && $midiasOffline.has(path)
 
     // C1: duracao no canto do thumb, lida uma vez por arquivo (cache da sessao); imagem nao tem selo
+    // leva 33 (I3a): cartao que sai da tela antes da leitura comecar desiste dela (a fila nao le o que ninguem ve)
+    onDestroy(() => {
+        clearTimeout(hoverTimer)
+        duracaoDeMidia.desistir(path)
+    })
     let duracaoLida = 0
     $: if (type === "video" && (thumbnail || lista) && path && !contentProvider) lerDuracao(path)
     async function lerDuracao(p: string) {
@@ -124,13 +132,29 @@
     let hover = false
     let duration = 0
 
+    // leva 33 (3e): o video do cartao so carrega com o mouse PARADO sobre ele (250 ms); a roda girando por cima cancela
+    const ESPERA_HOVER = 250
+    let hoverTimer: ReturnType<typeof setTimeout> | undefined
+    function armarHover() {
+        clearTimeout(hoverTimer)
+        hoverTimer = setTimeout(() => (hover = true), ESPERA_HOVER)
+    }
+    function largarHover() {
+        clearTimeout(hoverTimer)
+        hover = false
+    }
+
     const steps = 10
     function move(e: any) {
-        if (!loaded || !videoElem) {
-            // if (hover) clearTimeout(enterTimeout)
-            hover = false
+        if (!hover) {
+            if (e.buttons === 0) armarHover()
             return
         }
+        if (!loaded) {
+            largarHover()
+            return
+        }
+        if (!videoElem) return
 
         let percentage: number = e.offsetX / e.target.offsetWidth
 
@@ -157,7 +181,7 @@
         // don't load if clicked (probably selecting)
         // WIP return if scrolling & don't load if quickly dragging the mouse across..
         if (e.buttons > 0) return
-        hover = true
+        armarHover()
 
         // don't load all the videos if scrolling, or selecting
         // const scrollTop = mediaGrid.scrollTop
@@ -348,10 +372,10 @@
 </script>
 
 <SelectElem id="media" class="context #media_card" data={{ name, path, type, contentProvider }} {shiftRange} draggable fill>
-    <div class="mc" class:lista class:cartao={gridCartao} class:ar={gridCartao && estado === "ar"} class:falta={gridCartao && estado === "falta"} class:trava={gridCartao && estado === "trava"} data-acao="midia-cartao" data-estado={gridCartao ? estado : ""}>
+    <div class="mc" class:lista class:cartao={gridCartao} class:ar={gridCartao && estado === "ar"} class:falta={gridCartao && estado === "falta"} class:trava={gridCartao && estado === "trava"} data-acao="midia-cartao" data-estado={gridCartao ? estado : ""} on:wheel={largarHover}>
     <Card
         resolution={{ width: 16, height: 9 }}
-        loaded={(loaded && ($mediaOptions.mode === "grid" ? thumbnailPath !== "" || loadFullImage : true)) || failed}
+        loaded={(loaded && ($mediaOptions.mode === "grid" ? thumbnailPath !== "" || cheia : true)) || failed}
         style={thumbnail ? `width: ${$mediaOptions.mode === "grid" ? 100 : 100 / $mediaOptions.columns}%;` : ""}
         mode={$mediaOptions.mode}
         width={100}
@@ -371,7 +395,7 @@
         on:click={click}
         on:dblclick={dblclick}
         on:mouseenter={mouseenter}
-        on:mouseleave={() => (hover = false)}
+        on:mouseleave={largarHover}
         on:mousemove={move}
     >
         <!-- icons -->
@@ -442,8 +466,8 @@
                 <Icon size={2.5} id="close" style="color: var(--disconnected);" white />
             </div>
         {:else if thumbnail}
-            {#if thumbnailPath || loadFullImage}
-                <MediaLoader bind:loaded bind:hover bind:duration bind:videoElem {resolution} {type} {path} {thumbnailPath} {name} {mediaStyle} {loadFullImage} />
+            {#if thumbnailPath || cheia}
+                <MediaLoader bind:loaded bind:hover bind:duration bind:videoElem {resolution} {type} {path} {thumbnailPath} {name} {mediaStyle} loadFullImage={cheia} preguicoso={false} />
             {/if}
         {:else}
             <div class="icon">

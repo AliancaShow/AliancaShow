@@ -36,14 +36,18 @@ export function estadoDoCartao(e: { falta: boolean; noAr: boolean; trava: boolea
     return "repouso"
 }
 
-/** cache de duracao por arquivo: uma leitura por caminho, mesmo com varios cartoes pedindo ao mesmo tempo; no maximo `limite` leituras em curso */
+/**
+ * cache de duracao por arquivo: uma leitura por caminho, mesmo com varios cartoes pedindo ao mesmo tempo; no maximo `limite` leituras em curso.
+ * Leva 33 (I3a): `desistir(caminho)` tira da fila o pedido AINDA NAO INICIADO (o cartao saiu da tela) e o resolve com 0, sem guardar; o que ja
+ * esta lendo termina normalmente.
+ */
 export function criarCacheDeDuracao(ler: (caminho: string) => Promise<number>, limite = 2) {
     const prontos = new Map<string, number>()
     const emCurso = new Map<string, Promise<number>>()
-    const fila: (() => void)[] = []
+    const fila: { caminho: string; iniciar: () => void; desistir: () => void }[] = []
     let rodando = 0
     const proximo = () => {
-        while (rodando < limite && fila.length) fila.shift()!()
+        while (rodando < limite && fila.length) fila.shift()!.iniciar()
     }
     return {
         /** o que ja se sabe (0 = ainda nao leu) */
@@ -53,24 +57,38 @@ export function criarCacheDeDuracao(ler: (caminho: string) => Promise<number>, l
             const feita = emCurso.get(caminho)
             if (feita) return feita
             const p = new Promise<number>((resolve) => {
-                fila.push(() => {
-                    rodando++
-                    ler(caminho)
-                        .catch(() => 0)
-                        .then((d) => {
-                            const v = Number.isFinite(d) && d > 0 ? d : 0
-                            // duracao 0 (nao leu) nao entra no cache: o proximo pedido tenta de novo
-                            if (v > 0) prontos.set(caminho, v)
-                            emCurso.delete(caminho)
-                            rodando--
-                            resolve(v)
-                            proximo()
-                        })
+                fila.push({
+                    caminho,
+                    iniciar: () => {
+                        rodando++
+                        ler(caminho)
+                            .catch(() => 0)
+                            .then((d) => {
+                                const v = Number.isFinite(d) && d > 0 ? d : 0
+                                // duracao 0 (nao leu) nao entra no cache: o proximo pedido tenta de novo
+                                if (v > 0) prontos.set(caminho, v)
+                                emCurso.delete(caminho)
+                                rodando--
+                                resolve(v)
+                                proximo()
+                            })
+                    },
+                    desistir: () => {
+                        emCurso.delete(caminho)
+                        resolve(0)
+                    }
                 })
                 proximo()
             })
             emCurso.set(caminho, p)
             return p
+        },
+        /** o pedido desse caminho ainda na fila sai dela e resolve 0; em leitura, segue */
+        desistir(caminho: string): void {
+            const i = fila.findIndex((f) => f.caminho === caminho)
+            if (i < 0) return
+            const [f] = fila.splice(i, 1)
+            f.desistir()
         },
         _lidos: () => prontos.size
     }

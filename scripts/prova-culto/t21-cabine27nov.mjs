@@ -132,8 +132,144 @@ try {
     ok("D nenhuma resolucao com fundo colorido", fundoLaranja.startsWith("0/"), fundoLaranja)
     await foto("d-midia-lista")
     await j.ev(`S.mediaOptions.update(a=>({...a, mode:"grid"})); return 1`)
-    const cat = await j.ev(`return [...document.querySelectorAll('[data-aba^="pasta:"]')].map(e=>e.dataset.aba+"="+(e.className.includes("#alianca_categoria")?"menu":"-")).join(" ")`)
-    ok("E categorias da Midia com menu proprio", /pasta:(?!raiz|sirvo)[^=]+=menu/.test(cat), cat)
+    // ---- E (leva 33): tudo da categoria no botao direito; o painel ⚙ saiu ----
+    const classes = (modo) => j.ev(`MODO(${JSON.stringify(modo)}); await esp(500); return [...document.querySelectorAll('[data-aba^="pasta:"]')].filter(e=>!/pasta:(raiz|sirvo)$/.test(e.dataset.aba)).map(e=>({aba:e.dataset.aba, ed:e.classList.contains("#alianca_categoria"), mo:e.classList.contains("#alianca_categoria_mostrar")}))`)
+    const noEditar = await classes("preparar")
+    ok("E1 no Editar cada categoria tem a classe exata #alianca_categoria", noEditar.length > 0 && noEditar.every((c) => c.ed && !c.mo), JSON.stringify(noEditar))
+    const noMostrar = await classes("culto")
+    ok("E1 no Mostrar cada categoria tem a classe exata #alianca_categoria_mostrar", noMostrar.length > 0 && noMostrar.every((c) => c.mo && !c.ed), JSON.stringify(noMostrar))
+    await j.ev(`MODO("preparar"); await esp(500); return 1`)
+    const ultimaAba = noEditar[noEditar.length - 1]?.aba || ""
+    const catE = ultimaAba.slice("pasta:".length)
+    const botaoDireito = async (expr) => {
+        const p = await localizar(j, expr)
+        if (!p.ok) return p
+        await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y })
+        await j.enviar("Input.dispatchMouseEvent", { type: "mousePressed", x: p.x, y: p.y, button: "right", clickCount: 1 })
+        await j.enviar("Input.dispatchMouseEvent", { type: "mouseReleased", x: p.x, y: p.y, button: "right", clickCount: 1 })
+        await esperar(450)
+        return p
+    }
+    const linhaDaCat = `document.querySelector('[data-aba=${JSON.stringify(ultimaAba)}]')`
+    const itemDoMenu = (txt) => `((l)=>l.find(e=>e.innerText.trim()===${JSON.stringify(txt)}) || l.find(e=>e.innerText.trim().startsWith(${JSON.stringify(txt)})))([...document.querySelectorAll('.contextMenu [role=menuitem]')])`
+    const passar = async (txt) => {
+        const p = await j.ev(`const e=${itemDoMenu(txt)}; if(!e) return null; const r=e.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}`)
+        if (p) {
+            await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x - 20, y: p.y })
+            await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y })
+            await esperar(450)
+        }
+        return p
+    }
+    const clicarItem = async (txt) => {
+        const p = await j.ev(`const e=${itemDoMenu(txt)}; if(!e) return null; const r=e.getBoundingClientRect(); return {x:r.x+Math.min(40,r.width/2),y:r.y+r.height/2}`)
+        if (p) await clicarEm(j, p.x, p.y)
+        await esperar(500)
+        return !!p
+    }
+    const fechar = () => j.ev(`if(document.querySelector('.contextMenu')){ const {closeContextMenu}=await import(U("utils/shortcuts")); closeContextMenu() } await esp(300); return 1`)
+    const tagE = () => j.ev(`return get(S.mediaTags)[${JSON.stringify(catE)}] || null`)
+
+    // E3: o menu da ULTIMA categoria da arvore tem tudo e fica dentro da janela (o submenu tambem)
+    await botaoDireito(linhaDaCat)
+    const e3 = await j.ev(`const m=document.querySelector('.contextMenu'); if(!m) return null; const r=m.getBoundingClientRect(); return {txt:m.innerText, bottom:r.bottom, h:innerHeight}`)
+    const tem = (t) => !!e3 && e3.txt.includes(t)
+    ok("E3 menu da categoria com Renomear/Ao terminar/Camada/Ajuste na tela/Repetir também os áudios/Apagar categoria…", ["Renomear", "Ao terminar", "Camada", "Ajuste na tela", "Repetir também os áudios", "Apagar categoria…"].every(tem), JSON.stringify(e3?.txt))
+    ok("E3 o menu fica dentro da janela", !!e3 && e3.bottom <= e3.h, JSON.stringify(e3 && { bottom: e3.bottom, h: e3.h }))
+    await passar("Ajuste na tela")
+    const sub = await j.ev(`const s=document.querySelector('.contextMenu .submenu'); if(!s) return null; const r=s.getBoundingClientRect(); return {top:r.top,bottom:r.bottom,right:r.right,w:innerWidth,h:innerHeight,txt:s.innerText}`)
+    ok("E3 o submenu Ajuste na tela abre dentro da janela", !!sub && sub.bottom <= sub.h && sub.top >= 0 && sub.right <= sub.w, JSON.stringify(sub))
+
+    // E4: Ao terminar > Parar no ultimo quadro; reabrir mostra o check; Ctrl+Z volta
+    // o oposto do que a categoria faz hoje (Parar, ou Repetir se ela ja para), para o teste ver a mudanca
+    const fimAntes = (await tagE())?.aliancaPasta?.fim
+    const [rotuloFim, valorFim] = fimAntes === "parar" ? ["Repetir", "repetir"] : ["Parar no último quadro", "parar"]
+    await passar("Ao terminar")
+    await clicarItem(rotuloFim)
+    const fimDepois = (await tagE())?.aliancaPasta?.fim
+    ok(`E4 Ao terminar > ${rotuloFim} grava fim=${valorFim}`, fimDepois === valorFim, `${fimAntes} -> ${fimDepois}`)
+    await fechar()
+    await botaoDireito(linhaDaCat)
+    await passar("Ao terminar")
+    const marcado = await j.ev(`const e=[...document.querySelectorAll('.contextMenu .submenu [role=menuitem]')].find(e=>e.innerText.trim()===${JSON.stringify(rotuloFim)}); return e ? e.classList.contains("enabled") : null`)
+    ok(`E4 reabrir: ${rotuloFim} marcado`, marcado === true, String(marcado))
+    await fechar()
+    await j.ev(`document.activeElement?.blur?.(); return 1`)
+    await tecla(j, "z", { ctrl: true })
+    await esperar(600)
+    const fimDesfeito = (await tagE())?.aliancaPasta?.fim
+    ok("E4 Ctrl+Z volta o fim", fimDesfeito === fimAntes, `${fimDepois} -> ${fimDesfeito} (antes ${fimAntes})`)
+
+    // E5: Renomear pela arvore (clicar DENTRO do campo, digitar, Enter); Ctrl+Z; Renomear pelo ⚙ edita o cabecalho
+    const nomeAntes = (await tagE())?.name
+    await botaoDireito(linhaDaCat)
+    await clicarItem("Renomear")
+    await esperar(300)
+    const campo = await localizar(j, `${linhaDaCat}?.querySelector('input._rename')`)
+    ok("E5 Renomear pela arvore abre o campo na linha", campo.ok, JSON.stringify(campo))
+    if (campo.ok) {
+        await clicarEm(j, campo.x, campo.y)
+        await j.ev(`const i=${linhaDaCat}.querySelector('input._rename'); i.select(); return 1`)
+        for (const ch of "Teste33") await tecla(j, ch)
+        await tecla(j, "Enter")
+        await esperar(600)
+    }
+    const nomeNovo = (await tagE())?.name
+    ok("E5 o nome novo gravou", nomeNovo === "Teste33", `${nomeAntes} -> ${nomeNovo}`)
+    await j.ev(`document.activeElement?.blur?.(); return 1`)
+    await tecla(j, "z", { ctrl: true })
+    await esperar(600)
+    ok("E5 Ctrl+Z volta o nome", (await tagE())?.name === nomeAntes, (await tagE())?.name)
+    await j.ev(`S.activeDrawerTab.set("media"); S.drawerTabsData.update(a=>{a.media={...(a.media||{}),activeSubTab:${JSON.stringify(ultimaAba)}};return a}); await esp(900); return 1`)
+    const gear = await localizar(j, `document.querySelector('[data-pasta-gear]')`)
+    if (gear.ok) await clicarEm(j, gear.x, gear.y)
+    await esperar(300)
+    // E7: o ⚙ abre o menu e ele continua aberto (o clique nao o fecha); o painel antigo nao existe mais
+    await esperar(300)
+    const aberto = await j.ev(`return !!document.querySelector('.contextMenu') && document.querySelector('.contextMenu').innerText.includes("Ao terminar")`)
+    ok("E7 o ⚙ abre o menu da categoria e ele continua aberto 300 ms depois", gear.ok && aberto, JSON.stringify(gear))
+    ok("E7 nao existe mais o painel [data-pasta-cfg]", (await j.ev(`return document.querySelectorAll('[data-pasta-cfg]').length`)) === 0)
+    await clicarItem("Renomear")
+    await esperar(300)
+    ok("E5 Renomear pelo ⚙ abre o campo no cabecalho", (await j.ev(`return !!document.querySelector('.pastaTopo input._rename')`)) === true)
+    await tecla(j, "Escape")
+    await j.ev(`S.activeRename.set(null); document.activeElement?.blur?.(); await esp(300); return 1`)
+
+    // E6: Apagar categoria: confirmar; a categoria some e as midias vao para a raiz; Ctrl+Z repoe
+    const membrosE = await j.ev(`return Object.entries(get(S.media)).filter(([,m])=>(m.tags||[]).includes(${JSON.stringify(catE)})).map(([c])=>c)`)
+    await botaoDireito(linhaDaCat)
+    await clicarItem("Apagar categoria…")
+    await esperar(500)
+    const sim = await localizar(j, `[...document.querySelectorAll('.popup button, [class*=popup] button')].find(b=>/^(Sim|Yes)$/i.test(b.innerText.trim()))`)
+    if (sim.ok) await clicarEm(j, sim.x, sim.y)
+    await esperar(800)
+    const e6 = await j.ev(`const L=await import(U("utils/aliancaBibliotecaMidiaLogica")); const raiz=L.caminhosDaRaiz(get(S.media), get(S.mediaTags)); return {existe:!!get(S.mediaTags)[${JSON.stringify(catE)}], naRaiz:${JSON.stringify(membrosE)}.every(c=>raiz.includes(c))}`)
+    ok("E6 apagar com confirmacao: a categoria some e as midias vao para a raiz", sim.ok && !e6.existe && e6.naRaiz, JSON.stringify({ sim, e6 }))
+    await j.ev(`document.activeElement?.blur?.(); return 1`)
+    await tecla(j, "z", { ctrl: true })
+    await esperar(800)
+    ok("E6 Ctrl+Z repoe a categoria", !!(await tagE()), "")
+
+    // E8: Mostrar: uma linha so; o clique nela nao muda mediaTags
+    await j.ev(`MODO("culto"); await esp(600); return 1`)
+    const tagsAntes = await j.ev(`return JSON.stringify(get(S.mediaTags))`)
+    await botaoDireito(linhaDaCat)
+    const e8 = await j.ev(`const m=document.querySelector('.contextMenu'); return m ? [...m.querySelectorAll('[role=menuitem]')].map(e=>e.innerText.trim()) : null`)
+    ok("E8 no Mostrar o menu tem uma linha so (o resumo, muda no Editar)", !!e8 && e8.length === 1 && /muda no Editar/.test(e8[0]), JSON.stringify(e8))
+    if (e8?.length) await clicarItem(e8[0].slice(0, 6))
+    ok("E8 o clique nela nao muda mediaTags", (await j.ev(`return JSON.stringify(get(S.mediaTags))`)) === tagsAntes)
+    await fechar()
+
+    // E9: categoria nova pelo ＋ (a mesma porta do ＋ da arvore/barra): o nome do cabecalho nasce em edicao
+    const e9 = await j.ev(`
+      MODO("preparar"); await esp(500)
+      const P=await import(U("utils/aliancaPastasMidia")); const id=P.criarPasta()
+      S.drawerTabsData.update(a=>{a.media={...(a.media||{}),activeSubTab:"pasta:"+id};return a}); await esp(900)
+      const r={id, campo:!!document.querySelector('.pastaTopo input._rename')}
+      S.activeRename.set(null); await esp(200)
+      const H=await import(U("components/helpers/history")); H.undo(); await esp(400)
+      return {...r, desfeito:!get(S.mediaTags)[id]}`)
+    ok("E9 categoria nova nasce com o nome do cabecalho em edicao", e9.campo, JSON.stringify(e9))
 
     // ---- E2 ("aprovo", 27/nov): ajuste na tela proprio numa FOTO ----
     const foto1 = await j.ev(`return Object.keys(get(S.media)).find(p=>/\.(png|jpe?g|webp)$/i.test(p)) || ""`)

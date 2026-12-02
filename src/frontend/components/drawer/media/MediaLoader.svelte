@@ -26,9 +26,14 @@
     export let getDuration = false
     export let ghost = false
     export let videoElem: HTMLVideoElement | null = null
+    // leva 33 (aprovo antecipado André 1/dez): a grade virtual da Midia pede `preguicoso={false}` (ela ja so monta o que esta perto da vista)
+    export let preguicoso = true
     let videoBlurElem: HTMLVideoElement | null = null
+    let imgElem: HTMLImageElement | null = null
 
     $: if (path) loaded = false
+    // leva 33: imagem que ja esta pronta (cache da sessao) aparece no mesmo quadro em que o cartao monta, sem esperar o `load` (o pisco ao rolar)
+    $: if (imgElem && imgElem.complete && imgElem.naturalWidth > 0) loaded = true
 
     let width = 0
     let height = 0
@@ -169,9 +174,9 @@
             {:else if type !== "video" || (thumbnailPath && retryCount <= MAX_RETRIES)}
                 {#key retryCount}
                     {#if mediaStyle.fit === "blur"}
-                        <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : encodeFilePath(thumbnailPath)} alt={name} style={mediaStyleBlurString} loading="lazy" class:loading={!loaded} class="hideError" />
+                        <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : encodeFilePath(thumbnailPath)} alt={name} style={mediaStyleBlurString} loading={preguicoso ? "lazy" : "eager"} class:loading={!loaded} class="hideError" />
                     {/if}
-                    <img src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : encodeFilePath(thumbnailPath)} alt={name} style={mediaStyleString} loading="lazy" class:loading={!loaded} class:hideError={ghost} on:error={reload} on:load={() => (loaded = true)} />
+                    <img bind:this={imgElem} src={type !== "video" && useOriginal ? (croppingActive ? croppedImage : encodeFilePath(path)) : encodeFilePath(thumbnailPath)} alt={name} style={mediaStyleString} loading={preguicoso ? "lazy" : "eager"} class:loading={!loaded} class:hideError={ghost} on:error={reload} on:load={() => (loaded = true)} />
                 {/key}
             {/if}
             {#if type === "video" && useOriginal && !ghost}

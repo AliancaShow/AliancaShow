@@ -4,7 +4,7 @@ import { semDestino } from "../../utils/aliancaMenusBibliotecaLogica"
 
 export type Layout = { [id: string]: string[] }
 /** layouts que o FreeShow nao tinha (a linha de show usava o menu `default`, com a busca rapida): nascem aqui */
-export const CRIADOS = ["show_drawer", "project_effect", "stream_card", "alianca_categoria"]
+export const CRIADOS = ["show_drawer", "project_effect", "stream_card", "alianca_categoria", "alianca_categoria_mostrar"]
 export const SO_O_LUGAR = "SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
 const SEM_MARCA = "a lista nova nao mostra essa marca"
 const BIBLIA_NO_ROTEIRO = "＋ Adicionar ao roteiro: o show da passagem entra no FIM do roteiro (antes do rodape do Sirvo), sem abrir; o Criar show o punha logo depois do item aberto (no Louvor) e o abria"
@@ -36,7 +36,9 @@ export const NOVOS: Layout = {
     audio_stream: ["alianca_agora", "SEPARATOR", "GROUP_edit", "delete"],
     // cabine-5: os 3 tipos da pasta de midia saem do submenu "Tipo" para a raiz (o menu e curto)
     // cabine 27/nov: botao direito numa categoria da Midia (antes caia no "Novo diretorio" da raiz)
-    alianca_categoria: ["alianca_cat_props"],
+    // leva 33: o painel ⚙ saiu; tudo da categoria fica aqui (aliancaMenuCategoria.ts). No Mostrar e no perfil so-leitura, uma linha so
+    alianca_categoria: ["alianca_cat_renomear", "SEPARATOR", "alianca_cat_fim", "alianca_cat_camada", "alianca_cat_ajuste", "alianca_cat_audio", "SEPARATOR", "alianca_cat_voltar", "SEPARATOR", "alianca_cat_apagar"],
+    alianca_categoria_mostrar: ["alianca_cat_info"],
     category_media_button: ["GROUP_rename_only", "delete_remove", "SEPARATOR", "type_default", "type_background", "type_foreground", "SEPARATOR", "system_open"],
     // cabine-5: a arvore da Biblia nao tem mais Colecoes (decisao do Andre, 19/nov)
     category_scripture: ["newScripture"],

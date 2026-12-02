@@ -202,7 +202,8 @@ async function generate(input: string, output: string, size: string, config: Con
 let mediaBeingCaptured = 0
 const captureTimeouts = new Map<string, NodeJS.Timeout>()
 const CAPTURE_TIMEOUT = 15000
-const maxAmount = 20
+// leva 33 (I3c): no maximo 3 videos decodificando na janela principal para gerar miniatura (antes 20: pesava no culto)
+const maxAmount = 3
 const refillMargin = maxAmount * 0.6
 async function captureWithCanvas(data: { input: string; output: string; size: ResizeOptions; extension: string; config: Config; id: string }) {
     if (!(await doesPathExistAsync(data.input))) {

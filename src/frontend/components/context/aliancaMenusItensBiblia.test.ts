@@ -10,6 +10,8 @@ vi.mock("../../utils/aliancaPastasMidiaEstado", () => ({ mediaTagsComuns: () => 
 vi.mock("../../utils/aliancaPastasMidia", () => ({ alvosDoMenu: () => [] }))
 vi.mock("../../utils/aliancaBibliaNoCulto", () => ({ bibliaNoMenu: m.biblia }))
 vi.mock("./aliancaMenusBiblioteca", () => ({ acaoDaBiblioteca: m.biblioteca }))
+// leva 33: a categoria de midia entra na cadeia antes da biblioteca; aqui ela nunca e dona do clique
+vi.mock("./aliancaMenuCategoria", () => ({ acaoDaCategoria: () => false }))
 vi.mock("./aliancaMenusEditar", () => ({ acaoDeEditar: m.editar }))
 
 import { acaoDoMenuAlianca } from "./aliancaMenusItens"

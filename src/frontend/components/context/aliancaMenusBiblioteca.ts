@@ -27,9 +27,7 @@ import { caminhosDaSelecao, textoDaConfirmacao } from "../../utils/aliancaDestru
 import { porNoFimDoRoteiro, type RefDoRoteiro } from "../../utils/aliancaPortaRoteiro"
 import { confirmCustom } from "../../utils/popup"
 import { contextMenuItems, contextMenuLayouts, type ContextMenuItem } from "./contextMenus"
-import { drawerTabsData } from "../../stores"
-import { pastaParaConfigurar } from "../../utils/aliancaPastasMidiaEstado"
-import { idDaAba } from "../../utils/aliancaPastasMidiaLogica"
+import { criarItensDaCategoria } from "./aliancaMenuCategoria"
 import { tela } from "../../utils/aliancaTela"
 import { menuClick } from "./menuClick"
 
@@ -49,28 +47,49 @@ const ITENS: { [id: string]: ContextMenuItem } = {
     type_background: { label: "Tipo: Plano de fundo", icon: "type_background", translate: false },
     type_foreground: { label: "Tipo: Primeiro plano", icon: "type_foreground", translate: false },
     // cabine-5: some do programa; o arquivo fica no computador (Ctrl+Z desfaz). "Apagar do computador" espera o aprovo do fecho (IPC da Lixeira)
-    alianca_tirar_bib: { label: "Tirar da biblioteca", icon: "remove", iconColor: "#ff6b54", translate: false },
-    // cabine-5 (aprovado 19/nov): Lixeira do Windows, com a caixa de confirmacao nativa
-    alianca_apagar_pc: { label: "Apagar do computador", icon: "delete", iconColor: "#ff6b54", translate: false },
+    // leva 33 (B2): no Mostrar os dois somem de verdade (o ContextMenu so filtra itens com submenu: o getter `style` esconde a linha)
+    alianca_tirar_bib: {
+        label: "Tirar da biblioteca",
+        icon: "remove",
+        iconColor: "#ff6b54",
+        translate: false,
+        get style() {
+            return get(tela) === "mostrar" ? "display: none;" : ""
+        }
+    },
+    // cabine-5 (aprovado 19/nov): Lixeira do Windows, com a caixa de confirmacao nativa (leva 33: uma caixa so para o lote)
+    alianca_apagar_pc: {
+        label: "Apagar do computador",
+        icon: "delete",
+        iconColor: "#ff6b54",
+        translate: false,
+        get style() {
+            return get(tela) === "mostrar" ? "display: none;" : ""
+        }
+    },
     // cabine 26/nov ("achei uma musica sem letra, queria apagar o show assim como apago midia"): pergunta antes (JanelaApagarShow); Ctrl+Z desfaz
-    alianca_apagar_show: { label: "Apagar da biblioteca", icon: "delete", iconColor: "#ff6b54", translate: false },
-    // cabine 27/nov: nome, ao terminar, camada e ajuste na tela da categoria (o mesmo painel do ⚙ do cabecalho)
-    alianca_cat_props: { label: "Propriedades da categoria…", icon: "settings", translate: false }
+    alianca_apagar_show: { label: "Apagar da biblioteca", icon: "delete", iconColor: "#ff6b54", translate: false }
 }
 
 import { NOVOS, REMOVIDOS, semDestinoPorLayout, type Layout } from "./aliancaMenusBibliotecaLayouts"
 export { NOVOS, REMOVIDOS, semDestinoPorLayout }
 
+// o alvo do botao direito (o listener mais abaixo o preenche); os itens da categoria de midia leem a categoria dele (leva 33)
+let ultimoAlvo: Element | null = null
+
 const antigos: Layout = {}
 for (const k of Object.keys(NOVOS)) if (contextMenuLayouts[k]) antigos[k] = [...contextMenuLayouts[k]]
-Object.assign(contextMenuItems, ITENS)
+Object.assign(
+    contextMenuItems,
+    ITENS,
+    criarItensDaCategoria(() => ultimoAlvo)
+)
 Object.assign(contextMenuLayouts, NOVOS)
 const sobras = semDestinoPorLayout(antigos)
 for (const [layout, itens] of Object.entries(sobras)) falhaAlta("menu-biblioteca", `o menu "${layout}" tinha ${itens.join(", ")}, que o menu novo nao tem nem declarou (REMOVIDOS)`)
 
 // ---------------------------------------------------------------- o alvo do botao direito
 
-let ultimoAlvo: Element | null = null
 if (typeof window !== "undefined") {
     // captura: roda antes do `contextmenu` do ContextMenu.svelte. O alvo e o elemento mais interno (o que o clique do "Mostrar agora" refaz).
     window.addEventListener(
@@ -255,13 +274,14 @@ function mostrarAgoraDoItem(contextElem: HTMLElement | null, sel: Sel) {
 
 /**
  * "Tirar da biblioteca" e "Apagar do computador" (revisao 27/nov, 02#6): so a SELECAO que o operador ve (nunca os marcados de outras categorias
- * fora da tela, que `alvosDoMenu` junta) e UMA confirmacao com quantos e quais. No "Apagar" de um arquivo so a caixa do Windows (processo
- * principal) ja e a confirmacao; com varios, esta vem antes e o Windows ainda confirma cada um (a caixa nativa e do processo principal).
+ * fora da tela, que `alvosDoMenu` junta). O "Tirar" confirma aqui, na tela, com quantos e quais. O "Apagar" (leva 33) confirma numa caixa so do
+ * Windows, no processo principal, para o lote inteiro (sem a confirmacao da tela antes). No Mostrar nenhum dos dois roda.
  */
 function destrutivo(acao: "tirar" | "apagar", sel: Sel) {
+    if (get(tela) === "mostrar") return void newToast("No Mostrar a biblioteca não muda. Faça isso no Editar.")
     const caminhos = caminhosDaSelecao(sel?.data)
     if (!caminhos.length) return void newToast("A seleção mudou. Abra o menu de novo.")
-    const pedir = acao === "apagar" && caminhos.length === 1 ? Promise.resolve(true) : confirmCustom(textoDaConfirmacao(acao, caminhos))
+    const pedir = acao === "apagar" ? Promise.resolve(true) : confirmCustom(textoDaConfirmacao(acao, caminhos))
     pedir
         .then(async (sim) => {
             if (!sim) return
@@ -293,15 +313,6 @@ function tirar(contextElem: HTMLElement | null) {
 }
 
 const ACOES: { [id: string]: (c: Chamada) => void } = {
-    alianca_cat_props: ({ contextElem }) => {
-        const aba = (contextElem?.closest?.("[data-aba]") as HTMLElement | null)?.dataset.aba || ""
-        const id = idDaAba(aba)
-        if (!id) return falhaAlta("menu-biblioteca", "a linha da categoria nao tem data-aba")
-        // no Mostrar a biblioteca nao muda (decisao do Andre): avisa onde fica, em vez de nao fazer nada
-        if (get(tela) === "mostrar") return void newToast("as propriedades da categoria mudam no Editar")
-        drawerTabsData.update((a) => ({ ...a, media: { ...a.media, activeSubTab: aba } }))
-        pastaParaConfigurar.set(id)
-    },
     alianca_roteiro: ({ contextElem, sel }) => paraORoteiro(classeDoMenu(contextElem), contextElem, sel),
     alianca_agora: ({ contextElem }) => mostrarAgora(classeDoMenu(contextElem), contextElem),
     alianca_agora_item: ({ contextElem, sel }) => mostrarAgoraDoItem(contextElem, sel),
