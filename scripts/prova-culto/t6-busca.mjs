@@ -371,7 +371,7 @@ S.activeShow.set({id:p.shows[i].id,index:i,type:"show"}); await esp(900); return
     await j.enviar("Input.insertText", { text: "zqxjwv" })
     await tecla(j, "Enter")
     await esperar(2500)
-    ok("H7 Enter com a lista ainda vazia abre a busca na internet quando a linha chega", await dom(`get(S.activePopup)==="show" && !!get(S.popupData)?.buscarWeb`), `${await dom("get(S.activePopup)")} ${await dom("JSON.stringify(get(S.popupData))")}`)
+    ok("H7 Enter com a lista ainda vazia abre a busca na internet quando a linha chega", await dom(`get(S.activePopup)==="show" && get(S.quickTextCache)?.name==="zqxjwv"`), `${await dom("get(S.activePopup)")} ${await dom("JSON.stringify(get(S.quickTextCache))")}`) // a janela Novo show le e limpa o popupData.buscarWeb ao abrir
     await limpar()
     await ctrlK()
     await digitar("zqxjwv")

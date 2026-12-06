@@ -111,7 +111,8 @@ export async function clicarSoRetorno(j) {
     await clicarEm(j, r.x, r.y)
     await esperar(350)
     if (await j.ev(`return !!document.querySelector('[data-acao=telao-menu-pop]')`)) {
-        const c = await localizar(j, `document.querySelector('[data-acao=telao-menu]')`)
+        // o menu aberto poe a cortina (AliancaCortina) por cima da pilula: fecha clicando nela (o clique fora de verdade)
+        const c = await j.ev(`const e=document.querySelector('[data-acao=cortina]'); if(!e) return {ok:false}; const r=e.getBoundingClientRect(); const x=r.x+20, y=r.y+r.height-20; return {ok:document.elementFromPoint(x,y)===e,x,y}`)
         if (c.ok) await clicarEm(j, c.x, c.y)
         await esperar(250)
     }

@@ -118,7 +118,15 @@
     // revisao: so o TELAO desligado desliga o modo. `outputDisplay` e a soma de todas as saidas (o retorno incluido): ele so conta quando as
     // saidas do telao tambem nao estao visiveis (telaoVisivel). Uma mudanca so da janela do retorno, com o telao visivel, nao desliga o modo
     $: telaoLigado = telaoVisivel($outputs as any, $outputState)
-    $: if (!$outputDisplay && telaoLigado !== true && $soRetorno) desligarSoRetorno()
+    // so a PASSAGEM do telao de ligado para desligado desliga o modo (nunca um telao que ja estava desligado quando o modo ligou: perfil sem
+    // janela, automacao)
+    $: telaoNoAr = !!$outputDisplay || telaoLigado === true
+    let telaoAntes: boolean | null = null
+    $: aoMudarTelao(telaoNoAr)
+    function aoMudarTelao(agora: boolean) {
+        if (telaoAntes === true && !agora && get(soRetorno)) desligarSoRetorno()
+        telaoAntes = agora
+    }
     function alternarSoRetorno() {
         if (motivoSoRetorno) return
         menuAberto = false
