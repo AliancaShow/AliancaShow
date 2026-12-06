@@ -242,6 +242,11 @@
                 }
                 return
             }
+            // leva E (E6, revisao): lista vazia e secoes ainda buscando: o Enter espera o fim da busca (soltarFila), que pode trazer a linha da internet
+            if (!atual && buscando) {
+                fila = { ctrl }
+                return
+            }
             if (atual) void escolher(atual, ctrl ? ctrlEnter : enter)
         }
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { avisoDeAdicionado, blocoDoItem, copiaDoItem, escolherCultoAtual, horaEmMinutos, nomeComparavel, ponteiroDepoisDeInserir, posicaoNoCulto, sufixoDoMenu, tipoNaBiblioteca } from "./aliancaCultoAtualLogica"
+import { avisoDeAdicionado, blocoDoItem, copiaDoItem, escolherCultoAtual, horaEmMinutos, nomeComparavel, posicaoNoCulto, sufixoDoMenu, tipoNaBiblioteca } from "./aliancaCultoAtualLogica"
 
 // leva E (E4): culto anterior -> "Mostrar na biblioteca" e "Adicionar no culto atual"
 describe("culto atual", () => {
@@ -19,16 +19,26 @@ describe("culto atual", () => {
         // o seguido nao e de hoje: vale a hora
         expect(escolherCultoAtual({ candidatos: [{ id: "x", cultoId: "2026-11-29", hora: "", eventId: "ev9" }, ...candidatos], hoje, agoraMin: 9 * 60, eventIdSeguido: "ev9" })).toBe("manha")
     })
-    it("(2) o primeiro de hoje com hora >= agora; todos passaram = o ultimo de hoje", () => {
+    it("(2) o que comecou ha menos de 4 h; (3) senao o proximo de hoje; senao nenhum", () => {
         const candidatos = [
             { id: "noite", cultoId: hoje, hora: "19h" },
             { id: "manha", cultoId: hoje, hora: "10h" },
             { id: "ontem", cultoId: "2026-12-05", hora: "19h" }
         ]
-        expect(escolherCultoAtual({ candidatos, hoje, agoraMin: 8 * 60, eventIdSeguido: null })).toBe("manha")
-        expect(escolherCultoAtual({ candidatos, hoje, agoraMin: 12 * 60, eventIdSeguido: null })).toBe("noite")
-        expect(escolherCultoAtual({ candidatos, hoje, agoraMin: 22 * 60, eventIdSeguido: null })).toBe("noite")
-        expect(escolherCultoAtual({ candidatos: [{ id: "so", cultoId: hoje, hora: "" }], hoje, agoraMin: 23 * 60, eventIdSeguido: null })).toBe("so")
+        const em = (h: number, m = 0) => escolherCultoAtual({ candidatos, hoje, agoraMin: h * 60 + m, eventIdSeguido: null })
+        expect(em(8)).toBe("manha") // o proximo
+        expect(em(10)).toBe("manha") // comecando
+        expect(em(10, 30)).toBe("manha") // no meio do culto da manha (antes virava o da noite)
+        expect(em(13, 59)).toBe("manha")
+        expect(em(14)).toBe("noite") // passou das 4 h: o proximo
+        expect(em(19, 1)).toBe("noite")
+        expect(em(22, 59)).toBe("noite")
+        expect(em(23)).toBe(null) // todos passaram ha mais de 4 h
+        // dois comecados ha menos de 4 h: o mais recente
+        expect(escolherCultoAtual({ candidatos: [{ id: "a", cultoId: hoje, hora: "9h" }, { id: "b", cultoId: hoje, hora: "11h" }], hoje, agoraMin: 11 * 60 + 30, eventIdSeguido: null })).toBe("b")
+        // sem hora no nome: conta como 0h
+        expect(escolherCultoAtual({ candidatos: [{ id: "so", cultoId: hoje, hora: "" }], hoje, agoraMin: 3 * 60, eventIdSeguido: null })).toBe("so")
+        expect(escolherCultoAtual({ candidatos: [{ id: "so", cultoId: hoje, hora: "" }], hoje, agoraMin: 23 * 60, eventIdSeguido: null })).toBe(null)
     })
     it("(3) sem culto hoje, nao ha culto atual", () => {
         expect(escolherCultoAtual({ candidatos: [{ id: "ontem", cultoId: "2026-12-05", hora: "" }], hoje, agoraMin: 0, eventIdSeguido: null })).toBe(null)
@@ -76,23 +86,6 @@ describe("adicionar no culto atual: onde entra", () => {
     })
 })
 
-describe("o ponteiro do que esta no ar no culto atual (fechado)", () => {
-    const atual = ["s1", "a", "b", "s2", "c"]
-    const aberto = ["x", "y", "z"]
-    it("inserir antes da posicao no ar leva o ponteiro uma casa", () => {
-        expect(ponteiroDepoisDeInserir({ index: 4, id: "c" }, 3, atual, aberto)).toBe(5)
-        expect(ponteiroDepoisDeInserir({ index: 2, id: "b" }, 2, atual, aberto)).toBe(3)
-    })
-    it("depois da posicao no ar, nada muda", () => {
-        expect(ponteiroDepoisDeInserir({ index: 1, id: "a" }, 3, atual, aberto)).toBe(null)
-    })
-    it("slide que nao e do culto atual (ou que bate nos dois) nao e mexido", () => {
-        expect(ponteiroDepoisDeInserir({ index: 1, id: "y" }, 0, atual, aberto)).toBe(null)
-        expect(ponteiroDepoisDeInserir({ index: 1, id: "a" }, 0, atual, ["x", "a"])).toBe(null)
-        expect(ponteiroDepoisDeInserir({ index: null, id: "a" }, 0, atual, aberto)).toBe(null)
-        expect(ponteiroDepoisDeInserir(null, 0, atual, aberto)).toBe(null)
-    })
-})
 
 describe("o menu do item", () => {
     const contextos = ["show", "media", "audio"]

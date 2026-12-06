@@ -2,18 +2,18 @@
 // culto anterior). A conta esta em aliancaCultoAtualLogica.ts. Sem `.subscribe` no nivel do modulo (a janela de saida importa a arvore de
 // stores); quem registra os itens do menu e aliancaMenuCulto.ts.
 import { get, writable } from "svelte/store"
-import { activeDrawerTab, activeMediaTagFilter, activeProject, categories, drawerTabsData, folders, media, mediaTags, outputSlideCache, outputs, projects, shows } from "../stores"
+import { activeDrawerTab, activeMediaTagFilter, activeProject, categories, drawerTabsData, folders, media, mediaTags, projects, shows } from "../stores"
 import { history } from "../components/helpers/history"
 import { doesMediaExist } from "../components/helpers/media"
 import { cultoDoProjeto } from "./agendas"
 import { buscaDaBiblioteca, soSemLetraNaBiblioteca, tipoDaBiblioteca } from "./aliancaBibliotecaEstado"
 import { toqueRepetido } from "./aliancaBibliotecaLogica"
 import { categoriaDe, chaveNoMedia, naBiblioteca } from "./aliancaBibliotecaMidiaLogica"
-import { avisoDeAdicionado, blocoDoItem, copiaDoItem, escolherCultoAtual, ponteiroDepoisDeInserir, posicaoNoCulto, tipoNaBiblioteca, type CandidatoAoCultoAtual } from "./aliancaCultoAtualLogica"
+import { avisoDeAdicionado, blocoDoItem, copiaDoItem, escolherCultoAtual, posicaoNoCulto, tipoNaBiblioteca, type CandidatoAoCultoAtual } from "./aliancaCultoAtualLogica"
 import { falhaAlta } from "./aliancaFalha"
 import { dataDoCulto } from "./aliancaPastas"
 import { abaDaPasta, PASTA_RAIZ } from "./aliancaPastasMidiaLogica"
-import { idsDaLista } from "./aliancaPonteirosLogica"
+import { vigiarProjetoFechado } from "./aliancaPonteiros"
 import { ehAvisoDeMusica } from "./aliancaRoteiroAvisos"
 import { horaDoNomeDoProjeto, hojeLocalISO } from "./aliancaSeletorLogica"
 import { categoriasDeMusica } from "./aliancaSemLetraLogica"
@@ -78,32 +78,13 @@ export function adicionarNoCultoAtual(indice: number, idMarcado: string): void {
     const nova = [...lista]
     nova.splice(k, 0, copiaDoItem(item))
 
-    // o ponteiro do que esta no ar no culto atual (que nao esta aberto): o reapontamento de sempre so cuida do projeto aberto
-    const idsAtual = idsDaLista(lista)
-    const idsAberto = idsDaLista(origem)
-    const nova_ = (s: any) => ponteiroDepoisDeInserir(s ? { index: s.projectIndex, id: s.id } : null, k, idsAtual, idsAberto)
+    // o ponteiro do que esta no ar no culto atual (que nao esta aberto): o aliancaPonteiros passa a vigiar este projeto fechado tambem, entao o
+    // inserir, o Ctrl+Z e o refazer levam o ponteiro juntos (a mesma conta do projeto aberto)
+    vigiarProjetoFechado(atual)
 
     // uma entrada de historico, como o soltar: Ctrl+Z desfaz (o toast diz)
     history({ id: "UPDATE", newData: { key: "shows", data: nova }, oldData: { id: atual }, location: { page: "show", id: "project_key" } })
 
-    if (Object.values(get(outputs) || {}).some((o: any) => nova_(o?.out?.slide) !== null)) {
-        outputs.update((a: any) => {
-            for (const o of Object.values(a) as any[]) {
-                const j = nova_(o?.out?.slide)
-                if (j !== null) o.out.slide = { ...o.out.slide, projectIndex: j }
-            }
-            return a
-        })
-    }
-    if (Object.values(get(outputSlideCache) || {}).some((s: any) => nova_(s) !== null)) {
-        outputSlideCache.update((a: any) => {
-            for (const [id, s] of Object.entries(a || {}) as [string, any][]) {
-                const j = nova_(s)
-                if (j !== null) a[id] = { ...s, projectIndex: j }
-            }
-            return a
-        })
-    }
     newToast(avisoDeAdicionado(bloco))
 }
 

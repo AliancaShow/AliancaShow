@@ -1,9 +1,9 @@
 // Leva E (E4, culto de 6/dez): olhando um culto anterior no roteiro, o botao direito num item oferece "Mostrar na biblioteca" e
 // "Adicionar no culto atual". So a CONTA, sem store nem componente (os efeitos estao em aliancaCultoAtual.ts).
 //
-// "Culto atual" (decisao do Andre, 6/dez): (1) o projeto do culto seguido do Sirvo, se houver e for de hoje; (2) senao, o culto de hoje cuja hora
-// e a mais proxima de agora (o primeiro com hora >= agora; se todos ja passaram, o ultimo de hoje); (3) sem culto hoje, nao ha culto atual e o
-// "Adicionar no culto atual" nao aparece.
+// "Culto atual" (revisao da leva E): (1) o projeto do culto seguido do Sirvo, se houver e for de hoje; (2) senao, o culto de hoje que ja comecou
+// ha menos de 4 horas (o mais recente); (3) senao, o proximo culto de hoje; (4) senao, nenhum ("Adicionar no culto atual" nao aparece). Assim o
+// culto das 10h continua o atual as 10h30 (antes o das 19h ja virava o atual as 10h01).
 
 export type CandidatoAoCultoAtual = {
     id: string
@@ -21,9 +21,12 @@ export function horaEmMinutos(hora: string | null | undefined): number | null {
     return m ? Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0) : null
 }
 
+/** quanto tempo depois de comecar um culto ainda e o atual */
+export const TOLERANCIA_DO_ATUAL_MIN = 4 * 60
+
 /**
- * O projeto do culto atual, ou null. `agoraMin` = minutos desde a meia-noite. Culto de hoje sem hora no nome conta como o comeco do dia (so e
- * escolhido quando todos ja passaram e ele e o ultimo, ou quando e o unico). Empate de hora: a ordem de entrada.
+ * O projeto do culto atual, ou null. `agoraMin` = minutos desde a meia-noite. Culto de hoje sem hora no nome conta como o comeco do dia (0h).
+ * Empate de hora: a ordem de entrada.
  */
 export function escolherCultoAtual(e: { candidatos: CandidatoAoCultoAtual[]; hoje: string; agoraMin: number; eventIdSeguido: string | null }): string | null {
     const deHoje = e.candidatos.filter((c) => !!c.cultoId && c.cultoId === e.hoje)
@@ -32,10 +35,13 @@ export function escolherCultoAtual(e: { candidatos: CandidatoAoCultoAtual[]; hoj
         if (doSirvo) return doSirvo.id
     }
     if (!deHoje.length) return null
-    if (deHoje.length === 1) return deHoje[0].id
-    const ordem = deHoje.map((c, i) => ({ c, i, min: horaEmMinutos(c.hora) ?? -1 })).sort((a, b) => a.min - b.min || a.i - b.i)
-    const proximo = ordem.find((o) => o.min >= e.agoraMin)
-    return (proximo || ordem[ordem.length - 1]).c.id
+    const ordem = deHoje.map((c, i) => ({ c, i, min: horaEmMinutos(c.hora) ?? 0 })).sort((a, b) => a.min - b.min || a.i - b.i)
+    // (2) o mais recente que ja comecou ha menos de 4 h
+    const comecados = ordem.filter((o) => o.min <= e.agoraMin && e.agoraMin - o.min < TOLERANCIA_DO_ATUAL_MIN)
+    if (comecados.length) return comecados[comecados.length - 1].c.id
+    // (3) o proximo de hoje
+    const proximo = ordem.find((o) => o.min > e.agoraMin)
+    return proximo ? proximo.c.id : null
 }
 
 // ---------------------------------------------------------------- bloco de mesmo nome
@@ -96,22 +102,6 @@ export function copiaDoItem(item: ItemDoRoteiro): ItemDoRoteiro {
 /** o aviso curto depois de adicionar */
 export function avisoDeAdicionado(bloco: string | null): string {
     return (bloco ? `Adicionado em ${bloco}` : "Adicionado no fim do roteiro") + " do culto atual · Ctrl+Z desfaz"
-}
-
-// ---------------------------------------------------------------- o ponteiro do que esta no ar
-
-/**
- * O culto atual pode estar no ar sem estar aberto (o operador olha o anterior). `projectIndex` nao guarda de qual projeto o slide veio, e o
- * reapontamento de sempre (aliancaPonteiros) so cuida do projeto ABERTO: inserir antes da posicao no ar deixaria o "proximo" pulando um item.
- * Devolve a posicao nova do ponteiro depois de inserir em `k`, ou null (nao mexe). So mexe quando o item no ar e mesmo do culto atual (o id bate
- * na lista dele) e NAO bate tambem no culto aberto (ai nao da para saber de qual veio: nao mexe).
- */
-export function ponteiroDepoisDeInserir(p: { index?: number | null; id?: string | null } | null | undefined, k: number, idsDoAtual: string[], idsDoAberto: string[]): number | null {
-    if (!p || typeof p.index !== "number" || !p.id) return null
-    const i = p.index
-    if (idsDoAtual[i] !== p.id) return null
-    if (idsDoAberto[i] === p.id) return null
-    return i >= k ? i + 1 : null
 }
 
 // ---------------------------------------------------------------- mostrar na biblioteca

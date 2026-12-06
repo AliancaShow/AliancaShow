@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { alvoDoBloco, indiceDoBloco } from "./aliancaSolteNoBlocoLogica"
+import { alvoDoBloco, indiceDoBloco, gatilhoDoBloco, SOMA_NO_FIM } from "./aliancaSolteNoBlocoLogica"
 
 // leva E (E2): soltar item em bloco trancado, no ar ou vazio
 describe("roteiro: soltar no bloco", () => {
@@ -19,5 +19,20 @@ describe("roteiro: soltar no bloco", () => {
         expect(alvoDoBloco({ papel: "lapide", trancado: false, noAr: false, vazio: true }).faixa).toBe(false)
         expect(alvoDoBloco({ papel: "rodape", trancado: false, noAr: false, vazio: true }).faixa).toBe(false)
         expect(alvoDoBloco({ papel: "cabecalho", trancado: true, noAr: false, vazio: false }).faixa).toBe(false)
+    })
+})
+
+describe("gatilhoDoBloco (E2, revisao)", () => {
+    // a conta do ondrop (drop.ts:59) e do dropActions (acao: "end" tira 1), reproduzida aqui
+    const ondrop = (alvo: { indice: number; gatilho: string }, tipo: string) => (alvo.gatilho === "end" && SOMA_NO_FIM.includes(tipo) ? alvo.indice + 1 : alvo.indice)
+    const acao = (alvo: { indice: number; gatilho: string }) => ondrop(alvo, "action") - (alvo.gatilho === "end" ? 1 : 0)
+
+    it("item entra logo abaixo do cabecalho, qualquer que seja o tipo", () => {
+        for (const tipo of ["show", "media", "audio", "player", "overlay", "scripture", "camera", ""]) expect(ondrop(gatilhoDoBloco(4, tipo), tipo)).toBe(5)
+    })
+    it("acao vai para o cabecalho DESTE bloco (nunca o seguinte)", () => {
+        const alvo = gatilhoDoBloco(4, "action")
+        expect(alvo).toEqual({ indice: 4, gatilho: "end" })
+        expect(acao(alvo)).toBe(4)
     })
 })

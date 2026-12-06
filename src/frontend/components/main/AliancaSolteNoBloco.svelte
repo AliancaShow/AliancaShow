@@ -1,12 +1,14 @@
 <script lang="ts">
+    import { selected } from "../../stores"
+    import { gatilhoDoBloco } from "../../utils/aliancaSolteNoBlocoLogica"
     // Leva E (E2): alvo de soltar de um bloco do roteiro (a conta em utils/aliancaSolteNoBlocoLogica.ts). Nao e SelectElem: nao entra na
     // selecao, nao arrasta, e o Delete/Ctrl+X nunca agem sobre o cabecalho por causa dele. Imita so o contrato do `ondrop` (drop.ts): o
-    // `.selectElem` com `data-item.index` = onde o item entra e o `.TriggerBlock#start` por cima de tudo enquanto ha arrasto.
+    // `.selectElem` com `data-item.index` e o `.TriggerBlock` (#end ou #start, gatilhoDoBloco) por cima de tudo enquanto ha arrasto.
     //   com slot: embrulha o cabecalho (trancado ou no ar) e, no arrasto, cobre o cabecalho inteiro: solto ali, o item entra no topo do bloco;
     //   `faixa`: a faixa fina debaixo do cabecalho de bloco vazio (tracejado discreto em repouso; "Solte aqui" acesa durante o arrasto).
     export let item: any
-    /** onde o item entra (indiceDoBloco: o cabecalho + 1) */
-    export let indice: number
+    /** a posicao do cabecalho do bloco no roteiro (o item entra logo abaixo dele; a acao vai para ele) */
+    export let cabecalho: number
     /** arquivo vindo de fora (Explorer): o DropArea avisa, o dragstart da janela nao */
     export let fileOver = false
     export let faixa = false
@@ -15,7 +17,8 @@
     let sobre = false
     $: ativo = arrastando || fileOver
     $: if (!ativo) sobre = false
-    $: dados = JSON.stringify({ ...item, index: indice })
+    $: alvo = gatilhoDoBloco(cabecalho, ($selected as any)?.id)
+    $: dados = JSON.stringify({ ...item, index: alvo.indice })
     function fim() {
         arrastando = false
         sobre = false
@@ -24,13 +27,13 @@
 
 <svelte:window on:dragstart={() => (arrastando = true)} on:dragend={fim} on:drop={fim} on:click={fim} />
 
-<div class="selectElem solte" class:faixaRaiz={faixa} class:sobre data-item={dados} data-acao={faixa ? "solte-no-bloco" : "solte-no-cabecalho"} data-indice-solte={indice}>
+<div class="selectElem solte" class:faixaRaiz={faixa} class:sobre data-item={dados} data-acao={faixa ? "solte-no-bloco" : "solte-no-cabecalho"} data-indice-solte={cabecalho + 1}>
     <slot />
     {#if faixa}
         <div class="faixa" class:ativa={ativo}>{ativo ? "Solte aqui" : "bloco vazio"}</div>
     {/if}
     {#if ativo}
-        <span id="start" class="TriggerBlock cobre" on:dragover={() => (sobre = true)} on:dragleave={() => (sobre = false)} />
+        <span id={alvo.gatilho} class="TriggerBlock cobre" on:dragover={() => (sobre = true)} on:dragleave={() => (sobre = false)} />
     {/if}
 </div>
 

@@ -26,7 +26,7 @@
     import { ABAS, CHAVE_ABA, montarArvoreDeCultos } from "../../utils/aliancaRoteiroLogica"
     import { sirvo, sirvoAvisos, sirvoRoteiro } from "../../utils/aliancaSirvo"
     import { cabecalhoTrancado, papelDoItem } from "../../utils/aliancaSirvoProjeto"
-    import { alvoDoBloco, indiceDoBloco } from "../../utils/aliancaSolteNoBlocoLogica"
+    import { alvoDoBloco } from "../../utils/aliancaSolteNoBlocoLogica"
     import { cultoAtualDe } from "../../utils/aliancaCultoAtual"
     import { sufixoDoMenu } from "../../utils/aliancaCultoAtualLogica"
     import { CONTEXTOS_DO_CULTO_ANTERIOR } from "../context/aliancaMenusBibliotecaLayouts"
@@ -86,7 +86,8 @@
     onDestroy(() => clearInterval(relogioDoCulto))
     const lerAtual = (todos: unknown, pastas: unknown, estado: unknown, _m: number) => cultoAtualDe(todos as any, pastas as any, estado as any)
     $: cultoAtual = lerAtual($projects, $folders, $sirvo, minuto)
-    const sufixo = (tipo: string | undefined) => sufixoDoMenu({ contexto: contextoDe(tipo), aberto: projetoId || null, atual: cultoAtual, contextos: CONTEXTOS_DO_CULTO_ANTERIOR })
+    // revisao: aberto e atual entram como argumentos (o Svelte so redesenha a linha quando o que a expressao LE muda)
+    const sufixo = (tipo: string | undefined, aberto: string | null, atual: string | null) => sufixoDoMenu({ contexto: contextoDe(tipo), aberto, atual, contextos: CONTEXTOS_DO_CULTO_ANTERIOR })
     const classeDoMenu = (tipo: string | undefined, suf: string, soLeitura: boolean) => (soLeitura ? (suf ? `context #project_leitura${suf}` : "") : `context #project_${contextoDe(tipo)}${suf}`)
 
     // ----- itens tirados (André 30/nov: "tirar de verdade") -----
@@ -230,11 +231,11 @@
                         {@const alvo = alvoDoBloco({ papel: papelDoItem(cab.item), trancado: !!(projeto?.sectionsLocked || idSirvo), noAr: !!idSirvo && idSirvo === roteiroVivo, vazio: !b.linhas.length })}
                         <!-- leva E (E2): cabecalho trancado ou no ar = um alvo so (o item entra no topo do bloco); bloco vazio ganha a faixa "Solte aqui" -->
                         {#if idSirvo && idSirvo === roteiroVivo}
-                            <AliancaSolteNoBloco item={cab.item} indice={indiceDoBloco(cab.index)} {fileOver}>
+                            <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver}>
                                 <AliancaBlocoVivo blocoId={idSirvo} nome={nomeBloco(b)} />
                             </AliancaSolteNoBloco>
                         {:else if alvo.cobrir}
-                            <AliancaSolteNoBloco item={cab.item} indice={indiceDoBloco(cab.index)} {fileOver}>
+                            <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver}>
                                 <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={false} selectable={false}>
                                     <button class="bloco {projetoSoLeitura ? '' : 'context #project_section'}" data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
                                         <span>{nomeBloco(b) || "(sem nome)"}</span><span class="tempo">{duracaoDoBloco(b)}</span>
@@ -252,12 +253,12 @@
                             <AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} />
                         {/each}
                         {#if alvo.faixa}
-                            <AliancaSolteNoBloco item={cab.item} indice={indiceDoBloco(cab.index)} {fileOver} faixa />
+                            <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver} faixa />
                         {/if}
                     {/if}
                     {#each b.linhas as l (l.item.id + ":" + l.index)}
                         {@const trava = projeto?.sectionsLocked}
-                        {@const suf = sufixo(l.item.type)}
+                        {@const suf = sufixo(l.item.type, projetoId || null, cultoAtual)}
                         {@const av = avisoDoRoteiro(l.item)}
                         {#if av}
                             {@const travaAviso = !!(projeto?.sectionsLocked || cabecalhoTrancado(projeto, l.item))}

@@ -192,8 +192,9 @@ export function rotuloCurtoDoTelao(estado: EstadoSaida, congelado: boolean, soRe
         case "ligado":
         case "perguntando":
         case "armado":
-            // leva E (E5): a prioridade do rotulo e Desligado > Congelado > So retorno (o selo "SO RETORNO" que ficava ao lado se fundiu aqui)
-            return congelado ? { texto: "Congelado", tom: "congelado" } : soRetorno ? { texto: "Só retorno", tom: "soRetorno" } : { texto: "No ar", tom: "noAr" }
+            // leva E (E5): Desligado vence sozinho (desligar o telao desliga o So retorno); congelado com o modo ligado diz os dois (ao
+            // descongelar os envios voltam a ir so para o retorno); o selo "SO RETORNO" que ficava ao lado se fundiu aqui
+            return congelado ? { texto: soRetorno ? "Congelado · Só retorno" : "Congelado", tom: "congelado" } : soRetorno ? { texto: "Só retorno", tom: "soRetorno" } : { texto: "No ar", tom: "noAr" }
         case "ligando":
             return { texto: "Ligando…", tom: "transicao" }
         case "desligando":
@@ -212,6 +213,19 @@ export function rotuloCurtoDoTelao(estado: EstadoSaida, congelado: boolean, soRe
  * (desligar o telao tambem desliga o modo) e descongelado (com o telao congelado nada chega ao retorno: a banda nao veria a letra), e um retorno
  * configurado (`motivoRetorno`, o `porQueNaoLigarSoRetorno` de sempre).
  */
+/**
+ * Leva E (E5, revisao): o TELAO (as saidas habilitadas que nao sao retorno nem invisiveis) esta visivel? `outputDisplay` e a soma de TODAS as
+ * saidas, o retorno incluido: desligar so a janela do retorno podia derrubar o So retorno. null = sem estado de telao conhecido (nao decide nada).
+ */
+export function telaoVisivel(saidas: { [id: string]: { enabled?: boolean; stageOutput?: unknown; invisible?: boolean } | null | undefined } | null | undefined, estados: { id: string; active: boolean | "invisible" }[] | null | undefined): boolean | null {
+    const doTelao = (estados || []).filter((e) => {
+        const o = saidas?.[e.id]
+        return !!o && o.enabled === true && !o.stageOutput && !o.invisible && typeof e.active === "boolean"
+    })
+    if (!doTelao.length) return null
+    return doTelao.some((e) => e.active === true)
+}
+
 export function motivoDoSoRetorno(e: { ligado: boolean; congelado: boolean; soRetorno: boolean; motivoRetorno: string }): string {
     if (e.soRetorno) return ""
     if (!e.ligado) return "Ligue o telão primeiro"

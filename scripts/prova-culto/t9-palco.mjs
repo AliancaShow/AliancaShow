@@ -126,9 +126,15 @@ await clicarAcao("desligar-so-retorno")
 await esperar(400)
 ok("E. Desligar (um clique) tira a faixa e o rotulo volta", await dom(`!${sel("faixa-so-retorno")}`) && (await textoDe("telao")) !== "Só retorno", await textoDe("telao"))
 // leva E: desligar o telao desliga o modo junto
-await j.ev(`const R=await import(U("utils/aliancaSoRetorno")); R.soRetorno.set(true); await esp(300); S.outputDisplay.set(false); await esp(500); return 1`)
-ok("E. desligar o telao desliga o Só retorno", (await soRet()) === false)
-await j.ev(`S.outputDisplay.set(${JSON.stringify(outDisp0)}); await esp(300); return 1`)
+// revisao da leva E: so o estado das saidas do TELAO (nao retorno, nao invisiveis) desliga o modo; a janela do retorno sozinha nao
+const estadosTelao = (ativo) => `const o=get(S.outputs); const ids=Object.keys(o).filter(k=>o[k]?.enabled&&!o[k].stageOutput&&!o[k].invisible); const r=Object.keys(o).filter(k=>o[k]?.enabled&&o[k].stageOutput); S.outputState.set([...ids.map(id=>({id,active:${ativo}})), ...r.map(id=>({id,active:false}))]); return ids.length`
+await j.ev(`window.__os0=JSON.stringify(get(S.outputState)); return 1`)
+const nTelao = await j.ev(`const R=await import(U("utils/aliancaSoRetorno")); R.soRetorno.set(true); await esp(300); ${estadosTelao(true)}`)
+await esperar(500)
+ok("E. a janela do retorno desligada sozinha NAO desliga o Só retorno", nTelao === 0 || (await soRet()) === true, `telao=${nTelao}`)
+await j.ev(`${estadosTelao(false).replace(/return ids.length$/, "")} S.outputDisplay.set(false); await esp(500); return 1`)
+ok("E. desligar o telao desliga o Só retorno", nTelao === 0 || (await soRet()) === false, `telao=${nTelao}`)
+await j.ev(`S.outputState.set(JSON.parse(window.__os0)); S.outputDisplay.set(${JSON.stringify(outDisp0)}); const R=await import(U("utils/aliancaSoRetorno")); R.desligarSoRetorno(); await esp(300); return 1`)
 ok("E. e nada some do telao nem ganha escrita: o desligar so tocou o retorno", (await dom(`JSON.stringify(Object.keys(get(S.outputs)).filter(k=>k!=="retorno_t9").map(k=>[k,get(S.outputs)[k].out||null]))`)) === JSON.stringify(Object.keys(JSON.parse(base)).map((k) => [k, JSON.parse(base)[k].out || null])))
 
 // ---------- G. revisao: erro x viva x Limpar, estado passageiro x faixa de falha

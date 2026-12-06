@@ -7,6 +7,7 @@
 //   E. versiculo: "Rm 8:28", "Romanos 8 28" e "Jo 3.16"; Enter manda ao ar (uma escrita no tempo da trava de 400 ms, mesmo com Enter repetido); Ctrl+Enter so abre na Biblia
 //   F. Editar: Enter num show abre no editor ("Aberto da biblioteca") e Ctrl+Enter poe no roteiro, sem nenhuma escrita em outputs; Enter de versiculo so abre; ainda em Editar
 //   H. correcoes da revisao (T6_SO=H roda so esta secao): Enter no debounce, selecao estavel, foco, repeticao, livro, Biblia carregando
+//      H7/H8 (leva E): nada encontrado: a linha da internet e o Enter dado com a lista ainda vazia
 //   G. acoes: "config" abre Configuracoes, "telas" abre a aba Telas; de uma pagina, Enter num show abre em Mostrar e nao manda ao ar
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -364,6 +365,20 @@ S.activeShow.set({id:p.shows[i].id,index:i,type:"show"}); await esp(900); return
     await esperar(2500)
     ok("H6 Ctrl+Enter duplo em versiculo so abre a Biblia: nada no ar, nenhuma escrita", (await noAr()) === null && (await escritas()) === h6a && (await dom(`get(S.activeDrawerTab)==="scripture"`)), `${await noAr()} ${h6a}->${await escritas()}`)
     await j.ev(`S.activeDrawerTab.set("shows"); return 1`)
+    await limpar()
+    // H7 (leva E, E6): nada encontrado + Enter dado com a lista ainda vazia/buscando: o Enter espera e abre o "Buscar ... na internet"
+    await ctrlK()
+    await j.enviar("Input.insertText", { text: "zqxjwv" })
+    await tecla(j, "Enter")
+    await esperar(2500)
+    ok("H7 Enter com a lista ainda vazia abre a busca na internet quando a linha chega", await dom(`get(S.activePopup)==="show" && !!get(S.popupData)?.buscarWeb`), `${await dom("get(S.activePopup)")} ${await dom("JSON.stringify(get(S.popupData))")}`)
+    await limpar()
+    await ctrlK()
+    await digitar("zqxjwv")
+    await esperar(1500)
+    const l8 = await linhas()
+    ok("H8 sem resultado a lista mostra so a linha da internet", l8.length === 1 && l8[0].t === "web", JSON.stringify(l8))
+    await tecla(j, "Escape")
     await limpar()
 } catch (erro) {
     console.error("ERRO", erro)

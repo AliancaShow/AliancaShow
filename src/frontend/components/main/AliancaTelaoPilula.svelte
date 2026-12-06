@@ -10,18 +10,18 @@
     // Trocar o Visual muda todas as saidas de uma vez; o que esta no ar nao pula (D15), mas isso nao e anunciado aqui. Ponto laranja so
     // para problema de verdade do Visual (modelo ou leiaute apagado, saida fora do Visual).
     // Leva E (E5, Andre 6/dez): o "So retorno" mora neste menu (saiu da aba Palco de Recados): mesmo estado (aliancaSoRetorno.ts), inerte com
-    // motivo com o telao desligado ou congelado e sem retorno; desligar o telao desliga o modo. O rotulo curto diz "Só retorno" (Desligado >
-    // Congelado > So retorno). O botao ficou do tamanho dos outros do topo: o vermelho e so o ponto, a borda e discreta.
+    // motivo com o telao desligado ou congelado e sem retorno; desligar o TELAO (nao a janela do retorno) desliga o modo. O rotulo curto diz "Só retorno" (Desligado >
+    // Congelado · So retorno > So retorno). O botao ficou do tamanho dos outros do topo: o vermelho e so o ponto, a borda e discreta.
     import { onDestroy, onMount } from "svelte"
     import { get } from "svelte/store"
-    import { activePage, drawSettings, drawTool, outLocked, outputCache, outputDisplay, outputs, paintCache, playingAudio, playingMetronome, settingsTab, special, stageShows, styles, templates } from "../../stores"
+    import { activePage, drawSettings, drawTool, outLocked, outputCache, outputDisplay, outputState, outputs, paintCache, playingAudio, playingMetronome, settingsTab, special, stageShows, styles, templates } from "../../stores"
     import { configSecao } from "../../utils/aliancaConfigSecao"
     import { tela, trocarTela } from "../../utils/aliancaTela"
     import { escFechou } from "../../utils/aliancaToque"
     import { algoNoAr } from "../../utils/aliancaModo"
     import { desenhoAtivo } from "../../utils/aliancaPilulaLogica"
     import { motivoVoltarLimpo } from "../../utils/aliancaVoltarLimpoLogica"
-    import { criarMaquinaDaSaida, itemDesabilitado, motivoDoSoRetorno, ROTULO_DESLIGAR_MESMO, ROTULOS, rotuloCurtoDoTelao, temSaidaHabilitada, type EstadoSaida } from "../../utils/aliancaSaidaMenuLogica"
+    import { criarMaquinaDaSaida, itemDesabilitado, motivoDoSoRetorno, ROTULO_DESLIGAR_MESMO, ROTULOS, rotuloCurtoDoTelao, telaoVisivel, temSaidaHabilitada, type EstadoSaida } from "../../utils/aliancaSaidaMenuLogica"
     import { ativarVisual, aplicarVisualAtivo, visualPendente } from "../../utils/aliancaVisualAplicador"
     import { divergencias, lerVisuais, planoDeEscrita, visualAtivo } from "../../utils/aliancaVisualLogica"
     import { isOutCleared, toggleOutputs } from "../helpers/output"
@@ -115,7 +115,10 @@
     $: motivoSoRetorno = motivoDoSoRetorno({ ligado: estado === "ligado" || pergunta, congelado: $outLocked, soRetorno: $soRetorno, motivoRetorno: lerMotivoRetorno($outputs) })
     $: subSoRetorno = motivoSoRetorno || ($soRetorno ? "o telão volta a receber o que você manda" : "o que você mandar vai só para o retorno")
     // desligar o telao (pelo menu ou pelo Ctrl+O) desliga o modo junto: o retorno seria escondido com o telao e o modo ficaria mandando letra para o nada
-    $: if (!$outputDisplay && $soRetorno) desligarSoRetorno()
+    // revisao: so o TELAO desligado desliga o modo. `outputDisplay` e a soma de todas as saidas (o retorno incluido): ele so conta quando as
+    // saidas do telao tambem nao estao visiveis (telaoVisivel). Uma mudanca so da janela do retorno, com o telao visivel, nao desliga o modo
+    $: telaoLigado = telaoVisivel($outputs as any, $outputState)
+    $: if (!$outputDisplay && telaoLigado !== true && $soRetorno) desligarSoRetorno()
     function alternarSoRetorno() {
         if (motivoSoRetorno) return
         menuAberto = false
@@ -293,7 +296,7 @@
         align-items: center;
         gap: 6px;
         padding: 0 10px 0 12px;
-        border-radius: 16px;
+        border-radius: var(--luz-raio);
         border: 1px solid var(--luz-borda);
         background: var(--luz-campo);
         color: var(--luz-texto);
@@ -307,7 +310,7 @@
         width: 8px;
         height: 8px;
         flex-shrink: 0;
-        border-radius: 4px;
+        border-radius: var(--luz-raio-selo);
         background: var(--luz-fraco);
     }
     .estado {

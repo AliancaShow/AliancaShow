@@ -21,6 +21,8 @@
     export let outSlide: any = {}
     export let lines: any[] = []
     export let currentStyle: any = {}
+    // AliançaShow leva E (E3): o grupo das caixas de texto do slide (só o SlideContent passa; o Overlay não) para o "não empilhar textos"
+    export let grupoCruzado: object | null = null
 
     let currentlyTransitioning: { [key: string]: any } = {}
 
@@ -168,7 +170,7 @@
 {#each Object.values(currentOut) as transitioning}
     {@const outTransition = !transitionEnabled ? null : isClearing ? clearingOutTransition : getOutTransition(transitioning, incomingNeedsAutoSize, transitioningBetween)}
     {@const inTransition = transitionEnabled ? getInTransition(transitioning, incomingNeedsAutoSize) : null}
-    <OutputTransition {inTransition} {outTransition} on:outrostart={caixaComecouASair}>
+    <OutputTransition {inTransition} {outTransition} on:outrostart={(e) => caixaComecouASair(e, grupoCruzado)}>
         <slot customItem={transitioning.item} customLines={transitioning.lines} customOut={transitioning.outSlide} customSlide={transitioning.currentSlide} transition={inTransition} />
     </OutputTransition>
 {/each}

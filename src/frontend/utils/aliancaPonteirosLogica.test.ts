@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { alinhar, idsDaLista, mesmosIds, novaPosicao, reapontar } from "./aliancaPonteirosLogica"
+import { alinhar, ehDoProjetoFechado, idsDaLista, mesmosIds, novaPosicao, reapontar } from "./aliancaPonteirosLogica"
 
 const L = (s: string) => s.split("")
 
@@ -133,5 +133,28 @@ describe("novaPosicao e ids", () => {
         expect(mesmosIds(ids, ["a", "c"])).toBe(false)
         expect(mesmosIds(ids, ["a"])).toBe(false)
         expect(idsDaLista(null)).toEqual([])
+    })
+})
+
+describe("ehDoProjetoFechado (leva E, E4 revisao: o culto atual fechado leva o ponteiro no inserir, no Ctrl+Z e no refazer)", () => {
+    const antes = ["s1", "a", "b", "s2", "c"]
+    const depois = ["s1", "a", "b", "s2", "v", "c"]
+    const aberto = ["x", "y", "z"]
+    it("o ponteiro e do fechado quando o id bate la e nao no aberto", () => {
+        expect(ehDoProjetoFechado({ index: 4, id: "c" }, antes, aberto)).toBe(true)
+        expect(ehDoProjetoFechado({ index: 1, id: "y" }, antes, aberto)).toBe(false)
+        expect(ehDoProjetoFechado({ index: 1, id: "a" }, antes, ["x", "a"])).toBe(false)
+        expect(ehDoProjetoFechado({ index: null, id: "a" }, antes, aberto)).toBe(false)
+        expect(ehDoProjetoFechado(null, antes, aberto)).toBe(false)
+    })
+    it("inserir antes leva +1; o Ctrl+Z (a lista volta) traz de volta", () => {
+        const ins = novaPosicao(antes, depois, alinhar(antes, depois), { index: 4, id: "c" })
+        expect(ins).toBe(5)
+        expect(ehDoProjetoFechado({ index: 5, id: "c" }, depois, aberto)).toBe(true)
+        expect(novaPosicao(depois, antes, alinhar(depois, antes), { index: 5, id: "c" })).toBe(4)
+    })
+    it("inserir depois do ponteiro nao mexe", () => {
+        const d = [...antes, "v"]
+        expect(novaPosicao(antes, d, alinhar(antes, d), { index: 1, id: "a" })).toBe(null)
     })
 })
