@@ -10,6 +10,7 @@
     import Textbox from "../../slide/Textbox.svelte"
     import { SlideTimeline } from "../../timeline/SlideTimeline"
     import SlideItemTransition from "../transitions/SlideItemTransition.svelte"
+    import { esperaParaMostrar } from "../../../utils/aliancaCruzadoLogica"
 
     export let outputId: string
     export let outSlide: OutSlide
@@ -237,7 +238,8 @@
         if (currentTransition?.type === "none") currentTransition.duration = 0
 
         let currentTransitionDuration = transitionEnabled ? (itemTransitionDuration ?? currentTransition?.duration ?? 0) : 0
-        let waitToShow = currentTransitionDuration * ((currentTransition?.fadeInOffset ?? 50) / 100)
+        // AliançaShow leva E (E3): cruzado por padrão (fadeInOffset não gravado = 0); um valor gravado é respeitado
+        let waitToShow = esperaParaMostrar(currentTransitionDuration, currentTransition?.fadeInOffset)
 
         // Identify items that are unchanged and have no real transition (to skip redraw)
         const newPersistentIndexes: number[] = []

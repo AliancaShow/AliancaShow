@@ -24,8 +24,12 @@
     import { noAr } from "../../utils/aliancaModo"
     import { abrirItemDoRoteiro } from "../../utils/aliancaRoteiroClique"
     import { ABAS, CHAVE_ABA, montarArvoreDeCultos } from "../../utils/aliancaRoteiroLogica"
-    import { sirvoAvisos, sirvoRoteiro } from "../../utils/aliancaSirvo"
-    import { cabecalhoTrancado } from "../../utils/aliancaSirvoProjeto"
+    import { sirvo, sirvoAvisos, sirvoRoteiro } from "../../utils/aliancaSirvo"
+    import { cabecalhoTrancado, papelDoItem } from "../../utils/aliancaSirvoProjeto"
+    import { alvoDoBloco, indiceDoBloco } from "../../utils/aliancaSolteNoBlocoLogica"
+    import { cultoAtualDe } from "../../utils/aliancaCultoAtual"
+    import { sufixoDoMenu } from "../../utils/aliancaCultoAtualLogica"
+    import { CONTEXTOS_DO_CULTO_ANTERIOR } from "../context/aliancaMenusBibliotecaLayouts"
     import { desfazerTirado, tirados } from "../../utils/aliancaTirados"
     import { linhasPorPosicao, linhasTiradas } from "../../utils/aliancaTiradoPrazoLogica"
     import { onDestroy } from "svelte"
@@ -40,6 +44,7 @@
     import SirvoAviso from "./SirvoAviso.svelte"
     import AliancaBlocoVivo from "./AliancaBlocoVivo.svelte"
     import AliancaTiradoLinha from "./AliancaTiradoLinha.svelte"
+    import AliancaSolteNoBloco from "./AliancaSolteNoBloco.svelte"
 
     const profile = getAccess("projects")
     const readOnly = profile.global === "read"
@@ -72,6 +77,17 @@
     $: totalItens = itens.filter((a) => a.type !== "section" || ehAvisoDeMusica(a)).length
     $: projetoSoLeitura = readOnly || profile[projeto?.parent || ""] === "read" || !!tree.find((a) => a.id === projeto?.parent)?.readOnly
     $: podeTirar = !projetoSoLeitura
+
+    // ----- leva E (E4): o culto atual (o de hoje: o seguido do Sirvo, senao o de hora mais proxima). Olhando outro culto, o botao direito do item
+    // ganha "Mostrar na biblioteca" e "Adicionar no culto atual" (o layout com sufixo; no culto so-leitura, so esses dois). O relogio de 1 min
+    // reavalia quando a hora do proximo culto do dia passa.
+    let minuto = 0
+    const relogioDoCulto = setInterval(() => minuto++, 60_000)
+    onDestroy(() => clearInterval(relogioDoCulto))
+    const lerAtual = (todos: unknown, pastas: unknown, estado: unknown, _m: number) => cultoAtualDe(todos as any, pastas as any, estado as any)
+    $: cultoAtual = lerAtual($projects, $folders, $sirvo, minuto)
+    const sufixo = (tipo: string | undefined) => sufixoDoMenu({ contexto: contextoDe(tipo), aberto: projetoId || null, atual: cultoAtual, contextos: CONTEXTOS_DO_CULTO_ANTERIOR })
+    const classeDoMenu = (tipo: string | undefined, suf: string, soLeitura: boolean) => (soLeitura ? (suf ? `context #project_leitura${suf}` : "") : `context #project_${contextoDe(tipo)}${suf}`)
 
     // ----- itens tirados (André 30/nov: "tirar de verdade") -----
     // O item ja saiu do projeto na hora (Delete, Ctrl+X, Remover). No lugar dele fica, por PRAZO_TIRADO_MS (5 s), a linha
@@ -211,10 +227,22 @@
                     {#if b.cabecalho}
                         {@const cab = b.cabecalho}
                         {@const idSirvo = blocoDoSirvo(b)}
+                        {@const alvo = alvoDoBloco({ papel: papelDoItem(cab.item), trancado: !!(projeto?.sectionsLocked || idSirvo), noAr: !!idSirvo && idSirvo === roteiroVivo, vazio: !b.linhas.length })}
+                        <!-- leva E (E2): cabecalho trancado ou no ar = um alvo so (o item entra no topo do bloco); bloco vazio ganha a faixa "Solte aqui" -->
                         {#if idSirvo && idSirvo === roteiroVivo}
-                            <AliancaBlocoVivo blocoId={idSirvo} nome={nomeBloco(b)} />
+                            <AliancaSolteNoBloco item={cab.item} indice={indiceDoBloco(cab.index)} {fileOver}>
+                                <AliancaBlocoVivo blocoId={idSirvo} nome={nomeBloco(b)} />
+                            </AliancaSolteNoBloco>
+                        {:else if alvo.cobrir}
+                            <AliancaSolteNoBloco item={cab.item} indice={indiceDoBloco(cab.index)} {fileOver}>
+                                <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={false} selectable={false}>
+                                    <button class="bloco {projetoSoLeitura ? '' : 'context #project_section'}" data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
+                                        <span>{nomeBloco(b) || "(sem nome)"}</span><span class="tempo">{duracaoDoBloco(b)}</span>
+                                    </button>
+                                </SelectElem>
+                            </AliancaSolteNoBloco>
                         {:else}
-                            <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={!(projeto?.sectionsLocked || blocoDoSirvo(b))} selectable={!(projeto?.sectionsLocked || blocoDoSirvo(b))}>
+                            <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={true} selectable={true}>
                                 <button class="bloco {projetoSoLeitura ? '' : 'context #project_section'}" data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
                                     <span>{nomeBloco(b) || "(sem nome)"}</span><span class="tempo">{duracaoDoBloco(b)}</span>
                                 </button>
@@ -223,9 +251,13 @@
                         {#each tiradasPorPos.get(b.cabecalho.index + 1) || [] as t (t.chave)}
                             <AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} />
                         {/each}
+                        {#if alvo.faixa}
+                            <AliancaSolteNoBloco item={cab.item} indice={indiceDoBloco(cab.index)} {fileOver} faixa />
+                        {/if}
                     {/if}
                     {#each b.linhas as l (l.item.id + ":" + l.index)}
                         {@const trava = projeto?.sectionsLocked}
+                        {@const suf = sufixo(l.item.type)}
                         {@const av = avisoDoRoteiro(l.item)}
                         {#if av}
                             {@const travaAviso = !!(projeto?.sectionsLocked || cabecalhoTrancado(projeto, l.item))}
@@ -237,7 +269,7 @@
                             </SelectElem>
                         {:else}
                         <SelectElem id="show" dropAbove={false} triggerOnHover data={{ ...l.item, name: nomeDe(l.item, $shows), index: l.index }} {fileOver} borders={l.item.type === "show_placeholder" ? "all" : "edges"} trigger="column" draggable={!trava} selectable={!trava}>
-                            <button class="item {projetoSoLeitura ? '' : `context #project_${contextoDe(l.item.type)}`}" data-indice={l.index} data-id={l.item.id} data-show={(l.item.type || "show") === "show" ? l.item.id : undefined} data-menu-titulo={nomeDe(l.item, $shows)} class:sel={$activeShow?.index === l.index && $activeShow?.id === l.item.id} tabindex="-1" on:click={(e) => abrir(l.item, l.index, e)}>
+                            <button class="item {classeDoMenu(l.item.type, suf, !!projetoSoLeitura)}" data-indice={l.index} data-id={l.item.id} data-show={(l.item.type || "show") === "show" ? l.item.id : undefined} data-menu-titulo={nomeDe(l.item, $shows)} class:sel={$activeShow?.index === l.index && $activeShow?.id === l.item.id} tabindex="-1" on:click={(e) => abrir(l.item, l.index, e)}>
                                 <span class="tipo">{tipoDe(l.item, [$shows, musicas])}</span>
                                 <span class="nome">{nomeDe(l.item, $shows)}</span>
                                 {#if noArDe(l.item)}<span class="noar">NO AR</span>{/if}

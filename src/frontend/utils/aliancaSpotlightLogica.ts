@@ -3,9 +3,10 @@
 // os efeitos (abrir, pôr no roteiro, mandar ao ar) estao em aliancaSpotlight.ts.
 
 export type TelaDoSpotlight = "mostrar" | "editar" | "pagina"
-export type TipoDeResultado = "show" | "midia" | "audio" | "versiculo" | "acao"
+/** "web": leva E (E6), a linha "Buscar … na internet" que aparece quando a busca termina sem nada */
+export type TipoDeResultado = "show" | "midia" | "audio" | "versiculo" | "acao" | "web"
 /** o que um Enter / Ctrl+Enter faz com o resultado */
-export type AcaoDeTecla = "roteiro" | "tocar" | "abrir-show" | "abrir-editar" | "abrir-midia" | "ao-ar" | "abrir-biblia" | "executar"
+export type AcaoDeTecla = "roteiro" | "tocar" | "abrir-show" | "abrir-editar" | "abrir-midia" | "ao-ar" | "abrir-biblia" | "executar" | "buscar-web"
 
 /** a espera do Enter repetido: mesmo resultado, menos que isto, e o segundo Enter nao faz nada (o Enter em auto-repeat nao dispara duas vezes) */
 export const ESPERA_ENTER_MS = 400
@@ -260,6 +261,7 @@ export function filtrarAcoes(consulta: string, lista: AcaoDoApp[] = ACOES_DO_APP
  */
 export function acaoDaTecla(tipo: TipoDeResultado, tela: TelaDoSpotlight, alternativa: boolean, versiculoCerto = true): AcaoDeTecla | null {
     if (tipo === "acao") return "executar"
+    if (tipo === "web") return "buscar-web"
     if (tipo === "midia" || tipo === "audio") return "abrir-midia"
     if (tipo === "versiculo") {
         if (tela !== "mostrar" || alternativa || !versiculoCerto) return "abrir-biblia"
@@ -270,6 +272,27 @@ export function acaoDaTecla(tipo: TipoDeResultado, tela: TelaDoSpotlight, altern
     // numa pagina do menu (Configuracoes...) nada vai ao ar: Enter abre o show em Mostrar, Ctrl+Enter poe no roteiro
     if (tela === "pagina") return alternativa ? "roteiro" : "abrir-show"
     return alternativa ? "tocar" : "roteiro"
+}
+
+/**
+ * Leva E (E6): a busca terminou sem nada e a consulta serve para procurar a LETRA na internet? O mesmo limite da biblioteca (`AliancaShowsLista`:
+ * mais de 1 letra). Referencia biblica ("Rm 99:1") e nome de livro ja geram a linha de aviso do versiculo: nunca chegam aqui vazias, mas a regra
+ * tambem as recusa, porque a busca da internet e de letra de musica.
+ */
+export function ofereceInternet(consulta: string): boolean {
+    const q = String(consulta ?? "").trim()
+    if (q.length < 2) return false
+    if (lerReferencia(q) || lerSoLivro(q)) return false
+    return true
+}
+
+/**
+ * Leva E (E6): a lista que a tela mostra. Com resultados, os resultados. Vazia, a linha da internet entra so quando a busca da consulta ESCRITA
+ * terminou (sem debounce pendente, sem secao por chegar): senao a musica que chega 200 ms depois empurraria a selecao.
+ */
+export function listaComInternet<T>(lista: T[], consulta: string, terminou: boolean, linha: () => T): T[] {
+    if (lista.length || !terminou || !ofereceInternet(consulta)) return lista
+    return [linha()]
 }
 
 /** o segundo Enter no mesmo resultado em menos de `ESPERA_ENTER_MS` nao faz nada */

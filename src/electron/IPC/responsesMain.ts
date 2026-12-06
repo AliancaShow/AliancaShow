@@ -16,6 +16,7 @@ import { ContentProviderRegistry } from "../contentProviders"
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
 import { aliancaLogo } from "../data/aliancaLogoArquivo"
 import { caixaDaLixeira, separarParaLixeira } from "./aliancaLixeiraLogica"
+import { escolherArquivos, selecionarArquivos, selecionarPasta } from "../utils/aliancaSeletor"
 import { deleteBackup, getBackups, restoreFiles } from "../data/backup"
 import { getLocalIPs } from "../data/bonjour"
 import { apagarDaPastaOnline, baixarParaPasta, checkIfMediaDownloaded, criarPastasOnline, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
@@ -32,7 +33,7 @@ import { apiReturnData, emitOSC, startWebSocketAndRest, stopApiListener } from "
 import { closeMain } from "../utils/close"
 import { detectEncoders, setRtmpEncoderSetting } from "../streaming/encoderDetection"
 import { downloadFfmpeg, resolveFfmpegPath } from "../streaming/ffmpegManager"
-import { addToMediaFolder, bundledBiblesFolder, bundleMediaFiles, doesPathExist, getDataFolderPath, getDataFolderRoot, getFileInfo, getMediaCodec, getMediaSyncFolderPath, getMediaTracks, getPaths, getSimularPaths, loadFile, loadShowsAsync, locateMediaFile, openInSystem, readExifData, readFile, readFolder, readFolderContent, selectFiles, selectFilesDialog, selectFolder, setMediaSyncFolderPath, writeFile } from "../utils/files"
+import { addToMediaFolder, bundledBiblesFolder, bundleMediaFiles, doesPathExist, getDataFolderPath, getDataFolderRoot, getFileInfo, getMediaCodec, getMediaSyncFolderPath, getMediaTracks, getPaths, getSimularPaths, loadFile, loadShowsAsync, locateMediaFile, openInSystem, readExifData, readFile, readFolder, readFolderContent, setMediaSyncFolderPath, writeFile } from "../utils/files"
 import { getMachineId } from "../utils/helpers"
 import { LyricSearch } from "../utils/LyricSearch"
 import { closeMidiInPorts, getMidiInputs, getMidiOutputs, receiveMidi, sendMidi } from "../utils/midi"
@@ -181,8 +182,9 @@ export const mainResponses: MainResponses = {
     [Main.FILE_INFO]: (data) => getFileInfo(data),
     [Main.READ_FOLDER]: (data) => readFolderContent(data),
     [Main.READ_FILE]: (data) => ({ content: readFile(data.path) }),
-    [Main.OPEN_FOLDER]: (data) => selectFolder(data),
-    [Main.OPEN_FILE]: (data) => selectFiles(data),
+    // AliançaShow leva E (E1): caixas assíncronas (o main não para com a caixa aberta)
+    [Main.OPEN_FOLDER]: (data) => selecionarPasta(data),
+    [Main.OPEN_FILE]: (data) => selecionarArquivos(data),
     // SYNC
     [Main.CAN_SYNC]: (data) => canSync(data),
     [Main.GET_TEAMS]: (data) => getSyncTeams(data),
@@ -305,8 +307,8 @@ export const mainResponses: MainResponses = {
 /// ///////
 
 // IMPORT
-export function startImport(data: { channel: string; format: { name: string; extensions: string[] }; settings?: any }) {
-    const files: string[] = selectFilesDialog("", data.format)
+export async function startImport(data: { channel: string; format: { name: string; extensions: string[] }; settings?: any }) {
+    const files: string[] = await escolherArquivos("", data.format)
 
     const needsFileAndNoFileSelected = data.format.extensions && !files.length
     if (needsFileAndNoFileSelected) return

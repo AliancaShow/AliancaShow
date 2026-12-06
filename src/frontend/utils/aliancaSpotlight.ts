@@ -7,7 +7,7 @@
 // Trocar de tela so pela porta (`trocarTela(..., "spotlight")`) e so quando o resultado vive em outra tela (numa pagina do menu).
 // Sem `.subscribe` no nivel do modulo (a janela de saida importa a arvore de stores).
 import { get } from "svelte/store"
-import { activeDrawerTab, activeEdit, activePopup, activeProfile, activeShow, audioFolders, categories, focusMode, media, openScripture, outLocked, outputs, quickSearchActive, scriptures, settingsTab, shows, textCache, drawerTabsData } from "../stores"
+import { activeDrawerTab, activeEdit, activePopup, activeProfile, activeShow, audioFolders, categories, focusMode, media, openScripture, outLocked, outputs, popupData, quickSearchActive, quickTextCache, scriptures, settingsTab, shows, textCache, drawerTabsData } from "../stores"
 import { loadJsonBible } from "../components/drawer/bible/scripture"
 import { setDrawerTabData } from "../components/helpers/historyHelpers"
 import { openShow } from "../components/helpers/show"
@@ -228,6 +228,12 @@ export function buscarVersiculoEmPartes(consulta: string): { primeiro: Promise<R
     return { primeiro: comPrazo(ref, biblias[0]).then((r) => [r]), demais: biblias.slice(1).map((b) => comPrazo(ref, b)) }
 }
 
+/** leva E (E6): a linha "Buscar … na internet" (um Resultado como os outros: setas, clique, Enter e a fila de Enter funcionam sem caminho especial) */
+export function linhaDaInternet(consulta: string): Resultado {
+    const q = consulta.trim()
+    return { chave: "web:" + q, tipo: "web", titulo: `Buscar "${q}" na internet`, detalhe: "Procura a letra e abre a janela de nova música", icone: "web", id: q }
+}
+
 // ---------------------------------------------------------------- executar
 
 /** o que Enter / Ctrl+Enter faz com o resultado nesta tela (a regra pura esta em aliancaSpotlightLogica.ts) */
@@ -302,6 +308,15 @@ export async function executarResultado(r: Resultado, acao: AcaoDeTecla): Promis
         if (acao === "executar") {
             quickSearchActive.set(false)
             executarAcaoDoApp(r.id)
+            return true
+        }
+        if (acao === "buscar-web") {
+            // o mesmo do "Procurar a letra de … na internet" da biblioteca (AliancaShowsLista). Fecha a busca PRIMEIRO: o guarda do Enter depois de
+            // fechar (enterDepoisDeFechar) segura o Enter que sobrar, e ele nao chega ao campo da JanelaNovoShow, que ja comeca a buscar sozinha
+            quickSearchActive.set(false)
+            quickTextCache.set({ name: r.id, text: "" } as any)
+            popupData.set({ buscarWeb: true })
+            activePopup.set("show")
             return true
         }
         if (acao === "tocar") {

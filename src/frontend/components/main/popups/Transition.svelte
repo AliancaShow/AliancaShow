@@ -17,6 +17,7 @@
     import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import Tabs from "../Tabs.svelte"
+    import { FADE_IN_OFFSET_PADRAO } from "../../../utils/aliancaCruzadoLogica" // AliançaShow leva E (E3): o padrão do cruzado é 0
 
     let currentValue = $popupData.active || ""
 
@@ -330,7 +331,7 @@
 </InputRow>
 
 {#if showMore && selectedType === "text"}
-    <MaterialNumberInput label="transition.fade_in_offset (%)" disabled={isDisabled} value={currentTransition?.fadeInOffset ?? 50} defaultValue={50} max={100} step={10} on:change={(e) => changeTransition(selectedType, "fadeInOffset", e.detail)} />
+    <MaterialNumberInput label="transition.fade_in_offset (%)" disabled={isDisabled} value={currentTransition?.fadeInOffset ?? FADE_IN_OFFSET_PADRAO} defaultValue={FADE_IN_OFFSET_PADRAO} max={100} step={10} on:change={(e) => changeTransition(selectedType, "fadeInOffset", e.detail)} />
 {/if}
 
 <style>

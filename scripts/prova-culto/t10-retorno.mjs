@@ -18,7 +18,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { conectar, PORTA } from "./cdp.mjs"
-import { abrir, clicarEm, esperar, localizar, perfilDaProva, RECADOS, tecla } from "./lib.mjs"
+import { abrir, clicarEm, clicarSoRetorno, esperar, localizar, perfilDaProva, tecla } from "./lib.mjs"
 
 const saida = process.argv[2] || "prints-v2-8b"
 mkdirSync(saida, { recursive: true })
@@ -44,6 +44,10 @@ const slideRet = () => dom(`(()=>{const s=get(S.outputs).ret_t10?.out?.slide; re
 const idxRet = () => dom(`get(S.outputs).ret_t10?.out?.slide?.index ?? null`)
 const idxTel = () => dom(`get(S.outputs).default?.out?.slide?.index ?? null`)
 const fonte = () => dom(`get(S.stageShows).L_t10?.settings?.output ?? null`)
+// leva E (E5): o modo liga pelo item do menu do botao do telao, que pede o telao ligado (aqui so o store: nenhuma janela do telao abre, como no t13/t16)
+// e desliga junto com o telao. O estado do modo e lido do store.
+const modoLigado = () => j.ev(`const R=await import(U("utils/aliancaSoRetorno")); return get(R.soRetorno)`)
+const telaoNoStore = () => j.ev(`S.outLocked.set(false); S.outputDisplay.set(true); await esp(500); return 1`)
 const SHOW = "impulso_aos_teus_pes"
 const PERFIL_DIR = perfilDaProva()
 const PDF = PERFIL_DIR + "/midia/t10.pdf"
@@ -99,11 +103,12 @@ const {loadShows}=await import(U("components/helpers/setShow")); await loadShows
     ok("0. o telao mostra o slide 0", (await idxTel()) === 0, String(await idxTel()))
     const tel0 = await telao()
 
-    // ---------- A. ligar (o botao do modo esta na aba Palco de Recados)
-    await j.ev(`${RECADOS("palco")} return 1`)
-    await clicarAcao("modo-so-retorno")
-    await esperar(600)
-    ok("A. o botao acendeu", (await dom(`${sel("modo-so-retorno")}.getAttribute("aria-pressed")`)) === "true")
+    // ---------- A. ligar (leva E: o item do modo esta no menu do botao do telao)
+    const outDisp0 = await j.ev(`return !!get(S.outputDisplay)`)
+    await telaoNoStore()
+    await clicarSoRetorno(j)
+    await esperar(300)
+    ok("A. o modo ligou e o botao do telao diz Só retorno", (await modoLigado()) === true && (await dom(`(${sel("telao")}?.textContent||"").trim()`)) === "Só retorno", await dom(`(${sel("telao")}?.textContent||"").trim()`))
     ok("A. a fonte do layout aponta para o retorno e CONTINUA apontando (R1: a recuperacao nao desfaz)", (await fonte()) === "ret_t10", String(await fonte()))
     ok("A. o retorno foi semeado com o slide do telao (nao apaga o monitor)", (await idxRet()) === 0, String(await idxRet()))
     ok("A. o telao nao foi tocado ao ligar", (await telao()) === tel0)
@@ -144,6 +149,11 @@ const {loadShows}=await import(U("components/helpers/setShow")); await loadShows
     if (ret) ret.fechar()
     await j.ev(`const O=await import(U("components/helpers/output")); O.toggleOutputs(["ret_t10"],{state:false, force:true}); await esp(800); return 1`)
     await j.ev(`S.stageShows.update(s=>{s.L_t10.items={}; delete s.L_t10.settings.labels; return s}); await esp(400); return 1`)
+    // leva E: desligar a janela do retorno pode levar o outputDisplay a false (o telao da fumaca nao abre janela), e desligar o telao desliga o modo.
+    // Volta o store e religa o modo pelo menu (o retorno e semeado de novo com o slide do telao)
+    await telaoNoStore()
+    if (!(await modoLigado())) await clicarSoRetorno(j)
+    ok("A5. o modo segue ligado para os caminhos", (await modoLigado()) === true)
 
     // ---------- B. cada caminho
     await caminho(
@@ -320,23 +330,24 @@ return 1`)
     ok("E. desligado, o temporizador do telao continua andando (1 -> 2)", (await idxTel()) === 2 && (await slideRet()) === null, `${await idxTel()} ${await slideRet()}`)
 
     // ---------- F. retorno some com o modo ligado
-    await clicarAcao("modo-so-retorno")
-    await esperar(500)
+    await clicarSoRetorno(j)
+    await esperar(200)
     const telF = await telao()
     await j.ev(`S.outputs.update(a=>{a.ret_t10.enabled=false; return a}); await esp(500); return 1`)
-    ok("F. o modo desligou sozinho", (await dom(`${sel("modo-so-retorno")}.getAttribute("aria-pressed")`)) === "false")
+    ok("F. o modo desligou sozinho", (await modoLigado()) === false)
     ok("F. a fonte do layout voltou", (await fonte()) === null)
     ok("F. a falha alta avisou", await j.ev(`const F=await import(U("utils/aliancaFalha")); return get(F.falhas).some(f=>f.origem==="so-retorno")`))
     ok("F. nada foi para o telao", (await telao()) === telF)
     await j.ev(`const F=await import(U("utils/aliancaFalha")); F.falhas.set([]); S.outputs.update(a=>{a.ret_t10.enabled=true; return a}); return 1`)
 
     // ---------- G. queda: sessao nova com a marca, em Editar
-    await clicarAcao("modo-so-retorno")
-    await esperar(400)
+    await clicarSoRetorno(j)
+    await esperar(100)
     ok("G0. ligado de novo, fonte apontada", (await fonte()) === "ret_t10")
     await j.ev(`T.trocarTela("edit","segmentado"); await esp(500); const R=await import(U("utils/aliancaSoRetorno")); R.soRetorno.set(false); S.stageShows.update(x=>({...x})); await esp(400); return 1`)
     ok("G. a recuperacao devolveu a fonte (so a queda deixava a marca; nao depende da coluna No ar)", (await fonte()) === null, String(await fonte()))
     await j.ev(`T.trocarTela("show","segmentado"); await esp(400); S.outputs.update(a=>{delete a.ret_t10; return a}); S.stageShows.update(s=>{const n={...s}; delete n.L_t10; return n}); Object.values(get(S.outputs)).forEach(()=>0); return 1`)
+    await j.ev(`S.outputDisplay.set(${JSON.stringify(outDisp0)}); return 1`)
 } catch (e) {
     console.log("FALHA excecao", e.message)
     falhas.push("excecao")

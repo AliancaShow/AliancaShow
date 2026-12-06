@@ -3,8 +3,31 @@
 import { semDestino } from "../../utils/aliancaMenusBibliotecaLogica"
 
 export type Layout = { [id: string]: string[] }
+// ---------------------------------------------------------------- leva E (E4): o item de um culto ANTERIOR
+// O roteiro (AliancaRoteiro) poe na classe do botao o layout com sufixo (sufixoDoMenu, aliancaCultoAtualLogica): `_outro` = ha culto atual e o
+// aberto nao e ele (o menu de sempre + "Mostrar na biblioteca" em musica/midia + "Adicionar no culto atual"); `_biblioteca` = nao ha culto hoje
+// (so o "Mostrar na biblioteca"). No culto so-leitura o menu de sempre some; ficam so os dois (`project_leitura_*`), que nao mudam o culto olhado.
+const BIB = "alianca_culto_biblioteca"
+const ADD = "alianca_culto_adicionar"
+/** os contextos de item do roteiro (o `contextoDe` do AliancaRoteiro) que ganham os itens do culto anterior; "show" e "media" moram na biblioteca */
+export const CONTEXTOS_DO_CULTO_ANTERIOR = ["show", "media", "audio", "player", "overlay", "pdf", "ppt", "screen", "camera", "ndi", "folder", "effect"]
+const NA_BIBLIOTECA = ["show", "media"]
+/** os layouts do culto anterior a partir do menu de sempre de cada item (`project_<contexto>`; sem menu proprio, o de mover e tirar) */
+function layoutsDoCultoAnterior(novos: Layout): Layout {
+    const l: Layout = { project_leitura_outro: [BIB, ADD], project_leitura_biblioteca: [BIB] }
+    for (const c of CONTEXTOS_DO_CULTO_ANTERIOR) {
+        const base = novos[`project_${c}`] || ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_tirar"]
+        const bib = NA_BIBLIOTECA.includes(c)
+        l[`project_${c}_outro`] = [...base, "SEPARATOR", ...(bib ? [BIB] : []), ADD]
+        if (bib) l[`project_${c}_biblioteca`] = [...base, "SEPARATOR", BIB]
+    }
+    return l
+}
+/** os layouts do culto anterior (nascem aqui: o FreeShow nao os tinha) */
+export const DO_CULTO_ANTERIOR = Object.keys(layoutsDoCultoAnterior({}))
+
 /** layouts que o FreeShow nao tinha (a linha de show usava o menu `default`, com a busca rapida): nascem aqui */
-export const CRIADOS = ["show_drawer", "project_effect", "stream_card", "alianca_categoria", "alianca_categoria_mostrar"]
+export const CRIADOS = ["show_drawer", "project_effect", "stream_card", "alianca_categoria", "alianca_categoria_mostrar", ...DO_CULTO_ANTERIOR]
 export const SO_O_LUGAR = "SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
 const SEM_MARCA = "a lista nova nao mostra essa marca"
 const BIBLIA_NO_ROTEIRO = "＋ Adicionar ao roteiro: o show da passagem entra no FIM do roteiro (antes do rodape do Sirvo), sem abrir; o Criar show o punha logo depois do item aberto (no Louvor) e o abria"
@@ -60,6 +83,7 @@ export const NOVOS: Layout = {
     // roteiro: blocos
     project_section: ["alianca_titulo", "alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"]
 }
+Object.assign(NOVOS, layoutsDoCultoAnterior(NOVOS))
 
 /** layout -> item do menu ANTIGO que nao esta no novo -> para onde foi. Texto vai para a descricao do PR e para o teste */
 export const REMOVIDOS: { [layout: string]: { [item: string]: string } } = {

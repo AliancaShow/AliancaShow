@@ -12,6 +12,8 @@ vi.mock("../../utils/aliancaBibliaNoCulto", () => ({ bibliaNoMenu: m.biblia }))
 vi.mock("./aliancaMenusBiblioteca", () => ({ acaoDaBiblioteca: m.biblioteca }))
 // leva 33: a categoria de midia entra na cadeia antes da biblioteca; aqui ela nunca e dona do clique
 vi.mock("./aliancaMenuCategoria", () => ({ acaoDaCategoria: () => false }))
+// leva E: os itens do culto anterior entram na cadeia antes da biblioteca; aqui nunca sao donos do clique
+vi.mock("./aliancaMenuCulto", () => ({ acaoDoCulto: () => false }))
 vi.mock("./aliancaMenusEditar", () => ({ acaoDeEditar: m.editar }))
 
 import { acaoDoMenuAlianca } from "./aliancaMenusItens"

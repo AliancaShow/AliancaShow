@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { contextMenuItems } from "./contextMenus"
-import { NOVOS, REMOVIDOS, semDestinoPorLayout } from "./aliancaMenusBibliotecaLayouts"
+import { DO_CULTO_ANTERIOR, NOVOS, REMOVIDOS, semDestinoPorLayout } from "./aliancaMenusBibliotecaLayouts"
 
 // os layouts ANTIGOS, lidos do texto de contextMenus.ts (o modulo de registro troca os do mapa vivo ao ser importado)
 const fonte = readFileSync(join(__dirname, "contextMenus.ts"), "utf8")
@@ -27,10 +27,13 @@ describe("menus da biblioteca e do roteiro (fatia 6)", () => {
         const registrados = readFileSync(join(__dirname, "aliancaMenusBiblioteca.ts"), "utf8") + readFileSync(join(__dirname, "aliancaMenusEditar.ts"), "utf8")
         // leva 33: os itens da categoria de midia moram em aliancaMenuCategoria.ts (registrados pelo aliancaMenusBiblioteca.ts)
         const daCategoria = readFileSync(join(__dirname, "aliancaMenuCategoria.ts"), "utf8")
+        // leva E: os itens do culto anterior moram em aliancaMenuCulto.ts (registrados pelo aliancaMenusBiblioteca.ts)
+        const doCulto = readFileSync(join(__dirname, "aliancaMenuCulto.ts"), "utf8")
+        expect(registrados).toContain("criarItensDoCulto(() => ultimoAlvo)")
         for (const [layout, itens] of Object.entries(NOVOS))
             for (const i of itens) {
                 if (i === "SEPARATOR" || i.startsWith("GROUP_")) continue
-                const existe = !!contextMenuItems[i] || (itensDaFatia.includes(i) && registrados.includes(`${i}:`)) || (i.startsWith("alianca_cat_") && daCategoria.includes(`${i}:`)) || i === "alianca_editar" || i === "alianca_mover" || i === "alianca_fim" || i === "alianca_camada"
+                const existe = !!contextMenuItems[i] || (itensDaFatia.includes(i) && registrados.includes(`${i}:`)) || (i.startsWith("alianca_cat_") && daCategoria.includes(`${i}:`)) || (i.startsWith("alianca_culto_") && doCulto.includes(`"${i}"`)) || i === "alianca_editar" || i === "alianca_mover" || i === "alianca_fim" || i === "alianca_camada"
                 expect(existe, `${layout}: ${i}`).toBe(true)
             }
     })
@@ -41,9 +44,10 @@ describe("menus da biblioteca e do roteiro (fatia 6)", () => {
             if (a) antigos[k] = a
         }
         // show_drawer e project_effect nasceram aqui (o FreeShow nao tinha menu para eles); alianca_categoria e a categoria de midia (cabine 27/nov)
+        // leva E: os layouts do culto anterior (project_*_outro, project_*_biblioteca, project_leitura_*) tambem nascem aqui
         expect(
             Object.keys(NOVOS)
-                .filter((k) => !antigos[k])
+                .filter((k) => !antigos[k] && !DO_CULTO_ANTERIOR.includes(k))
                 .sort()
         ).toEqual(["alianca_categoria", "alianca_categoria_mostrar", "project_effect", "show_drawer", "stream_card"])
         expect(semDestinoPorLayout(antigos)).toEqual({})
@@ -153,5 +157,18 @@ describe("leva 33: o menu da categoria e os destrutivos no Mostrar", () => {
     it("os layouts da categoria: Editar com tudo; Mostrar uma linha so", () => {
         expect(NOVOS.alianca_categoria).toEqual(["alianca_cat_renomear", "SEPARATOR", "alianca_cat_fim", "alianca_cat_camada", "alianca_cat_ajuste", "alianca_cat_audio", "SEPARATOR", "alianca_cat_voltar", "SEPARATOR", "alianca_cat_apagar"])
         expect(NOVOS.alianca_categoria_mostrar).toEqual(["alianca_cat_info"])
+    })
+})
+
+describe("leva E (E4): o menu do item de um culto anterior", () => {
+    it("o menu de sempre + Mostrar na biblioteca (musica e midia) + Adicionar no culto atual; so-leitura so os dois", () => {
+        expect(NOVOS.project_show_outro).toEqual([...NOVOS.project_show, "SEPARATOR", "alianca_culto_biblioteca", "alianca_culto_adicionar"])
+        expect(NOVOS.project_media_outro).toEqual([...NOVOS.project_media, "SEPARATOR", "alianca_culto_biblioteca", "alianca_culto_adicionar"])
+        expect(NOVOS.project_audio_outro).toEqual([...NOVOS.project_audio, "SEPARATOR", "alianca_culto_adicionar"])
+        expect(NOVOS.project_media_biblioteca).toEqual([...NOVOS.project_media, "SEPARATOR", "alianca_culto_biblioteca"])
+        expect(NOVOS.project_audio_biblioteca).toBeUndefined()
+        expect(NOVOS.project_leitura_outro).toEqual(["alianca_culto_biblioteca", "alianca_culto_adicionar"])
+        expect(NOVOS.project_leitura_biblioteca).toEqual(["alianca_culto_biblioteca"])
+        for (const k of DO_CULTO_ANTERIOR) expect(NOVOS[k], k).toBeTruthy()
     })
 })

@@ -28,6 +28,7 @@ import { porNoFimDoRoteiro, type RefDoRoteiro } from "../../utils/aliancaPortaRo
 import { confirmCustom } from "../../utils/popup"
 import { contextMenuItems, contextMenuLayouts, type ContextMenuItem } from "./contextMenus"
 import { criarItensDaCategoria } from "./aliancaMenuCategoria"
+import { criarItensDoCulto } from "./aliancaMenuCulto"
 import { tela } from "../../utils/aliancaTela"
 import { menuClick } from "./menuClick"
 
@@ -82,7 +83,9 @@ for (const k of Object.keys(NOVOS)) if (contextMenuLayouts[k]) antigos[k] = [...
 Object.assign(
     contextMenuItems,
     ITENS,
-    criarItensDaCategoria(() => ultimoAlvo)
+    criarItensDaCategoria(() => ultimoAlvo),
+    // leva E (E4): "Mostrar na biblioteca" e "Adicionar no culto atual" no item de um culto anterior (aliancaMenuCulto.ts, livre, sem efeito de topo)
+    criarItensDoCulto(() => ultimoAlvo)
 )
 Object.assign(contextMenuLayouts, NOVOS)
 const sobras = semDestinoPorLayout(antigos)
