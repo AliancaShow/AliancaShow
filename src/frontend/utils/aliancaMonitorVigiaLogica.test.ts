@@ -100,9 +100,18 @@ describe("renumeracoes", () => {
         expect(renumeracoes({ s: { ...ret, aliancaMonitor: { ...ret.aliancaMonitor, nome: "" } } }, telas)).toEqual({})
         expect(renumeracoes({ s: { ...ret, invisible: true } }, telas)).toEqual({})
         expect(renumeracoes({ s: { ...ret, aliancaMonitor: null }, led }, telas)).toEqual({})
-        const palco = { ...ret, name: "Palco", screen: "111", aliancaMonitor: { ...ret.aliancaMonitor, id: "111" } }
-        expect(renumeracoes({ ret, palco }, telas)).toEqual({})
+        const outra = { ...ret, name: "Outra", screen: "45356701", aliancaMonitor: { ...ret.aliancaMonitor, id: "45356701" } }
+        expect(renumeracoes({ ret, outra }, telas)).toEqual({})
+        expect(renumeracoes({ ret }, telas, "513407706")).toEqual({}) // o T27C310 e a cabine: nunca pelo nome
         expect(renumeracoes({ ret }, [])).toEqual({})
+    })
+
+    it("dois reinicios (X -> Y -> Z): saida so de rede com X fica; duas saidas com X e Y vao para Z", () => {
+        const Z = [telas[0], telas[1], { ...telas[2], id: 999001 }]
+        const telaoY = { ...ret, screen: "513407706", aliancaMonitor: { ...ret.aliancaMonitor, id: "513407706" } }
+        const ndiX = { ...ret, name: "NDI", invisible: true }
+        expect(renumeracoes({ telaoY, ndiX }, Z)).toEqual({ telaoY: { screen: "999001", aliancaMonitor: { ...ret.aliancaMonitor, id: "999001" } } })
+        expect(Object.keys(renumeracoes({ telaoY, palcoX: ret }, Z))).toEqual(["telaoY", "palcoX"])
     })
 
     it("o aviso 'renumerado' nao tem texto (o vigia o trata antes de textoDoMonitor)", () => {

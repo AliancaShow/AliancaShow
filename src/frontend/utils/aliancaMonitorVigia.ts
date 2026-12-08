@@ -12,6 +12,7 @@ import { carimboDoMonitorInteiro, monitorDaJanela, type Monitor } from "../../el
 import { requestMain } from "../IPC/main"
 import { loaded, outputs } from "../stores"
 import { avisar, resolverAviso } from "./aliancaAvisos"
+import { telaDaCabine } from "./aliancaSaidasLogica"
 import { falhaAlta } from "./aliancaFalha"
 import { gestosDoOperador, precisaEscolherMonitor, registroDaSaida, registrosMudados, renumeracoes, textoDoMonitor, trocaDoStoreInteiro, type SaidaVista } from "./aliancaMonitorVigiaLogica"
 
@@ -37,11 +38,16 @@ export function ligarMonitoresDasSaidas(): () => void {
         const lote = ids.filter((id) => s[id]).map((id) => registroDaSaida(id, s[id]))
         if (lote.length) api.send(ALIANCA_MONITOR_REGISTRO, lote)
     }
+    // G9: saida apagada sai das contas do processo principal (a regra do nome unico olha os carimbos das outras saidas)
+    const apagadas = (a: { [id: string]: SaidaVista } | null, s: { [id: string]: SaidaVista }) => {
+        const ids = Object.keys(a || {}).filter((id) => !s[id])
+        if (ids.length) api.send(ALIANCA_MONITOR_REGISTRO, ids.map((outputId) => ({ outputId, enabled: false })))
+    }
 
     // 5. numero novo do monitor (o Windows troca ao reiniciar): para todas as saidas, com as telas lidas na hora (nao o numero do aviso)
     async function renumerar() {
         const telas = ((await requestMain(Main.GET_DISPLAYS)) || []) as unknown as Monitor[]
-        const r = renumeracoes(get(outputs) as { [id: string]: SaidaVista }, telas)
+        const r = renumeracoes(get(outputs) as { [id: string]: SaidaVista }, telas, telaDaCabine(telas as any, { x: window.screenX + window.outerWidth / 2, y: window.screenY + window.outerHeight / 2 }))
         if (!Object.keys(r).length) return
         console.info("[AliancaShow] monitor achado pelo nome, numero novo gravado:", JSON.stringify(r))
         outputs.update((a: any) => {
@@ -107,6 +113,7 @@ export function ligarMonitoresDasSaidas(): () => void {
     function olhar() {
         if (!get(loaded)) return
         const agora = foto(get(outputs))
+        apagadas(antes, agora)
         if (antes && trocaDoStoreInteiro(antes, agora)) antes = null // outro perfil: nova carga inicial, sem carimbo
         if (!antes) void renumerar() // carga: todas as saidas, inclusive as desligadas (o processo principal so ve as ligadas)
         const g = gestosDoOperador(antes, agora)

@@ -94,13 +94,14 @@ export type Renumeracao = { screen?: string; aliancaMonitor: AliancaMonitor }
  * mesma regra do processo principal, destinoDaSaida) recebem o numero novo: `screen` (se tinha) e `aliancaMonitor.id`. Nada mais muda (nome,
  * dx, dy, escala, bounds): o aviso "a escala mudou" continua valendo. Nao fere a regra de 23/nov "nunca carimba na partida": nao cria
  * carimbo, nao acha por posicao, so troca o numero de um monitor que o operador ja escolheu. Depois disso acha pelo numero: nada a fazer.
+ * `cabine` = o monitor da janela principal (nunca e achado pelo nome).
  */
-export function renumeracoes(saidas: { [id: string]: SaidaVista }, telas: Monitor[]): { [id: string]: Renumeracao } {
+export function renumeracoes(saidas: { [id: string]: SaidaVista }, telas: Monitor[], cabine: string | null = null): { [id: string]: Renumeracao } {
     const r: { [id: string]: Renumeracao } = {}
     const todas = Object.values(saidas)
     for (const [id, s] of Object.entries(saidas)) {
         if (!temJanela(s) || !s.aliancaMonitor) continue
-        const d = destinoDaSaida(s, telas, todas)
+        const d = destinoDaSaida(s, telas, { salvas: todas, cabine })
         if (d.tipo !== "monitor-inteiro" && d.tipo !== "dentro-do-monitor") continue
         if (!d.peloNome) continue
         const novo = String(d.monitor.id)

@@ -180,9 +180,11 @@ describe("monitor com numero novo depois de reiniciar (G9)", () => {
         expect(podeMover("ret", saidas, L, DEZ_8, String(C.id))).toEqual({ ok: false, motivo: "O Monitor 2 já é de “Painel LED”. Mova aquela saída primeiro." })
         expect(podeMover("ret", saidas, R, DEZ_8, String(C.id))).toEqual({ ok: false, motivo: "“Retorno” já está no Monitor 3." })
     })
-    it("dois aparelhos iguais na config e so um ligado: continua desconectado", () => {
-        const palco = { name: "Palco", screen: "111", aliancaMonitor: { id: "111", nome: "T27C310", dx: 0, dy: 0 } }
-        expect(monitorDesconectado(ret, DEZ_8, { ret, palco })).toBe("T27C310")
-        expect(numeroDaTela(DEZ_8, ret, { ret, palco })).toBe(0)
+    it("a cabine nunca e achada pelo nome; carimbo de outro monitor existente com o mesmo nome trava", () => {
+        const cab = { name: "Cabine", screen: "3717067799", aliancaMonitor: { id: "3717067799", nome: "E2241", dx: 0, dy: 0 } }
+        expect(monitorDesconectado(cab, DEZ_8, { cab }, String(C.id))).toBe("E2241")
+        expect(numeroDaTela(DEZ_8, cab, { cab }, String(C.id))).toBe(0)
+        const outra = { name: "Outra", screen: "45356701", aliancaMonitor: { id: "45356701", nome: "T27C310", dx: 0, dy: 0 } }
+        expect(monitorDesconectado(ret, DEZ_8, { ret, outra })).toBe("T27C310")
     })
 })

@@ -5,7 +5,7 @@
 //     vermelho fica na linha de avisos. Quando o monitor volta (mesmo Display.id, ou o mesmo nome: G9), ela volta sozinha. Nunca vai para o monitor que ficou no lugar.
 // Ligado por OutputVisibility (a unica mudanca no fecho). As funcoes de janela entram por `ligarMonitores` para nao criar ciclo de import.
 import { ipcMain, screen, type BrowserWindow, type Rectangle } from "electron"
-import { toApp } from ".."
+import { getMainWindow, toApp } from ".."
 import { ALIANCA_MONITOR_AVISO, ALIANCA_MONITOR_REGISTRO, type AliancaMonitor, type AvisoMonitor, type EstadoMonitor, type RegistroMonitor } from "../../types/aliancaMonitorCanais"
 import { destinoDaSaida, type Destino, type Monitor } from "./aliancaMonitorLogica"
 
@@ -15,6 +15,7 @@ type Registro = {
     aliancaMonitor: AliancaMonitor | null
     bounds: Rectangle | null
     invisible: boolean
+    enabled: boolean
     alwaysOnTop: boolean
     /** o operador quer a janela no ar (TOGGLE_OUTPUTS com state true); desligar limpa, para nao voltar sozinha uma saida desligada */
     ligada: boolean
@@ -32,6 +33,8 @@ const registros = new Map<string, Registro>()
 const desconectadas = new Map<string, string>()
 /** leva G (G9): saida -> numero novo do monitor achado pelo nome (avisa a janela principal uma vez, para ela regravar o numero) */
 const renumeradas = new Map<string, string>()
+/** G9: saidas que perderam o monitor num display-removed: nao acham pelo nome ate um display-added ou o operador ligar de novo */
+const perdidas = new Set<string>()
 let janelas: Janelas | null = null
 
 export function monitoresDoSistema(): Monitor[] {
@@ -49,7 +52,7 @@ function avisar(outputId: string, estado: EstadoMonitor, monitor: string) {
 function registro(id: string): Registro {
     let r = registros.get(id)
     if (!r) {
-        r = { nome: "", screen: null, aliancaMonitor: null, bounds: null, invisible: false, alwaysOnTop: true, ligada: false }
+        r = { nome: "", screen: null, aliancaMonitor: null, bounds: null, invisible: false, enabled: true, alwaysOnTop: true, ligada: false }
         registros.set(id, r)
     }
     return r
@@ -62,14 +65,16 @@ function aplicarDados(id: string, d: Partial<RegistroMonitor> & { name?: string 
     if ("aliancaMonitor" in d) r.aliancaMonitor = d.aliancaMonitor || null
     if (d.bounds) r.bounds = { x: Number(d.bounds.x) || 0, y: Number(d.bounds.y) || 0, width: Number(d.bounds.width) || 0, height: Number(d.bounds.height) || 0 }
     if (d.invisible !== undefined) r.invisible = !!d.invisible
+    if (d.enabled !== undefined) r.enabled = d.enabled !== false
     if (d.alwaysOnTop !== undefined) r.alwaysOnTop = d.alwaysOnTop !== false
 }
 
 /** o destino da saida pelo registro (o mais novo) */
-export function destinoRegistrado(id: string, saida?: { screen?: string | null; aliancaMonitor?: AliancaMonitor | null; bounds?: Partial<Rectangle> | null }): Destino {
+export function destinoRegistrado(id: string, saida?: { screen?: string | null; aliancaMonitor?: AliancaMonitor | null; bounds?: Partial<Rectangle> | null }, semNome = perdidas.has(id)): Destino {
     const r = registros.get(id)
     const s = r ? { screen: r.screen, aliancaMonitor: r.aliancaMonitor, bounds: r.bounds || saida?.bounds } : saida || {}
-    return destinoDaSaida(s, monitoresDoSistema(), [...registros.values()])
+    const principal = getMainWindow()
+    return destinoDaSaida(s, monitoresDoSistema(), { salvas: [...registros.values()], cabine: principal ? String(screen.getDisplayMatching(principal.getBounds()).id) : null, semNome })
 }
 
 /** TOGGLE_OUTPUTS de uma saida com janela: guarda o que o operador mandou */
@@ -78,6 +83,7 @@ export function aoAlternar(output: RegistroMonitor & { id?: string; name?: strin
     aplicarDados(id, { ...output, screen: output.screen ?? null, aliancaMonitor: output.aliancaMonitor ?? null })
     const r = registro(id)
     r.ligada = ligar && !r.invisible
+    perdidas.delete(id)
     if (!r.ligada) {
         if (desconectadas.delete(id)) avisar(id, "voltou", "desligada pelo operador")
         return destinoRegistrado(id)
@@ -109,13 +115,15 @@ function marcar(id: string, d: Destino) {
 export const estaDesconectada = (id: string) => desconectadas.has(id)
 
 /** reavalia uma saida ligada: esconde se o monitor sumiu; traz de volta (no lugar certo) se voltou */
-function reavaliar(id: string) {
+function reavaliar(id: string, saiu = false) {
     const r = registros.get(id)
     if (!r || !r.ligada || r.invisible || !janelas) return
     const janela = janelas.janelaDe(id)
     if (!janela || janela.isDestroyed()) return
     const estava = desconectadas.has(id)
-    const d = destinoRegistrado(id)
+    const d = destinoRegistrado(id, undefined, saiu || perdidas.has(id))
+    if (d.tipo !== "desconectado") perdidas.delete(id)
+    else if (saiu) perdidas.add(id)
     marcar(id, d)
     if (d.tipo === "desconectado") {
         if (janela.isVisible()) janelas.esconder(janela)
@@ -133,8 +141,8 @@ function reavaliar(id: string) {
     if (estava || !janela.isVisible()) janelas.mostrar(janela, r.alwaysOnTop)
 }
 
-function reavaliarTodas() {
-    registros.forEach((_r, id) => reavaliar(id))
+function reavaliarTodas(saiu = false) {
+    registros.forEach((_r, id) => reavaliar(id, saiu))
 }
 
 // canal da janela principal: registrado no CARREGAMENTO do modulo (antes do primeiro TOGGLE_OUTPUTS), para a primeira escolha nao se perder
@@ -161,8 +169,8 @@ export function ligarMonitores(j: Janelas) {
     if (escutando) return
     escutando = true
     // display-removed: esconde NA HORA (o Windows ja puxou o vizinho para o lugar do que sumiu)
-    screen.on("display-removed", () => reavaliarTodas())
+    screen.on("display-removed", () => reavaliarTodas(true))
     // added/metrics: depois da reposicao do OutputLifecycle (500/1000 ms), para nao brigar com ela
-    screen.on("display-added", () => setTimeout(reavaliarTodas, 1200))
+    screen.on("display-added", () => setTimeout(() => (perdidas.clear(), reavaliarTodas()), 1200))
     screen.on("display-metrics-changed", () => setTimeout(reavaliarTodas, 700))
 }

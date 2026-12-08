@@ -13,31 +13,39 @@ export type Destino = { tipo: "monitor-inteiro"; bounds: Retangulo; monitor: Mon
 
 const temScreen = (s: SaidaNoMonitor) => s.screen !== null && s.screen !== undefined && s.screen !== ""
 
+export type CarimboSalvo = { aliancaMonitor?: { id: string | number; nome?: string } | null; invisible?: boolean; enabled?: boolean }
+/** salvas: os carimbos das saidas com janela e habilitadas; cabine: o monitor da janela principal; semNome: avaliacao de display-removed */
+export type ComoAchar = { salvas?: CarimboSalvo[]; cabine?: string | null; semNome?: boolean }
+
 /**
- * leva G (G9): o Windows troca o `Display.id` ao reiniciar (8/dez) e o nome (`Display.label`) fica. Acha pelo numero; senao pelo nome, so se
- * for unico dos dois lados: um so monitor ligado com o nome E nenhum carimbo salvo com o mesmo nome e outro numero (dois aparelhos iguais:
- * nao adivinha). Nome vazio ou generico nao vale. Nunca por posicao.
+ * leva G (G9): o Windows troca o `Display.id` ao reiniciar (8/dez) e o nome (`Display.label`) fica. Acha pelo numero; senao pelo nome, so se:
+ * nome nao vazio e nao generico; um so monitor ligado com o nome; nao e a cabine; a avaliacao nao vem de um monitor que acabou de sair
+ * (`semNome`: ai sem o numero e DESCONECTADO, para nao ir para o vizinho igual); e nenhuma outra saida com janela tem carimbo do mesmo nome
+ * num numero que EXISTE agora e e outro monitor. Numero que nao existe mais nao prova outro aparelho (reinicios seguidos deixam numeros
+ * velhos misturados no disco). Nunca por posicao.
  */
-export function acharMonitor(numero: string, nome: string | undefined, monitores: Monitor[], salvas: { aliancaMonitor?: { id: string | number; nome?: string } | null }[] = []): { monitor: Monitor; peloNome: boolean } | null {
+export function acharMonitor(numero: string, nome: string | undefined, monitores: Monitor[], como: ComoAchar = {}): { monitor: Monitor; peloNome: boolean } | null {
     const m = monitores.find((d) => String(d.id) === numero)
     if (m) return { monitor: m, peloNome: false }
-    if (!nome || !nome.trim() || /generic|gen[eé]ric|pnp|^default|^monitor$/i.test(nome.trim())) return null
+    if (como.semNome || !nome || !nome.trim() || /generic|gen[eé]ric|pnp|^default|^monitor$/i.test(nome.trim())) return null
     const iguais = monitores.filter((d) => d.label === nome)
-    if (iguais.length !== 1 || salvas.some((s) => s?.aliancaMonitor?.nome === nome && ![numero, String(iguais[0].id)].includes(String(s.aliancaMonitor.id)))) return null
-    return { monitor: iguais[0], peloNome: true }
+    if (iguais.length !== 1 || (como.cabine !== undefined && como.cabine !== null && String(iguais[0].id) === String(como.cabine))) return null
+    const ids = monitores.map((d) => String(d.id))
+    const outro = (como.salvas || []).some((s) => !s.invisible && s.enabled !== false && s.aliancaMonitor?.nome === nome && String(s.aliancaMonitor.id) !== String(iguais[0].id) && ids.includes(String(s.aliancaMonitor.id)))
+    return outro ? null : { monitor: iguais[0], peloNome: true }
 }
 
-export function destinoDaSaida(s: SaidaNoMonitor, monitores: Monitor[], salvas: SaidaNoMonitor[] = []): Destino {
+export function destinoDaSaida(s: SaidaNoMonitor, monitores: Monitor[], como: ComoAchar = {}): Destino {
     if (temScreen(s)) {
         const nome = s.aliancaMonitor && String(s.aliancaMonitor.id) === String(s.screen) ? s.aliancaMonitor.nome : ""
-        const a = acharMonitor(String(s.screen), nome, monitores, salvas)
+        const a = acharMonitor(String(s.screen), nome, monitores, como)
         if (!a) return { tipo: "desconectado", monitor: nome || String(s.screen) }
         return { tipo: "monitor-inteiro", bounds: { ...a.monitor.bounds }, monitor: a.monitor, ...(a.peloNome ? { peloNome: true as const } : {}) }
     }
 
     const am = s.aliancaMonitor
     if (am && am.id !== undefined && am.id !== null && String(am.id) !== "") {
-        const a = acharMonitor(String(am.id), am.nome, monitores, salvas)
+        const a = acharMonitor(String(am.id), am.nome, monitores, como)
         if (!a) return { tipo: "desconectado", monitor: am.nome || String(am.id) }
         const m = a.monitor
         const width = Number(s.bounds?.width) || m.bounds.width

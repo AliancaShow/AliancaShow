@@ -127,15 +127,41 @@ describe("acharMonitor / destinoDaSaida depois de reiniciar o Windows (G9)", () 
         expect(destinoDaSaida(retorno23nov, [...DEZ_8, outroT27])).toEqual({ tipo: "desconectado", monitor: "T27C310" })
     })
 
-    it("dois aparelhos iguais na config e so um ligado: nao junta as duas saidas no mesmo monitor", () => {
-        const palco = { screen: "111", aliancaMonitor: { id: "111", nome: "T27C310", dx: 0, dy: 0 } }
-        expect(destinoDaSaida(retorno23nov, DEZ_8, [retorno23nov, palco])).toEqual({ tipo: "desconectado", monitor: "T27C310" })
-        expect(destinoDaSaida(palco, DEZ_8, [retorno23nov, palco])).toEqual({ tipo: "desconectado", monitor: "T27C310" })
+    it("outra saida com janela carimbada com o mesmo nome num numero que EXISTE (outro monitor): nao adivinha", () => {
+        const outra = { screen: "45356701", aliancaMonitor: { id: "45356701", nome: "T27C310", dx: 0, dy: 0 } }
+        expect(destinoDaSaida(retorno23nov, DEZ_8, { salvas: [retorno23nov, outra] })).toEqual({ tipo: "desconectado", monitor: "T27C310" })
+        // so de rede ou desabilitada nao conta
+        expect(destinoDaSaida(retorno23nov, DEZ_8, { salvas: [{ ...outra, invisible: true }] })).toMatchObject({ tipo: "monitor-inteiro", peloNome: true })
+        expect(destinoDaSaida(retorno23nov, DEZ_8, { salvas: [{ ...outra, enabled: false }] })).toMatchObject({ tipo: "monitor-inteiro", peloNome: true })
     })
 
     it("outra saida ja com o numero novo do mesmo monitor: nao e outro aparelho", () => {
         const espelho = { screen: "513407706", aliancaMonitor: { id: "513407706", nome: "T27C310", dx: 0, dy: 0 } }
-        expect(destinoDaSaida(retorno23nov, DEZ_8, [retorno23nov, espelho])).toMatchObject({ tipo: "monitor-inteiro", peloNome: true })
+        expect(destinoDaSaida(retorno23nov, DEZ_8, { salvas: [retorno23nov, espelho] })).toMatchObject({ tipo: "monitor-inteiro", peloNome: true })
+    })
+
+    it("dois reinicios seguidos (X -> Y -> Z): numeros velhos misturados no disco nao travam", () => {
+        const Z: Monitor[] = [CABINE_8DEZ, LED_8DEZ, { ...RETORNO_8DEZ, id: 999001 }]
+        const telaoY = { screen: "513407706", aliancaMonitor: { id: "513407706", nome: "T27C310", dx: 0, dy: 0 } }
+        const ndiX = { invisible: true, screen: "662987242", aliancaMonitor: { id: "662987242", nome: "T27C310", dx: 0, dy: 0 } }
+        expect(destinoDaSaida(telaoY, Z, { salvas: [telaoY, ndiX] })).toMatchObject({ tipo: "monitor-inteiro", monitor: { id: 999001 }, peloNome: true })
+        // duas saidas do mesmo monitor carimbadas em sessoes diferentes (X e Y): as duas acham o monitor de agora
+        const palcoX = { screen: "662987242", aliancaMonitor: { id: "662987242", nome: "T27C310", dx: 0, dy: 0 } }
+        expect(destinoDaSaida(telaoY, Z, { salvas: [telaoY, palcoX] })).toMatchObject({ monitor: { id: 999001 }, peloNome: true })
+        expect(destinoDaSaida(palcoX, Z, { salvas: [telaoY, palcoX] })).toMatchObject({ monitor: { id: 999001 }, peloNome: true })
+    })
+
+    it("nunca acha pelo nome o monitor da cabine (janela principal)", () => {
+        const cab23 = { screen: "3717067799", aliancaMonitor: { id: "3717067799", nome: "E2241", dx: 0, dy: 0 } }
+        expect(destinoDaSaida(cab23, DEZ_8, { cabine: "45356701" })).toEqual({ tipo: "desconectado", monitor: "E2241" })
+        expect(destinoDaSaida(retorno23nov, DEZ_8, { cabine: "45356701" })).toMatchObject({ tipo: "monitor-inteiro", peloNome: true })
+        // pelo numero continua valendo (o operador escolheu)
+        expect(destinoDaSaida({ ...cab23, screen: "45356701" }, DEZ_8, { cabine: "45356701" })).toMatchObject({ tipo: "monitor-inteiro" })
+    })
+
+    it("avaliacao de display-removed (semNome): sem o numero e DESCONECTADO, nao vai para o vizinho igual", () => {
+        expect(destinoDaSaida(retorno23nov, DEZ_8, { semNome: true })).toEqual({ tipo: "desconectado", monitor: "T27C310" })
+        expect(destinoDaSaida({ ...retorno23nov, screen: "513407706", aliancaMonitor: { ...retorno23nov.aliancaMonitor, id: "513407706" } }, DEZ_8, { semNome: true })).toMatchObject({ tipo: "monitor-inteiro" })
     })
 
     it("nome vazio ou generico: nao acha pelo nome", () => {
