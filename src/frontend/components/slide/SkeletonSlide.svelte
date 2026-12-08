@@ -7,9 +7,11 @@
     export let color: string
     export let columns = 1
     export let active: boolean = false
+    // leva F: no Mostrar a grade e sempre "grid" (o modo global do FreeShow nao vale ali)
+    export let modoGrade = false
 
     // $: isLessons = show?.reference?.type === "lessons"
-    $: viewMode = $slidesOptions.mode || "grid"
+    $: viewMode = modoGrade ? "grid" : $slidesOptions.mode || "grid"
 
     $: name = slide?.group
 </script>

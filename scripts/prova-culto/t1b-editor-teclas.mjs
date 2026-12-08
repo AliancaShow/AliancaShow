@@ -132,12 +132,18 @@ for (const modo of ["preparar", "culto"]) {
     }
     r.ok(`T-1b-4 ${modo}: as teclas 1 a 6 nao trocaram de pagina`, (await pagina()) === "show", await pagina())
 }
-// Culto com numberKeys: o digito toca o slide N como antes (e so isso)
+// Culto, leva F (F3): no Mostrar o numero vai com Enter (o numberKeys antigo pulava sem Enter, em 300 ms; fora do Mostrar ele continua).
+// O 2 sozinho so mostra o selo "→ 2" e nao escreve em outputs; 2 + Enter toca o slide 2 pelo caminho do clique.
+await esperar(2100) // o numero pendente do laco 1 a 6 acima some sozinho em 2 s
 await instalarContagem(j)
 await j.ev(`S.special.update(s=>({...s, numberKeys:true})); T.trocarTela("show", "segmentado"); await esp(300); document.activeElement?.blur?.(); return 1`)
 await tecla(j, "2")
 await esperar(900)
-r.ok("T-1b-4 Culto com numberKeys: o 2 toca o slide 2 (escreve em outputs) e a pagina nao muda", (await lerContagem(j)).out > 0 && (await pagina()) === "show", JSON.stringify(await lerContagem(j)))
+const selo2 = await j.ev(`return document.querySelector('[data-acao="numero-digitado"]')?.innerText || ""`)
+r.ok("T-1b-4 Culto no Mostrar: o 2 sozinho nao escreve em outputs e mostra o selo", (await lerContagem(j)).out === 0 && /2/.test(selo2) && (await pagina()) === "show", JSON.stringify({ c: await lerContagem(j), selo2 }))
+await tecla(j, "Enter")
+await esperar(900)
+r.ok("T-1b-4 Culto no Mostrar: 2 + Enter toca o slide 2 (escreve em outputs) e a pagina nao muda", (await lerContagem(j)).out > 0 && (await pagina()) === "show", JSON.stringify(await lerContagem(j)))
 await j.ev(`S.special.update(s=>({...s, numberKeys:false})); S.outputs.update(a=>a); return 1`)
 // titulos das abas do Culto sem [N]
 {

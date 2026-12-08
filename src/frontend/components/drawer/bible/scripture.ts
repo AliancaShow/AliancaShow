@@ -10,7 +10,8 @@ import { ShowObj } from "../../../classes/Show"
 import { createCategory } from "../../../converters/importHelpers"
 import { requestMain, sendMain } from "../../../IPC/main"
 import { findBestBreak, splitTextContentInHalf } from "../../../show/slides"
-import { activeProject, activeScripture, activeShow, drawerTabsData, media, notFound, outLocked, overlays, scriptureHistory, scriptures, scripturesCache, scriptureSettings, styles, templates } from "../../../stores"
+import { activeProject, activeScripture, activeShow, drawerTabsData, media, mediaTags, notFound, outLocked, overlays, scriptureHistory, scriptures, scripturesCache, scriptureSettings, styles, templates } from "../../../stores"
+import { ajusteDaPasta } from "../../../utils/aliancaMidiaNaSaidaLogica"
 import { TemplateHelper } from "../../../utils/templates"
 import { customActionActivation } from "../../actions/actions"
 import { getItemText } from "../../edit/scripts/textStyle"
@@ -317,11 +318,14 @@ export async function playScripture() {
     // play template background
     if (!templateBackground) return
 
-    // get style (for media "fit")
-    const currentOutput = getFirstActiveOutput()
-    const currentStyle = get(styles)[currentOutput?.style || ""] || {}
-
-    const mediaStyle = getMediaStyle(get(media)[templateBackground], currentStyle)
+    // AliancaShow (leva F, F5): cada saida usa o ajuste da PROPRIA Tela (BackgroundMedia), como o fundo de show (showActions.ts). Antes ia o
+    // estilo do PRIMEIRO telao ativo (fit, blur, volume) para TODAS as saidas: na NDI 16:9 o fundo ficava com o "contain" do Painel LED.
+    // O ajuste da propria midia e o da pasta (resolvido aqui, na janela principal) continuam vencendo.
+    const dadosDaMidia = get(media)[templateBackground]
+    const mediaStyle = getMediaStyle(dadosDaMidia, undefined)
+    mediaStyle.fit = dadosDaMidia?.fit || ajusteDaPasta(dadosDaMidia as any, get(mediaTags)) || ""
+    delete mediaStyle.fitOptions
+    delete mediaStyle.volume
     setOutput("background", { path: templateBackground, loop: true, muted: true, semPasta: true, ...mediaStyle })
 
     ///

@@ -28,6 +28,8 @@
     import Icon from "../helpers/Icon.svelte"
     import AliancaMidiaBarra from "./AliancaMidiaBarra.svelte"
     import AliancaMidiaControles from "./AliancaMidiaControles.svelte"
+    import AliancaOrganizarPartes from "./AliancaOrganizarPartes.svelte"
+    import { abrirOrganizarPartes } from "../../utils/aliancaPartesLote"
     import AliancaShowsLista from "./AliancaShowsLista.svelte"
     import AliancaShowsControles from "./AliancaShowsControles.svelte"
     import AliancaModeloBiblia from "./AliancaModeloBiblia.svelte"
@@ -149,6 +151,10 @@
                     </div>
                 {/if}
             </div>
+            <!-- leva F (F4): organizar as partes (Verso, Refrão, Ponte...) das músicas da biblioteca -->
+            <button class="ico" data-acao="organizar-partes" data-title="Organizar partes das músicas…" aria-label="Organizar partes das músicas" tabindex="-1" on:mousedown|preventDefault on:click={() => abrirOrganizarPartes()}>
+                <svg class="mais" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v3H4zm5 0h11v3H9zM4 10.5h3v3H4zm5 0h11v3H9zM4 16h3v3H4zm5 0h11v3H9z" /></svg>
+            </button>
         {/if}
         {#if emMidia}
             <AliancaMidiaBarra />
@@ -185,6 +191,8 @@
     </div>
 </div>
 
+
+<AliancaOrganizarPartes />
 <style>
     .painelBib {
         flex: 1;

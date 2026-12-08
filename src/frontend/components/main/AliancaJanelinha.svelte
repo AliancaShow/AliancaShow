@@ -20,6 +20,8 @@
     export let alturaLimite: number | null = null
     export let papel = "dialog"
     export let acao = ""
+    /** leva F (revisao A3): fecha no Esc mas DEIXA o Esc seguir (no Mostrar ele tambem limpa o telao). So as janelinhas novas da leva F ligam */
+    export let soltarEsc = false
 
     const dispatch = createEventDispatcher<{ fechar: void }>()
     let caixa: HTMLDivElement | undefined
@@ -55,7 +57,7 @@
     }
     function tecla(e: KeyboardEvent) {
         if (e.key !== "Escape") return
-        e.stopPropagation()
+        if (!soltarEsc) e.stopPropagation()
         fechar()
     }
 

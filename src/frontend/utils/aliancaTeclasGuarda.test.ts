@@ -1,5 +1,7 @@
 // 1b, decisao 12 do dono: as teclas 1 a 6 (troca de pagina) saem. Guarda estatica: nada de `menus[`, nada de `activePage.set(menu`, os textos
 // sem "[N]" nem "(tecla 2)", e o que FICA (`numberKeys` no Preview toca slide N) continua la.
+// Leva F (F3): no Mostrar o `numberKeys` antigo (pulava sem Enter, 300 ms) foi trocado por numero + Enter (utils/aliancaTeclasMostrar,
+// `teclaNoMostrar`), ligado por padrao; fora do Mostrar o `numberKeys` continua como era. A guarda cobra os dois.
 //
 // O QUE ESTA GUARDA NAO COBRE: um atalho de pagina escrito por outro caminho (a guarda de escritores, aliancaMolduraEscritores.test.ts, pega
 // qualquer activePage.set novo); o comportamento em tempo de execucao (T-1b-4, CDP).
@@ -15,6 +17,7 @@ export function problemasDasTeclas(t: { shortcuts: string; preview: string; topB
     if (/\bmenus\[/.test(t.shortcuts) || /const menus\b/.test(t.shortcuts)) erros.push("shortcuts.ts: a tabela `menus` das teclas 1 a 6 voltou")
     if (/activePage\.set\(menu\b/.test(t.shortcuts)) erros.push("shortcuts.ts: activePage.set(menu...) voltou")
     if (!/numberKeys/.test(t.preview)) erros.push("Preview.svelte: `numberKeys` (tocar o slide N) sumiu, e ele FICA")
+    if (!/teclaNoMostrar\(e\)/.test(t.preview)) erros.push("Preview.svelte: o numero + Enter do Mostrar (`teclaNoMostrar`) sumiu")
     if (/\[\$\{keys/.test(t.topButton) || /const keys\b/.test(t.topButton)) erros.push("TopButton.svelte: o ` [N]` do titulo voltou")
     if (/tecla 2/.test(t.showHeader)) erros.push("ShowHeader.svelte: '(tecla 2)' voltou")
     if (/change_tab/.test(t.popupShortcuts)) erros.push("popups/Shortcuts.svelte: 'actions.change_tab' voltou")
@@ -43,5 +46,6 @@ describe("teclas 1 a 6 saem (1b, decisao 12)", () => {
         it("(tecla 2) volta", () => expect(problemasDasTeclas({ ...REAL, showHeader: REAL.showHeader + " (tecla 2)" }).join()).toContain("tecla 2"))
         it("change_tab volta", () => expect(problemasDasTeclas({ ...REAL, popupShortcuts: REAL.popupShortcuts + ' "actions.change_tab": "num"' }).join()).toContain("change_tab"))
         it("numberKeys some do Preview", () => expect(problemasDasTeclas({ ...REAL, preview: REAL.preview.replace(/numberKeys/g, "x") }).join()).toContain("numberKeys"))
+        it("o numero + Enter do Mostrar some do Preview", () => expect(problemasDasTeclas({ ...REAL, preview: REAL.preview.replace(/teclaNoMostrar\(e\)/g, "x") }).join()).toContain("teclaNoMostrar"))
     })
 })

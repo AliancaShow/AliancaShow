@@ -48,10 +48,14 @@
     export let altKeyPressed = false
     export let disableThumbnails = false
     export let centerPreview = false
+    // leva F: no Mostrar a grade e sempre "grid" (o modo global do FreeShow nao vale ali) e cada miniatura pode levar o selo das teclas
+    // (letra da parte, Z do refrao, atalho posto a mao)
+    export let modoGrade = false
+    export let selo = ""
 
     $: isLessons = show?.reference?.type === "lessons"
 
-    $: viewMode = isLessons ? "grid" : $slidesOptions.mode || "grid"
+    $: viewMode = isLessons || modoGrade ? "grid" : $slidesOptions.mode || "grid"
     $: background = layoutSlide.background ? show.media[layoutSlide.background] : slide?.settings?.backgroundImage ? { path: slide.settings.backgroundImage } : null
 
     let ghostBackground: Media | null = null
@@ -285,6 +289,7 @@
     <!-- content -->
     <div data-indice={index} class="slide context #{isLocked ? 'default' : $focusMode ? 'slideFocus' : name === null ? ($tela === 'editar' ? 'slideChildEditar' : 'slideChild') : $tela === 'editar' ? 'slideEditar' : 'slide'}" class:disabled={layoutSlide.disabled} class:afterEnd={endIndex !== null && index > endIndex} {style} role="none" on:click>
         <div class="hover overlay" />
+        {#if selo}<span class="seloTecla" data-acao="selo-tecla" aria-hidden="true">{selo}</span>{/if}
         <!-- <DropArea id="slide" hoverTimeout={0} file> -->
         <div style="width: 100%;height: 100%;">
             <SelectElem style={colorStyle} id="slide" data={{ index, showId }} draggable={!$focusMode && !isLocked} shiftRange={layoutSlides.map((_, index) => ({ index, showId }))} onlyRightClickSelect={$focusMode} selectable={!isLocked} trigger={list ? "column" : "row"}>
@@ -471,6 +476,27 @@
 </div>
 
 <style>
+    /* leva F: o selo das teclas do Mostrar, no canto de cima da miniatura */
+    .seloTecla {
+        position: absolute;
+        z-index: 3;
+        top: 6px;
+        left: 6px;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--luz-raio-selo);
+        background: var(--luz-pop-opaco);
+        box-shadow: inset 0 0 0 1px var(--luz-borda-forte);
+        color: var(--luz-texto);
+        font-size: var(--luz-fs-selo);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        pointer-events: none;
+    }
     .main {
         display: flex;
         position: relative;

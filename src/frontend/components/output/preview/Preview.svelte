@@ -3,6 +3,7 @@
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
+    import { emMostrar, talvezCancelarNumero, teclaNoMostrar } from "../../../utils/aliancaTeclasMostrar"
     import { limparParaLogo } from "../../../utils/aliancaLogo"
     import { pararSpotifyComoAudio, pararSpotifyNoEsc } from "../../../utils/aliancaSpotifyCartao"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
@@ -43,6 +44,9 @@
     let numberKeyTimeout: NodeJS.Timeout | null = null
     let previousNumberKey = ""
     function keydown(e: KeyboardEvent) {
+        // AliancaShow (leva F, revisao A1): no Mostrar, Esc, setas e qualquer tecla que nao seja digito/Enter cancelam o numero pendente
+        // (sem deixar de fazer o que fazem)
+        talvezCancelarNumero(e)
         if ($contextActive) return
         if ($guideActive || $activePopup === "assign_shortcut") return
         // AliancaShow: no Preparar nenhuma tecla mexe no telao (antes de Ctrl+R/L, que rodam antes da checagem de campo)
@@ -79,22 +83,30 @@
         if ((outSlide?.id || $activeShow) && !e.ctrlKey && !e.metaKey && !$outLocked) {
             // play slide with custom shortcut key
             let layoutRef = getLayoutRef(outSlide?.id || "active")
-            let slideShortcutMatch = layoutRef.findIndex((ref) => ref.data?.actions?.slide_shortcut?.key === e.key)
+            // (no Mostrar o atalho posto a mao e procurado no show ABERTO, em teclaNoMostrar: revisao M2)
+            let slideShortcutMatch = emMostrar() ? -1 : layoutRef.findIndex((ref) => ref.data?.actions?.slide_shortcut?.key === e.key)
             if (slideShortcutMatch > -1 && !e.altKey && !e.shiftKey) {
                 playSlideAtIndex(slideShortcutMatch)
                 e.preventDefault()
                 return
             }
 
-            // play group with custom shortcut keys
-            // /^[A-Z]{1}$/i.test(e.key) &&
-            if (checkGroupShortcuts(e)) {
+            // AliancaShow (leva F, F3): no Mostrar, numero + Enter, Q...P (partes por posicao) e Z (proximo refrao), no show ABERTO e pelo
+            // caminho do clique. Substituem ali os atalhos de grupo (V/C/B), o numberKeys antigo (pulava sem Enter) e a letra automatica.
+            // As acoes com tecla e o atalho posto a mao num slide (acima) continuam vencendo; Esc, setas, Espaco e F1-F5 (abaixo) nao mudam.
+            if (emMostrar()) {
+                if (teclaNoMostrar(e)) {
+                    e.preventDefault()
+                    return
+                }
+            } else if (checkGroupShortcuts(e)) {
+                // play group with custom shortcut keys (fora do Mostrar)
                 e.preventDefault()
                 return
             }
 
-            // play slide with number keys
-            if ($special.numberKeys && e.key !== " " && !isNaN(e.key as any)) {
+            // play slide with number keys (fora do Mostrar; no Mostrar vale o numero + Enter acima)
+            if (!emMostrar() && $special.numberKeys && e.key !== " " && !isNaN(e.key as any)) {
                 previousNumberKey += e.key
 
                 if (numberKeyTimeout) clearTimeout(numberKeyTimeout)
@@ -110,7 +122,7 @@
             }
 
             // play slide based on first text letter
-            if ($special.autoLetterShortcut) {
+            if (!emMostrar() && $special.autoLetterShortcut) {
                 const isSpecial = [".", ",", "-", "+", "/", "*", "<", ">", "|", "\\", "¨", "'"].includes(e.key)
                 if (e.key.trim().length === 1 && isNaN(e.key as any) && !isSpecial) {
                     const firstLetterMatch = layoutRef.findIndex((ref) => {

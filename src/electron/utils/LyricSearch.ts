@@ -31,6 +31,22 @@ export class LyricSearch {
         return joinedResults
     }
 
+    // AliancaShow (leva F, revisao): o site recusou por excesso (HTTP 403/429). O lote de organizar partes le e zera isto a cada pedido
+    // e para de consultar a internet quando vem true (insistir so piora o bloqueio).
+    static recusou = false
+    private static anotarRecusa = (err: unknown) => {
+        const msg = String((err as any)?.status || "") + " " + String((err as any)?.message || err || "")
+        if (/\b(403|429)\b/.test(msg)) LyricSearch.recusou = true
+    }
+    // AliancaShow (leva F, organizar partes): so as fontes que trazem os rotulos das partes ([Verse 1], [Chorus], [Refrão]...): Genius e
+    // Ultimate Guitar. Cada uma com ate BUSCA_MS. Sem cache (o lote consulta uma musica por vez, com pausa, e nao repete). O Genius recebe
+    // "titulo artista" com espaco (a busca de sempre cola os dois).
+    static buscarComRotulos = async (artist: string, title: string): Promise<LyricSearchResult[]> => {
+        const limitar = (p: Promise<LyricSearchResult[]>) => Promise.race([p.catch(() => [] as LyricSearchResult[]), new Promise<LyricSearchResult[]>((resolve) => setTimeout(() => resolve([]), BUSCA_MS))])
+        const results = await Promise.all([limitar(LyricSearch.searchGenius(artist ? " " + artist : "", title)), limitar(LyricSearch.searchUltimateGuitar(artist, title))])
+        return results.flat()
+    }
+
     // AliancaShow (26/nov): a resposta sempre volta, em ate 8 s. Antes, uma fonte que recusava (Letras.mus.br
     // respondendo 403) virava erro sem tratamento e a janela ficava carregando para sempre.
     static get(song: LyricSearchResult): Promise<string> {
@@ -62,6 +78,7 @@ export class LyricSearch {
             if (songs.length > 3) songs.splice(3, songs.length - 3)
             return songs.map((song: any) => LyricSearch.convertGenuisToResult(song, title + artist))
         } catch (err) {
+            LyricSearch.anotarRecusa(err)
             console.error(err)
             return []
         }
@@ -84,6 +101,7 @@ export class LyricSearch {
             }
             return result
         } catch (err) {
+            LyricSearch.anotarRecusa(err)
             console.error(err)
             return ""
         }
@@ -231,6 +249,7 @@ export class LyricSearch {
 
             return results.slice(0, 3).map((song: any) => LyricSearch.convertUltimateGuitarToResult(song, query))
         } catch (err) {
+            LyricSearch.anotarRecusa(err)
             console.error("Ultimate Guitar search error:", err)
             return []
         }
@@ -244,6 +263,7 @@ export class LyricSearch {
             if (content) return LyricSearch.decodeHtmlEntities(content.replace(/(\[\/ch\]|\[\/tab\]|\[tab\]|\[ch\])/gi, "").replace(/^[ \t]+/gm, ""))
             return ""
         } catch (err) {
+            LyricSearch.anotarRecusa(err)
             console.error(err)
             return ""
         }
