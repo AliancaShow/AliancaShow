@@ -1,5 +1,5 @@
 <script lang="ts">
-    // Cabine 6, fatia V1 (board P2/P4, D14): a linha de origem de Mostrar, embaixo do cabecalho do centro. Responde "de onde vem a cara que
+    // Cabine 6, fatia V1 (board P2/P4, D14): a linha de origem de Mostrar (leva F: dentro do menu ⋮ do cabecalho do centro). Responde "de onde vem a cara que
     // esta indo para cada tela": por saida, o modelo que vale (do Visual) ou "Sem modelo"; por retorno, o leiaute.
     // Le o que a saida usa DE FATO (campos do estilo). Etiqueta neutra; laranja so para problema (modelo apagado, divergencia).
     // Sem aviso de "proximo slide" aqui (pedido do Andre, 23/nov): a regra do D15 continua, so nao se anuncia na tela principal.
@@ -8,6 +8,9 @@
     import { trocarTela } from "../../utils/aliancaTela"
     import { visualPendente } from "../../utils/aliancaVisualAplicador"
     import { estiloDaSaida, linhaDeOrigem, visualAtivo, COLUNAS, type Coluna } from "../../utils/aliancaVisualLogica"
+
+    // leva F (F1): a linha saiu da tela e mora no menu ⋮ do cabecalho ("Saídas e modelos"), em coluna; os mesmos cliques e avisos
+    export let emMenu = false
 
     $: ativo = visualAtivo($special)
     $: aberto = $activeShow?.id && ($activeShow.type || "show") === "show" ? ($shows as any)[$activeShow.id] : null
@@ -29,7 +32,7 @@
 </script>
 
 {#if ativo && $activeShow?.id}
-    <div class="origem" data-acao="origem-modelo" data-coluna={coluna}>
+    <div class="origem" class:emMenu data-acao="origem-modelo" data-coluna={coluna}>
         <span class="og vis">Visual: <b>{ativo.nome}</b></span>
         {#each etiquetas as e (e.saida)}
             {@const modelo = modeloDe(e.saida)}
@@ -41,7 +44,7 @@
         {/each}
     </div>
 {:else if !ativo && $activeShow?.id && Array.isArray($special?.aliancaVisuais)}
-    <div class="origem" data-acao="origem-modelo"><span class="og prob">Nenhum Visual valendo: escolha um no botão do telão</span></div>
+    <div class="origem" class:emMenu data-acao="origem-modelo"><span class="og prob">Nenhum Visual valendo: escolha um no botão do telão</span></div>
 {/if}
 
 <style>
@@ -54,6 +57,22 @@
         padding: 6px 14px 8px 16px;
         border-bottom: 1px solid var(--luz-linha);
         min-width: 0;
+    }
+    .origem.emMenu {
+        flex-direction: column;
+        align-items: stretch;
+        flex-wrap: nowrap;
+        gap: 4px;
+        padding: 2px 4px 4px;
+        border-bottom: 0;
+    }
+    .emMenu .og {
+        height: auto;
+        min-height: 26px;
+        padding: 4px 8px;
+        white-space: normal;
+        text-align: left;
+        flex-wrap: wrap;
     }
     .og {
         height: 22px;

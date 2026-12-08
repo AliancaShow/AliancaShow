@@ -1,0 +1,120 @@
+// Leva F (tela dos slides). Fumaca contra o Show de dev (CDP), perfil de teste (FS_PERFIL_DIR=C:/prova-perfil), 1920x1080. Sem cliques forcados.
+//   node scripts/prova-culto/t30-slides.mjs
+// Cria uma musica de teste SO no cache do app (nao grava: tira no fim) com 13 slides: V1 C V2 C V3 C P C C V1 C V2 C.
+//   F1  cabecalho sem a linha de pilulas e sem a dica fixa; o "?" abre a folha dos atalhos; o ⋮ tem "Saídas e modelos" e "Notas do show…"
+//   F2  slides menores/maiores mudam as colunas da grade; os 3 modos (Grade, Por partes, So texto) aparecem e o clique num paragrafo poe no ar
+//   F3  1, 2, Enter vai ao 12; o 5 sozinho nao escreve em outputs; Q/W/E vao as partes; Z ao proximo refrao; o Esc continua limpando
+//       (com numero pendente); selos Q/W/Z nas miniaturas
+// Nao mede a Biblia na saida 16:9 (precisa de saida NDI real): fica para a prova na cabine.
+import { abrir, clicarEm, esperar, tecla } from "./lib.mjs"
+
+const falhas = []
+const ok = (n, c, x = "") => (console.log(`${c ? "ok   " : "FALHA"} ${n}${x ? " :: " + x : ""}`), c || falhas.push(n))
+
+const j = await abrir("principal", { buffer: true })
+await j.enviar("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
+await esperar(600)
+const dados = await j.ev(`return get(S.showsPath) || ""`)
+if (/[\\/](documents|documentos)[\\/]aliancashow/i.test(dados)) throw new Error("recusado: pasta de shows real: " + dados)
+
+const ID = "t30_slides_teste"
+const criar = `
+const txt=(t)=>[{type:"text",style:"",lines:t.split("|").map(l=>({align:"",text:[{value:l,style:""}]}))}]
+const sl=(g,gg,t)=>({group:g,globalGroup:gg,color:null,settings:{},notes:"",items:txt(t)})
+const slides={v1:sl("Verso","verse","Quando eu me levanto|Tua graça está lá"),c:sl("Refrão","chorus","Santo santo é o Senhor|Digno de louvor"),v2:sl("Verso","verse","Nos vales escuros|Tua mão me segura"),v3:sl("Verso","verse","Na manhã da vitória|Cantaremos juntos"),p:sl("Ponte","bridge","Nada vai nos separar|Do amor de Deus")}
+const ordem=["v1","c","v2","c","v3","c","p","c","c","v1","c","v2","c"]
+const show={name:"T30 Santo é o Senhor",category:null,settings:{activeLayout:"L",template:null},timestamps:{created:Date.now(),modified:null,used:null},meta:{},quickAccess:{},slides,layouts:{L:{name:"Padrão",notes:"",slides:ordem.map(id=>({id}))}},media:{}}
+S.shows.update(a=>({...a,[${JSON.stringify(ID)}]:{name:show.name,category:null,timestamps:show.timestamps}}))
+S.showsCache.update(a=>({...a,[${JSON.stringify(ID)}]:show}))
+MODO("culto"); await esp(300)
+S.activeShow.set({id:${JSON.stringify(ID)},type:"show"}); await esp(1500)
+localStorage.removeItem("aliancaShow.mostrar.vista")
+return 1`
+await j.ev(criar)
+// a vista volta ao padrao (o modulo le o localStorage na carga): forca pelo store
+await j.ev(`const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade"}); await esp(500); document.activeElement?.blur?.(); return 1`)
+
+const slideNoAr = () => j.ev(`const o=Object.values(get(S.outputs)).find(o=>!o.stageOutput && o.out?.slide); return o?JSON.stringify({id:o.out.slide.id,i:o.out.slide.index}):"null"`)
+const limpar = async () => (await tecla(j, "Escape"), await esperar(500))
+
+// ---------------------------------------------------------------- F1
+const cab = await j.ev(`const c=document.querySelector('[data-acao="centro-cabecalho"]'); return JSON.stringify({texto:c?.innerText||"", origemFora:!!document.querySelector('.centro [data-acao="origem-modelo"]:not(.emMenu)'), notasEmbaixo:!!document.querySelector('[data-acao="grade-slides"] ~ * .notes, #showArea ~ .notes')})`)
+const c1 = JSON.parse(cab)
+ok("F1 cabecalho sem a dica fixa", !/clique num slide/.test(c1.texto), c1.texto)
+ok("F1 linha de pilulas fora da tela", !c1.origemFora)
+await j.ev(`document.querySelector('[data-acao="centro-atalhos"]').click(); await esp(300); return 1`)
+const folha = await j.ev(`return document.querySelector('[data-acao="folha-atalhos"]')?.innerText || ""`)
+ok("F1 o ? abre a folha com numero + Enter, Q W E e Z", /Enter/.test(folha) && /Q W E/.test(folha) && /\bZ\b/.test(folha), folha.slice(0, 120))
+await tecla(j, "Escape")
+await esperar(300)
+await j.ev(`document.querySelector('[data-acao="centro-mais"] .mais').click(); await esp(300); return 1`)
+const menu = await j.ev(`return document.querySelector('[data-acao="centro-mais"] .menu')?.innerText || ""`)
+ok("F1 o ⋮ tem Saídas e modelos, Notas do show e Organizar partes", /Saídas e modelos/.test(menu) && /Notas do show/.test(menu) && /Organizar partes/.test(menu), menu.replace(/\s+/g, " ").slice(0, 160))
+await j.ev(`document.querySelector('[data-acao="centro-mais"] .mais').click(); await esp(200); return 1`)
+
+// ---------------------------------------------------------------- F2
+const largura = () => j.ev(`return Math.round(document.querySelector('[data-acao="grade-slides"] .grid > *')?.getBoundingClientRect().width || 0)`)
+const w0 = await largura()
+await j.ev(`document.querySelector('[data-acao="slides-menores"]').click(); await esp(400); return 1`)
+const w1 = await largura()
+await j.ev(`document.querySelector('[data-acao="slides-maiores"]').click(); document.querySelector('[data-acao="slides-maiores"]').click(); await esp(400); return 1`)
+const w2 = await largura()
+ok("F2 slides menores e maiores mudam a largura da miniatura", w1 < w0 && w2 > w0, `${w0} -> ${w1} -> ${w2}`)
+const guardado = await j.ev(`return localStorage.getItem("aliancaShow.mostrar.vista") + (JSON.stringify(get(S.special)).includes("mostrar.vista") ? " [special]" : "")`)
+ok("F2 o tamanho fica no armazenamento da maquina (nao em special)", /"colunas":\d/.test(guardado || "") && !(guardado || "").includes("[special]"), guardado)
+
+await j.ev(`document.querySelector('[data-acao="modo-partes"]').click(); await esp(500); return 1`)
+const faixas = await j.ev(`return document.querySelectorAll('[data-acao="modo-partes"] .faixa').length`)
+ok("F2 Por partes: uma faixa por aparicao (13)", faixas === 13, String(faixas))
+await j.ev(`document.querySelector('[data-acao="modo-texto"]').click(); await esp(500); return 1`)
+const pars = await j.ev(`return document.querySelectorAll('[data-acao="modo-texto"] .par').length`)
+ok("F2 So texto: um paragrafo por slide (13)", pars === 13, String(pars))
+const r5 = JSON.parse(await j.ev(`const b=document.querySelectorAll('[data-acao="modo-texto"] .par')[4].getBoundingClientRect(); return JSON.stringify({x:b.left+40,y:b.top+b.height/2})`))
+await clicarEm(j, r5.x, r5.y)
+await esperar(700)
+ok("F2 So texto: o clique no 5o poe o slide 5 no ar", (await slideNoAr()) === JSON.stringify({ id: ID, i: 4 }), await slideNoAr())
+ok("F2 So texto: o slide no ar fica marcado", (await j.ev(`return document.querySelectorAll('[data-acao="modo-texto"] .par.noar').length`)) >= 1)
+await j.ev(`document.querySelector('[data-acao="modo-grade"]').click(); await esp(600); document.activeElement?.blur?.(); return 1`)
+await limpar()
+
+// ---------------------------------------------------------------- F3
+const selos = await j.ev(`return JSON.stringify([...document.querySelectorAll('[data-acao="grade-slides"] [data-acao="selo-tecla"]')].map(s=>s.innerText))`)
+ok("F3 selos Q, W Z, E, R, T nas miniaturas", selos === JSON.stringify(["Q", "W Z", "E", "R", "T"]), selos)
+await j.ev(`document.activeElement?.blur?.(); return 1`)
+await tecla(j, "1")
+await tecla(j, "2")
+await esperar(300)
+const selo12 = await j.ev(`return document.querySelector('[data-acao="numero-digitado"]')?.innerText || ""`)
+ok("F3 o selo mostra o numero digitado", /12/.test(selo12), selo12)
+await tecla(j, "Enter")
+await esperar(700)
+ok("F3 1, 2, Enter vai ao slide 12", (await slideNoAr()) === JSON.stringify({ id: ID, i: 11 }), await slideNoAr())
+await limpar()
+await tecla(j, "5")
+await esperar(700)
+ok("F3 o 5 sozinho nao poe nada no ar", (await slideNoAr()) === "null", await slideNoAr())
+await tecla(j, "Escape")
+await esperar(500)
+ok("F3 Esc com numero pendente continua limpando (e o numero nao vira Enter depois)", (await slideNoAr()) === "null")
+await esperar(2100)
+await tecla(j, "q")
+await esperar(600)
+ok("F3 Q vai a 1a parte (slide 1)", (await slideNoAr()) === JSON.stringify({ id: ID, i: 0 }), await slideNoAr())
+await tecla(j, "e")
+await esperar(600)
+ok("F3 E vai a 3a parte (V2 = slide 3)", (await slideNoAr()) === JSON.stringify({ id: ID, i: 2 }), await slideNoAr())
+await tecla(j, "z")
+await esperar(600)
+ok("F3 Z vai ao proximo refrao (slide 4)", (await slideNoAr()) === JSON.stringify({ id: ID, i: 3 }), await slideNoAr())
+await tecla(j, "z")
+await esperar(600)
+ok("F3 Z de novo: o refrao seguinte (slide 6)", (await slideNoAr()) === JSON.stringify({ id: ID, i: 5 }), await slideNoAr())
+await tecla(j, "w", { shift: true })
+await esperar(600)
+ok("F3 Shift+W e inerte", (await slideNoAr()) === JSON.stringify({ id: ID, i: 5 }), await slideNoAr())
+await limpar()
+
+// ---------------------------------------------------------------- fim: tira a musica de teste
+await j.ev(`S.activeShow.set(null); S.showsCache.update(a=>{delete a[${JSON.stringify(ID)}];return a}); S.shows.update(a=>{delete a[${JSON.stringify(ID)}];return a}); const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade"}); return 1`)
+console.log(falhas.length ? `\nt30: ${falhas.length} falha(s): ${falhas.join("; ")}` : "\nt30: ok")
+process.exit(falhas.length ? 1 : 0)

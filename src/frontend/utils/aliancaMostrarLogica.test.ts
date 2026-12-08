@@ -1,0 +1,214 @@
+import { describe, expect, it } from "vitest"
+import {
+    COLUNAS_MAX,
+    COLUNAS_MIN,
+    colunasEfetivas,
+    confirmar,
+    digitar,
+    faixasDoArranjo,
+    folhaDeAtalhos,
+    gravarVista,
+    indiceDoNumero,
+    indicesDosRefroes,
+    lerVista,
+    mudarTamanho,
+    partesDoArranjo,
+    podeMudar,
+    PRAZO_NUMERO_MS,
+    proximoRefrao,
+    selosDasMiniaturas,
+    teclaDoMostrar,
+    teclasOcupadas,
+    type ItemDoArranjo,
+    type SlideDaParte
+} from "./aliancaMostrarLogica"
+
+// arranjo de uma musica tipica: V1 (2 filhos) C V2 C P C C
+const slides: { [id: string]: SlideDaParte } = {
+    v1: { group: "Verso", globalGroup: "verse" },
+    v1a: { group: null },
+    c: { group: "Refrão", globalGroup: "chorus" },
+    v2: { group: "Verso", globalGroup: "verse" },
+    p: { group: "Ponte", globalGroup: "bridge" }
+}
+const pai = (id: string, data: ItemDoArranjo["data"] = {}): ItemDoArranjo => ({ type: "parent", id, data })
+const filho = (id: string, de: string): ItemDoArranjo => ({ type: "child", id, parent: { id: de } })
+const arranjo: ItemDoArranjo[] = [pai("v1"), filho("v1a", "v1"), pai("c"), pai("v2"), pai("c"), pai("p"), pai("c"), pai("c")]
+
+describe("F2: tamanho e modo guardados por maquina", () => {
+    it("perfil novo: automatico e Grade", () => {
+        expect(lerVista(null)).toEqual({ colunas: null, modo: "grade" })
+        expect(lerVista("lixo{")).toEqual({ colunas: null, modo: "grade" })
+    })
+    it("le de volta o que gravou e limita a faixa", () => {
+        expect(lerVista(gravarVista({ colunas: 5, modo: "texto" }))).toEqual({ colunas: 5, modo: "texto" })
+        expect(lerVista('{"colunas":40,"modo":"x"}')).toEqual({ colunas: COLUNAS_MAX, modo: "grade" })
+        expect(lerVista('{"colunas":1}').colunas).toBe(COLUNAS_MIN)
+    })
+    it("automatico ate o operador mexer; o primeiro clique parte do automatico", () => {
+        const v = { colunas: null, modo: "grade" as const }
+        expect(colunasEfetivas(v, 6)).toBe(6)
+        expect(mudarTamanho(v, 6, "maior").colunas).toBe(5)
+        expect(mudarTamanho(v, 6, "menor").colunas).toBe(7)
+        // automatico fora da faixa (tela larga = 12): o "menor" para em 10
+        expect(mudarTamanho(v, 12, "menor").colunas).toBe(COLUNAS_MAX)
+    })
+    it("nas pontas o botao fica parado", () => {
+        expect(podeMudar({ colunas: 3, modo: "grade" }, 6, "maior")).toBe(false)
+        expect(podeMudar({ colunas: 10, modo: "grade" }, 6, "menor")).toBe(false)
+        expect(mudarTamanho({ colunas: 3, modo: "grade" }, 6, "maior").colunas).toBe(3)
+    })
+})
+
+describe("F3: partes por posicao (Q W E R T Y U I O P)", () => {
+    it("parte = pai distinto pela 1a aparicao: V1 C V2 C P C C da Q W E R", () => {
+        const p = partesDoArranjo(arranjo, slides)
+        expect(p.map((x) => [x.slideId, x.indice, x.letra])).toEqual([
+            ["v1", 0, "Q"],
+            ["c", 2, "W"],
+            ["v2", 3, "E"],
+            ["p", 5, "R"]
+        ])
+        expect(p.find((x) => x.slideId === "c")!.refrao).toBe(true)
+    })
+    it("mais de 10 partes: as demais ficam sem letra", () => {
+        const muitos: { [id: string]: SlideDaParte } = {}
+        const arr: ItemDoArranjo[] = []
+        for (let i = 0; i < 12; i++) {
+            muitos["s" + i] = { group: i === 1 ? "Refrão" : "Verso" }
+            arr.push(pai("s" + i))
+        }
+        const p = partesDoArranjo(arr, muitos)
+        expect(p.filter((x) => x.letra).length).toBe(10)
+        expect(p[10].letra).toBeNull()
+    })
+    it("importada com todo slide 'Verso' (sem nome de parte de verdade): letras desligadas", () => {
+        const s = { a: { group: "Verso" }, b: { group: "Verso" }, c: { group: "" } }
+        expect(partesDoArranjo([pai("a"), pai("b"), pai("c")], s).every((x) => x.letra === null)).toBe(true)
+    })
+    it("letra usada por uma acao ou atalho a mao: a parte fica sem letra (as outras nao andam)", () => {
+        const p = partesDoArranjo(arranjo, slides, new Set(["W"]))
+        expect(p.map((x) => x.letra)).toEqual(["Q", null, "E", "R"])
+    })
+    it("refrao pelo nome, sem grupo global", () => {
+        const s = { a: { group: "Verso 1" }, b: { group: "Refrão 2" }, c: { group: "Coro" } }
+        expect(indicesDosRefroes([pai("a"), pai("b"), pai("c")], s)).toEqual([1, 2])
+    })
+})
+
+describe("F3: Z = proximo refrao", () => {
+    const refroes = indicesDosRefroes(arranjo, slides)
+    it("acha todas as aparicoes", () => expect(refroes).toEqual([2, 4, 6, 7]))
+    it("a partir da posicao atual", () => {
+        expect(proximoRefrao(refroes, 0)).toBe(2)
+        expect(proximoRefrao(refroes, 2)).toBe(4)
+        expect(proximoRefrao(refroes, 5)).toBe(6)
+    })
+    it("depois do ultimo, ou sem posicao (show aberto nao e o do ar): o primeiro", () => {
+        expect(proximoRefrao(refroes, 7)).toBe(2)
+        expect(proximoRefrao(refroes, null)).toBe(2)
+    })
+    it("sem refrao: nada", () => expect(proximoRefrao([], 3)).toBeNull())
+    it("refrao desativado nao conta", () => expect(indicesDosRefroes([pai("c", { disabled: true }), pai("v1"), pai("c")], slides)).toEqual([2]))
+})
+
+describe("F3: numero + Enter", () => {
+    it("1, 2, Enter = 12", () => {
+        let n = digitar(null, "1", 0)
+        n = digitar(n, "2", 500)
+        expect(n?.texto).toBe("12")
+        expect(confirmar(n, 1000)).toBe(12)
+    })
+    it("2 s sem tecla: o numero some", () => {
+        const n = digitar(null, "4", 0)
+        expect(confirmar(n, PRAZO_NUMERO_MS + 1)).toBeNull()
+        // e o proximo digito comeca de novo
+        expect(digitar(n, "5", PRAZO_NUMERO_MS + 1)?.texto).toBe("5")
+    })
+    it("zero a esquerda nao conta e o numero tem no maximo 3 digitos", () => {
+        expect(digitar(null, "0", 0)).toBeNull()
+        let n = digitar(null, "1", 0)
+        for (const d of "2345") n = digitar(n, d, 10)
+        expect(n?.texto).toBe("345")
+    })
+    it("o numero aponta para a posicao do arranjo (filhos contam) e pula desativado", () => {
+        expect(indiceDoNumero(2, arranjo)).toBe(1)
+        expect(indiceDoNumero(9, arranjo)).toBeNull()
+        expect(indiceDoNumero(0, arranjo)).toBeNull()
+        expect(indiceDoNumero(1, [pai("a", { disabled: true })])).toBeNull()
+    })
+})
+
+describe("F3: qual tecla e do Mostrar", () => {
+    const k = (code: string, key: string, extra = {}) => teclaDoMostrar({ code, key, ...extra }, false)
+    it("digitos da fileira e do Numpad com NumLock", () => {
+        expect(k("Digit1", "1")).toEqual({ tipo: "digito", digito: "1" })
+        expect(k("Numpad7", "7")).toEqual({ tipo: "digito", digito: "7" })
+    })
+    it("Numpad com NumLock desligado (End, setas) nao e numero: fica com o telao como hoje", () => expect(k("Numpad1", "End")).toBeNull())
+    it("Enter so com numero pendente", () => {
+        expect(k("Enter", "Enter")).toBeNull()
+        expect(teclaDoMostrar({ code: "NumpadEnter", key: "Enter" }, true)).toEqual({ tipo: "enter" })
+    })
+    it("letras por e.code: CapsLock e o teclado nao mudam (key 'q' ou 'Q')", () => {
+        expect(k("KeyQ", "Q")).toEqual({ tipo: "parte", n: 0 })
+        expect(k("KeyP", "p")).toEqual({ tipo: "parte", n: 9 })
+        expect(k("KeyZ", "z")).toEqual({ tipo: "refrao" })
+        expect(k("KeyA", "a")).toBeNull()
+    })
+    it("Ctrl, Alt, Meta e AltGr (Ctrl+Alt) ficam de fora; Shift + letra e inerte", () => {
+        expect(k("KeyZ", "z", { ctrlKey: true })).toBeNull()
+        expect(k("KeyQ", "/", { ctrlKey: true, altKey: true })).toBeNull()
+        expect(k("KeyQ", "q", { metaKey: true })).toBeNull()
+        expect(k("KeyQ", "Q", { shiftKey: true })).toBeNull()
+        expect(k("Digit1", "!", { shiftKey: true })).toBeNull()
+    })
+    it("tecla segurada nao repete o pulo", () => expect(k("KeyW", "w", { repeat: true })).toEqual({ tipo: "segurada" }))
+    it("Esc e Backspace nunca sao do Mostrar (o Esc continua limpando o telao)", () => {
+        expect(teclaDoMostrar({ code: "Escape", key: "Escape" }, true)).toBeNull()
+        expect(teclaDoMostrar({ code: "Backspace", key: "Backspace" }, true)).toBeNull()
+    })
+})
+
+describe("F3: conflitos e selos", () => {
+    it("acoes e atalhos a mao ocupam a tecla (comparando em maiuscula)", () => {
+        const s = teclasOcupadas(["q", "", null, { x: 1 }], [pai("c", { actions: { slide_shortcut: { key: "w" } } })])
+        expect([...s].sort()).toEqual(["Q", "W"])
+    })
+    it("selos: letra no 1o slide da parte, Z nos refroes, atalho a mao", () => {
+        const arr = [...arranjo]
+        arr[3] = pai("v2", { actions: { slide_shortcut: { key: "e" } } })
+        const ocupadas = teclasOcupadas([], arr)
+        const selos = selosDasMiniaturas(arr, partesDoArranjo(arr, slides, ocupadas), true)
+        expect(selos).toEqual({ 0: ["Q"], 2: ["W", "Z"], 3: ["E"], 5: ["R"] })
+    })
+    it("a folha do ? esconde o que uma acao ocupa", () => {
+        const livre = folhaDeAtalhos(new Set())
+        expect(livre.some((l) => l.teclas.startsWith("número"))).toBe(true)
+        expect(livre.some((l) => l.teclas === "Z")).toBe(true)
+        const ocupada = folhaDeAtalhos(new Set(["Z", "1", "Q"]))
+        expect(ocupada.some((l) => l.teclas === "Z")).toBe(false)
+        expect(ocupada.some((l) => l.teclas.startsWith("número"))).toBe(false)
+        expect(ocupada.find((l) => l.faz.startsWith("1ª"))!.teclas.startsWith("W")).toBe(true)
+    })
+})
+
+describe("F2: faixas do modo Por partes", () => {
+    it("uma faixa por aparicao, com os filhos; numero = posicao + 1; nomes numerados como o FreeShow", () => {
+        const f = faixasDoArranjo(arranjo, { ...slides, v1: { ...slides.v1, color: "#5825f5" } })
+        expect(f.map((x) => [x.nome, x.linhas.map((l) => l.numero)])).toEqual([
+            ["Verso 1", [1, 2]],
+            ["Refrão", [3]],
+            ["Verso 2", [4]],
+            ["Refrão", [5]],
+            ["Ponte", [6]],
+            ["Refrão", [7]],
+            ["Refrão", [8]]
+        ])
+        expect(f[0].cor).toBe("#5825f5")
+    })
+    it("desativado continua com o seu numero (marcado)", () => {
+        const f = faixasDoArranjo([pai("v1"), pai("c", { disabled: true })], slides)
+        expect(f[1].linhas[0]).toMatchObject({ numero: 2, desativado: true })
+    })
+})

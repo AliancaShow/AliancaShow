@@ -54,7 +54,8 @@ const fotoTopo = async (nome) => {
     writeFileSync(join(PRINTS, nome), Buffer.from(d.result.data, "base64"))
     console.log("     print: " + join(PRINTS, nome))
 }
-const origem = () => j.ev(`const o=document.querySelector('[data-acao="origem-modelo"]'); return o?{coluna:o.dataset.coluna, texto:o.innerText.replace(/\\s+/g," ").trim(), prob:[...o.querySelectorAll(".og.prob")].map(e=>e.innerText.replace(/\\s+/g," ").trim())}:null`)
+// leva F (F1): a linha de origem saiu da tela e mora no menu ⋮ do cabecalho ("Saídas e modelos"): abre o menu, le e fecha
+const origem = () => j.ev(`const b=document.querySelector('[data-acao="centro-mais"] .mais'); const fechado=!document.querySelector('[data-acao="centro-mais"] .menu'); if(b&&fechado) b.click(); await esp(200); const o=document.querySelector('[data-acao="origem-modelo"]'); const r=o?{coluna:o.dataset.coluna, texto:o.innerText.replace(/\\s+/g," ").trim(), prob:[...o.querySelectorAll(".og.prob")].map(e=>e.innerText.replace(/\\s+/g," ").trim())}:null; if(b&&fechado&&document.querySelector('[data-acao="centro-mais"] .menu')) b.click(); await esp(100); return r`)
 const pendentes = () => j.ev(`const p=document.querySelector('[data-acao="pagina-pendentes"]'); const d=document.querySelector('[data-acao="pagina-descartar"]'); return {texto:p?.innerText||"", descartarLigado:d?!d.disabled:null}`)
 async function abrirVisual() {
     await clicar("botao do telao", `document.querySelector('[data-acao="telao-menu"]')`)

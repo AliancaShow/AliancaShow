@@ -1,0 +1,123 @@
+<script lang="ts">
+    // Leva F (F2): o modo "So texto" do Mostrar. A letra corrida: cada slide um paragrafo clicavel, com o numero e a cor da parte a esquerda
+    // (o nome da parte no 1o slide dela). Clique = no ar, pelo MESMO caminho da grade (aliancaTocarSlide); o slide no ar fica marcado.
+    import { tick } from "svelte"
+    import { actions, outLocked, outputs, outputSlideCache, showsCache } from "../../stores"
+    import { faixasDoArranjo, type ItemDoArranjo, type SlideDaVista } from "../../utils/aliancaMostrarLogica"
+    import { selosDoShow } from "../../utils/aliancaTeclasMostrar"
+    import { linhasDoSlide } from "../../utils/aliancaTextoDoSlide"
+    import { indicesNoAr, tocarSlide } from "../../utils/aliancaTocarSlide"
+    import { _show } from "../helpers/shows"
+
+    export let showId: string
+
+    $: show = $showsCache[showId]
+    $: layoutId = show?.settings?.activeLayout || ""
+    const arranjoDe = (_s: unknown, _l: string): ItemDoArranjo[] => ((showId ? _show(showId).layouts("active").ref()[0] || [] : []) as unknown) as ItemDoArranjo[]
+    $: arranjo = arranjoDe(show, layoutId)
+    $: faixas = faixasDoArranjo(arranjo, (show?.slides || {}) as { [id: string]: SlideDaVista })
+    $: selos = selosDoShow(showId, show, arranjo, $actions)
+    $: noAr = indicesNoAr(showId, layoutId, $outputs, $outputSlideCache)
+
+    let caixa: HTMLElement
+    $: rolarAte(noAr)
+    async function rolarAte(_n: Set<number>) {
+        await tick()
+        caixa?.querySelector(".par.noar")?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+    }
+    function clicar(e: MouseEvent, indice: number) {
+        if ($outLocked || e.ctrlKey || e.metaKey || e.shiftKey) return
+        tocarSlide(showId, indice, { altKey: e.altKey, jaNoAr: noAr.has(indice), layout: layoutId })
+    }
+</script>
+
+<div class="texto" bind:this={caixa} data-acao="modo-texto">
+    {#each faixas as f (f.indice)}
+        {#each f.linhas as l, k (l.indice)}
+            {@const linhas = linhasDoSlide(show?.slides?.[l.slideId])}
+            <button type="button" class="par" class:noar={noAr.has(l.indice)} class:desativado={l.desativado} style="--cor-parte: {f.cor || 'var(--luz-borda-forte)'}" data-indice={l.indice} tabindex="-1" on:mousedown|preventDefault on:click={(e) => clicar(e, l.indice)}>
+                <span class="lado">
+                    <span class="num">{l.numero}</span>
+                    {#if k === 0}
+                        <span class="parte">{f.nome}</span>
+                        {#each selos[f.indice] || [] as s}<span class="seloTecla">{s}</span>{/each}
+                    {/if}
+                </span>
+                <span class="letra">{linhas.join("\n") || "—"}</span>
+            </button>
+        {/each}
+    {/each}
+</div>
+
+<style>
+    .texto {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 12px 16px 60px;
+        max-width: 980px;
+    }
+    .par {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+        padding: 10px 12px;
+        border: 0;
+        border-left: 4px solid var(--cor-parte);
+        border-radius: var(--luz-raio-item);
+        background: transparent;
+        color: var(--luz-texto);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+    .par:hover {
+        background: var(--luz-hover);
+    }
+    .par.noar {
+        background: var(--luz-vermelho-lavagem);
+        box-shadow: inset 0 0 0 2px var(--luz-vermelho);
+    }
+    .par.desativado {
+        opacity: 0.45;
+    }
+    .lado {
+        flex: none;
+        width: 92px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        padding-top: 4px;
+    }
+    .num {
+        min-width: 22px;
+        color: var(--luz-mudo);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+    }
+    .parte {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--luz-texto-80);
+    }
+    .seloTecla {
+        min-width: 18px;
+        height: 18px;
+        padding: 0 4px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--luz-raio-selo);
+        background: var(--luz-campo);
+        box-shadow: inset 0 0 0 1px var(--luz-borda-forte);
+        font-size: var(--luz-fs-selo);
+        font-weight: 700;
+    }
+    .letra {
+        font-size: 20px;
+        line-height: 1.4;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+</style>

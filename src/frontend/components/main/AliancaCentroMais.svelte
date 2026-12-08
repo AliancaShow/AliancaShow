@@ -1,8 +1,17 @@
 <script lang="ts">
     // Leiaute v2, centro de Mostrar: o menu ⋮ do cabecalho. Leva o que o ⋮ da linha de titulo antiga (ShowHeader, apagada) fazia e nao existe em
     // outro lugar de Mostrar: notas do show, linha do tempo do show, bloquear alteracoes e o modelo aplicado. Nada aqui escreve em `outputs`.
-    import { activePopup, activeShow, showNotesActive, shows, showsCache, special, templates } from "../../stores"
+    // Leva F (F1): leva tambem a secao "Saídas e modelos" (a linha de pilulas que saiu da tela, AliancaOrigemModelo) e "Organizar partes desta
+    // música" (F4). "Notas do show" abre a janelinha das notas (o ShowNotes de baixo nao aparece mais no Mostrar).
+    import { createEventDispatcher } from "svelte"
+    import { activePopup, activeShow, shows, showsCache, special, templates } from "../../stores"
     import { removeTemplatesFromShow } from "../helpers/show"
+    import AliancaOrigemModelo from "./AliancaOrigemModelo.svelte"
+
+    const dispatch = createEventDispatcher<{ notas: void; organizar: void }>()
+    /** o cabecalho abre o menu direto (o ponto laranja de aviso das saidas) */
+    export let aberto = false
+    $: temNota = !!(atual?.layouts?.[atual?.settings?.activeLayout || ""]?.notes || "").trim()
 
     $: id = $activeShow?.id || ""
     $: ehShow = !!id && ($activeShow?.type || "show") === "show"
@@ -16,7 +25,6 @@
         .filter(([, v]) => typeof v === "string" && v.trim() && v.trim() !== atual?.name)
         .map(([k, v]) => ({ k, rotulo: ROTULOS[k] || k.charAt(0).toUpperCase() + k.slice(1), valor: (v as string).trim() }))
 
-    let aberto = false
     $: if (!atual) aberto = false
 
     function travar() {
@@ -55,9 +63,13 @@
                     </div>
                     <div class="sep"></div>
                 {/if}
-                <button type="button" role="menuitem" tabindex="-1" on:click={() => showNotesActive.set(!$showNotesActive)}><span class="ck">{$showNotesActive ? "✓" : ""}</span>Notas do show</button>
+                <button type="button" role="menuitem" tabindex="-1" data-acao="centro-notas" on:click={() => dispatch("notas")}><span class="ck">{temNota ? "•" : ""}</span>Notas do show…</button>
                 <button type="button" role="menuitem" tabindex="-1" on:click={() => special.update((a) => ({ ...a, timelineActive: !a.timelineActive }))}><span class="ck">{$special.timelineActive ? "✓" : ""}</span>Linha do tempo do show</button>
                 <button type="button" role="menuitem" tabindex="-1" on:click={travar}><span class="ck">{atual.locked ? "✓" : ""}</span>Bloquear alterações</button>
+                <button type="button" role="menuitem" tabindex="-1" data-acao="organizar-partes-musica" on:click={() => dispatch("organizar")}><span class="ck"></span>Organizar partes desta música…</button>
+                <div class="sep"></div>
+                <div class="secao" role="presentation">Saídas e modelos</div>
+                <AliancaOrigemModelo emMenu />
                 {#if temModelo}
                     <div class="sep"></div>
                     <button type="button" role="menuitem" tabindex="-1" on:click={() => activePopup.set("template_info")}><span class="ck"></span>Modelo: {$templates[modeloId]?.name || "aplicado"}</button>
@@ -94,7 +106,9 @@
         z-index: 40;
         top: 36px;
         right: 0;
-        width: 240px;
+        width: 300px;
+        max-height: 80vh;
+        overflow-y: auto;
         padding: 6px;
         display: flex;
         flex-direction: column;
@@ -161,6 +175,14 @@
     .mais:focus-visible {
         outline: 2px solid var(--luz-texto);
         outline-offset: -2px;
+    }
+    .secao {
+        padding: 4px 10px 2px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: var(--luz-tracking-micro);
+        text-transform: uppercase;
+        color: var(--luz-mudo);
     }
     .sep {
         height: 1px;

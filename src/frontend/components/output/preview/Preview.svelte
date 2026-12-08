@@ -3,6 +3,7 @@
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
+    import { emMostrar, teclaNoMostrar } from "../../../utils/aliancaTeclasMostrar"
     import { limparParaLogo } from "../../../utils/aliancaLogo"
     import { pararSpotifyComoAudio, pararSpotifyNoEsc } from "../../../utils/aliancaSpotifyCartao"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
@@ -86,15 +87,22 @@
                 return
             }
 
-            // play group with custom shortcut keys
-            // /^[A-Z]{1}$/i.test(e.key) &&
-            if (checkGroupShortcuts(e)) {
+            // AliancaShow (leva F, F3): no Mostrar, numero + Enter, Q...P (partes por posicao) e Z (proximo refrao), no show ABERTO e pelo
+            // caminho do clique. Substituem ali os atalhos de grupo (V/C/B), o numberKeys antigo (pulava sem Enter) e a letra automatica.
+            // As acoes com tecla e o atalho posto a mao num slide (acima) continuam vencendo; Esc, setas, Espaco e F1-F5 (abaixo) nao mudam.
+            if (emMostrar()) {
+                if (teclaNoMostrar(e)) {
+                    e.preventDefault()
+                    return
+                }
+            } else if (checkGroupShortcuts(e)) {
+                // play group with custom shortcut keys (fora do Mostrar)
                 e.preventDefault()
                 return
             }
 
-            // play slide with number keys
-            if ($special.numberKeys && e.key !== " " && !isNaN(e.key as any)) {
+            // play slide with number keys (fora do Mostrar; no Mostrar vale o numero + Enter acima)
+            if (!emMostrar() && $special.numberKeys && e.key !== " " && !isNaN(e.key as any)) {
                 previousNumberKey += e.key
 
                 if (numberKeyTimeout) clearTimeout(numberKeyTimeout)
@@ -110,7 +118,7 @@
             }
 
             // play slide based on first text letter
-            if ($special.autoLetterShortcut) {
+            if (!emMostrar() && $special.autoLetterShortcut) {
                 const isSpecial = [".", ",", "-", "+", "/", "*", "<", ">", "|", "\\", "¨", "'"].includes(e.key)
                 if (e.key.trim().length === 1 && isNaN(e.key as any) && !isSpecial) {
                     const firstLetterMatch = layoutRef.findIndex((ref) => {
