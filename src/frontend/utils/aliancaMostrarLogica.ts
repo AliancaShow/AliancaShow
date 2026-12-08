@@ -279,3 +279,19 @@ export function faixasDoArranjo(arranjo: ItemDoArranjo[], slides: { [id: string]
     })
     return faixas
 }
+
+// ---------------------------------------------------------------- G4: a lista do "So texto" rola sozinha
+
+export const MARGEM_ROLAGEM = 12
+
+/**
+ * Leva G (G4): o `scrollTop` que traz o paragrafo no ar a vista DENTRO da lista (que e o proprio rolador), ou null se ele ja esta inteiro
+ * na faixa visivel. `topo` = posicao do paragrafo no conteudo da lista; `vistaTopo`/`vistaAltura` = a faixa visivel (scrollTop e clientHeight).
+ * Maior que a faixa: alinha o topo. Nunca negativo.
+ */
+export function rolagemPara(topo: number, altura: number, vistaTopo: number, vistaAltura: number, margem = MARGEM_ROLAGEM): number | null {
+    const fim = topo + altura
+    if (topo >= vistaTopo && fim <= vistaTopo + vistaAltura) return null
+    if (topo < vistaTopo || altura + margem * 2 > vistaAltura) return Math.max(0, topo - margem)
+    return Math.max(0, fim - vistaAltura + margem)
+}

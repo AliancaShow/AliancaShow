@@ -1,9 +1,11 @@
 <script lang="ts">
     // Leva F (F2): o modo "So texto" do Mostrar. A letra corrida: cada slide um paragrafo clicavel, com o numero e a cor da parte a esquerda
     // (o nome da parte no 1o slide dela). Clique = no ar, pelo MESMO caminho da grade (aliancaTocarSlide); o slide no ar fica marcado.
+    // Leva G (G4): a lista e o proprio rolador (preenche o .main do Show.svelte, que centraliza na vertical e cortava o topo: "comecava no
+    // Verso 3"). O slide no ar e trazido a vista rolando SO a lista (sem scrollIntoView, que rolava tambem o centro da tela).
     import { tick } from "svelte"
     import { actions, outLocked, outputs, outputSlideCache, showsCache } from "../../stores"
-    import { faixasDoArranjo, type ItemDoArranjo, type SlideDaVista } from "../../utils/aliancaMostrarLogica"
+    import { faixasDoArranjo, rolagemPara, type ItemDoArranjo, type SlideDaVista } from "../../utils/aliancaMostrarLogica"
     import { selosDoShow } from "../../utils/aliancaTeclasMostrar"
     import { linhasDoSlide } from "../../utils/aliancaTextoDoSlide"
     import { indicesNoAr, tocarSlide } from "../../utils/aliancaTocarSlide"
@@ -23,7 +25,11 @@
     $: rolarAte(noAr)
     async function rolarAte(_n: Set<number>) {
         await tick()
-        caixa?.querySelector(".par.noar")?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+        const p = caixa?.querySelector(".par.noar") as HTMLElement | null
+        if (!caixa || !p) return
+        const topo = p.getBoundingClientRect().top - caixa.getBoundingClientRect().top + caixa.scrollTop
+        const alvo = rolagemPara(topo, p.offsetHeight, caixa.scrollTop, caixa.clientHeight)
+        if (alvo !== null) caixa.scrollTo({ top: alvo, behavior: "smooth" })
     }
     function clicar(e: MouseEvent, indice: number) {
         if ($outLocked || e.ctrlKey || e.metaKey || e.shiftKey) return
@@ -51,6 +57,10 @@
 
 <style>
     .texto {
+        flex: 1;
+        min-height: 0;
+        align-self: stretch;
+        overflow-y: auto;
         display: flex;
         flex-direction: column;
         gap: 4px;

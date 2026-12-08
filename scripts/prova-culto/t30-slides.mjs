@@ -4,6 +4,7 @@
 //   F1  cabecalho sem a linha de pilulas e sem a dica fixa; o "?" abre a folha dos atalhos; o ⋮ tem "Saídas e modelos" e "Notas do show…"
 //   F2  slides menores/maiores mudam as colunas da grade; os 2 modos (Grade, So texto) aparecem e o clique num paragrafo poe no ar
 //   G5  o "Por partes" saiu: so Grade e So texto no seletor; "partes" guardado abre no So texto
+//   G4  So texto com uma Biblia longa (26): o 1o paragrafo na area visivel; 20 + Enter e 1 + Enter trazem cada um a vista; o centro nao rola
 //   F3  1, 2, Enter vai ao 12; o 5 sozinho nao escreve em outputs; Q/W/E vao as partes; Z ao proximo refrao; o Esc continua limpando
 //       (com numero pendente); selos Q/W/Z nas miniaturas
 // Nao mede a Biblia na saida 16:9 (precisa de saida NDI real): fica para a prova na cabine.
@@ -19,6 +20,7 @@ const dados = await j.ev(`return get(S.showsPath) || ""`)
 if (/[\\/](documents|documentos)[\\/]aliancashow/i.test(dados)) throw new Error("recusado: pasta de shows real: " + dados)
 
 const ID = "t30_slides_teste"
+const ID_B = "t30_biblia_longa"
 const criar = `
 const txt=(t)=>[{type:"text",style:"",lines:t.split("|").map(l=>({align:"",text:[{value:l,style:""}]}))}]
 const sl=(g,gg,t)=>({group:g,globalGroup:gg,color:null,settings:{},notes:"",items:txt(t)})
@@ -133,10 +135,42 @@ await tecla(j, "w", { shift: true })
 await esperar(600)
 ok("F3 Shift+W e inerte", (await slideNoAr()) === JSON.stringify({ id: ID, i: 5 }), await slideNoAr())
 await limpar()
+
+// ---------------------------------------------------------------- G4: a lista do So texto comeca no topo e chega ao 1o slide
+// Uma "Biblia longa" (26 versiculos de 4 linhas) so no cache. Mede contra a AREA VISIVEL do centro (o .corpo), nao contra a lista.
+await j.ev(`const txt=(t)=>[{type:"text",style:"",lines:t.split("|").map(l=>({align:"",text:[{value:l,style:""}]}))}]
+const slides={}; const ordem=[]
+for(let i=1;i<=26;i++){ const id="b"+i; ordem.push(id); slides[id]={group:"Verso "+i,globalGroup:"verse",color:null,settings:{},notes:"",items:txt(i+" No principio era o Verbo|e o Verbo estava com Deus|e o Verbo era Deus|Ele estava no principio com Deus")} }
+const show={name:"T30 Biblia longa",category:null,settings:{activeLayout:"L",template:null},timestamps:{created:Date.now(),modified:null,used:null},meta:{},quickAccess:{},slides,layouts:{L:{name:"Padrão",notes:"",slides:ordem.map(id=>({id}))}},media:{}}
+S.shows.update(a=>({...a,[${JSON.stringify(ID_B)}]:{name:show.name,category:null,timestamps:show.timestamps}}))
+S.showsCache.update(a=>({...a,[${JSON.stringify(ID_B)}]:show}))
+S.activeShow.set({id:${JSON.stringify(ID_B)},type:"show"}); await esp(1200)
+const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.update(v=>({...v,modo:"texto"})); await esp(800)
+document.querySelectorAll('section[data-regiao="centro"], section[data-regiao="centro"] *').forEach(e=>{ if(e.scrollTop) e.scrollTop=0 }); await esp(400)
+document.activeElement?.blur?.(); return 1`)
+const visivel = (n) => j.ev(`const area=document.querySelector('section[data-regiao="centro"] [data-acao="grade-slides"]').getBoundingClientRect(); const p=document.querySelectorAll('[data-acao="modo-texto"] .par')[${n}]?.getBoundingClientRect(); const c=document.querySelector('section[data-regiao="centro"]'); return JSON.stringify({ok: !!p && p.top >= area.top - 1 && p.bottom <= area.bottom + 1, topo: p ? Math.round(p.top) : null, area: [Math.round(area.top), Math.round(area.bottom)], centro: c.scrollTop})`)
+const g0 = JSON.parse(await visivel(0))
+ok("G4 Biblia longa no So texto: o 1o paragrafo esta na area visivel (nao comeca no Verso 3)", g0.ok, JSON.stringify(g0))
+ok("G4 o centro nao rola (scrollTop 0)", g0.centro === 0, String(g0.centro))
+await tecla(j, "2")
+await tecla(j, "0")
+await tecla(j, "Enter")
+await esperar(1200)
+ok("G4 2, 0, Enter poe o 20 no ar", (await slideNoAr()) === JSON.stringify({ id: ID_B, i: 19 }), await slideNoAr())
+const g20 = JSON.parse(await visivel(19))
+ok("G4 o 20o vem a vista", g20.ok, JSON.stringify(g20))
+ok("G4 o centro continua sem rolar", g20.centro === 0, String(g20.centro))
+await tecla(j, "1")
+await tecla(j, "Enter")
+await esperar(1200)
+const g1 = JSON.parse(await visivel(0))
+ok("G4 1, Enter: o 1o volta a vista (sobe ate o topo)", g1.ok, JSON.stringify(g1))
+ok("G4 o centro continua sem rolar (depois de subir)", g1.centro === 0, String(g1.centro))
+await limpar()
 } finally {
 // ---------------------------------------------------------------- fim: tira a musica de teste e volta a vista (Grade, tamanho automatico)
 await tecla(j, "Escape").catch(() => {})
-await j.ev(`S.activeShow.set(null); S.showsCache.update(a=>{delete a[${JSON.stringify(ID)}];return a}); S.shows.update(a=>{delete a[${JSON.stringify(ID)}];return a}); const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade"}); await esp(300); localStorage.removeItem("aliancaShow.mostrar.vista"); return 1`)
+await j.ev(`S.activeShow.set(null); S.showsCache.update(a=>{delete a[${JSON.stringify(ID)}];delete a[${JSON.stringify(ID_B)}];return a}); S.shows.update(a=>{delete a[${JSON.stringify(ID)}];delete a[${JSON.stringify(ID_B)}];return a}); const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade"}); await esp(300); localStorage.removeItem("aliancaShow.mostrar.vista"); return 1`)
 }
 console.log(falhas.length ? `\nt30: ${falhas.length} falha(s): ${falhas.join("; ")}` : "\nt30: ok")
 process.exit(falhas.length ? 1 : 0)

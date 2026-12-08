@@ -18,6 +18,7 @@ import {
     podeMudar,
     PRAZO_NUMERO_MS,
     proximoRefrao,
+    rolagemPara,
     selosDasMiniaturas,
     teclaDoMostrar,
     teclasOcupadas,
@@ -231,5 +232,22 @@ describe("revisao: o numero pendente e cancelado por qualquer outra tecla (A1) e
         const p = partesDoArranjo(arr, slides)
         expect(p.find((x) => x.slideId === "c")).toMatchObject({ indice: 3, letra: "E" })
         expect(p.find((x) => x.slideId === "v2")).toMatchObject({ indice: 2, letra: "W" })
+    })
+})
+
+describe("leva G (G4): a lista do So texto rola so ela", () => {
+    it("ja visivel: nao rola", () => {
+        expect(rolagemPara(100, 80, 0, 600)).toBeNull()
+        expect(rolagemPara(500, 80, 0, 600)).toBeNull()
+    })
+    it("acima da faixa: sobe ate o topo dele (com margem), nunca negativo", () => {
+        expect(rolagemPara(300, 80, 1000, 600)).toBe(288)
+        expect(rolagemPara(4, 80, 1000, 600)).toBe(0)
+    })
+    it("abaixo da faixa: desce o bastante para mostrar o fim dele", () => {
+        expect(rolagemPara(1700, 80, 1000, 600)).toBe(1192)
+    })
+    it("maior que a faixa: alinha o topo", () => {
+        expect(rolagemPara(2000, 900, 1000, 600)).toBe(1988)
     })
 })
