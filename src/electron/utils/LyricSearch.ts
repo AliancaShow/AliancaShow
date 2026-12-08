@@ -8,7 +8,9 @@ const lyricsSearchCache: Map<string, LyricSearchResult[]> = new Map()
 // resposta em outro formato). "Nao achou" com resposta de verdade fica guardado e nunca e consultado de novo sozinho; falha volta na proxima rodada.
 // 4xx (fora 403/429) e resposta do site ("nao tem"); 403/429 = recusou por excesso (bloqueado).
 export type EstadoDaFonte = "respondeu" | "falhou" | "bloqueado" | "indisponivel"
-export type BuscaComRotulos = { resultados: LyricSearchResult[]; respondeu: number; falhou: number; bloqueado: boolean; fontes: { [fonte: string]: EstadoDaFonte } }
+// Revisao da leva G: "falhou" conta SO rede, prazo, 5xx ou formato inesperado. "indisponivel" (o Genius recusou: 403/429/desafio, fora do ar
+// nesta sessao) fica a parte e NAO impede o "nao achou" quando a outra fonte respondeu; "falhou" impede (a musica volta na proxima rodada).
+export type BuscaComRotulos = { resultados: LyricSearchResult[]; respondeu: number; falhou: number; indisponivel: number; bloqueado: boolean; fontes: { [fonte: string]: EstadoDaFonte } }
 export type LetraComRotulos = { texto: string; estado: EstadoDaFonte }
 
 /** o que o status HTTP diz: "ok" (2xx), "vazio" (4xx: o site respondeu que nao tem), "bloqueado" (403/429) ou "falhou" (5xx e o resto) */
@@ -26,6 +28,16 @@ const semAcento = (t: string) =>
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, " ")
         .trim()
+
+/** a pagina e um desafio/captcha (nao e a resposta do site) */
+export function paginaDeDesafio(html: string): boolean {
+    return /cf-chl|challenge-platform|captcha|just a moment\.\.\.|attention required|verify you are human/i.test(html || "")
+}
+
+/** a pagina e de musica do Genius (carregou de verdade), mesmo sem letra (instrumental, "ainda nao lancada") */
+export function paginaDeMusicaDoGenius(html: string): boolean {
+    return /lyrics-root|LyricsPlaceholder|data-lyrics-container|og:url["'][^>]*content=["']https:\/\/genius\.com\//i.test(html || "")
+}
 
 /** filtro de artista do Ultimate Guitar: texto normalizado (sem acento, minusculas), "contem" nos dois sentidos. Nada de RegExp com o texto
  *  do usuario. Se o filtro zerar a lista, ficam os resultados sem filtro (quem escolhe confere o titulo). */
@@ -92,16 +104,26 @@ export class LyricSearch {
     // Genius: so pelo net.fetch do Electron, de forma honesta. Se ele recusar (403/429 ou pagina no lugar do JSON), fica "indisponivel" ate
     // fechar o app e conta como falha daquela fonte; o lote segue com o Ultimate Guitar.
     static geniusIndisponivel = false
+    // UG recusou (403/429): nao se insiste por UG_PAUSA_MS (insistir so piora o bloqueio); nesse tempo ele conta como "bloqueado" sem pedido
+    static ugRecusouEm = 0
+    static UG_PAUSA_MS = 10 * 60 * 1000
     static buscarComRotulos = async (artist: string, title: string): Promise<BuscaComRotulos> => {
         const prazo = <T>(p: Promise<T>, falha: T) => Promise.race([p.catch(() => falha), new Promise<T>((resolve) => setTimeout(() => resolve(falha), BUSCA_MS + 500))])
         const falhou = { estado: "falhou" as EstadoDaFonte, resultados: [] as LyricSearchResult[] }
-        const [genius, ug] = await Promise.all([LyricSearch.geniusIndisponivel ? Promise.resolve({ estado: "indisponivel" as EstadoDaFonte, resultados: [] }) : prazo(LyricSearch.buscarGenius(artist, title), falhou), prazo(LyricSearch.buscarUG(artist, title), falhou)])
+        const ugEmPausa = LyricSearch.ugRecusouEm > 0 && Date.now() - LyricSearch.ugRecusouEm < LyricSearch.UG_PAUSA_MS
+        const [genius, ug] = await Promise.all([
+            LyricSearch.geniusIndisponivel ? Promise.resolve({ estado: "indisponivel" as EstadoDaFonte, resultados: [] }) : prazo(LyricSearch.buscarGenius(artist, title), falhou),
+            ugEmPausa ? Promise.resolve({ estado: "bloqueado" as EstadoDaFonte, resultados: [] }) : prazo(LyricSearch.buscarUG(artist, title), falhou)
+        ])
+        if (ug.estado === "bloqueado" && !ugEmPausa) LyricSearch.ugRecusouEm = Date.now()
         const fontes = { Genius: genius.estado, "Ultimate Guitar": ug.estado }
         const estados = Object.values(fontes)
+        // o que uma fonte achou nunca e descartado porque a outra recusou (403/429 do UG nao apaga o resultado do Genius)
         return {
             resultados: [...genius.resultados, ...ug.resultados],
             respondeu: estados.filter((e) => e === "respondeu").length,
-            falhou: estados.filter((e) => e === "falhou" || e === "indisponivel").length,
+            falhou: estados.filter((e) => e === "falhou").length,
+            indisponivel: estados.filter((e) => e === "indisponivel").length,
             bloqueado: estados.includes("bloqueado"),
             fontes
         }
@@ -143,9 +165,12 @@ export class LyricSearch {
         try {
             json = JSON.parse(r.texto)
         } catch (err) {
-            // pagina (desafio, aviso) no lugar do JSON: o Genius recusou o pedido
-            LyricSearch.geniusIndisponivel = true
-            return { estado: "indisponivel", resultados: [] }
+            // pagina de desafio no lugar do JSON: o Genius recusou o pedido (fora do ar nesta sessao). Outra pagina qualquer: formato inesperado
+            if (paginaDeDesafio(r.texto) || /^\s*<!doctype html/i.test(r.texto)) {
+                LyricSearch.geniusIndisponivel = true
+                return { estado: "indisponivel", resultados: [] }
+            }
+            return { estado: "falhou", resultados: [] }
         }
         const secoes = json?.response?.sections
         if (!Array.isArray(secoes)) return { estado: "falhou", resultados: [] }
@@ -163,9 +188,16 @@ export class LyricSearch {
         }
         if (st === "vazio") return { texto: "", estado: "respondeu" }
         if (st === "falhou") return { texto: "", estado: "falhou" }
+        // desafio/captcha: o Genius fica fora do ar nesta sessao
+        if (paginaDeDesafio(r.texto)) {
+            LyricSearch.geniusIndisponivel = true
+            return { texto: "", estado: "indisponivel" }
+        }
         const texto = LyricSearch.letraDaPaginaDoGenius(r.texto)
-        // sem o bloco da letra: formato que nao conhecemos (ou desafio) = falhou, nao "nao achou"
-        return texto === null ? { texto: "", estado: "falhou" } : { texto, estado: "respondeu" }
+        if (texto !== null) return { texto, estado: "respondeu" }
+        // pagina da musica que carregou mas nao tem letra (instrumental, "ainda nao lancada"): a fonte respondeu sem letra.
+        // Qualquer outra pagina = formato que nao conhecemos = falhou
+        return paginaDeMusicaDoGenius(r.texto) ? { texto: "", estado: "respondeu" } : { texto: "", estado: "falhou" }
     }
 
     /** a letra de uma pagina do Genius (os blocos [data-lyrics-container], com os rotulos [Verse]/[Chorus]). null = a pagina nao tem o bloco */
@@ -210,7 +242,10 @@ export class LyricSearch {
     private static pegarUG = async (url: string): Promise<LetraComRotulos> => {
         const r = await LyricSearch.pedir(url, LyricSearch.ugHeaders, LIMITE_MS)
         const st = estadoDoStatus(r.status)
-        if (st === "bloqueado") return { texto: "", estado: "bloqueado" }
+        if (st === "bloqueado") {
+            LyricSearch.ugRecusouEm = Date.now()
+            return { texto: "", estado: "bloqueado" }
+        }
         if (st === "vazio") return { texto: "", estado: "respondeu" }
         if (st === "falhou") return { texto: "", estado: "falhou" }
         const store = LyricSearch.parseUGStore(r.texto)

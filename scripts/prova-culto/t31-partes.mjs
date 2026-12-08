@@ -4,8 +4,8 @@
 // nenhuma resposta simulada da confianca ALTA, entao nao ha backup nem gravacao).
 //   node scripts/prova-culto/t31-partes.mjs
 //   A  rodada 1 consulta 20; a "Musica 07" falha (rede) e mostra "não respondeu"; as outras "a internet não achou"; o resumo tem os numeros
-//   B  rodada 2 ("Consultar as próximas 20"): a 07 volta (falhou nao fica na memoria) + as 19 seguintes; nenhuma "nao achou" repetida
-//   C  rodada 3: as ultimas; o "Para revisar" da rodada 1 continua la
+//   B  rodada 2 ("Consultar as próximas 20"): as 20 seguintes (a 07, que falhou, vai para o fim da fila); nenhuma "nao achou" repetida
+//   C  rodada 3: as ultimas e depois a 07 de novo; o "Para revisar" da rodada 1 continua la
 //   D  as rodadas seguintes acabam o acervo e o botao "próximas" some; nenhuma musica consultada 2 vezes (fora a 07)
 //   E  fechar e abrir a janela: o "Para revisar" volta (marcado "de antes")
 import { abrir, clicarEm, esperar, localizar } from "./lib.mjs"
@@ -61,8 +61,8 @@ L.internetDoLote.perguntar=async(p)=>{
   if (p.acao==="buscar") {
     const n=/T31 Musica (\\d+)/.exec(p.titulo||"")?.[1]
     if (n==="07" && !window.__t31falhou) { window.__t31falhou=true; return {resultados:[],respondeu:0,falhou:2,bloqueado:false,fontes:{Genius:"falhou","Ultimate Guitar":"falhou"}} }
-    if (n && +n%5===0) return {resultados:[{source:"Ultimate Guitar",key:"https://tabs.ultimate-guitar.com/tab/t31/"+n,title:p.titulo,artist:""}],respondeu:1,falhou:1,bloqueado:false,fontes:{Genius:"indisponivel","Ultimate Guitar":"respondeu"}}
-    return {resultados:[],respondeu:1,falhou:1,bloqueado:false,fontes:{Genius:"indisponivel","Ultimate Guitar":"respondeu"}}
+    if (n && +n%5===0) return {resultados:[{source:"Ultimate Guitar",key:"https://tabs.ultimate-guitar.com/tab/t31/"+n,title:p.titulo,artist:""}],respondeu:1,falhou:0,indisponivel:1,bloqueado:false,fontes:{Genius:"indisponivel","Ultimate Guitar":"respondeu"}}
+    return {resultados:[],respondeu:1,falhou:0,indisponivel:1,bloqueado:false,fontes:{Genius:"indisponivel","Ultimate Guitar":"respondeu"}}
   }
   return {texto:"[Chorus]\\nOutra coisa bem diferente\\nNada a ver com a letra",estado:"respondeu",bloqueado:false}
 }
@@ -76,29 +76,29 @@ MODO("culto"); await esp(300); L.abrirOrganizarPartes(); await esp(500); return 
     const r1 = await buscasDesde(marca)
     ok("A rodada 1 consultou 20, as 20 primeiras pelo nome", r1.length === 20 && r1[0] === nome(0) && r1[19] === nome(19), JSON.stringify(r1.slice(0, 3)) + "… " + r1.length)
     const e1 = await estado()
-    ok("A resumo com consultadas, achadas e faltam", /^Rodada 1: 20 consultadas — /.test(e1.resumo) && /1 sem resposta/.test(e1.resumo) && /Faltam \d+ músicas\./.test(e1.resumo), e1.resumo)
+    ok("A resumo com consultadas, achadas e faltam", /^Rodada 1: 20 consultadas — /.test(e1.resumo) && /1 sem resposta/.test(e1.resumo) && /Faltam \d+ músicas para consultar/.test(e1.resumo), e1.resumo)
     ok("A aviso: Genius indisponivel, so Ultimate Guitar", /Genius indisponível: só Ultimate Guitar/.test(e1.aviso), e1.aviso)
     ok("A a 07 diz 'não respondeu'", /não respondeu/.test(await seloDe(nome(7))), await seloDe(nome(7)))
     ok("A a 01 diz 'a internet não achou' (rodada 1)", (await seloDe(nome(1))) === "a internet não achou | rodada 1", await seloDe(nome(1)))
     ok("A a 05 (achou sem bater) fica pela letra", /pela letra/.test(await seloDe(nome(5))), await seloDe(nome(5)))
     ok("A 'Ainda não consultadas' lista a 20", await j.ev(`return (document.querySelector('[data-acao="ainda-nao-consultadas"]')?.textContent||"").includes(${JSON.stringify(nome(20))})`))
     const mem1 = await j.ev(`return JSON.parse(localStorage.getItem("aliancaShow.partes.consultadas")||"{}")`)
-    ok("A memoria: 01 'nao-achou', 07 fora (falhou)", mem1.t31_m01?.resultado === "nao-achou" && !mem1.t31_m07, JSON.stringify({ m01: mem1.t31_m01, m07: mem1.t31_m07 }))
+    ok("A memoria: 01 'nao-achou', 07 'falhou' (1 tentativa)", mem1.t31_m01?.resultado === "nao-achou" && mem1.t31_m07?.resultado === "falhou" && mem1.t31_m07?.tentativas === 1, JSON.stringify({ m01: mem1.t31_m01, m07: mem1.t31_m07 }))
 
     // ---------- B
     marca = await totalBuscas()
     await clicar("Consultar as próximas 20", `document.querySelector('[data-acao="consultar-proximas"]')`)
     ok("B rodada 2 terminou", await fimDaRodada())
     const r2 = await buscasDesde(marca)
-    ok("B rodada 2: a 07 de novo + 20..38", r2.length === 20 && r2[0] === nome(7) && r2[1] === nome(20) && r2[19] === nome(38), JSON.stringify([r2[0], r2[1], r2[19]]))
-    ok("B a 07 agora diz 'a internet não achou' (rodada 2)", (await seloDe(nome(7))) === "a internet não achou | rodada 2", await seloDe(nome(7)))
+    ok("B rodada 2: 20..39 (a 07 fica para o fim da fila)", r2.length === 20 && r2[0] === nome(20) && r2[19] === nome(39) && !r2.includes(nome(7)), JSON.stringify([r2[0], r2[19], r2.includes(nome(7))]))
 
     // ---------- C
     marca = await totalBuscas()
     await clicar("Consultar as próximas 20 (rodada 3)", `document.querySelector('[data-acao="consultar-proximas"]')`)
     ok("C rodada 3 terminou", await fimDaRodada())
     const r3 = await buscasDesde(marca)
-    ok("C rodada 3 comeca nas ultimas (39..44)", r3[0] === nome(39) && r3.slice(0, 6).every((t, k) => t === nome(39 + k)), JSON.stringify(r3.slice(0, 6)))
+    ok("C rodada 3: as ultimas (40..44) e depois a 07", r3.length === 6 && r3.slice(0, 5).every((t, k) => t === nome(40 + k)) && r3[5] === nome(7), JSON.stringify(r3))
+    ok("C a 07 agora diz 'a internet não achou' (rodada 3)", (await seloDe(nome(7))) === "a internet não achou | rodada 3", await seloDe(nome(7)))
     const e3 = await estado()
     ok("C o 'Para revisar' da rodada 1 continua la", e3.revisar.includes(nome(1)) && (await seloDe(nome(1))) === "a internet não achou | rodada 1", JSON.stringify(e3.revisar.length))
 

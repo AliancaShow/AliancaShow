@@ -9,6 +9,12 @@ import {
     lerMemoria,
     lerRevisar,
     MOTIVO_DA_CONSULTA,
+    chaveDoBackup,
+    contarFaltam,
+    desistiu,
+    gravarComPrioridade,
+    memoriaDoPulo,
+    TENTATIVAS_MAX,
     mudouDesde,
     proximaRodada,
     pulaPelaMemoria,
@@ -296,7 +302,7 @@ describe("o backup que o lote pediu (revisao B2)", () => {
     })
 })
 
-// ---------------------------------------------------------------- leva G (G1/G8)
+// ---------------------------------------------------------------- leva G (G1/G8) e a revisao
 describe("leva G: o motivo e o selo de cada musica", () => {
     it("consultou e nao achou: 'a internet não achou', nunca 'sem consulta'", () => {
         const d = decidir(tipica, { consulta: "nao-achou" })
@@ -309,23 +315,36 @@ describe("leva G: o motivo e o selo de cada musica", () => {
         expect(d.motivos).toContain(MOTIVO_DA_CONSULTA.falhou)
         expect(seloDaConsulta("falhou", d.origem)).toBe("a internet não respondeu (tenta de novo na próxima rodada)")
     })
-    it("achou sem partes conta como 'a internet não achou'; bloqueado e desligada tem a frase propria", () => {
-        expect(seloDaConsulta("sem-rotulos", "letra")).toBe("a internet não achou")
+    it("revisao 7: 'sem-rotulos' diz que achou a letra sem as partes marcadas (sem se contradizer)", () => {
+        expect(MOTIVO_DA_CONSULTA["sem-rotulos"]).toBe("a internet achou a letra, mas sem as partes marcadas")
+        expect(seloDaConsulta("sem-rotulos", "letra")).not.toMatch(/não achou/)
+    })
+    it("bloqueado, desligada, desistiu e nao-consultada tem a frase propria", () => {
         expect(seloDaConsulta("bloqueado", "letra")).toBe("o site recusou (excesso de pedidos)")
         expect(seloDaConsulta("desligada", "letra")).toBe("consulta desligada")
         expect(seloDaConsulta(undefined, "letra")).toBe("consulta desligada")
         expect(seloDaConsulta("nao-consultada", null)).toBe("não consultada ainda (próxima rodada)")
+        expect(seloDaConsulta("desistiu", "letra")).toBe(`não respondeu (${TENTATIVAS_MAX} tentativas)`)
         expect(seloDaConsulta("achou", "internet")).toBe("pela internet")
     })
 })
 
-describe("leva G: classificar a consulta", () => {
+describe("leva G: classificar a consulta (revisao 2 e 6)", () => {
     it("0 fontes responderam = falhou, nunca 'nao achou'", () => {
         expect(classificarBusca({ respondeu: 0, falhou: 2 }, false)).toBe("falhou")
         expect(classificarBusca(null, false)).toBe("falhou")
-        expect(classificarBusca({ respondeu: 1, falhou: 1 }, false)).toBe("nao-achou")
+        expect(classificarBusca({ respondeu: 0, indisponivel: 1, falhou: 0 }, false)).toBe("falhou")
+    })
+    it("'nao achou' so se nenhuma fonte falhou: uma respondeu e a outra deu prazo/5xx = falhou (volta)", () => {
+        expect(classificarBusca({ respondeu: 1, falhou: 1 }, false)).toBe("falhou")
+        expect(classificarBusca({ respondeu: 2, falhou: 0 }, false)).toBe("nao-achou")
+    })
+    it("Genius indisponivel por recusa (fora do ar na sessao) nao impede 'nao achou' quando o UG respondeu", () => {
+        expect(classificarBusca({ respondeu: 1, falhou: 0, indisponivel: 1 }, false)).toBe("nao-achou")
+    })
+    it("UG recusou (403/429): sem resultado = bloqueado (volta); com resultado do Genius = segue para pegar", () => {
         expect(classificarBusca({ respondeu: 1, bloqueado: true }, false)).toBe("bloqueado")
-        expect(classificarBusca({ respondeu: 1 }, true)).toBeNull()
+        expect(classificarBusca({ respondeu: 1, bloqueado: true }, true)).toBeNull()
     })
     it("pegar: rede caiu = falhou; pagina certa sem letra = nao achou; com rotulos = achou; sem rotulos = sem-rotulos", () => {
         expect(classificarPegar(null, [])).toBe("falhou")
@@ -350,12 +369,36 @@ describe("leva G: rodadas de 20 e a memoria", () => {
         expect(pulaPelaMemoria(mem.m00, 100, true)).toBe(true)
         expect(proximaRodada(cand(5), mem).map((c) => c.id)).toEqual(["m03", "m04"])
     })
-    it("falhou e bloqueado nao entram na memoria: voltam na proxima rodada", () => {
+    it("bloqueado nao entra na memoria; 'precisa' e a fila (nao pula)", () => {
+        let mem: MemoriaDasConsultas = {}
+        mem = anotarNaMemoria(mem, "m00", "bloqueado", 100, 0)
+        expect(mem).toEqual({})
+        mem = anotarNaMemoria(mem, "m01", "precisa", 100, 0)
+        expect(proximaRodada(cand(2), mem).length).toBe(2)
+    })
+    it("revisao 3: falhou volta, conta tentativas e depois de 3 rodadas seguidas sai da fila automatica", () => {
         let mem: MemoriaDasConsultas = {}
         mem = anotarNaMemoria(mem, "m00", "falhou", 100, 0)
-        mem = anotarNaMemoria(mem, "m01", "bloqueado", 100, 0)
-        expect(mem).toEqual({})
-        expect(proximaRodada(cand(2), mem).length).toBe(2)
+        expect(mem.m00.tentativas).toBe(1)
+        expect(pulaPelaMemoria(mem.m00, 100)).toBe(false)
+        mem = anotarNaMemoria(mem, "m00", "falhou", 100, 1)
+        expect(desistiu(mem.m00)).toBe(false)
+        mem = anotarNaMemoria(mem, "m00", "falhou", 100, 2)
+        expect(mem.m00.tentativas).toBe(TENTATIVAS_MAX)
+        expect(desistiu(mem.m00)).toBe(true)
+        expect(pulaPelaMemoria(mem.m00, 100)).toBe(true)
+    })
+    it("revisao 3: uma resposta no meio zera as tentativas", () => {
+        let mem: MemoriaDasConsultas = {}
+        mem = anotarNaMemoria(mem, "m00", "falhou", 100, 0)
+        mem = anotarNaMemoria(mem, "m00", "falhou", 100, 1)
+        mem = anotarNaMemoria(mem, "m00", "precisa", 100, 2)
+        mem = anotarNaMemoria(mem, "m00", "falhou", 100, 3)
+        expect(mem.m00.tentativas).toBe(1)
+    })
+    it("revisao 3: as que falharam vao para o fim da fila", () => {
+        const mem = anotarNaMemoria({}, "m00", "falhou", 100, 0)
+        expect(proximaRodada(cand(3), mem).map((c) => c.id)).toEqual(["m01", "m02", "m00"])
     })
     it("'sem-precisar' volta se a musica mudou depois (ou com 'refazer'); 'nao-musica' so se mudou", () => {
         let mem: MemoriaDasConsultas = {}
@@ -364,6 +407,25 @@ describe("leva G: rodadas de 20 e a memoria", () => {
         expect(proximaRodada(cand(2, 100), mem)).toEqual([])
         expect(proximaRodada(cand(2, 200), mem).map((c) => c.id)).toEqual(["m00", "m01"])
         expect(proximaRodada(cand(2, 100), mem, true).map((c) => c.id)).toEqual(["m00"])
+    })
+    it("revisao 1: pulada agora nao volta na mesma sessao, mas tambem nao vai para a memoria", () => {
+        expect(proximaRodada(cand(3), {}, false, new Set(["m01"])).map((c) => c.id)).toEqual(["m00", "m02"])
+        expect(memoriaDoPulo({ aberta: true })).toBeNull()
+        expect(memoriaDoPulo({ noRoteiro: true })).toBeNull()
+        expect(memoriaDoPulo({ noAr: true })).toBeNull()
+        expect(memoriaDoPulo({ rascunho: true })).toBeNull()
+        expect(memoriaDoPulo({ somenteLeitura: true })).toBeNull()
+        expect(memoriaDoPulo({ travada: true })).toBe("sem-precisar")
+        expect(memoriaDoPulo({ referencia: "scripture" })).toBe("nao-musica")
+    })
+    it("revisao 7: 'faltam' conta so as que vao para a internet; as nao lidas ficam a parte; puladas agora fora", () => {
+        let mem: MemoriaDasConsultas = {}
+        mem = anotarNaMemoria(mem, "m00", "precisa", 100, 0)
+        mem = anotarNaMemoria(mem, "m01", "falhou", 100, 0)
+        mem = anotarNaMemoria(mem, "m02", "sem-precisar", 100, 0)
+        const f = contarFaltam(cand(5), mem, false, new Set(["m04"]))
+        expect(f.paraConsultar.map((c) => c.id)).toEqual(["m00", "m01"])
+        expect(f.naoLidas.map((c) => c.id)).toEqual(["m03"])
     })
     it("rodada de 20: cheia nas 20 consultas", () => {
         expect(rodadaCheia(19)).toBe(false)
@@ -386,15 +448,18 @@ describe("leva G: rodadas de 20 e a memoria", () => {
         for (let i = 0; i < 6; i++) mem = anotarNaMemoria(mem, "m" + i, "achou", 1, i, 4)
         expect(Object.keys(mem).sort()).toEqual(["m2", "m3", "m4", "m5"])
     })
-    it("memoria ilegivel ou com lixo: recomeca limpa", () => {
+    it("memoria ilegivel ou com lixo: recomeca limpa; falhou guarda as tentativas", () => {
         expect(lerMemoria("{")).toEqual({})
         expect(lerMemoria("[]")).toEqual({})
-        expect(lerMemoria(JSON.stringify({ a: { em: 1, resultado: "falhou" }, b: { em: 2, resultado: "achou", modificado: 5 } }))).toEqual({ b: { em: 2, resultado: "achou", modificado: 5 } })
+        expect(lerMemoria(JSON.stringify({ a: { em: 1, resultado: "bloqueado" }, b: { em: 2, resultado: "achou", modificado: 5 }, c: { em: 3, resultado: "falhou", tentativas: 2 } }))).toEqual({
+            b: { em: 2, resultado: "achou", modificado: 5 },
+            c: { em: 3, resultado: "falhou", modificado: null, tentativas: 2 }
+        })
     })
 })
 
 describe("leva G: 'Para revisar' acumula e volta ao reabrir", () => {
-    const g = (showId: string, modificado = 100): ItemGuardado => ({ showId, nome: showId, consulta: "nao-achou", origem: "letra", rotulos: { a: "chorus" }, motivos: [], avisos: [], modificado })
+    const g = (showId: string, modificado = 100): ItemGuardado => ({ showId, nome: showId, consulta: "nao-achou", origem: "letra", rotulos: { a: "chorus" }, modificado })
     it("a rodada nova acrescenta; o mesmo show fica so uma vez (o mais novo); o resolvido sai", () => {
         let l = juntarRevisar([], [g("a"), g("b")])
         l = juntarRevisar(l, [g("c"), { ...g("a"), nome: "A nova" }], ["b"])
@@ -409,16 +474,59 @@ describe("leva G: 'Para revisar' acumula e volta ao reabrir", () => {
         expect(mudouDesde(g("a", 100), 150)).toBe(true)
         expect(mudouDesde(g("a", 100), undefined)).toBe(false)
     })
-    it("lista ilegivel: vazia; itens sem rotulos saem", () => {
+    it("revisao 4: guarda so o necessario (sem motivos, avisos nem texto); lista ilegivel = vazia", () => {
         expect(lerRevisar("x")).toEqual([])
-        expect(lerRevisar(JSON.stringify([g("a"), { showId: "b" }]))).toEqual([g("a")])
+        const lido = lerRevisar(JSON.stringify([{ ...g("a"), motivos: ["longo"], avisos: ["x"], texto: "letra inteira" }, { showId: "b" }]))
+        expect(lido).toEqual([g("a")])
+    })
+})
+
+describe("revisao 4: o diario do Desfazer tem prioridade no localStorage", () => {
+    it("grava de primeira", () => {
+        let gravou = 0
+        expect(gravarComPrioridade(() => void gravou++)).toBe(true)
+        expect(gravou).toBe(1)
+    })
+    it("sem espaco: libera o 'Para revisar' e grava", () => {
+        let livre = false
+        const liberou: string[] = []
+        const ok = gravarComPrioridade(
+            () => {
+                if (!livre) throw new Error("QuotaExceededError")
+            },
+            [() => (liberou.push("revisar"), (livre = true))]
+        )
+        expect(ok).toBe(true)
+        expect(liberou).toEqual(["revisar"])
+    })
+    it("nem liberando cabe: false (quem chama nao aplica a musica)", () => {
+        expect(
+            gravarComPrioridade(
+                () => {
+                    throw new Error("QuotaExceededError")
+                },
+                [() => {}, () => {}]
+            )
+        ).toBe(false)
+    })
+})
+
+describe("revisao 8: backup novo a cada rodada", () => {
+    it("a chave muda com a rodada", () => {
+        expect(chaveDoBackup("L", 1)).not.toBe(chaveDoBackup("L", 2))
+        expect(chaveDoBackup("L", 2)).toBe(chaveDoBackup("L", 2))
     })
 })
 
 describe("leva G: o resumo da rodada", () => {
     it("com os numeros do desenho", () => {
         expect(resumoDaRodada({ rodada: 2, consultadas: 20, achadas: 6, aplicadas: 4, paraRevisar: 2, jaCertas: 0, naoAchou: 13, falhou: 1, jaTinham: 31, faltam: 140 })).toBe(
-            "Rodada 2: 20 consultadas — 6 achadas (4 aplicadas, 2 para revisar), 13 a internet não achou, 1 sem resposta (tenta de novo na próxima). 31 já tinham partes. Faltam 140 músicas."
+            "Rodada 2: 20 consultadas — 6 achadas (4 aplicadas, 2 para revisar), 13 a internet não achou, 1 sem resposta (tenta de novo na próxima). 31 já tinham partes. Faltam 140 músicas para consultar na internet."
+        )
+    })
+    it("revisao 1 e 7: puladas agora por motivo, desistencias e as ainda nao lidas a parte", () => {
+        expect(resumoDaRodada({ rodada: 1, consultadas: 3, achadas: 0, aplicadas: 0, paraRevisar: 0, jaCertas: 0, naoAchou: 1, falhou: 1, desistiu: 1, jaTinham: 0, faltam: 2, naoLidas: 5, puladas: { "está aberta no centro": 1, "não deu para ler": 1 } })).toBe(
+            "Rodada 1: 3 consultadas — 0 achadas, 1 a internet não achou, 1 sem resposta (tenta de novo na próxima), 1 sem resposta 3 vezes (arrume à mão). 2 puladas agora (está aberta no centro: 1; não deu para ler: 1); voltam na próxima vez que abrir a janela. Faltam 2 músicas para consultar na internet (e 5 ainda não lidas)."
         )
     })
     it("sem nada faltando", () => {

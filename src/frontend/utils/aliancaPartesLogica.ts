@@ -332,24 +332,32 @@ export function decidir(m: MusicaParaPartes, opcoes: { internet?: { secoes: Seca
 
 // ---------------------------------------------------------------- leva G (G1/G8): a consulta a internet, rodada a rodada
 // Rodadas de 20 consultas que continuam de onde pararam. A memoria (por maquina) guarda o que ja foi consultado: o que a internet NAO achou
-// nunca e consultado de novo sozinho (o dono arruma a mao, pelo ⋮ "Organizar so esta musica"); falha de rede/da fonte nao entra na memoria e
-// volta na proxima rodada. "Para revisar" acumula entre rodadas e volta ao reabrir a janela.
+// nunca e consultado de novo sozinho (o dono arruma a mao, pelo ⋮ "Organizar so esta musica"); falha de rede/da fonte volta na proxima
+// rodada, ate TENTATIVAS_MAX rodadas seguidas (depois sai da fila automatica e fica na lista para o operador). "Para revisar" acumula entre
+// rodadas e volta ao reabrir a janela.
+//
+// Regra do "nao achou" (revisao da leva G): so quando TODAS as fontes consultaveis responderam sem achar. Fonte que falhou (rede, prazo,
+// 5xx, formato inesperado) ou recusou por excesso (403/429) impede: a musica volta. A UNICA excecao e o Genius "indisponivel" (recusou com
+// 403/429/desafio e ficou fora do ar nesta sessao): ele nao conta como fonte consultavel, senao, com o Genius morto, nada nunca seria "nao achou".
 
 export const RODADA_INTERNET = 20
 export const FALHAS_SEGUIDAS = 3
+export const TENTATIVAS_MAX = 3
 export const TETO_MEMORIA = 5000
-export const TETO_REVISAR = 2000
+export const TETO_REVISAR = 500
 
 export type ResultadoDaConsulta = "achou" | "sem-rotulos" | "nao-achou" | "falhou" | "bloqueado"
-export type Consulta = ResultadoDaConsulta | "desligada" | "nao-consultada"
+/** `desistiu` = falhou TENTATIVAS_MAX rodadas seguidas: saiu da fila automatica */
+export type Consulta = ResultadoDaConsulta | "desistiu" | "desligada" | "nao-consultada"
 
 /** o motivo que aparece no item (tabela unica) */
 export const MOTIVO_DA_CONSULTA: { [c in Consulta]: string } = {
     achou: "",
-    "sem-rotulos": "a internet não achou (achou a letra, mas sem as partes)",
+    "sem-rotulos": "a internet achou a letra, mas sem as partes marcadas",
     "nao-achou": "a internet não achou",
     falhou: "a internet não respondeu (tenta de novo na próxima rodada)",
-    bloqueado: "o site recusou (excesso de pedidos)",
+    desistiu: `a internet não respondeu (${TENTATIVAS_MAX} tentativas): arrume à mão`,
+    bloqueado: "o site recusou (excesso de pedidos); tenta de novo na próxima rodada",
     desligada: "consulta desligada",
     "nao-consultada": "não consultada ainda (próxima rodada)"
 }
@@ -357,24 +365,29 @@ export const MOTIVO_DA_CONSULTA: { [c in Consulta]: string } = {
 /** a frase curta ao lado do nome da musica */
 export function seloDaConsulta(consulta: Consulta | undefined, origem: Decisao["origem"]): string {
     if (origem === "internet") return "pela internet"
-    if (consulta === "nao-achou" || consulta === "sem-rotulos") return "a internet não achou"
-    if (consulta === "falhou" || consulta === "bloqueado" || consulta === "nao-consultada") return MOTIVO_DA_CONSULTA[consulta]
+    if (consulta === "nao-achou") return "a internet não achou"
+    if (consulta === "sem-rotulos") return "achou a letra, sem as partes marcadas"
+    if (consulta === "desistiu") return `não respondeu (${TENTATIVAS_MAX} tentativas)`
+    if (consulta === "falhou" || consulta === "nao-consultada") return MOTIVO_DA_CONSULTA[consulta]
+    if (consulta === "bloqueado") return "o site recusou (excesso de pedidos)"
     if (consulta === "achou") return "pela letra"
     return "consulta desligada"
 }
 
-export type RespostaDaBusca = { respondeu?: number; falhou?: number; bloqueado?: boolean } | null | undefined
+export type RespostaDaBusca = { respondeu?: number; falhou?: number; indisponivel?: number; bloqueado?: boolean } | null | undefined
 export type RespostaDoPegar = { texto?: string; estado?: string; bloqueado?: boolean } | null | undefined
 
-/** a busca: null = achou um resultado, segue para pegar a letra. Nenhuma fonte respondeu (ou sem resposta) = falhou, nunca "nao achou" */
+/** a busca: null = achou um resultado, segue para pegar a letra (mesmo que outra fonte tenha recusado). Ver a regra do "nao achou" acima */
 export function classificarBusca(busca: RespostaDaBusca, achouResultado: boolean): ResultadoDaConsulta | null {
     if (!busca) return "falhou"
-    if (busca.bloqueado) return "bloqueado"
     if (achouResultado) return null
-    return (busca.respondeu || 0) > 0 ? "nao-achou" : "falhou"
+    if ((busca.falhou || 0) > 0) return "falhou"
+    if (busca.bloqueado) return "bloqueado"
+    if ((busca.respondeu || 0) > 0) return "nao-achou"
+    return "falhou"
 }
 
-/** pegar a letra: so e "nao achou" se a pagina veio no formato esperado e sem letra; erro de rede/fonte = falhou */
+/** pegar a letra: so e "nao achou" se a pagina veio no formato esperado e sem letra; erro de rede/fonte (ou fonte que saiu do ar) = falhou */
 export function classificarPegar(pegar: RespostaDoPegar, secoes: Secao[]): ResultadoDaConsulta {
     if (!pegar) return "falhou"
     if (pegar.bloqueado || pegar.estado === "bloqueado") return "bloqueado"
@@ -384,36 +397,55 @@ export function classificarPegar(pegar: RespostaDoPegar, secoes: Secao[]): Resul
 }
 
 // ----- a memoria das consultas (localStorage)
-export type NaMemoria = "achou" | "sem-rotulos" | "nao-achou" | "sem-precisar" | "nao-musica"
-export type EntradaDaMemoria = { em: number; resultado: NaMemoria; modificado: number | null }
+/** `precisa` = lida, precisa da internet, ainda nao consultada (a fila); `falhou` = com `tentativas` (volta ate TENTATIVAS_MAX) */
+export type NaMemoria = "achou" | "sem-rotulos" | "nao-achou" | "sem-precisar" | "nao-musica" | "precisa" | "falhou"
+export type EntradaDaMemoria = { em: number; resultado: NaMemoria; modificado: number | null; tentativas?: number }
 export type MemoriaDasConsultas = { [showId: string]: EntradaDaMemoria }
 
-/** falhou e bloqueado NAO entram: voltam na proxima rodada */
-export const entraNaMemoria = (r: string | undefined): r is NaMemoria => r === "achou" || r === "sem-rotulos" || r === "nao-achou" || r === "sem-precisar" || r === "nao-musica"
+/** bloqueado (o site recusou por excesso) NAO entra: nao e culpa da musica, volta sem contar tentativa */
+export const entraNaMemoria = (r: string | undefined): r is NaMemoria =>
+    r === "achou" || r === "sem-rotulos" || r === "nao-achou" || r === "sem-precisar" || r === "nao-musica" || r === "precisa" || r === "falhou"
+
+/** falhou TENTATIVAS_MAX rodadas seguidas: sai da fila automatica */
+export const desistiu = (e: EntradaDaMemoria | undefined): boolean => e?.resultado === "falhou" && (e.tentativas || 0) >= TENTATIVAS_MAX
 
 /** a rodada pula esta musica? O que foi consultado nunca volta sozinho; "sem-precisar"/"nao-musica" voltam se a musica mudou depois
- *  (e "sem-precisar" tambem com "refazer as que ja tem partes") */
+ *  (e "sem-precisar" tambem com "refazer as que ja tem partes"); "precisa" e a fila; "falhou" volta ate TENTATIVAS_MAX */
 export function pulaPelaMemoria(e: EntradaDaMemoria | undefined, modificadoAgora: number | null | undefined, refazer = false): boolean {
     if (!e) return false
     if (e.resultado === "sem-precisar" || e.resultado === "nao-musica") {
         if (refazer && e.resultado === "sem-precisar") return false
         return !((modificadoAgora || 0) > (e.modificado || 0))
     }
+    if (e.resultado === "precisa") return false
+    if (e.resultado === "falhou") return desistiu(e)
     return true
 }
 
-/** os candidatos que a proxima rodada le (na ordem dada), sem os que a memoria pula */
-export function proximaRodada<T extends { id: string; modificado?: number | null }>(candidatos: T[], memoria: MemoriaDasConsultas, refazer = false): T[] {
-    return candidatos.filter((c) => !pulaPelaMemoria(memoria[c.id], c.modificado, refazer))
+/** os candidatos que a proxima rodada le, sem os que a memoria pula e sem os pulados agora (em uso etc.) nesta sessao da janela.
+ *  As que ja falharam vao para o fim da fila (nao gastam as primeiras vagas de toda rodada) */
+export function proximaRodada<T extends { id: string; modificado?: number | null }>(candidatos: T[], memoria: MemoriaDasConsultas, refazer = false, puladasAgora: Set<string> = new Set()): T[] {
+    const fila = candidatos.filter((c) => !puladasAgora.has(c.id) && !pulaPelaMemoria(memoria[c.id], c.modificado, refazer))
+    return [...fila.filter((c) => memoria[c.id]?.resultado !== "falhou"), ...fila.filter((c) => memoria[c.id]?.resultado === "falhou")]
+}
+
+/** o que falta: `paraConsultar` = ja lidas que precisam da internet (inclui as que falharam); `naoLidas` = ainda nao lidas (podem ja ter partes) */
+export function contarFaltam<T extends { id: string; modificado?: number | null }>(candidatos: T[], memoria: MemoriaDasConsultas, refazer = false, puladasAgora: Set<string> = new Set()): { paraConsultar: T[]; naoLidas: T[] } {
+    const fila = proximaRodada(candidatos, memoria, refazer, puladasAgora)
+    const conhecida = (c: T) => memoria[c.id]?.resultado === "precisa" || memoria[c.id]?.resultado === "falhou"
+    return { paraConsultar: fila.filter(conhecida), naoLidas: fila.filter((c) => !conhecida(c)) }
 }
 
 /** a rodada ja fez as consultas dela */
 export const rodadaCheia = (consultas: number, teto = RODADA_INTERNET) => consultas >= teto
 
-/** anota (ou nao, se for falha) e poda as mais antigas acima do teto */
+/** anota (bloqueado nao entra) e poda as mais antigas acima do teto. "falhou" soma uma tentativa a uma falha anterior */
 export function anotarNaMemoria(mem: MemoriaDasConsultas, showId: string, resultado: string | undefined, modificado: number | null | undefined, agora: number, teto = TETO_MEMORIA): MemoriaDasConsultas {
     if (!entraNaMemoria(resultado)) return mem
-    const novo = { ...mem, [showId]: { em: agora, resultado, modificado: modificado ?? null } }
+    const antes = mem[showId]
+    const entrada: EntradaDaMemoria = { em: agora, resultado, modificado: modificado ?? null }
+    if (resultado === "falhou") entrada.tentativas = (antes?.resultado === "falhou" ? antes.tentativas || 1 : 0) + 1
+    const novo = { ...mem, [showId]: entrada }
     const ids = Object.keys(novo)
     if (ids.length <= teto) return novo
     ids.sort((a, b) => novo[a].em - novo[b].em)
@@ -428,7 +460,9 @@ export function lerMemoria(texto: string | null | undefined): MemoriaDasConsulta
         if (!v || typeof v !== "object" || Array.isArray(v)) return {}
         const r: MemoriaDasConsultas = {}
         Object.entries(v).forEach(([id, e]: [string, any]) => {
-            if (e && entraNaMemoria(e.resultado) && typeof e.em === "number") r[id] = { em: e.em, resultado: e.resultado, modificado: typeof e.modificado === "number" ? e.modificado : null }
+            if (!e || !entraNaMemoria(e.resultado) || typeof e.em !== "number") return
+            r[id] = { em: e.em, resultado: e.resultado, modificado: typeof e.modificado === "number" ? e.modificado : null }
+            if (e.resultado === "falhou") r[id].tentativas = typeof e.tentativas === "number" ? e.tentativas : 1
         })
         return r
     } catch (e) {
@@ -437,8 +471,16 @@ export function lerMemoria(texto: string | null | undefined): MemoriaDasConsulta
     }
 }
 
-// ----- "Para revisar" guardado entre as rodadas (so os rotulos sugeridos, nunca o texto da internet)
-export type ItemGuardado = { showId: string; nome: string; consulta?: Consulta; origem: Decisao["origem"]; rotulos: Rotulos; motivos: string[]; avisos: string[]; modificado: number | null }
+/** musica pulada com o show lido: so o que e permanente vai para a memoria (e volta se a musica mudar). Em uso (aberta, no roteiro, no ar),
+ *  rascunho do Sirvo e categoria so de leitura sao passageiros: null = "pulada agora", volta na proxima rodada */
+export function memoriaDoPulo(s: SituacaoDaMusica): "nao-musica" | "sem-precisar" | null {
+    if (s.referencia) return "nao-musica"
+    if (s.travada) return "sem-precisar"
+    return null
+}
+
+// ----- "Para revisar" guardado entre as rodadas (so os rotulos sugeridos: nada de texto da internet nem motivos, que sao recalculados)
+export type ItemGuardado = { showId: string; nome: string; consulta?: Consulta; origem: Decisao["origem"]; rotulos: Rotulos; modificado: number | null }
 
 /** junta os novos (o mesmo show troca de lugar: vale o mais novo) e tira os resolvidos; guarda os ultimos `teto` */
 export function juntarRevisar(guardados: ItemGuardado[], novos: ItemGuardado[], tirar: string[] = [], teto = TETO_REVISAR): ItemGuardado[] {
@@ -449,7 +491,9 @@ export function juntarRevisar(guardados: ItemGuardado[], novos: ItemGuardado[], 
 export function lerRevisar(texto: string | null | undefined): ItemGuardado[] {
     try {
         const v = JSON.parse(texto || "[]")
-        return Array.isArray(v) ? v.filter((g) => g && typeof g.showId === "string" && g.rotulos && typeof g.rotulos === "object") : []
+        return Array.isArray(v)
+            ? v.filter((g) => g && typeof g.showId === "string" && g.rotulos && typeof g.rotulos === "object").map((g) => ({ showId: g.showId, nome: String(g.nome || ""), consulta: g.consulta, origem: g.origem ?? null, rotulos: g.rotulos, modificado: typeof g.modificado === "number" ? g.modificado : null }))
+            : []
     } catch (e) {
         // ilegivel: lista vazia
         return []
@@ -459,18 +503,66 @@ export function lerRevisar(texto: string | null | undefined): ItemGuardado[] {
 /** a musica mudou depois da sugestao (pela lista leve): o item volta marcado e o "Aplicar" fica desligado */
 export const mudouDesde = (g: { modificado: number | null }, modificadoAgora: number | null | undefined): boolean => (modificadoAgora || 0) > (g.modificado || 0)
 
+// ----- localStorage: o diario do Desfazer tem prioridade
+/** tenta gravar; se nao couber, libera espaco (na ordem dada) e tenta de novo. false = nao gravou (quem chama NAO aplica a musica) */
+export function gravarComPrioridade(gravar: () => void, liberar: (() => void)[] = []): boolean {
+    for (let i = 0; i <= liberar.length; i++) {
+        if (i > 0) {
+            try {
+                liberar[i - 1]()
+            } catch (e) {
+                // liberar falhou: tenta o proximo
+            }
+        }
+        try {
+            gravar()
+            return true
+        } catch (e) {
+            // sem espaco: libera e tenta de novo
+        }
+    }
+    return false
+}
+
+/** backup novo a cada rodada (e um para o que for aplicado a mao antes da 1a rodada) */
+export const chaveDoBackup = (loteId: string, rodada: number) => `${loteId}:${rodada}`
+
 // ----- o resumo da rodada
-export type NumerosDaRodada = { rodada: number; consultadas: number; achadas: number; aplicadas: number; paraRevisar: number; jaCertas: number; naoAchou: number; falhou: number; jaTinham: number; faltam: number }
+export type NumerosDaRodada = {
+    rodada: number
+    consultadas: number
+    achadas: number
+    aplicadas: number
+    paraRevisar: number
+    jaCertas: number
+    naoAchou: number
+    falhou: number
+    desistiu?: number
+    jaTinham: number
+    faltam: number
+    naoLidas?: number
+    /** puladas agora (voltam na proxima rodada), por motivo */
+    puladas?: { [motivo: string]: number }
+}
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
 export function resumoDaRodada(n: NumerosDaRodada): string {
     const dasAchadas = [n.aplicadas ? plural(n.aplicadas, "aplicada", "aplicadas") : "", n.paraRevisar ? `${n.paraRevisar} para revisar` : "", n.jaCertas ? plural(n.jaCertas, "já certa", "já certas") : ""].filter(Boolean).join(", ")
-    const partes = [plural(n.achadas, "achada", "achadas") + (dasAchadas ? ` (${dasAchadas})` : ""), n.naoAchou ? `${n.naoAchou} a internet não achou` : "", n.falhou ? `${n.falhou} sem resposta (tenta de novo na próxima)` : ""].filter(Boolean)
+    const partes = [
+        plural(n.achadas, "achada", "achadas") + (dasAchadas ? ` (${dasAchadas})` : ""),
+        n.naoAchou ? `${n.naoAchou} a internet não achou` : "",
+        n.falhou ? `${n.falhou} sem resposta (tenta de novo na próxima)` : "",
+        n.desistiu ? `${n.desistiu} sem resposta ${TENTATIVAS_MAX} vezes (arrume à mão)` : ""
+    ].filter(Boolean)
     const inicio = `Rodada ${n.rodada}: ${plural(n.consultadas, "consultada", "consultadas")} — ${partes.join(", ")}.`
     const tinham = n.jaTinham ? ` ${n.jaTinham} já ${n.jaTinham === 1 ? "tinha" : "tinham"} partes.` : ""
-    const faltam = n.faltam ? ` Faltam ${plural(n.faltam, "música", "músicas")}.` : " Não falta nenhuma música."
-    return inicio + tinham + faltam
+    const motivos = Object.entries(n.puladas || {}).filter(([, q]) => q > 0)
+    const totalPuladas = motivos.reduce((t, [, q]) => t + q, 0)
+    const puladas = totalPuladas ? ` ${plural(totalPuladas, "pulada", "puladas")} agora (${motivos.map(([m, q]) => `${m}: ${q}`).join("; ")}); ${totalPuladas === 1 ? "volta" : "voltam"} na próxima vez que abrir a janela.` : ""
+    const naoLidas = n.naoLidas ? ` (e ${plural(n.naoLidas, "ainda não lida", "ainda não lidas")})` : ""
+    const faltam = n.faltam ? ` Faltam ${plural(n.faltam, "música", "músicas")} para consultar na internet${naoLidas}.` : n.naoLidas ? ` ${plural(n.naoLidas, "música ainda não lida", "músicas ainda não lidas")}.` : " Não falta nenhuma música."
+    return inicio + tinham + puladas + faltam
 }
 
 // ---------------------------------------------------------------- aplicar e desfazer

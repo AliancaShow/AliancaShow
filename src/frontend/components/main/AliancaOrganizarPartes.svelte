@@ -30,7 +30,8 @@
         ocupadoItem = ""
     }
     $: houveGravacao = e.itens.some((i) => i.estado === "aplicada" || i.estado === "aplicada-a-mao")
-    $: proximas = e.fase === "fim" && e.internet && !e.ids && e.faltam > 0
+    // revisao 7: "faltam" conta so as que vao para a internet; as ainda nao lidas (rodada parada no meio) contam a parte
+    $: proximas = e.fase === "fim" && e.internet && !e.ids && (e.faltam > 0 || e.naoLidas > 0)
     // "Esquecer as consultas": 2 cliques no proprio botao
     let naMemoria = 0
     $: if (e.aberto && e.fase === "pronto") naMemoria = totalNaMemoria()
@@ -131,7 +132,7 @@
                                     <span class="rod">{i.rodada ? `rodada ${i.rodada}` : "de antes"}</span>
                                     <span class="esp"></span>
                                     <button type="button" class="sec" disabled={!!ocupadoItem || ocupado || i.mudou || (!i.pendente && !i.mudancas.length)} title={i.mudou ? "A música mudou depois da sugestão: rode só esta música" : ""} on:click={() => aplicar(i.showId)}>Aplicar</button>
-                                    <button type="button" class="sec" disabled={!!ocupadoItem || ocupado} on:click={() => pularUm(i.showId)}>Pular</button>
+                                    <button type="button" class="sec" disabled={!!ocupadoItem || ocupado} title={i.mudou ? "Dispensar: tira da lista sem gravar" : ""} on:click={() => pularUm(i.showId)}>{i.mudou ? "Dispensar" : "Pular"}</button>
                                     <button type="button" class="sec" disabled={ocupado} on:click={() => abrirMusica(i.showId)}>Abrir</button>
                                 </div>
                                 <div class="ad">
@@ -157,9 +158,9 @@
                 {/if}
 
                 {#if e.fase === "fim"}
-                    {#if e.internet && !e.ids && e.naoConsultadas.length}
+                    {#if e.internet && !e.ids && (e.naoConsultadas.length || e.naoLidas)}
                         <details class="ainda" data-acao="ainda-nao-consultadas">
-                            <summary>Ainda não consultadas ({e.faltam})</summary>
+                            <summary>Ainda não consultadas na internet ({e.faltam}){#if e.naoLidas} · {e.naoLidas} ainda não lidas{/if}</summary>
                             <div class="nomes">
                                 {#each e.naoConsultadas as n}<span>{n} <i>não consultada ainda (próxima rodada)</i></span>{/each}
                                 {#if e.faltam > e.naoConsultadas.length}<span class="mudo">e mais {e.faltam - e.naoConsultadas.length}…</span>{/if}

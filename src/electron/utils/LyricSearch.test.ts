@@ -25,6 +25,7 @@ const jsonGenius = (hits: any[]) => JSON.stringify({ response: { sections: [{ hi
 beforeEach(() => {
     for (const k of Object.keys(respostas)) delete respostas[k]
     LyricSearch.geniusIndisponivel = false
+    LyricSearch.ugRecusouEm = 0
 })
 
 describe("estado pelo status HTTP", () => {
@@ -64,7 +65,8 @@ describe("busca com rotulos: respondeu x falhou", () => {
         respostas[UG] = async () => ({ status: 200, texto: lojaUG([tab(1, "A")]) })
         const r = await LyricSearch.buscarComRotulos("A", "Musica 1")
         expect(r.respondeu).toBe(1)
-        expect(r.falhou).toBe(1)
+        expect(r.falhou).toBe(0)
+        expect(r.indisponivel).toBe(1)
         expect(r.fontes).toEqual({ Genius: "indisponivel", "Ultimate Guitar": "respondeu" })
         expect(r.resultados.map((x) => x.source)).toEqual(["Ultimate Guitar"])
         expect(LyricSearch.geniusIndisponivel).toBe(true)
@@ -129,9 +131,18 @@ describe("pegar a letra: respondeu x falhou", () => {
         const r = await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })
         expect(r).toEqual({ texto: "[Verse 1]\nLinha um\nLinha & dois\n[Chorus]\nSanto", estado: "respondeu" })
     })
-    it("pagina do Genius sem o bloco da letra: falhou", async () => {
+    it("pagina do Genius que nao e de musica (formato desconhecido): falhou", async () => {
         respostas["https://genius.com/a"] = async () => ({ status: 200, texto: "<html>outra coisa</html>" })
         expect((await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })).estado).toBe("falhou")
+    })
+    it("revisao 3: pagina da musica no Genius sem letra (instrumental, ainda nao lancada) = respondeu sem letra", async () => {
+        respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<div id="lyrics-root"><div class="LyricsPlaceholder">This song is an instrumental</div></div>` })
+        expect(await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })).toEqual({ texto: "", estado: "respondeu" })
+    })
+    it("revisao 3: desafio/captcha na pagina do Genius = Genius indisponivel", async () => {
+        respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<html><title>Just a moment...</title><div id="cf-chl-widget"></div></html>` })
+        expect((await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })).estado).toBe("indisponivel")
+        expect(LyricSearch.geniusIndisponivel).toBe(true)
     })
     it("endereco fora dos sites conhecidos nao e buscado", async () => {
         expect(enderecoPermitido("https://genius.com/x", "Genius")).toBe(true)
@@ -140,5 +151,27 @@ describe("pegar a letra: respondeu x falhou", () => {
         expect(enderecoPermitido("https://tabs.ultimate-guitar.com/tab/x", "Ultimate Guitar")).toBe(true)
         expect(enderecoPermitido("https://ultimate-guitar.com.evil.io/x", "Ultimate Guitar")).toBe(false)
         expect(await LyricSearch.pegarComRotulos({ source: "Ultimate Guitar", key: "file:///c:/x", artist: "", title: "" })).toEqual({ texto: "", estado: "falhou" })
+    })
+})
+
+describe("revisao da leva G", () => {
+    it("2: Genius com prazo/5xx conta como falhou; Genius recusado conta como indisponivel (a parte)", async () => {
+        respostas[GENIUS] = async () => ({ status: 502, texto: "" })
+        respostas[UG] = async () => ({ status: 404, texto: lojaUG([]) })
+        expect(await LyricSearch.buscarComRotulos("", "x")).toMatchObject({ respondeu: 1, falhou: 1, indisponivel: 0 })
+        respostas[GENIUS] = async () => ({ status: 429, texto: "" })
+        expect(await LyricSearch.buscarComRotulos("", "x")).toMatchObject({ respondeu: 1, falhou: 0, indisponivel: 1 })
+    })
+    it("6: UG 429 nao descarta o que o Genius achou; depois o UG fica em pausa (sem pedido)", async () => {
+        let pedidosUG = 0
+        respostas[GENIUS] = async () => ({ status: 200, texto: jsonGenius([{ type: "song", result: { url: "https://genius.com/a-lyrics", title: "Santo", primary_artist: { name: "A" } } }]) })
+        respostas[UG] = async () => ((pedidosUG += 1), { status: 429, texto: "" })
+        const r = await LyricSearch.buscarComRotulos("A", "Santo")
+        expect(r.bloqueado).toBe(true)
+        expect(r.resultados.length).toBe(1)
+        const r2 = await LyricSearch.buscarComRotulos("A", "Santo")
+        expect(r2.fontes["Ultimate Guitar"]).toBe("bloqueado")
+        expect(r2.resultados.length).toBe(1)
+        expect(pedidosUG).toBe(1)
     })
 })
