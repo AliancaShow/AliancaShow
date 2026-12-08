@@ -84,10 +84,21 @@ export function trocaDeFundo(velhos: any[] | null | undefined, novos: any[] | nu
 
 /** A imagem nova leva o fade do slide e, por dentro, o fade de 0,5 s do Image.svelte ao carregar: o que for maior. */
 export const FADE_DA_IMAGEM = 500
+/** Teto (ms) da parte "atraso de entrada + fade" do segurar: um showTimer longo não segura a velha (nem empilha imagens) por segundos */
+export const TETO_SEGURAR = 2500
 
-/** Quanto a imagem velha fica inteira (ms): a espera + o atraso de entrada da nova + o fade (no mínimo o da imagem) + folga para carregar. */
+/** Quanto a imagem velha fica inteira (ms): a espera + o atraso de entrada da nova + o fade (no mínimo o da imagem), com teto, + folga para carregar. */
 export function atrasoDeSegurar(espera: number, duracao: number, atrasoEntrada: number): number {
-    return (Number(espera) || 0) + (Number(atrasoEntrada) || 0) + Math.max(FADE_DA_IMAGEM, Number(duracao) || 0) + 250
+    return (Number(espera) || 0) + Math.min(TETO_SEGURAR, (Number(atrasoEntrada) || 0) + Math.max(FADE_DA_IMAGEM, Number(duracao) || 0)) + 250
+}
+
+/** A duração da ENTRADA de um item: a transição própria dele (entre slides), senão a global. "none" = 0; sem duração gravada = 500 (o padrão do custom). */
+export function duracaoDeEntrada(item: any, duracaoGlobal: number): number {
+    const t = item?.actions?.transition
+    if (!t) return Number(duracaoGlobal) || 0
+    const e = t.between || t.in || t
+    if (e.type === "none") return 0
+    return Number(e.duration ?? 500) || 0
 }
 
 /** A nova entra sem fade quando a imagem anterior ainda estava entrando (até 100 ms depois do fim previsto da entrada dela). */
@@ -96,23 +107,40 @@ export function entraSemFade(agora: number, fimDaEntradaAnterior: number | null 
 }
 
 export type SegurarFundo = { indices: number[]; atraso: number; semFade: boolean }
+/** O que vai a CADA índice numa troca que segura algo: `aqui` = este índice segura (os outros só sabem que a troca segura) */
+export type SegurarNoIndice = { atraso: number; semFade: boolean; aqui: boolean }
+
+export function fundoDoIndice(plano: SegurarFundo | null | undefined, indice: number): SegurarNoIndice | null {
+    if (!plano) return null
+    return { atraso: plano.atraso, semFade: plano.semFade, aqui: plano.indices.includes(indice) }
+}
+
+/**
+ * Teto das seguradas vivas: dada a lista (da mais antiga para a mais nova) de "está inteira" (caixa e imagem opacas), as anteriores à mais nova
+ * inteira somem: ela já cobre tudo por baixo. Devolve os índices que somem.
+ */
+export function seguradasCobertas(inteiras: boolean[]): number[] {
+    const ultima = inteiras.lastIndexOf(true)
+    return ultima > 0 ? Array.from({ length: ultima }, (_, i) => i) : []
+}
 
 /**
  * O plano de uma atualização do SlideContent. `entre` = o slide mudou (sem isso, nada entra de novo e o fim guardado continua). `segurar` vai ao
  * SlideItemTransition (null = o cruzado de sempre); `fimEntrada` é guardado pelo SlideContent para a troca seguinte (null = o novo não tem imagem
- * de tela cheia).
+ * de tela cheia). `duracao` é a do slide; o tempo de segurar usa a da ENTRADA da própria imagem nova (`duracaoGlobal` se ela não tem transição
+ * própria).
  */
 export function planoDoFundo(
     velhos: any[] | null | undefined,
     novos: any[] | null | undefined,
-    c: { entre: boolean; limpando: boolean; duracao: number; espera: number; atrasoEntrada: number; agora: number; fimAnterior: number | null }
+    c: { entre: boolean; limpando: boolean; duracao: number; duracaoGlobal: number; espera: number; atrasoEntrada: number; agora: number; fimAnterior: number | null }
 ): { segurar: SegurarFundo | null; fimEntrada: number | null } {
     if (!c.entre) return { segurar: null, fimEntrada: c.fimAnterior }
-    const duracao = Number(c.duracao) || 0
     const fundosNovos = Array.isArray(novos) ? novos.filter(ehItemDeFundo) : []
-    if (duracao <= 0 || c.limpando || !fundosNovos.length) return { segurar: null, fimEntrada: null }
+    const duracao = Math.max(0, ...fundosNovos.map((n) => duracaoDeEntrada(n, c.duracaoGlobal)))
+    if (Math.max(Number(c.duracao) || 0, duracao) <= 0 || c.limpando || !fundosNovos.length) return { segurar: null, fimEntrada: null }
     const atrasoEntrada = (Number(c.atrasoEntrada) || 0) + Math.max(0, ...fundosNovos.map((n) => (Number(n?.actions?.showTimer) || 0) * 1000))
-    const fimEntrada = c.agora + (Number(c.espera) || 0) + atrasoEntrada + Math.max(FADE_DA_IMAGEM, duracao)
+    const fimEntrada = c.agora + (Number(c.espera) || 0) + Math.min(TETO_SEGURAR, atrasoEntrada + Math.max(FADE_DA_IMAGEM, duracao))
     const indices = trocaDeFundo(velhos, novos, c.limpando)
     if (!indices.length) return { segurar: null, fimEntrada }
     return { segurar: { indices, atraso: atrasoDeSegurar(c.espera, duracao, atrasoEntrada), semFade: entraSemFade(c.agora, c.fimAnterior) }, fimEntrada }

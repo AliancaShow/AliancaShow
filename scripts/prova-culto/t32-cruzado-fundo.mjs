@@ -12,6 +12,16 @@
 //       azul -> azul e, 200 ms depois, slide vazio: a imagem segurada nao fica inteira (some como hoje) e no fim so o vermelho
 //   C7  limpar no meio da troca: a imagem velha some NA HORA do limpar (como hoje: R alto logo depois) e no fim so o vermelho
 //   C8  video AZUL igual nos dois slides (gerado com ffmpeg; sem ffmpeg o caso e pulado e dito): nenhum vermelho, tambem com setas a 150 ms
+// Revisao do G2 (achados 1-5):
+//   C9  slide com uma 2a midia de tela cheia (moldura PNG transparente no indice 2) -> slide sem ela: a moldura que sai nao solta a foto segurada
+//   C10 fade global 1200 ms e so o TEXTO com transicao propria de 300 ms: o segurar usa a entrada da imagem (1200), nenhum vermelho
+//   C11 fadeInOffset 50 % (o novo espera 400 ms): troca simples sem vermelho; Esc e slide vazio ANTES de o novo entrar: a foto segurada some
+//       com fade (nao fica inteira ate o fim do atraso) e no fim so o vermelho
+//   C12 setas a 33 ms (tecla segurada, 8 trocas): nenhum vermelho; no fim o azul inteiro
+//   C13 imagem GRANDE (3840x2160, nome novo a cada rodada = sem cache) na 1a exibicao, troca simples e setas a 150 ms: nenhum vermelho
+//   C14 imagem com transicao PROPRIA (fade 600): nenhum vermelho
+//   C15 saida em OUTRA proporcao (estilo 4:3, como um LED): troca simples e setas a 150 ms, nenhum vermelho dentro do quadro 4:3
+//   Em TODOS os casos: o gravador pegou quadros suficientes (>= 20 nos primeiros 900 ms), senao o caso nao provou nada
 // Os slides vivem SO no cache do app (nada gravado em disco); no fim a saida e limpa e o show de teste sai do cache.
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
@@ -38,7 +48,8 @@ function crc32(buf) {
     }
     return ~c >>> 0
 }
-function png(w, h, [r, g, b]) {
+/** PNG chapado; `pixel(x, y)` opcional devolve [r, g, b, a] por ponto (RGBA: moldura transparente, imagem grande com variacao) */
+function png(w, h, [r, g, b], pixel = null) {
     const bloco = (tipo, dados) => {
         const t = Buffer.from(tipo, "ascii")
         const len = Buffer.alloc(4)
@@ -51,16 +62,29 @@ function png(w, h, [r, g, b]) {
     ihdr.writeUInt32BE(w, 0)
     ihdr.writeUInt32BE(h, 4)
     ihdr[8] = 8
-    ihdr[9] = 2
-    const linha = Buffer.alloc(1 + w * 3)
-    for (let x = 0; x < w; x++) linha.set([r, g, b], 1 + x * 3)
-    const linhas = Array.from({ length: h }, () => linha)
+    ihdr[9] = pixel ? 6 : 2
+    const bpp = pixel ? 4 : 3
+    const linha = Buffer.alloc(1 + w * bpp)
+    for (let x = 0; x < w; x++) linha.set([r, g, b], 1 + x * bpp)
+    const linhas = pixel
+        ? Array.from({ length: h }, (_, y) => {
+              const l = Buffer.alloc(1 + w * 4)
+              for (let x = 0; x < w; x++) l.set(pixel(x, y), 1 + x * 4)
+              return l
+          })
+        : Array.from({ length: h }, () => linha)
     return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloco("IHDR", ihdr), bloco("IDAT", deflateSync(Buffer.concat(linhas))), bloco("IEND", Buffer.alloc(0))])
 }
 const IMG = { vermelho: PASTA + "/vermelho.png", azul: PASTA + "/azul.png", verde: PASTA + "/verde.png" }
 writeFileSync(IMG.vermelho, png(160, 90, [255, 0, 0]))
 writeFileSync(IMG.azul, png(160, 90, [0, 0, 255]))
 writeFileSync(IMG.verde, png(160, 90, [0, 200, 0]))
+// moldura: borda amarela de 3 % e o miolo TRANSPARENTE (o medidor olha dentro do miolo)
+IMG.moldura = PASTA + "/moldura.png"
+writeFileSync(IMG.moldura, png(320, 180, [0, 0, 0], (x, y) => (x < 10 || x >= 310 || y < 6 || y >= 174 ? [255, 220, 0, 255] : [0, 0, 0, 0])))
+// grande, com nome novo a cada rodada: nenhuma janela tem em cache na 1a exibicao (azul com um leve degrade no verde, para nao comprimir a nada)
+IMG.grande = PASTA + `/azul-grande-${Date.now()}.png`
+writeFileSync(IMG.grande, png(3840, 2160, [0, 0, 255], (x, y) => [0, (x * 7 + y * 3) % 16, 255, 255]))
 // video azul de 4 s (so para o C8): o ffmpeg da maquina, se houver
 const VIDEO = PASTA + "/azul.mp4"
 spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x0000FF:s=320x180:r=30:d=4", "-pix_fmt", "yuv420p", VIDEO], { stdio: "ignore" })
@@ -74,6 +98,7 @@ if (/[\\/](documents|documentos)[\\/]aliancashow/i.test(dados) || /[\\/]appdata[
 const ID = "t32_cruzado_fundo"
 const DUR = 800
 const caixaImg = (src) => ({ type: "media", src, fit: "cover", style: "top:0px;left:0px;width:1920px;height:1080px;" })
+const comTrans = (item, duration) => ({ ...item, actions: { transition: { type: "fade", duration, easing: "linear" } } })
 const caixaTxt = (t, auto) => ({ type: "text", ...(auto ? { auto: true } : {}), style: "top:760px;left:120px;width:1680px;height:260px;", lines: [{ align: "", text: [{ value: t, style: "font-size:90px;color:#FFFFFF;" }] }] })
 // indice no layout -> conteudo
 const SLIDES = [
@@ -92,7 +117,16 @@ const SLIDES = [
     ["w1", [caixaImg(VIDEO), caixaTxt("Video 1")]],
     ["w2", [caixaImg(VIDEO), caixaTxt("Video 2")]],
     ["w3", [caixaImg(VIDEO), caixaTxt("Video 3")]],
-    ["w4", [caixaImg(VIDEO), caixaTxt("Video 4")]]
+    ["w4", [caixaImg(VIDEO), caixaTxt("Video 4")]],
+    ["m1", [caixaImg(IMG.azul), caixaTxt("Com moldura"), caixaImg(IMG.moldura)]],
+    ["m2", [caixaImg(IMG.azul), caixaTxt("Sem moldura")]],
+    ["t1", [caixaImg(IMG.azul), comTrans(caixaTxt("Texto rapido 1"), 300)]],
+    ["t2", [caixaImg(IMG.azul), comTrans(caixaTxt("Texto rapido 2"), 300)]],
+    ["c1", [caixaImg(IMG.grande), caixaTxt("Grande 1")]],
+    ["c2", [caixaImg(IMG.grande), caixaTxt("Grande 2")]],
+    ["c3", [caixaImg(IMG.grande), caixaTxt("Grande 3")]],
+    ["p1", [comTrans(caixaImg(IMG.azul), 600), caixaTxt("Propria 1")]],
+    ["p2", [comTrans(caixaImg(IMG.azul), 600), caixaTxt("Propria 2")]]
 ]
 const IDX = Object.fromEntries(SLIDES.map(([k], i) => [k, i]))
 
@@ -167,7 +201,9 @@ async function ligarGravador() {
     await esperar(500)
 }
 
-/** mede um quadro: a media de R, G, B na metade de cima (o texto fica embaixo) */
+/** mede um quadro: a media de R, G, B na metade de cima (o texto fica embaixo), dentro de REGIAO (fracoes do quadro) */
+const REGIAO_PADRAO = { x0: 0.05, x1: 0.95, y0: 0.05, y1: 0.55 }
+let REGIAO = REGIAO_PADRAO
 let nQ = 0
 function medir(q) {
     const arq = join(QUADROS, `${++nQ}.png`)
@@ -177,8 +213,8 @@ function medir(q) {
         g = 0,
         b = 0,
         n = 0
-    for (let y = Math.round(h * 0.05); y < Math.round(h * 0.55); y++)
-        for (let x = Math.round(w * 0.05); x < Math.round(w * 0.95); x++) {
+    for (let y = Math.round(h * REGIAO.y0); y < Math.round(h * REGIAO.y1); y++)
+        for (let x = Math.round(w * REGIAO.x0); x < Math.round(w * REGIAO.x1); x++) {
             const i = (y * w + x) * 4
             r += px[i]
             g += px[i + 1]
@@ -190,6 +226,9 @@ function medir(q) {
 
 const SET = (k) => `setOutput("slide",{id:${JSON.stringify(ID)},layout:"L",index:${IDX[k]}});`
 const PRE_OUT = `const {setOutput}=await import(U("components/helpers/output"));`
+let nCaso = 0
+const TRANS_PADRAO = { type: "fade", duration: DUR, easing: "linear" }
+const trans = (t) => j.ev(`S.transitionData.update(a=>{a.text=${JSON.stringify(t)}; return a}); await esp(400); return 1`)
 /** poe `ini` no ar e espera assentar; grava `ms` depois do roteiro `acao` (codigo da pagina); devolve a serie de medidas {dt, r, g, b} */
 async function caso(ini, acao, ms = 2200) {
     if (ini) {
@@ -204,6 +243,9 @@ async function caso(ini, acao, ms = 2200) {
     await esperar(ms)
     gravando = false
     const serie = quadros.map((q) => ({ dt: q.t - t0, ...medir(q) }))
+    // o caso so prova algo se o gravador pegou a troca quadro a quadro
+    const n = serie.filter((m) => m.dt >= 0 && m.dt < 900).length
+    ok(`quadros: caso ${++nCaso} (${ini || "-"}) >= 20 nos primeiros 900 ms`, n >= 20, String(n))
     return serie
 }
 const resumo = (s) => s.map((m) => `${m.dt}:${m.r}/${m.g}/${m.b}`).join(" ")
@@ -279,6 +321,69 @@ try {
         ok("C8 video igual nos dois slides: nenhum vermelho", acima(s8) < VAZA, `R acima do video ${acima(s8)} :: ${resumo(s8)}`)
         const s8b = await caso("w1", `${SET("w2")} await esp(150); ${SET("w3")} await esp(150); ${SET("w4")}`)
         ok("C8 video, setas a cada 150 ms: nenhum vermelho", acima(s8b) < VAZA, `R acima do video ${acima(s8b)} :: ${resumo(s8b)}`)
+    }
+    // ---------------------------------------------------------------- revisao do G2
+    // C9 (achado 1)
+    const s9 = await caso("m1", SET("m2"))
+    ok("C9 moldura de tela cheia sai sem troca: nao solta a foto segurada, nenhum vermelho", maxR(s9) < VAZA, `max R ${maxR(s9)} :: ${resumo(s9)}`)
+    const s9b = await caso("m1", `${SET("m2")} await esp(150); ${SET("m1")} await esp(150); ${SET("m2")}`)
+    ok("C9 moldura, setas a cada 150 ms: nenhum vermelho", maxR(s9b) < VAZA, `max R ${maxR(s9b)} :: ${resumo(s9b)}`)
+
+    // C10 (achado 2)
+    await trans({ type: "fade", duration: 1200, easing: "linear" })
+    const s10 = await caso("t1", SET("t2"), 2600)
+    ok("C10 global 1200 e texto com transicao propria de 300: nenhum vermelho", maxR(s10) < VAZA, `max R ${maxR(s10)} :: ${resumo(s10)}`)
+    await trans(TRANS_PADRAO)
+
+    // C11 (achado 3): fadeInOffset 50 % -> o novo so entra ~400 ms depois
+    await trans({ ...TRANS_PADRAO, fadeInOffset: 50 })
+    const s11 = await caso("a1", SET("a2"), 2600)
+    ok("C11 fadeInOffset 50 %: troca simples sem vermelho", maxR(s11) < VAZA, `max R ${maxR(s11)} :: ${resumo(s11)}`)
+    for (const [nome, sair] of [
+        ["Esc (limpar)", `const {clearSlide}=await import(U("components/output/clear")); clearSlide();`],
+        ["slide vazio", SET("v1")]
+    ]) {
+        const s = await caso("a1", `${SET("a2")} await esp(120); ${sair}`, 2600)
+        const fim = s[s.length - 1]
+        const cheio = s.filter((m) => m.dt > 1200 && m.b > 100)
+        const meio = s.filter((m) => m.dt > 150 && m.r > 40 && m.r < 215)
+        ok(`C11 ${nome} antes de o novo entrar: a foto segurada some com fade (nao fica inteira ate o fim do atraso) e fica so o vermelho`, cheio.length === 0 && meio.length >= 2 && !!fim && fim.r > 230 && fim.b < 20, `${cheio.length} quadros azuis depois de 1,2 s, ${meio.length} no meio; fim ${JSON.stringify(fim)} :: ${resumo(s)}`)
+    }
+    await trans(TRANS_PADRAO)
+
+    // C12: tecla segurada (33 ms)
+    const seq = ["a2", "a3", "a4", "a5", "a1", "a2", "a3", "a4"]
+    const s12 = await caso("a1", seq.map((k) => SET(k)).join(" await esp(33); "), 2600)
+    const fim12 = s12[s12.length - 1]
+    ok("C12 setas a 33 ms (8 trocas): nenhum vermelho", maxR(s12) < VAZA, `max R ${maxR(s12)} :: ${resumo(s12)}`)
+    ok("C12 no fim fica o azul inteiro", !!fim12 && fim12.b > 200, JSON.stringify(fim12))
+
+    // C13: imagem grande sem cache na 1a exibicao
+    const s13 = await caso("a1", SET("c1"), 3000)
+    const fim13 = s13[s13.length - 1]
+    ok("C13 imagem grande na 1a exibicao (sem cache): nenhum vermelho", maxR(s13) < VAZA, `max R ${maxR(s13)} :: ${resumo(s13)}`)
+    ok("C13 ... e ela aparece (azul no fim)", !!fim13 && fim13.b > 200, JSON.stringify(fim13))
+    const s13b = await caso("c1", `${SET("c2")} await esp(150); ${SET("c3")} await esp(150); ${SET("c1")}`)
+    ok("C13 imagem grande, setas a cada 150 ms: nenhum vermelho", maxR(s13b) < VAZA, `max R ${maxR(s13b)} :: ${resumo(s13b)}`)
+
+    // C14: imagem com transicao propria
+    const s14 = await caso("p1", SET("p2"))
+    ok("C14 imagem com transicao propria (fade 600): nenhum vermelho", maxR(s14) < VAZA, `max R ${maxR(s14)} :: ${resumo(s14)}`)
+    const s14b = await caso("p1", `${SET("p2")} await esp(150); ${SET("p1")} await esp(150); ${SET("p2")}`)
+    ok("C14 transicao propria, setas a cada 150 ms: nenhum vermelho", maxR(s14b) < VAZA, `max R ${maxR(s14b)} :: ${resumo(s14b)}`)
+
+    // C15: outra proporcao (estilo 4:3, como um LED): o quadro 4:3 fica no meio da janela 16:9; mede so dentro dele
+    await j.ev(`const id=get(S.outputs).default.style; S.styles.update(s=>{ if(s[id]) s[id].aspectRatio={width:4,height:3}; return s }); await esp(1500); return 1`)
+    REGIAO = { x0: 0.2, x1: 0.8, y0: 0.05, y1: 0.55 }
+    try {
+        const s15 = await caso("a1", SET("a2"))
+        ok("C15 saida 4:3: a imagem cobre o quadro (azul) antes da troca", !!s15[0] && s15[0].b > 200, s15[0] ? JSON.stringify(s15[0]) : "sem quadros")
+        ok("C15 saida 4:3, troca simples: nenhum vermelho", maxR(s15) < VAZA, `max R ${maxR(s15)} :: ${resumo(s15)}`)
+        const s15b = await caso("a1", `${SET("a2")} await esp(150); ${SET("a3")} await esp(150); ${SET("a4")}`)
+        ok("C15 saida 4:3, setas a cada 150 ms: nenhum vermelho", maxR(s15b) < VAZA, `max R ${maxR(s15b)} :: ${resumo(s15b)}`)
+    } finally {
+        REGIAO = REGIAO_PADRAO
+        await j.ev(`const id=get(S.outputs).default.style; S.styles.update(s=>{ if(s[id]) delete s[id].aspectRatio; return s }); await esp(800); return 1`)
     }
 } catch (e) {
     ok("sem excecao", false, String(e?.stack || e))
