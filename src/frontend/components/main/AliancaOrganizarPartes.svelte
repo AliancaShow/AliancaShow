@@ -2,7 +2,7 @@
     // Leva F (F4): a janela "Organizar partes das músicas". O operador escolhe (internet sim/nao, refazer as que ja tem partes) e roda;
     // as certeiras (confianca ALTA da internet) sao aplicadas sozinhas, o resto fica em "Para revisar" com o antes/depois e Aplicar / Pular /
     // Abrir. Ao fim: o resumo, "Desfazer este lote" e "Desfazer esta música". A conta e o lote: utils/aliancaPartesLogica, aliancaPartesLote.
-    import { abrirMusica, aplicarUm, desfazer, fecharOrganizarPartes, lotePartes, nomeDoRotulo, pararLote, pularUm, rodarLote, TETO_INTERNET, type ItemDoLote } from "../../utils/aliancaPartesLote"
+    import { abrirMusica, aplicarUm, desfazer, fecharOrganizarPartes, lotePartes, nomeDoRotulo, pararLote, pularUm, rodarLote, TETO_INTERNET, ultimoLote, type ItemDoLote } from "../../utils/aliancaPartesLote"
     import { NOMES_PT } from "../../utils/aliancaPartesLogica"
 
     function portal(no: HTMLElement) {
@@ -15,6 +15,18 @@
     $: umaSo = !!e.ids && e.ids.length === 1
     $: revisar = e.itens.filter((i) => i.estado === "revisar")
     $: aplicadas = e.itens.filter((i) => i.estado === "aplicada" || i.estado === "aplicada-a-mao")
+    // revisao M4: o ultimo lote gravado continua desfazivel depois de fechar e abrir a janela
+    let anterior: ReturnType<typeof ultimoLote> = null
+    $: if (e.aberto && e.fase === "pronto") anterior = ultimoLote()
+    $: musicasDoAnterior = anterior ? new Set(anterior.entradas.map((x) => x.showId)).size : 0
+    const dataDe = (t: number) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+    async function desfazerAnterior() {
+        if (!anterior) return
+        ocupadoItem = "*"
+        await desfazer(anterior.id)
+        anterior = ultimoLote()
+        ocupadoItem = ""
+    }
     $: houveGravacao = e.itens.some((i) => i.estado === "aplicada" || i.estado === "aplicada-a-mao")
 
     const rotulo = (g: string | null | undefined) => (g ? nomeDoRotulo(g) || NOMES_PT[g as keyof typeof NOMES_PT] || g : "—")
@@ -46,8 +58,8 @@
         ocupadoItem = ""
     }
     function tecla(ev: KeyboardEvent) {
+        // revisao A3: fecha mas deixa o Esc seguir (no Mostrar o Esc sempre limpa o telao)
         if (!e.aberto || ev.key !== "Escape" || ocupado) return
-        ev.stopPropagation()
         fecharOrganizarPartes()
     }
 </script>
@@ -71,13 +83,17 @@
                 <label class="op"><input type="checkbox" bind:checked={$lotePartes.internet} /> Consultar a internet (até {TETO_INTERNET} músicas por vez, uma de cada vez)</label>
                 <label class="op"><input type="checkbox" bind:checked={$lotePartes.refazer} /> Refazer também as que já têm partes</label>
                 {#if e.aviso}<p class="aviso">{e.aviso}</p>{/if}
-                <div class="acoes"><button type="button" class="primario" data-acao="rodar-organizar" on:click={rodarLote}>Organizar</button></div>
+                <div class="acoes">
+                    {#if anterior && musicasDoAnterior}<button type="button" class="sec" data-acao="desfazer-anterior" disabled={!!ocupadoItem} on:click={desfazerAnterior}>Desfazer o último lote ({dataDe(anterior.em)}, {musicasDoAnterior} {musicasDoAnterior === 1 ? "música" : "músicas"})</button>{/if}
+                    <span class="esp"></span>
+                    <button type="button" class="primario" data-acao="rodar-organizar" disabled={!!ocupadoItem} on:click={rodarLote}>Organizar</button>
+                </div>
             {:else}
                 {#if ocupado}
                     <div class="prog">
                         <div class="barra"><div class="cheio" style="width: {e.total ? (e.feito / e.total) * 100 : 0}%"></div></div>
                         <span class="mudo">{e.fase === "aplicando" ? e.atual : `${e.feito} de ${e.total}${e.atual ? " · " + e.atual : ""}`}</span>
-                        {#if e.fase === "rodando"}<button type="button" class="sec" on:click={pararLote}>Parar</button>{/if}
+                        <button type="button" class="sec" data-acao="parar-organizar" on:click={pararLote}>Parar</button>
                     </div>
                 {/if}
                 {#if e.resumo}<p class="resumo" data-acao="resumo-organizar">{e.resumo}</p>{/if}

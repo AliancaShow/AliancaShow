@@ -376,3 +376,56 @@ export function melhorResultado<T extends { title?: string; artist?: string; sou
     }
     return melhor
 }
+
+// ---------------------------------------------------------------- quem fica de fora (revisao M1/A2)
+
+export type SituacaoDaMusica = {
+    rascunho?: boolean
+    travada?: boolean
+    somenteLeitura?: boolean
+    /** `show.reference.type` lido do show carregado (a lista leve `shows` nao tem): Biblia, agenda, licoes... */
+    referencia?: string | null
+    noAr?: boolean
+    aberta?: boolean
+    noRoteiro?: boolean
+}
+
+/** null = pode mexer. `todas` = lote de todas as musicas (a aberta e as do roteiro ficam de fora; na musica do ⋮ so o "no ar" impede) */
+export function motivoParaPular(s: SituacaoDaMusica, todas: boolean): string | null {
+    if (s.rascunho) return "rascunho do Sirvo"
+    if (s.travada) return "bloqueada (Bloquear alterações)"
+    if (s.somenteLeitura) return "categoria só de leitura neste perfil"
+    if (s.referencia) return "não é música (Bíblia, agenda, aula…)"
+    if (s.noAr) return "está no ar"
+    if (todas && s.aberta) return "está aberta no centro"
+    if (todas && s.noRoteiro) return "está no roteiro aberto"
+    return null
+}
+
+/** Na HORA de gravar (cada fatia): o que ainda pode ser gravado e o que passou a ficar de fora (entrou no ar, foi aberta...) */
+export function separarParaGravar(ids: string[], situacao: (id: string) => SituacaoDaMusica, todas: boolean): { gravar: string[]; fora: { id: string; motivo: string }[] } {
+    const gravar: string[] = []
+    const fora: { id: string; motivo: string }[] = []
+    ids.forEach((id) => {
+        const m = motivoParaPular(situacao(id), todas)
+        if (m) fora.push({ id, motivo: m })
+        else gravar.push(id)
+    })
+    return { gravar, fora }
+}
+
+// ---------------------------------------------------------------- o backup que EU pedi (revisao B2)
+
+/** o nome do zip como o main monta (getTimePointString: data em UTC do toISOString + hora e minuto locais) */
+export function nomeDoBackup(d: Date): string {
+    const iso = d.toISOString()
+    return `${iso.slice(0, iso.indexOf("T"))}_${String(d.getHours()).padStart(2, "0")}-${String(d.getMinutes()).padStart(2, "0")}_auto`
+}
+
+/** o aviso de backup pronto e o do backup que o lote pediu: automatico e com o minuto entre o pedido e agora */
+export function backupEhOMeu(caminho: string | undefined, inicio: number, agora: number): boolean {
+    if (!caminho) return false
+    const arquivo = caminho.split(/[\\/]/).pop() || ""
+    for (let t = inicio - 60000; t <= agora + 60000; t += 60000) if (arquivo === nomeDoBackup(new Date(t)) + ".zip") return true
+    return false
+}

@@ -6,7 +6,15 @@ import {
     decidir,
     jaTemPartes,
     linhaDeAcordes,
+    backupEhOMeu,
+    backupEhOMeu,
     melhorResultado,
+    motivoParaPular,
+    nomeDoBackup,
+    separarParaGravar,
+    motivoParaPular,
+    nomeDoBackup,
+    separarParaGravar,
     mudancasDe,
     normalizarLinha,
     oQueDesfazer,
@@ -238,5 +246,37 @@ describe("escolher o resultado da busca", () => {
         ]
         expect(melhorResultado("Santo é o Senhor", "Ministério Teste", r)?.source).toBe("Ultimate Guitar")
         expect(melhorResultado("Nada a ver", "", r)).toBeNull()
+    })
+})
+
+describe("quem fica de fora (revisao M1/A2)", () => {
+    it("travada, so leitura, rascunho, nao musica e no ar ficam sempre de fora", () => {
+        expect(motivoParaPular({ travada: true }, false)).toContain("bloqueada")
+        expect(motivoParaPular({ somenteLeitura: true }, false)).toContain("só de leitura")
+        expect(motivoParaPular({ rascunho: true }, false)).toContain("rascunho")
+        expect(motivoParaPular({ referencia: "scripture" }, false)).toContain("não é música")
+        expect(motivoParaPular({ noAr: true }, false)).toContain("no ar")
+    })
+    it("aberta e no roteiro: so no lote de todas", () => {
+        expect(motivoParaPular({ aberta: true, noRoteiro: true }, false)).toBeNull()
+        expect(motivoParaPular({ aberta: true }, true)).toContain("aberta")
+        expect(motivoParaPular({ noRoteiro: true }, true)).toContain("roteiro")
+    })
+    it("na hora de gravar: a que entrou no ar ou foi aberta no meio do lote sai", () => {
+        const sit: { [id: string]: object } = { a: {}, b: { noAr: true }, c: { aberta: true } }
+        const r = separarParaGravar(["a", "b", "c"], (id) => sit[id], true)
+        expect(r.gravar).toEqual(["a"])
+        expect(r.fora.map((f) => f.id)).toEqual(["b", "c"])
+    })
+})
+
+describe("o backup que o lote pediu (revisao B2)", () => {
+    it("aceita o zip automatico do minuto do pedido; recusa outro minuto e o manual", () => {
+        const t = new Date(2026, 11, 8, 19, 30, 10).getTime()
+        const meu = "C:/dados/backups/" + nomeDoBackup(new Date(t)) + ".zip"
+        expect(backupEhOMeu(meu, t, t + 20000)).toBe(true)
+        expect(backupEhOMeu(meu.replace("_auto", ""), t, t + 20000)).toBe(false)
+        expect(backupEhOMeu("C:/dados/backups/" + nomeDoBackup(new Date(t - 3600000)) + ".zip", t, t + 20000)).toBe(false)
+        expect(backupEhOMeu(undefined, t, t)).toBe(false)
     })
 })
