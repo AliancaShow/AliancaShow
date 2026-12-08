@@ -14,8 +14,8 @@
     import { tick } from "svelte"
     import { quickSearchActive, activePopup } from "../../stores"
     import { falhaAlta } from "../../utils/aliancaFalha"
-    import { acaoDoResultado, buscarAcoes, buscarAudio, buscarMidia, buscarShows, buscarVersiculoEmPartes, executarResultado, type Resultado } from "../../utils/aliancaSpotlight"
-    import { andar, destinoDaTecla, enterDepoisDeFechar, enterRepetido, indiceDaChave, listaEmDia, SECOES, type AcaoDeTecla } from "../../utils/aliancaSpotlightLogica"
+    import { acaoDoResultado, buscarAcoes, buscarAudio, buscarMidia, buscarShows, buscarVersiculoEmPartes, executarResultado, linhaDaInternet, type Resultado } from "../../utils/aliancaSpotlight"
+    import { andar, destinoDaTecla, enterDepoisDeFechar, enterRepetido, indiceDaChave, listaComInternet, listaEmDia, SECOES, type AcaoDeTecla } from "../../utils/aliancaSpotlightLogica"
     import { tela } from "../../utils/aliancaTela"
     import { escFechou } from "../../utils/aliancaToque"
     import { highlightText } from "../quicksearch/searchHighlight"
@@ -35,8 +35,9 @@
     // o Enter que chegou antes da lista alcançar o campo: executa assim que a lista da consulta pintar
     let fila: { ctrl: boolean } | null = null
 
-    // a lista plana, na ordem das secoes (a seta anda por ela)
-    $: lista = SECOES.flatMap((s) => porSecao[s.id] || [])
+    // a lista plana, na ordem das secoes (a seta anda por ela). Leva E (E6): vazia e com a busca terminada, ganha a linha "Buscar … na internet"
+    $: terminou = !buscando && !pendente && consultaDaLista === consulta.trim()
+    $: lista = listaComInternet(SECOES.flatMap((s) => porSecao[s.id] || []), consulta, terminou, () => linhaDaInternet(consulta))
     $: marcado = indiceDaChave(lista, selChave)
     $: atual = lista[marcado] || null
 
@@ -48,7 +49,8 @@
         "abrir-midia": "abrir",
         "ao-ar": "mandar ao ar",
         "abrir-biblia": "abrir na Bíblia",
-        executar: "executar"
+        executar: "executar",
+        "buscar-web": "buscar na internet"
     }
     $: enter = atual ? acaoDoResultado(atual, false) : null
     $: ctrlEnter = atual ? acaoDoResultado(atual, true) : null
@@ -120,9 +122,19 @@
         consultaDaLista = q.trim()
         pendente = false
         if (!fila) return
+        await tick()
+        // leva E (E6): nada na primeira pintura e secoes por chegar: o Enter espera o fim da busca (so entao entra a linha da internet)
+        if (!fila || (!atual && buscando)) return
         const f = fila
         fila = null
+        if (atual) void escolher(atual, acaoDoResultado(atual, f.ctrl))
+    }
+    // leva E (E6): a busca terminou com o Enter ainda guardado (a lista veio vazia na primeira pintura)
+    async function soltarFila() {
         await tick()
+        if (!fila || !listaEmDia(consulta, consultaDaLista, pendente)) return
+        const f = fila
+        fila = null
         if (atual) void escolher(atual, acaoDoResultado(atual, f.ctrl))
     }
     async function rodar(q: string) {
@@ -151,7 +163,10 @@
         } catch (erro) {
             falhaAlta("spotlight-buscar", erro)
         } finally {
-            if (minha === busca) buscando = false
+            if (minha === busca) {
+                buscando = false
+                void soltarFila()
+            }
         }
     }
 
@@ -227,6 +242,11 @@
                 }
                 return
             }
+            // leva E (E6, revisao): lista vazia e secoes ainda buscando: o Enter espera o fim da busca (soltarFila), que pode trazer a linha da internet
+            if (!atual && buscando) {
+                fila = { ctrl }
+                return
+            }
             if (atual) void escolher(atual, ctrl ? ctrlEnter : enter)
         }
     }
@@ -271,6 +291,17 @@
                             </div>
                         {/each}
                     {/if}
+                {/each}
+                {#each lista.filter((r) => r.tipo === "web") as r (r.chave)}
+                    {@const i = lista.indexOf(r)}
+                    <!-- svelte-ignore a11y-click-events-have-key-events -->
+                    <div class="linha" class:sel={i === marcado} role="option" aria-selected={i === marcado} tabindex="-1" data-acao="spotlight-web" data-resultado={r.chave} data-tipo={r.tipo} on:mousemove={() => marcar(i)} on:mousedown|preventDefault on:click={() => escolher(r, acaoPrimaria(r))}>
+                        <span class="icone"><Icon id={r.icone || "web"} size={1.1} white /></span>
+                        <span class="texto">
+                            <span class="nome">{r.titulo}</span>
+                            {#if r.detalhe}<span class="detalhe">{r.detalhe}</span>{/if}
+                        </span>
+                    </div>
                 {/each}
             </div>
         {:else if consulta.trim()}

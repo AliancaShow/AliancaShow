@@ -139,3 +139,13 @@ export function novaPosicao(a: string[], d: string[], casado: number[], p: Ponte
     const j = reapontarCom(a, d, casado, p.index, p.id ?? undefined)
     return j !== p.index ? j : null
 }
+
+/**
+ * Leva E (E4, revisao): o ponteiro e de um projeto FECHADO (o culto atual, quando o operador olha um culto anterior)? `projectIndex` nao guarda
+ * o projeto: vale quando o id bate na posicao da lista dele (antes da mudanca) e NAO bate na mesma posicao do projeto aberto (ai nao da para
+ * saber de qual veio: fica como esta).
+ */
+export function ehDoProjetoFechado(p: Ponteiro | null | undefined, antesDoFechado: string[], idsDoAberto: string[]): boolean {
+    if (!p || !p.id || typeof p.index !== "number" || !Number.isInteger(p.index) || p.index < 0) return false
+    return antesDoFechado[p.index] === p.id && idsDoAberto[p.index] !== p.id
+}

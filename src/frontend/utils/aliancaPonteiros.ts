@@ -2,7 +2,7 @@ import { get } from "svelte/store"
 import { OutputHelper } from "../components/helpers/OutputHelper"
 import { activeFocus, activeProject, activeShow, outputs, outputSlideCache, projects } from "../stores"
 import { estruturaDoProjetoMudou } from "./aliancaControle"
-import { alinhar, idsDaLista, mesmosIds, novaPosicao } from "./aliancaPonteirosLogica"
+import { alinhar, ehDoProjetoFechado, idsDaLista, mesmosIds, novaPosicao } from "./aliancaPonteirosLogica"
 
 // ----- AliançaShow · Preparar, fatia 6: o que está no ar acompanha o MESMO item da lista -----
 //
@@ -19,6 +19,16 @@ const fotos = new Map<string, string[]>()
 let emCurso = false
 let iniciado = false
 
+// Leva E (E4, revisao): projetos FECHADOS que tambem levam os ponteiros (o culto atual que ganhou item pelo "Adicionar no culto atual" enquanto o
+// operador olhava um culto anterior). Assim o proprio inserir, o Ctrl+Z e o refazer andam o ponteiro do telao juntos. So as saidas e o cache
+// (activeShow/activeFocus sao do projeto aberto), e so o ponteiro que e mesmo deste projeto (ehDoProjetoFechado).
+const fechadosVigiados = new Set<string>()
+export function vigiarProjetoFechado(id: string) {
+    if (!id) return
+    fechadosVigiados.add(id)
+    if (!fotos.has(id)) fotos.set(id, idsDaLista((get(projects) as any)?.[id]?.shows))
+}
+
 export function iniciarPonteiros() {
     if (iniciado) return
     iniciado = true
@@ -30,6 +40,7 @@ function aoMudar(todos: any) {
     try {
         const aberto = get(activeProject)
         let reapontarAberto: { antes: string[]; depois: string[] } | null = null
+        const reapontarFechados: { antes: string[]; depois: string[] }[] = []
 
         for (const [id, p] of Object.entries(todos || {}) as [string, any][]) {
             const depois = idsDaLista(p?.shows)
@@ -38,12 +49,43 @@ function aoMudar(todos: any) {
             // a foto é atualizada ANTES de escrever nos stores
             fotos.set(id, depois)
             if (antes && id === aberto) reapontarAberto = { antes, depois }
+            else if (antes && fechadosVigiados.has(id)) reapontarFechados.push({ antes, depois })
         }
         for (const id of [...fotos.keys()]) if (!todos?.[id]) fotos.delete(id)
 
         if (reapontarAberto) reapontarProjetoAberto(reapontarAberto.antes, reapontarAberto.depois)
+        const idsDoAberto = aberto ? idsDaLista(todos?.[aberto]?.shows) : []
+        for (const f of reapontarFechados) reapontarProjetoFechado(f.antes, f.depois, idsDoAberto)
     } catch (erro) {
         console.error("Preparar: falha ao levar o que está no ar para a lista nova", erro)
+    }
+}
+
+function reapontarProjetoFechado(antes: string[], depois: string[], idsDoAberto: string[]) {
+    emCurso = true
+    try {
+        const casado = alinhar(antes, depois)
+        const nova = (s: any) => (s && ehDoProjetoFechado({ index: s.projectIndex, id: s.id }, antes, idsDoAberto) ? novaPosicao(antes, depois, casado, { index: s.projectIndex, id: s.id }) : null)
+        if (Object.values(get(outputs) || {}).some((o: any) => nova(o?.out?.slide) !== null)) {
+            outputs.update((a) => {
+                for (const o of Object.values(a) as any[]) {
+                    const j = nova(o?.out?.slide)
+                    if (j !== null) o.out.slide = { ...o.out.slide, projectIndex: j }
+                }
+                return a
+            })
+        }
+        if (Object.values(get(outputSlideCache) || {}).some((s: any) => nova(s) !== null)) {
+            outputSlideCache.update((a) => {
+                for (const [id, s] of Object.entries(a || {}) as [string, any][]) {
+                    const j = nova(s)
+                    if (j !== null) a[id] = { ...s, projectIndex: j }
+                }
+                return a
+            })
+        }
+    } finally {
+        emCurso = false
     }
 }
 

@@ -36,6 +36,7 @@
     import { avisarOffline, conferirNaBiblioteca, decidirAntesDoAr, midiasOffline } from "../../../utils/aliancaMidiaSumida"
     import { formatarData, formatarTamanho, infoDeMidia, pedirInfo } from "../../../utils/aliancaMidiaInfo"
     import MediaLoader from "./MediaLoader.svelte"
+    import { destaqueNaBiblioteca } from "../../../utils/aliancaCultoAtual"
 
     export let name: string
     export let path: string
@@ -372,7 +373,7 @@
 </script>
 
 <SelectElem id="media" class="context #media_card" data={{ name, path, type, contentProvider }} {shiftRange} draggable fill>
-    <div class="mc" class:lista class:cartao={gridCartao} class:ar={gridCartao && estado === "ar"} class:falta={gridCartao && estado === "falta"} class:trava={gridCartao && estado === "trava"} data-acao="midia-cartao" data-estado={gridCartao ? estado : ""} on:wheel={largarHover}>
+    <div class="mc" class:lista class:destaque={$destaqueNaBiblioteca === path} class:cartao={gridCartao} class:ar={gridCartao && estado === "ar"} class:falta={gridCartao && estado === "falta"} class:trava={gridCartao && estado === "trava"} data-acao="midia-cartao" data-estado={gridCartao ? estado : ""} on:wheel={largarHover}>
     <Card
         resolution={{ width: 16, height: 9 }}
         loaded={(loaded && ($mediaOptions.mode === "grid" ? thumbnailPath !== "" || cheia : true)) || failed}
@@ -854,5 +855,19 @@
         font-weight: bold;
         display: flex;
         align-items: center;
+    }
+    /* leva E (E4): "Mostrar na biblioteca" de um culto anterior: a borda pisca 2 vezes */
+    .mc.destaque {
+        border-radius: var(--luz-raio-cartao);
+        animation: luz-destaque 0.6s ease-in-out 3;
+    }
+    @keyframes luz-destaque {
+        0%,
+        100% {
+            box-shadow: 0 0 0 0 transparent;
+        }
+        50% {
+            box-shadow: 0 0 0 3px var(--luz-ambar);
+        }
     }
 </style>

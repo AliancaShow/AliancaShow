@@ -17,6 +17,7 @@
     import { tela } from "../../utils/aliancaTela"
     import { MOTIVO_TRAVADA, tocarShowNoAr } from "../../utils/aliancaTocarNoAr"
     import { activePopup, popupData, quickTextCache } from "../../stores"
+    import { destaqueNaBiblioteca } from "../../utils/aliancaCultoAtual"
     import { artistaDoShow, criadoEm, ordenarShows, proximaOrdem, quandoFoi, usadoEm, type ColunaDosShows, type OrdemDosShows } from "../../utils/aliancaShowsInfo"
 
     export let firstMatch: null | { id: string } = null
@@ -116,7 +117,7 @@
         </div>
         {#each ordenadas as linha (linha.id)}
             <!-- svelte-ignore a11y-click-events-have-key-events -->
-            <div class="linha lin context #show_drawer" class:on={aberto === linha.id} role="button" tabindex="-1" data-show={linha.id} data-menu-titulo={linha.nome} data-title="Botão direito: editar, mostrar agora…" on:click={() => openShow(linha.id)}>
+            <div class="linha lin context #show_drawer" class:on={aberto === linha.id} class:destaque={$destaqueNaBiblioteca === linha.id} role="button" tabindex="-1" data-show={linha.id} data-menu-titulo={linha.nome} data-title="Botão direito: editar, mostrar agora…" on:click={() => openShow(linha.id)}>
                 <span class="c c-nome"><span class="t">{linha.nome}</span>{#if linha.semLetra}<span class="selo aviso">sem letra</span>{/if}{#if noCulto.has(linha.id)}<span class="selo">no roteiro</span>{/if}</span>
                 <span class="c c-cantor" data-acao="shows-col-cantor">{linha.cantor}</span>
                 <span class="c c-cat">{nomeDaCategoria(linha.categoria)}</span>
@@ -135,7 +136,7 @@
     <div class="grade">
         {#each lista as linha (linha.id)}
             <!-- svelte-ignore a11y-click-events-have-key-events -->
-            <div class="linha context #show_drawer" class:on={aberto === linha.id} role="button" tabindex="-1" data-show={linha.id} data-menu-titulo={linha.nome} data-title="Botão direito: editar, mostrar agora…" on:click={() => openShow(linha.id)}>
+            <div class="linha context #show_drawer" class:on={aberto === linha.id} class:destaque={$destaqueNaBiblioteca === linha.id} role="button" tabindex="-1" data-show={linha.id} data-menu-titulo={linha.nome} data-title="Botão direito: editar, mostrar agora…" on:click={() => openShow(linha.id)}>
                 <!-- 26/nov: sem a categoria repetida embaixo de cada nome (a arvore ja diz qual e); passar o mouse mostra -->
                 <div class="nome" title={nomeDaCategoria(linha.categoria)}>
                     <span class="t">{linha.nome}</span>
@@ -380,5 +381,18 @@
         margin: 12px 8px;
         font-size: 12px;
         color: var(--luz-mudo);
+    }
+    /* leva E (E4): "Mostrar na biblioteca" de um culto anterior: a borda pisca 2 vezes */
+    .linha.destaque {
+        animation: luz-destaque-linha 0.6s ease-in-out 3;
+    }
+    @keyframes luz-destaque-linha {
+        0%,
+        100% {
+            box-shadow: inset 0 0 0 0 transparent;
+        }
+        50% {
+            box-shadow: inset 0 0 0 2px var(--luz-ambar);
+        }
     }
 </style>

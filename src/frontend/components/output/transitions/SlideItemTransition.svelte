@@ -5,6 +5,8 @@
     import { clone } from "../../helpers/array"
     import { getStyleTemplate, slideHasAutoSizeItem } from "../../helpers/output"
     import OutputTransition from "./OutputTransition.svelte"
+    import { caixaComecouASair } from "../../../utils/aliancaCruzado"
+    import { atrasoSemAutoSize } from "../../../utils/aliancaCruzadoLogica"
     // import { onMount } from "svelte"
 
     export let globalTransition: Transition
@@ -19,6 +21,8 @@
     export let outSlide: any = {}
     export let lines: any[] = []
     export let currentStyle: any = {}
+    // AliançaShow leva E (E3): o grupo das caixas de texto do slide (só o SlideContent passa; o Overlay não) para o "não empilhar textos"
+    export let grupoCruzado: object | null = null
 
     let currentlyTransitioning: { [key: string]: any } = {}
 
@@ -73,6 +77,8 @@
         let inDelay = 0
         let outDelay = 0
         let autoSizeDelay = 0
+        // AliançaShow leva E (E3): a parte do atraso de entrada que veio só do autosize (descontada quando o pré-cálculo fica pronto)
+        let inAutoSizeDelay = 0
 
         // ITEM IN/OUT DELAY
         let showDuration = $currentWindow === "output" || preview ? item?.actions?.showTimer || 0 : 0
@@ -94,7 +100,7 @@
             if (templateNeedsAutoSize || itemNeedsAutoSize) {
                 autoSizeDelay = 500
                 outDelay = autoSizeDelay
-                if (!inDelay) inDelay = outDelay * 0.98
+                if (!inDelay) inDelay = inAutoSizeDelay = outDelay * 0.98
             }
         }
 
@@ -128,7 +134,8 @@
             inTransition,
             outTransition,
             transitionBetween,
-            autoSizeDelay
+            autoSizeDelay,
+            inAutoSizeDelay
         }
 
         currentlyTransitioning[stateId] = state
@@ -138,9 +145,16 @@
     function getOutTransition(transitioning: any, incomingNeedsAutoSize: boolean, transitioningBetween: boolean): Transition {
         const transition = transitioningBetween ? transitioning.transitionBetween : transitioning.outTransition
         if (!incomingNeedsAutoSize && transitioning.autoSizeDelay) {
-            return { ...transition, delay: Math.max(0, (transition.delay || 0) - transitioning.autoSizeDelay) }
+            return { ...transition, delay: atrasoSemAutoSize(transition.delay, transitioning.autoSizeDelay, true) }
         }
         return transition
+    }
+
+    // AliançaShow leva E (E3): cruzado também com autosize. Com o pré-cálculo pronto a entrada não espera os 490 ms (a saída já não esperava)
+    function getInTransition(transitioning: any, incomingNeedsAutoSize: boolean): Transition {
+        const t = transitioning.inTransition
+        if (incomingNeedsAutoSize || !transitioning.inAutoSizeDelay || !t) return t
+        return { ...t, delay: atrasoSemAutoSize(t.delay, transitioning.inAutoSizeDelay, true) }
     }
 
     // only update if new ID! Previous is removed, but output should not update until a new value is set
@@ -155,7 +169,8 @@
 
 {#each Object.values(currentOut) as transitioning}
     {@const outTransition = !transitionEnabled ? null : isClearing ? clearingOutTransition : getOutTransition(transitioning, incomingNeedsAutoSize, transitioningBetween)}
-    <OutputTransition inTransition={transitionEnabled ? transitioning.inTransition : null} {outTransition}>
-        <slot customItem={transitioning.item} customLines={transitioning.lines} customOut={transitioning.outSlide} customSlide={transitioning.currentSlide} transition={transitionEnabled ? transitioning.inTransition : null} />
+    {@const inTransition = transitionEnabled ? getInTransition(transitioning, incomingNeedsAutoSize) : null}
+    <OutputTransition {inTransition} {outTransition} on:outrostart={(e) => caixaComecouASair(e, grupoCruzado)}>
+        <slot customItem={transitioning.item} customLines={transitioning.lines} customOut={transitioning.outSlide} customSlide={transitioning.currentSlide} transition={inTransition} />
     </OutputTransition>
 {/each}

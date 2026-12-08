@@ -95,3 +95,37 @@ export async function localizar(j, expr) {
 /** 25/nov: a Mensagem pro palco e as Chamadas moram na secao recolhivel "Recados" (nasce recolhida). Abre na aba pedida (use dentro de j.ev). */
 export const RECADOS = (aba) => `const _BE=await import(U("utils/aliancaBlocosEstado")); _BE.definirBloco("noar|recados", true); _BE.definirBloco("noar|recados-aba-palco", ${aba === "palco"}); await esp(300);`
 export const BIB_RAIZ = `const _B=await import(U("utils/aliancaBibliotecaMidia")); const _r=Object.values(get(S.mediaFolders))[0].path; _B.importarCaminhos([_r+"/f1.png", _r+"/v1.mp4"], null); await esp(400);`
+
+/**
+ * Leva E (E5): o "Só retorno" mora no menu do botao do telao (topo; saiu da aba Palco de Recados). Abre o menu, clica no item (cliques reais) e, se o
+ * item estava inerte (o menu continua aberto), fecha o menu pelo proprio botao. O item so liga com o telao ligado e descongelado: as fumacas que nao
+ * abrem janela poem so o store (`S.outputDisplay.set(true)`), como o t13 e o t16 ja fazem.
+ */
+export async function clicarSoRetorno(j) {
+    const b = await localizar(j, `document.querySelector('[data-acao=telao-menu]')`)
+    if (!b.ok) throw new Error("telao-menu: " + b.motivo)
+    await clicarEm(j, b.x, b.y)
+    await esperar(350)
+    const r = await localizar(j, `document.querySelector('[data-item=so-retorno]')`)
+    if (!r.ok) throw new Error("so-retorno: " + r.motivo)
+    await clicarEm(j, r.x, r.y)
+    await esperar(350)
+    if (await j.ev(`return !!document.querySelector('[data-acao=telao-menu-pop]')`)) {
+        // o menu aberto poe a cortina (AliancaCortina) por cima da pilula: fecha clicando nela (o clique fora de verdade)
+        const c = await j.ev(`const e=document.querySelector('[data-acao=cortina]'); if(!e) return {ok:false}; const r=e.getBoundingClientRect(); const x=r.x+20, y=r.y+r.height-20; return {ok:document.elementFromPoint(x,y)===e,x,y}`)
+        if (c.ok) await clicarEm(j, c.x, c.y)
+        await esperar(250)
+    }
+}
+
+/** Leva E (E5): o item "Só retorno" do menu do telao (abre o menu, le e fecha): { existe, ligado, inerte, sub } */
+export async function lerSoRetorno(j) {
+    const b = await localizar(j, `document.querySelector('[data-acao=telao-menu]')`)
+    if (!b.ok) throw new Error("telao-menu: " + b.motivo)
+    await clicarEm(j, b.x, b.y)
+    await esperar(350)
+    const r = await j.ev(`const e=document.querySelector('[data-item=so-retorno]'); return e ? { existe: true, ligado: e.dataset.ligado==="true", inerte: e.getAttribute("aria-disabled")==="true", sub: (e.querySelector(".sub")?.textContent||"").trim() } : { existe: false }`)
+    await clicarEm(j, b.x, b.y)
+    await esperar(250)
+    return r
+}

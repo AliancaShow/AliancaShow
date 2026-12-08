@@ -461,8 +461,10 @@ export async function loadThumbnail(input: string, size: number = mediaSize.draw
     const loadedPath = get(loadedMediaThumbnails)[getThumbnailId({ input, size })]
     if (loadedPath !== undefined) return loadedPath
 
-    const data = await requestMain(Main.GET_THUMBNAIL, { input, size })
-    if (!data) return ""
+    // AliançaShow leva E (E1): a fila de miniaturas do main é serial (1 por vez, até 16 s cada): o pedido espera a vez dele em vez de desistir
+    // em 15 s; e caminho vazio (falhou) não vai para o cache (senão o cartão ficava quebrado até reiniciar)
+    const data = await requestMain(Main.GET_THUMBNAIL, { input, size }, undefined, 10 * 60 * 1000)
+    if (!data?.output) return ""
 
     thumbnailLoaded(data)
     return data.output
@@ -615,8 +617,12 @@ export function captureCanvas(data: { input: string; output: string; size: any; 
     let completed = false
     let mediaElem: HTMLImageElement | HTMLVideoElement | null = null
 
-    if (capturing.has(data.output)) return exit()
+    // AliançaShow leva E (E1): a mesma miniatura já sendo capturada: deixa a primeira terminar (o exit() daqui mandava SAVE_IMAGE vazio, marcava a
+    // outra como falha e soltava a trava dela)
+    if (capturing.has(data.output)) return
     capturing.add(data.output)
+    // teto do renderer (12 s, menor que os 15 s do main): captura cujo `seeked`/`loadeddata` nunca chega é desmontada e avisa o main
+    const tetoDaCaptura = setTimeout(() => exit(), 12000)
 
     const canvas = document.createElement("canvas")
 
@@ -688,8 +694,10 @@ export function captureCanvas(data: { input: string; output: string; size: any; 
                 if (!blob) return exit()
                 blob.arrayBuffer()
                     .then((buffer) => {
+                        if (completed) return
                         sendMain(Main.SAVE_IMAGE, { id: data.id, path: data.output, buffer })
                         completed = true
+                        clearTimeout(tetoDaCaptura)
 
                         // unload
                         capturing.delete(data.output)
@@ -708,6 +716,7 @@ export function captureCanvas(data: { input: string; output: string; size: any; 
         if (completed) return
 
         completed = true
+        clearTimeout(tetoDaCaptura)
         sendMain(Main.SAVE_IMAGE, { id: data.id })
         capturing.delete(data.output)
 

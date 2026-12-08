@@ -9,16 +9,19 @@
     // (congela) continuam como estao (shortcuts.ts). A partida com o telao ligado e o `autoOutput` do FreeShow (aliancaTelaoPartida.ts).
     // Trocar o Visual muda todas as saidas de uma vez; o que esta no ar nao pula (D15), mas isso nao e anunciado aqui. Ponto laranja so
     // para problema de verdade do Visual (modelo ou leiaute apagado, saida fora do Visual).
+    // Leva E (E5, Andre 6/dez): o "So retorno" mora neste menu (saiu da aba Palco de Recados): mesmo estado (aliancaSoRetorno.ts), inerte com
+    // motivo com o telao desligado ou congelado e sem retorno; desligar o TELAO (nao a janela do retorno) desliga o modo. O rotulo curto diz "Só retorno" (Desligado >
+    // Congelado · So retorno > So retorno). O botao ficou do tamanho dos outros do topo: o vermelho e so o ponto, a borda e discreta.
     import { onDestroy, onMount } from "svelte"
     import { get } from "svelte/store"
-    import { activePage, drawSettings, drawTool, outLocked, outputCache, outputDisplay, outputs, paintCache, playingAudio, playingMetronome, settingsTab, special, stageShows, styles, templates } from "../../stores"
+    import { activePage, drawSettings, drawTool, outLocked, outputCache, outputDisplay, outputState, outputs, paintCache, playingAudio, playingMetronome, settingsTab, special, stageShows, styles, templates } from "../../stores"
     import { configSecao } from "../../utils/aliancaConfigSecao"
     import { tela, trocarTela } from "../../utils/aliancaTela"
     import { escFechou } from "../../utils/aliancaToque"
     import { algoNoAr } from "../../utils/aliancaModo"
     import { desenhoAtivo } from "../../utils/aliancaPilulaLogica"
     import { motivoVoltarLimpo } from "../../utils/aliancaVoltarLimpoLogica"
-    import { criarMaquinaDaSaida, itemDesabilitado, ROTULO_DESLIGAR_MESMO, ROTULOS, rotuloCurtoDoTelao, temSaidaHabilitada, type EstadoSaida } from "../../utils/aliancaSaidaMenuLogica"
+    import { criarMaquinaDaSaida, itemDesabilitado, motivoDoSoRetorno, ROTULO_DESLIGAR_MESMO, ROTULOS, rotuloCurtoDoTelao, telaoVisivel, temSaidaHabilitada, type EstadoSaida } from "../../utils/aliancaSaidaMenuLogica"
     import { ativarVisual, aplicarVisualAtivo, visualPendente } from "../../utils/aliancaVisualAplicador"
     import { divergencias, lerVisuais, planoDeEscrita, visualAtivo } from "../../utils/aliancaVisualLogica"
     import { isOutCleared, toggleOutputs } from "../helpers/output"
@@ -28,8 +31,8 @@
     import { spotifyState } from "../output/preview/SpotifyManager"
     import { limparTudoInerte } from "../../utils/aliancaCamadasLogica"
     import { falhaAlta } from "../../utils/aliancaFalha"
-    import { iniciarSoRetorno, soRetorno } from "../../utils/aliancaSoRetorno"
-    import { ROTULO_FAIXA } from "../../utils/aliancaSoRetornoLogica"
+    import { desligarSoRetorno, iniciarSoRetorno, ligarSoRetorno, porQueNaoLigarSoRetorno, soRetorno } from "../../utils/aliancaSoRetorno"
+    import { newToast } from "../../utils/common"
     import AliancaCortina from "./AliancaCortina.svelte"
     import { avisar, resolverAviso } from "../../utils/aliancaAvisos"
 
@@ -85,7 +88,7 @@
 
     $: pergunta = estado === "perguntando" || estado === "armado"
     $: ligado = estado === "ligado" || pergunta || estado === "desligando"
-    $: curto = rotuloCurtoDoTelao(estado, $outLocked)
+    $: curto = rotuloCurtoDoTelao(estado, $outLocked, $soRetorno)
     $: dicaDoEstado = estado === "desligadoNoAr" || estado === "desligadoDesenho" ? ROTULOS[estado].replace("pelo Culto", "em Mostrar") : estado === "semResposta" ? ROTULOS[estado].replace("o botão do Culto", "o botão de Mostrar").replace("Use o botão do Culto.", "Tente de novo em Mostrar.") : ROTULOS[estado]
     $: ligarDesabilitado = itemDesabilitado(estado) && estado !== "semResposta"
     // cabine 6 (Andre, 23/nov): o telao que nao liga nao abre janela por cima do culto; a pilula diz "Nao respondeu" e a linha de avisos (no pe
@@ -104,7 +107,33 @@
     $: nProblemas = problemas.length + (fora.length ? 1 : 0)
     $: avisoVisual = visuais.length > 0 && (nProblemas > 0 || !ativo)
 
-    $: dica = curto.tom === "noAr" ? `Telão no ar há ${tempoNoAr}` : curto.tom === "congelado" ? "Telão congelado: nada muda nele até descongelar" : dicaDoEstado
+    $: dica = curto.tom === "noAr" ? `Telão no ar há ${tempoNoAr}` : curto.tom === "congelado" ? "Telão congelado: nada muda nele até descongelar" : curto.tom === "soRetorno" ? "Só retorno: o que você mandar ao ar vai só para o monitor de retorno; o telão não muda" : dicaDoEstado
+
+    // ---------- So retorno (leva E, E5)
+    // o motivo depende dos retornos configurados (a loja de saidas): reativo a $outputs, senao o item nao acorda quando o retorno e ligado
+    const lerMotivoRetorno = (_o: unknown) => porQueNaoLigarSoRetorno()
+    $: motivoSoRetorno = motivoDoSoRetorno({ ligado: estado === "ligado" || pergunta, congelado: $outLocked, soRetorno: $soRetorno, motivoRetorno: lerMotivoRetorno($outputs) })
+    $: subSoRetorno = motivoSoRetorno || ($soRetorno ? "o telão volta a receber o que você manda" : "o que você mandar vai só para o retorno")
+    // desligar o telao (pelo menu ou pelo Ctrl+O) desliga o modo junto: o retorno seria escondido com o telao e o modo ficaria mandando letra para o nada
+    // revisao: so o TELAO desligado desliga o modo. `outputDisplay` e a soma de todas as saidas (o retorno incluido): ele so conta quando as
+    // saidas do telao tambem nao estao visiveis (telaoVisivel). Uma mudanca so da janela do retorno, com o telao visivel, nao desliga o modo
+    $: telaoLigado = telaoVisivel($outputs as any, $outputState)
+    // so a PASSAGEM do telao de ligado para desligado desliga o modo (nunca um telao que ja estava desligado quando o modo ligou: perfil sem
+    // janela, automacao)
+    $: telaoNoAr = !!$outputDisplay || telaoLigado === true
+    let telaoAntes: boolean | null = null
+    $: aoMudarTelao(telaoNoAr)
+    function aoMudarTelao(agora: boolean) {
+        if (telaoAntes === true && !agora && get(soRetorno)) desligarSoRetorno()
+        telaoAntes = agora
+    }
+    function alternarSoRetorno() {
+        if (motivoSoRetorno) return
+        menuAberto = false
+        if ($soRetorno) return desligarSoRetorno()
+        const r = ligarSoRetorno()
+        if (!r.ok) newToast(r.motivo)
+    }
 
     let menuAberto = false
     // Restaurar so vale 1 s depois de limpar (a mesma carencia do botao antigo de ClearButtons: o clique que limpou nao restaura)
@@ -210,7 +239,6 @@
         {#if desenho}<span class="aviso" data-acao="desenho-ativo" data-title="Ferramentas de desenho ativas no telão (Preencher, zoom ou traços)" />{/if}
         <svg class="chev" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" /></svg>
     </button>
-    {#if $soRetorno}<span class="so-retorno" data-acao="pilula-so-retorno">{ROTULO_FAIXA}</span>{/if}
     {#if menuAberto || pergunta}
         <AliancaCortina
             on:fechar={() => {
@@ -227,6 +255,9 @@
             >
             <button role="menuitem" class="item" data-item={ligado ? "desligar" : "ligar"} aria-disabled={ligarDesabilitado} class:inerte={ligarDesabilitado} tabindex="-1" on:mousedown|preventDefault on:click={ligarOuDesligar}
                 ><span class="it">{rotuloLigar}</span><span class="sub" class:motivo={ligarDesabilitado}>{subLigar}</span></button
+            >
+            <button role="menuitem" class="item" data-item="so-retorno" data-acao="modo-so-retorno" class:retorno={$soRetorno} data-ligado={$soRetorno} aria-disabled={!!motivoSoRetorno} class:inerte={!!motivoSoRetorno} tabindex="-1" on:mousedown|preventDefault on:click={alternarSoRetorno}
+                ><span class="it">{$soRetorno ? "Desligar Só retorno" : "Só retorno"}</span><span class="sub" class:motivo={!!motivoSoRetorno}>{subSoRetorno}</span></button
             >
             <button role="menuitem" class="item" data-item="limpar-tudo" aria-disabled={limparInerte} class:inerte={limparInerte} tabindex="-1" on:mousedown|preventDefault on:click={limparTudo}
                 ><span class="it">Limpar tudo (preto)</span><span class="sub" class:motivo={limparInerte}>{subLimpar}</span></button
@@ -267,27 +298,27 @@
     }
     .telao {
         position: relative;
-        height: 40px;
-        max-width: 340px;
+        height: 32px;
+        max-width: 300px;
         display: flex;
         align-items: center;
-        gap: 7px;
-        padding: 0 12px 0 14px;
-        border-radius: 20px;
-        border: 1px solid var(--luz-borda-forte);
+        gap: 6px;
+        padding: 0 10px 0 12px;
+        border-radius: var(--luz-raio);
+        border: 1px solid var(--luz-borda);
         background: var(--luz-campo);
         color: var(--luz-texto);
         font: inherit;
-        font-size: 14px;
+        font-size: 13px;
         font-weight: 600;
         white-space: nowrap;
         cursor: pointer;
     }
     .ponto {
-        width: 9px;
-        height: 9px;
+        width: 8px;
+        height: 8px;
         flex-shrink: 0;
-        border-radius: 5px;
+        border-radius: var(--luz-raio-selo);
         background: var(--luz-fraco);
     }
     .estado {
@@ -298,7 +329,7 @@
     }
     .vis {
         min-width: 0;
-        max-width: 150px;
+        max-width: 140px;
         overflow: hidden;
         text-overflow: ellipsis;
         font-weight: 500;
@@ -321,24 +352,31 @@
         transform: rotate(180deg);
     }
 
-    /* NO AR: vermelho cheio */
-    .telao.noAr {
-        background: var(--luz-vermelho);
-        border-color: var(--luz-vermelho);
-        color: var(--luz-branco);
-    }
+    /* leva E (E5): o fundo e o mesmo em todos os estados; o estado e o PONTO e o texto */
+    /* NO AR: ponto vermelho */
     .telao.noAr .ponto {
-        background: var(--luz-branco);
+        background: var(--luz-vermelho);
     }
-    /* CONGELADO: gelo cheio (cor propria, nunca confundir com o vermelho do no ar) */
+    /* CONGELADO: ponto quadrado de gelo e texto de gelo (nunca confundir com o vermelho do no ar) */
     .telao.congelado {
-        background: var(--luz-gelo);
         border-color: var(--luz-gelo);
-        color: var(--luz-tinta);
     }
     .telao.congelado .ponto {
-        background: var(--luz-tinta);
+        background: var(--luz-gelo);
         border-radius: 2px;
+    }
+    .telao.congelado .estado {
+        color: var(--luz-gelo);
+    }
+    /* SO RETORNO: ponto e texto laranja (o mesmo laranja do aviso do No ar) */
+    .telao.soRetorno {
+        border-color: var(--luz-laranja-borda);
+    }
+    .telao.soRetorno .ponto {
+        background: var(--luz-laranja);
+    }
+    .telao.soRetorno .estado {
+        color: var(--luz-laranja);
     }
     /* DESLIGADO: apagado, tracejado */
     .telao.desligado {
@@ -360,23 +398,15 @@
     .telao.erro .ponto {
         background: var(--luz-vermelho);
     }
-    .telao.desligado:hover,
-    .telao.transicao:hover,
-    .telao.erro:hover,
-    .telao.desligado.aberto {
+    .telao:hover,
+    .telao.aberto {
         background: var(--luz-hover);
-    }
-    .telao.noAr:hover,
-    .telao.congelado:hover,
-    .telao.noAr.aberto,
-    .telao.congelado.aberto {
-        filter: brightness(1.08);
     }
 
     .pop {
         position: absolute;
         z-index: 40;
-        top: 46px;
+        top: 40px;
         right: 0;
         width: 220px;
         display: flex;
@@ -427,6 +457,12 @@
     }
     .item.gelo .it {
         color: var(--luz-gelo);
+    }
+    .item.retorno {
+        background: var(--luz-laranja-lavagem);
+    }
+    .item.retorno .it {
+        color: var(--luz-laranja);
     }
     .item.inerte {
         cursor: not-allowed;
@@ -505,18 +541,5 @@
     .mesmo.inerte {
         opacity: 0.35;
         cursor: not-allowed;
-    }
-    .so-retorno {
-        height: 22px;
-        padding: 0 8px;
-        display: flex;
-        align-items: center;
-        border-radius: 11px;
-        background: var(--luz-laranja);
-        color: var(--luz-tinta);
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        white-space: nowrap;
     }
 </style>

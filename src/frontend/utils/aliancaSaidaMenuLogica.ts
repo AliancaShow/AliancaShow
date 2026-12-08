@@ -181,18 +181,20 @@ export function criarMaquinaDaSaida(ef: EfeitosSaida) {
 // ---------------------------------------------------------------- botao unico do telao (cabine 6, pedido do Andre 23/nov)
 
 /** o tom do botao do telao: no ar (vermelho), congelado (gelo, bem diferente), desligado (apagado), em curso, erro */
-export type TomDoTelao = "noAr" | "congelado" | "desligado" | "transicao" | "erro"
+export type TomDoTelao = "noAr" | "congelado" | "desligado" | "transicao" | "erro" | "soRetorno"
 
 /**
  * o estado curto do botao unico do topo ("No ar" / "Congelado" / "Desligado"). `congelado` = a saida travada (outLocked: nada muda no
  * telao ate descongelar). Desligado com a trava ligada continua "Desligado": o que importa primeiro e que nada sai.
  */
-export function rotuloCurtoDoTelao(estado: EstadoSaida, congelado: boolean): { texto: string; tom: TomDoTelao } {
+export function rotuloCurtoDoTelao(estado: EstadoSaida, congelado: boolean, soRetorno = false): { texto: string; tom: TomDoTelao } {
     switch (estado) {
         case "ligado":
         case "perguntando":
         case "armado":
-            return congelado ? { texto: "Congelado", tom: "congelado" } : { texto: "No ar", tom: "noAr" }
+            // leva E (E5): Desligado vence sozinho (desligar o telao desliga o So retorno); congelado com o modo ligado diz os dois (ao
+            // descongelar os envios voltam a ir so para o retorno); o selo "SO RETORNO" que ficava ao lado se fundiu aqui
+            return congelado ? { texto: soRetorno ? "Congelado · Só retorno" : "Congelado", tom: "congelado" } : soRetorno ? { texto: "Só retorno", tom: "soRetorno" } : { texto: "No ar", tom: "noAr" }
         case "ligando":
             return { texto: "Ligando…", tom: "transicao" }
         case "desligando":
@@ -204,4 +206,29 @@ export function rotuloCurtoDoTelao(estado: EstadoSaida, congelado: boolean): { t
         default:
             return { texto: "Desligado", tom: "desligado" }
     }
+}
+
+/**
+ * Leva E (E5): por que o item "So retorno" do menu do telao esta inerte ("" = pode clicar). Desligar o modo sempre pode. Ligar pede o telao ligado
+ * (desligar o telao tambem desliga o modo) e descongelado (com o telao congelado nada chega ao retorno: a banda nao veria a letra), e um retorno
+ * configurado (`motivoRetorno`, o `porQueNaoLigarSoRetorno` de sempre).
+ */
+/**
+ * Leva E (E5, revisao): o TELAO (as saidas habilitadas que nao sao retorno nem invisiveis) esta visivel? `outputDisplay` e a soma de TODAS as
+ * saidas, o retorno incluido: desligar so a janela do retorno podia derrubar o So retorno. null = sem estado de telao conhecido (nao decide nada).
+ */
+export function telaoVisivel(saidas: { [id: string]: { enabled?: boolean; stageOutput?: unknown; invisible?: boolean } | null | undefined } | null | undefined, estados: { id: string; active: boolean | "invisible" }[] | null | undefined): boolean | null {
+    const doTelao = (estados || []).filter((e) => {
+        const o = saidas?.[e.id]
+        return !!o && o.enabled === true && !o.stageOutput && !o.invisible && typeof e.active === "boolean"
+    })
+    if (!doTelao.length) return null
+    return doTelao.some((e) => e.active === true)
+}
+
+export function motivoDoSoRetorno(e: { ligado: boolean; congelado: boolean; soRetorno: boolean; motivoRetorno: string }): string {
+    if (e.soRetorno) return ""
+    if (!e.ligado) return "Ligue o telão primeiro"
+    if (e.congelado) return "Descongele o telão primeiro"
+    return e.motivoRetorno
 }

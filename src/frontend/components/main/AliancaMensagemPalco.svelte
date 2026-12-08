@@ -1,7 +1,8 @@
 <script lang="ts">
     // Leiaute v2, coluna No ar: "Mensagem pro palco" (decisao P3). Campo de ate 120 caracteres + Enviar; a mensagem viva aparece embaixo com
     // "Limpar". O envio vai pelo Sirvo (aliancaMensagemPalco.ts): sem a chave "conduz" a faixa de falha acende e a caixa diz o motivo.
-    // Ao lado, o botao de MODO "so retorno" (decisao 5, aliancaSoRetorno.ts): liga/desliga o modo; sem retorno configurado fica inerte com o motivo.
+    // Leva E (E5, Andre 6/dez): o botao de MODO "so retorno" saiu daqui e mora no menu do botao do telao (AliancaTelaoPilula). Aqui fica so o aviso
+    // de que o modo esta ligado (um lugar so para o gesto).
     // A validade (1, 3, 5, 10 min; padrao 3) e a contagem regressiva da mensagem viva ficam na caixa; a linha de estado tem altura fixa
     // (nada se desloca quando a mensagem entra, sai ou da erro).
     // Teclado: o campo e `.edit` (o espaco nao passa slide) e o que se digita nao chega aos atalhos, MENOS F1-F5 e Ctrl+L (panico, passam).
@@ -11,8 +12,7 @@
     import { enviarMensagemPalco, limparMensagemPalco } from "../../utils/aliancaMensagemPalco"
     import { mensagemDaCaixa } from "../../utils/aliancaMensagemPalcoVista"
     import { DURACOES_MINUTOS, LIMITE_MENSAGEM, MINUTOS_PADRAO, PRAZO_APARECER_MS, PRAZO_ERRO_MS, acompanharEnvio, avisoDaCaixa, caminhoDoEnvio, campoAposEnvio, campoEstaNoPalco, conferirDuvida, duvidaDoEnvio, envioAceito, mensagemViva, prepararMensagem, rotuloNoPalco, type Duvida, type Envio } from "../../utils/aliancaMensagemPalcoLogica"
-    import { desligarSoRetorno, ligarSoRetorno, porQueNaoLigarSoRetorno, soRetorno } from "../../utils/aliancaSoRetorno"
-    import { outputs } from "../../stores"
+    import { soRetorno } from "../../utils/aliancaSoRetorno"
     import { teclaNoCampo } from "../../utils/aliancaCampoTeclasLogica"
     import { dicaDoEsc } from "../../utils/aliancaToque"
 
@@ -27,8 +27,7 @@
     let minutos: number = MINUTOS_PADRAO
     // A3: o envio que deu certo e esta sendo acompanhado: o texto FICA no campo enquanto a mensagem esta no palco
     let envio: Envio | null = null
-    let avisoModo = ""
-    let tAviso: ReturnType<typeof setTimeout> | null = null
+    const avisoModo = ""
     let tique = 0
     let agora = 0
     // a mensagem some da caixa quando o `ate` passa (o tique reavalia a cada 5 s)
@@ -51,7 +50,6 @@
     onMount(() => (agora = sirvoAgora()))
     onDestroy(() => {
         clearInterval(relogio)
-        if (tAviso) clearTimeout(tAviso)
         if (tErro) clearTimeout(tErro)
     })
     // o erro some sozinho (PRAZO_ERRO_MS) ou no proximo envio; nunca fica para sempre e nunca esconde a viva nem o Limpar
@@ -86,18 +84,6 @@
             texto = campoAposEnvio(texto, e.campo)
             envio = null
         } else if (r === "perdeu") envio = null
-    }
-    // o motivo do modo depende dos retornos configurados (a loja de saidas)
-    const lerModo = (_o: unknown) => porQueNaoLigarSoRetorno()
-    $: motivoModo = lerModo($outputs)
-    function modo() {
-        if ($soRetorno) return desligarSoRetorno()
-        const r = ligarSoRetorno()
-        if (r.ok) return
-        limparErro()
-        avisoModo = r.motivo
-        if (tAviso) clearTimeout(tAviso)
-        tAviso = setTimeout(() => (avisoModo = ""), 6000)
     }
 
     function soltarFoco() {
@@ -163,9 +149,7 @@
     {#if !semTitulo}
         <div class="cabeca">
             <span class="titulo">MENSAGEM PRO PALCO</span>
-            <button type="button" class="modo" class:ligado={$soRetorno} class:inerte={!$soRetorno && !!motivoModo} aria-pressed={$soRetorno} aria-disabled={!$soRetorno && !!motivoModo} tabindex="-1" data-acao="modo-so-retorno" title={$soRetorno ? "Só retorno ligado: clique para voltar ao normal." : motivoModo || "Só retorno: o que você mandar ao ar vai só para o monitor de retorno, não para o telão."} on:mousedown|preventDefault on:click={modo}
-                >{$soRetorno ? "● Só retorno" : "○ Só retorno"}</button
-            >
+            {#if $soRetorno}<span class="modo ligado" data-acao="aviso-so-retorno" title="Só retorno ligado: desligue no botão do telão (topo).">● Só retorno</span>{/if}
         </div>
     {/if}
     <div class="linha">
@@ -179,10 +163,8 @@
             {/each}
             <span class="un">min</span>
         </div>
-        {#if semTitulo}<!-- dentro de Recados (25/nov): o modo fica na linha dos minutos -->
-            <button type="button" class="modo" class:ligado={$soRetorno} class:inerte={!$soRetorno && !!motivoModo} aria-pressed={$soRetorno} aria-disabled={!$soRetorno && !!motivoModo} tabindex="-1" data-acao="modo-so-retorno" title={$soRetorno ? "Só retorno ligado: clique para voltar ao normal." : motivoModo || "Só retorno: o que você mandar ao ar vai só para o monitor de retorno, não para o telão."} on:mousedown|preventDefault on:click={modo}
-                >{$soRetorno ? "● Só retorno" : "○ Só retorno"}</button
-            >
+        {#if semTitulo && $soRetorno}<!-- leva E (E5): so o aviso; o gesto mora no menu do botao do telao -->
+            <span class="modo ligado" data-acao="aviso-so-retorno" title="Só retorno ligado: desligue no botão do telão (topo).">● Só retorno</span>
         {/if}
         <span class="conta" class:cheio={texto.length >= LIMITE_MENSAGEM} data-acao="contador-mensagem">{texto.length}/{LIMITE_MENSAGEM}</span>
     </div>
@@ -221,6 +203,8 @@
         letter-spacing: 0.04em;
     }
     .modo {
+        display: flex;
+        align-items: center;
         min-width: 82px;
         height: 22px;
         padding: 0 8px;
@@ -231,11 +215,6 @@
         font: inherit;
         font-size: 11px;
         font-weight: 600;
-        cursor: pointer;
-    }
-    .modo.inerte {
-        cursor: not-allowed;
-        opacity: 0.7;
     }
     .modo.ligado {
         background: var(--luz-laranja);

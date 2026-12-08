@@ -89,8 +89,8 @@ export const FORA_POR_DECISAO = {
  */
 export const TOPO_FORA_DO_FECHO = {
     "src/frontend/components/context/aliancaMenusBiblioteca.ts": {
-        motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens do botao direito da biblioteca e do roteiro nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida | leva D (aprovo antecipado André 1/dez): registra tambem os itens da categoria de midia (criarItensDaCategoria, modulo livre sem efeito de topo, com o mesmo Object.assign) e sai alianca_cat_props; Tirar da biblioteca e Apagar do computador somem no Mostrar (getter style) e destrutivo recusa no Mostrar; o Apagar confirma so na caixa unica do processo principal. O efeito de topo nao muda de natureza (o mesmo Object.assign e o mesmo listener) | leva D, revisao (aprovo antecipado André 1/dez): o Tirar confere a tela de novo depois da confirmacao (um aviso so se foi para o Mostrar)",
-        sha: "bbed29d9b39e7546f08c3df5b26f0adbb31d65263a45d3bd0847a6e4577d62f5"
+        motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens do botao direito da biblioteca e do roteiro nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida | leva D (aprovo antecipado André 1/dez): registra tambem os itens da categoria de midia (criarItensDaCategoria, modulo livre sem efeito de topo, com o mesmo Object.assign) e sai alianca_cat_props; Tirar da biblioteca e Apagar do computador somem no Mostrar (getter style) e destrutivo recusa no Mostrar; o Apagar confirma so na caixa unica do processo principal. O efeito de topo nao muda de natureza (o mesmo Object.assign e o mesmo listener) | leva D, revisao (aprovo antecipado André 1/dez): o Tirar confere a tela de novo depois da confirmacao (um aviso so se foi para o Mostrar) | leva E (aprovo André 7/dez): registra tambem os itens do culto anterior (criarItensDoCulto de aliancaMenuCulto.ts, modulo livre sem efeito de topo) no mesmo Object.assign: Mostrar na biblioteca e Adicionar no culto atual (E4). O efeito de topo nao muda de natureza",
+        sha: "3d0eeac61c5287241717074aa72100f94fabc29edcaeb0cb44641a22bcc9b323"
     },
     "src/frontend/components/context/aliancaMenusEditar.ts": {
         motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens de Editar nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida",
@@ -290,8 +290,8 @@ export const EXCECOES = {
         sha: "e8964c8e6e7de8b9f3d099ba8aeb8d4ba31ec29774e22f55adebdaf2f2c74e30"
     },
     "src/frontend/components/helpers/media.ts": {
-        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): getMediaStyle aplica o ajuste da PASTA da midia (ajusteDaPasta) antes do ajuste proprio (fit), que continua vencendo; sem pasta pedindo, vale o fit do estilo como antes. Na janela de saida o fit ja chega resolvido no fundo que a janela principal mandou (as etiquetas podem nao existir ali) | corte C2 (aprovo corte, André 28/nov): ajusteDaPasta e camadaNaHora passam a vir de aliancaMidiaNaSaidaLogica (mesmas funcoes, so muda o caminho)",
-        sha: "ebc647135626e975d37ad9fcdaa708148da3c74a312c3a28c5dc0904da819d54"
+        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): getMediaStyle aplica o ajuste da PASTA da midia (ajusteDaPasta) antes do ajuste proprio (fit), que continua vencendo; sem pasta pedindo, vale o fit do estilo como antes. Na janela de saida o fit ja chega resolvido no fundo que a janela principal mandou (as etiquetas podem nao existir ali) | corte C2 (aprovo corte, André 28/nov): ajusteDaPasta e camadaNaHora passam a vir de aliancaMidiaNaSaidaLogica (mesmas funcoes, so muda o caminho) | leva E (aprovo André 7/dez): E1: loadThumbnail espera a vez na fila serial do main (requestMain com teto de 10 min) e nao guarda caminho vazio no cache; captureCanvas nao derruba a captura que ja esta em andamento da mesma miniatura (o exit() mandava SAVE_IMAGE vazio e soltava a trava da outra) e desmonta a captura sem seeked/loadeddata em 12 s (menor que os 15 s do main)",
+        sha: "23a2f178496d3d9cb490ea5c16ba2b4b856a14db918389c3fc573ac3f71d6044"
     },
     "src/frontend/utils/aliancaPastasMidia.ts": {
         motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): ajusteProprio aceita fit (o \"Ajuste na tela\" do botao direito); temAjuste e \"Voltar todas pra pasta\" contam/soltam o fit. So a janela principal chama",
@@ -436,6 +436,26 @@ export const EXCECOES = {
     "src/frontend/utils/save.ts": {
         motivo: "aprovo salvar-logo e correcao de 2 linhas (André 30/nov, leva B configuracoes): save pedido durante outro entra na fila; saved vale a partir do clone; falha de gravacao do main (aliancaFalhas no SAVE2) deixa nao salvo e nunca fecha calado; backup automatico nao marca salvo; fechar espera ate 10 s o save em voo; montarConfiguracoes extraida para a gravacao leve (aliancaSalvarLogo); aprovo André 1/dez (leva C, riscos do fechar): um fechar de cada vez com numero e fase, teto de 20 s esperando o save e depois a janela Sair com 'nao respondeu', resposta atrasada nao fecha, fechar pedido pelo sistema (desligar o Windows) grava sem nuvem e fecha sempre",
         sha: "81b3eec6754df4e0fe134066b4c798cb439188b9b5236ba67957b75077fc2cc2"
+    },
+    "src/frontend/components/output/layers/SlideContent.svelte": {
+        motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: waitToShow vem de esperaParaMostrar (aliancaCruzadoLogica): fadeInOffset nao gravado = 0 (antes 50), valor gravado respeitado. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: passa um grupo proprio (grupoCruzado) ao SlideItemTransition: o sumir de vez so vale entre as caixas de texto deste slide",
+        sha: "99af05437743c3216ea5a049ef360db7a9192e198a986961448adfbfc3fe2e74"
+    },
+    "src/frontend/components/output/transitions/SlideItemTransition.svelte": {
+        motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: com o pre-calculo do autosize pronto a ENTRADA tambem deixa de esperar os 490 ms (a saida ja nao esperava os 500); caminho legado igual. outrostart chama caixaComecouASair (aliancaCruzado): o texto que ainda saia de uma troca anterior some de vez quando chega um terceiro. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: prop grupoCruzado (so o SlideContent passa; o Overlay de metadados fica fora do sumir de vez)",
+        sha: "ddda8addf2d360b0a579fe8526d20f911aa626d5158fb72e021d486754d25d50"
+    },
+    "src/frontend/components/main/popups/Transition.svelte": {
+        motivo: "leva E (aprovo André 7/dez): E3: o campo fade in offset mostra o padrao novo (0, FADE_IN_OFFSET_PADRAO) em vez de 50, e o reset grava 0",
+        sha: "1e05be21be1f0dc97d9767aabe34a190655d6c78876346e55e7ed4b9fb47cd57"
+    },
+    "src/frontend/utils/aliancaPonteiros.ts": {
+        motivo: "leva E (aprovo André 7/dez): E4 revisao: vigiarProjetoFechado(id): o culto atual FECHADO que ganhou item pelo Adicionar no culto atual tambem leva os ponteiros das saidas e do cache (no inserir, no Ctrl+Z e no refazer), so quando o ponteiro e mesmo dele (ehDoProjetoFechado); activeShow/activeFocus continuam so do aberto",
+        sha: "21d0a53bee45c0cdee4a770453109f7e8412305bcce6a3b966333f07305393ed"
+    },
+    "src/frontend/utils/aliancaPonteirosLogica.ts": {
+        motivo: "leva E (aprovo André 7/dez): E4 revisao: funcao pura nova ehDoProjetoFechado (com testes); nada do que existia muda",
+        sha: "88dfcae0c8fdec70169a2705cdf4a76931124397d187437fd25504a3c3d98f46"
     }
 }
 
@@ -513,8 +533,8 @@ export const NOVOS_NO_FECHO = {
         sha: "64099c8d1703fbb1252387591a5af9c6a203ea602322f517553196a80dce00be"
     },
     "src/frontend/components/main/AliancaSpotlight.svelte": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a busca rapida da janela principal (o App a monta em {:else if $loaded}). Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta)",
-        sha: "4822e4b0def98396c3ce33ce35b05f08974e05df02117472208bd5d3e02875c8"
+        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a busca rapida da janela principal (o App a monta em {:else if $loaded}). Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta) | leva E (aprovo André 7/dez): E6: a linha Buscar ... na internet entra na lista como Resultado (listaComInternet) quando a busca terminou; a fila do Enter espera a busca em andamento. A saida nunca monta este arquivo | leva E (aprovo André 7/dez), revisao: o Enter dado com a lista vazia e a busca ainda rodando entra na fila e age quando a busca termina (a linha da internet)",
+        sha: "a5068713fec9dcd6f0fe8597d1491753693833890ee8ddcd1021776a0539b2be"
     },
     "src/frontend/utils/aliancaPrincipal.ts": {
         motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3 | corte C4 (aprovo corte, André 28/nov): registra os 13 ganchos do C4 | corte C5 (aprovo corte, André 28/nov): registra os 4 ganchos de atalho | corte C6 (aprovo corte, André 28/nov): registra os 6 ganchos do C6 e importa o aliancaMenusEditar (efeito de topo) | revisao do Fable 28/nov (dentro do aprovo corte): os ganchos sao montados como `Ganchos` inteiro (o compilador reprova gancho nao registrado)",
@@ -531,12 +551,20 @@ export const NOVOS_NO_FECHO = {
     "src/frontend/utils/aliancaGanchos.ts": {
         motivo: "corte C3 (aprovo corte, André 28/nov): arquivo novo: o registro de ganchos. So import type dos modulos do AliancaShow (nenhuma aresta no fecho) e falhaAlta; gancho sem registro avisa alto e roda a reserva do FreeShow | corte C4 (aprovo corte, André 28/nov): os 13 ganchos do C4 (so tipos) | corte C5 (aprovo corte, André 28/nov): os 4 ganchos de atalho (so tipos) | corte C6 (aprovo corte, André 28/nov): os 6 ganchos do C6 (so tipos)",
         sha: "517d7ae3da9c8cb6b3b5aa32d078b499d61916d8f8ffc4caee0aa00f4ab26af4"
+    },
+    "src/frontend/utils/aliancaCruzadoLogica.ts": {
+        motivo: "leva E (aprovo André 7/dez): E3 arquivo novo, puro (com testes): esperaParaMostrar, atrasoSemAutoSize, quemSomeDeVez; entra no fecho via SlideContent/SlideItemTransition/Transition",
+        sha: "022f94123a0eb05039d8e0f383535d3f92e1e49c95e6d1260d1ee5a569cc2859"
+    },
+    "src/frontend/utils/aliancaCruzado.ts": {
+        motivo: "leva E (aprovo André 7/dez): E3 arquivo novo: caixaComecouASair (DOM): esconde as caixas que ja saiam de uma troca anterior; entra no fecho via SlideItemTransition | leva E (aprovo André 7/dez), revisao: por grupo (o SlideContent), nao pelo elemento pai; a caixa escondida que o Svelte reaproveita (introstart) volta a aparecer na hora",
+        sha: "2c6cd7f7ff5eb952d34b7c55d089d438305d5512cd20746618c359d504d539ac"
     }
 }
 
-export const SHA_EXCECOES = "3974621625f8e25fdd6ca745b2d9859ddbadfa7981e7dea59af1ab96581e43cd"
-export const SHA_NOVOS = "98c4dfaaa60df1d97e778fa72c9b3afd21ffad54ef2e6fa90a30943806f0f393"
-export const SHA_TRAVADOS = "d31dd5b9943721e60c5e84f9ab38d50281c75f2691c24e22c883a8d456c6d183"
+export const SHA_EXCECOES = "5a7ad3ef68576129065b26da80222a61e40335ba1bb065cfcabfebb812c26971"
+export const SHA_NOVOS = "f9604fa5c335e5502fa87a5a9d0b4a8717dfb4b52e71ccd4172ae00d56ae3393"
+export const SHA_TRAVADOS = "30b3ae349eeb1a8ab104f0b526d2a36b17766ac1fa14d0d6d96cea3d9551b4ba"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
 export const shaDasExcecoes = () => shaJson(EXCECOES)

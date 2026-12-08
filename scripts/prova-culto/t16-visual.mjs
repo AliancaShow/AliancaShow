@@ -46,7 +46,7 @@ const ler = () => j.ev(estado)
 // o botao unico do telao (antes havia a pilula "Visual: X" separada)
 const pilula = () => j.ev(`const p=document.querySelector('[data-acao="telao-menu"]'); if(!p) return null; const cs=getComputedStyle(p)
   return {texto:p.innerText.replace(/\\s+/g," ").trim(), estado:p.querySelector('[data-acao="telao"]')?.textContent.trim(), visual:p.querySelector('[data-acao="telao-visual"]')?.textContent.trim()||null,
-    tom:p.dataset.tom, proximo:/pr[oó]ximo/i.test(p.innerText), problema:!!p.querySelector('[data-acao="visual-problema"]'), bg:cs.backgroundColor, cor:cs.color, borda:cs.borderStyle,
+    tom:p.dataset.tom, proximo:/pr[oó]ximo/i.test(p.innerText), problema:!!p.querySelector('[data-acao="visual-problema"]'), bg:cs.backgroundColor, cor:cs.color, borda:cs.borderStyle, ponto:getComputedStyle(p.querySelector('.ponto')).backgroundColor,
     separada:!!document.querySelector('[data-acao="visual-pilula"]')}`)
 const fotoTopo = async (nome) => {
     if (!PRINTS) return
@@ -231,7 +231,8 @@ ok("G1 ligado = 'No ar' (vermelho) · Visual", gNoAr?.estado === "No ar" && gNoA
 await fotoTopo("topo-no-ar.png")
 await j.ev(`S.outLocked.set(true); await esp(600); return 1`)
 const gCong = await pilula()
-ok("G2 congelado = 'Congelado', cor diferente do no ar", gCong?.estado === "Congelado" && gCong.tom === "congelado" && gCong.bg !== gNoAr?.bg, JSON.stringify(gCong))
+// leva E (E5): o botao nao tem mais fundo vermelho cheio; o estado e o ponto (e o texto): o ponto do congelado e de outra cor que o do no ar
+ok("G2 congelado = 'Congelado', ponto de cor diferente do no ar", gCong?.estado === "Congelado" && gCong.tom === "congelado" && gCong.ponto !== gNoAr?.ponto, JSON.stringify(gCong))
 await fotoTopo("topo-congelado.png")
 // o menu: Descongelar, Desligar, Visuais
 await clicar("botao do telao (congelado)", `document.querySelector('[data-acao="telao-menu"]')`)

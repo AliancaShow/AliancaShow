@@ -10,8 +10,8 @@ import type { Resolution } from "../../types/Settings"
 import { requestToMain, sendToMain } from "../IPC/main"
 import { OutputHelper } from "../output/OutputHelper"
 import { createFolder, deleteFile, doesPathExist, doesPathExistAsync, getDataFolderPath, getFileStatsAsync, makeDir, openInSystem, sanitizeFileName } from "../utils/files"
-import { waitUntilValueIsDefined } from "../utils/helpers"
 import { captureOptions } from "../utils/windowOptions"
+import { criarFilaDeMiniaturas } from "./aliancaFilaMiniaturas"
 import { imageExtensions, videoExtensions } from "./media"
 import { appDataPath } from "./store"
 
@@ -45,47 +45,32 @@ function deleteThumbnails(filePath: string) {
     })
 }
 
-const currentlyGenerating = new Set<string>()
+// AliançaShow leva E (E1): a fila serial com teto (aliancaFilaMiniaturas.ts). Uma geração por vez (com vídeo no ar, N decodificações juntas
+// estrangulavam a GPU), 16 s no máximo cada (o teto da captura, 15 s, vence antes), fim idempotente; quem pede espera a conclusão DAQUELE item, não 10 s fixos.
+type Thumbnail = { input: string; output: string; size: number }
+const fila = criarFilaDeMiniaturas<Thumbnail>({ limite: 1, teto: 16000, gerar: (_id, item) => void generateThumbnail(item) })
+
 export async function getThumbnail(data: { input: string; size: number }) {
     const inputStats = await getFileStatsAsync(data.input)
     if (!inputStats) return { ...data, output: "" }
 
-    const mediaId = `${data.input}-${data.size}`
-    if (currentlyGenerating.has(mediaId)) {
-        await waitUntilValueIsDefined(() => !currentlyGenerating.has(mediaId), 50, 10000)
+    const size = data.size || 500
+    const mediaId = `${data.input}-${size}`
+    const outputPath = getThumbnailPath(data.input, size)
 
-        return finish(getThumbnailPath(data.input, data.size))
-    }
-    currentlyGenerating.add(mediaId)
-
-    const outputPath = getThumbnailPath(data.input, data.size || 500)
-    const outputStats = await getFileStatsAsync(outputPath)
-    if (outputStats) {
-        if (inputStats.mtimeMs > outputStats.mtimeMs) {
+    if (!fila.pendente(mediaId)) {
+        const outputStats = await getFileStatsAsync(outputPath)
+        if (outputStats) {
             // source file is newer than thumbnail, delete old thumbnail
-            deleteFile(outputPath)
-        } else {
-            return finish(outputPath)
+            if (inputStats.mtimeMs > outputStats.mtimeMs) deleteFile(outputPath)
+            else return { ...data, output: outputPath }
         }
     }
 
-    createThumbnail(data.input, data.size || 500)
-
-    await waitUntilValueIsDefined(() => !currentlyGenerating.has(mediaId), 50, 10000)
-
-    return finish(outputPath)
-
-    function finish(output: string) {
-        // release the lock if it's still held (cache hit, or generation that timed out without clearing it)
-        if (currentlyGenerating.has(mediaId)) currentlyGenerating.delete(mediaId)
-
-        if (failedPaths.includes(mediaId)) {
-            failedPaths.splice(failedPaths.indexOf(mediaId), 1) // allow retrying
-            return { ...data, output: "" }
-        }
-
-        return { ...data, output }
-    }
+    const r = await fila.pedir(mediaId, { input: data.input, output: outputPath, size })
+    // caminho de miniatura que não existe nunca volta (o renderer guardaria um caminho quebrado até reiniciar)
+    if (!r.ok || !(await doesPathExistAsync(outputPath))) return { ...data, output: "" }
+    return { ...data, output: outputPath }
 }
 
 export function createThumbnail(filePath: string, size = 250) {
@@ -93,47 +78,25 @@ export function createThumbnail(filePath: string, size = 250) {
 
     const outputPath = getThumbnailPath(filePath, size)
 
-    addToGenerateQueue({ input: filePath, output: outputPath, size })
+    void fila.pedir(`${filePath}-${size}`, { input: filePath, output: outputPath, size })
 
     return outputPath
 }
 
-type Thumbnail = { input: string; output: string; size: number }
-const thumbnailQueue: Thumbnail[] = []
-function addToGenerateQueue(data: Thumbnail) {
-    thumbnailQueue.push(data)
-    nextInQueue()
-}
-
-// let working = false
-function nextInQueue() {
-    // if (working) return
-    if (!thumbnailQueue[0]) return
-
-    // working = true
-    generateThumbnail(thumbnailQueue.shift()!)
-}
-
-function generationFinished(mediaId: string) {
-    // working = false
-    nextInQueue()
-
-    if (currentlyGenerating.has(mediaId)) currentlyGenerating.delete(mediaId)
+function generationFinished(mediaId: string, ok = true) {
+    fila.terminou(mediaId, ok)
 }
 
 async function generateThumbnail(data: Thumbnail) {
     const mediaId = `${data.input}-${data.size}`
-    if (![...imageExtensions, ...videoExtensions].includes(getExtension(data.input))) return generationFinished(mediaId)
-    if (await doesPathExistAsync(data.output)) {
-        generationFinished(mediaId)
-        return
-    }
-
     try {
+        if (![...imageExtensions, ...videoExtensions].includes(getExtension(data.input))) return generationFinished(mediaId, false)
+        if (await doesPathExistAsync(data.output)) return generationFinished(mediaId)
+
         await generate(data.input, data.output, String(data.size) + "x?", { seek: 0.5 }, mediaId)
     } catch (err) {
         console.error(err)
-        generationFinished(mediaId)
+        generationFinished(mediaId, false)
     }
 }
 let thumbnailFolderPath = ""
@@ -184,7 +147,7 @@ interface Config {
 // const customImageCapture = ["gif", "webp"]
 async function generate(input: string, output: string, size: string, config: Config = {}, mediaId: string) {
     if (!input || !output) {
-        generationFinished(mediaId)
+        generationFinished(mediaId, false)
         return
     }
 
@@ -202,12 +165,10 @@ async function generate(input: string, output: string, size: string, config: Con
 let mediaBeingCaptured = 0
 const captureTimeouts = new Map<string, NodeJS.Timeout>()
 const CAPTURE_TIMEOUT = 15000
-// leva 33 (I3c): no maximo 3 videos decodificando na janela principal para gerar miniatura (antes 20: pesava no culto)
-const maxAmount = 3
-const refillMargin = maxAmount * 0.6
+// leva 33 (I3c) limitava a 3 aqui, mas a espera vinha DEPOIS do CAPTURE_CANVAS e não segurava nada. Leva E: quem limita é a fila (1 por vez)
 async function captureWithCanvas(data: { input: string; output: string; size: ResizeOptions; extension: string; config: Config; id: string }) {
     if (!(await doesPathExistAsync(data.input))) {
-        generationFinished(data.id)
+        generationFinished(data.id, false)
         return
     }
 
@@ -216,25 +177,13 @@ async function captureWithCanvas(data: { input: string; output: string; size: Re
     const timeout = setTimeout(() => {
         mediaBeingCaptured = Math.max(0, mediaBeingCaptured - 1)
         captureTimeouts.delete(data.id)
-        failedPaths.push(data.id)
-        generationFinished(data.id)
+        generationFinished(data.id, false)
     }, CAPTURE_TIMEOUT)
     captureTimeouts.set(data.id, timeout)
 
     sendToMain(ToMain.CAPTURE_CANVAS, data)
-
-    // let captureIndex = mediaBeingCaptured
-    // console.time("CAPTURING: " + captureIndex + " - " + data.input)
-
-    // generate a max amount at the same time
-    if (mediaBeingCaptured >= maxAmount) await waitUntilValueIsDefined(() => mediaBeingCaptured < refillMargin)
-    // while (mediaBeingCaptured >= maxAmount)
-
-    // console.timeEnd("CAPTURING: " + captureIndex + " - " + data.input)
-    // generationFinished(mediaId)
 }
 
-const failedPaths: string[] = []
 export function saveImage(data: { id?: string; path?: string; base64?: string; buffer?: ArrayBuffer; filePath?: string[]; format?: "png" | "jpg"; openFolder?: boolean }) {
     const dataURL = data.base64
     const buffer = data.buffer
@@ -255,16 +204,14 @@ export function saveImage(data: { id?: string; path?: string; base64?: string; b
         if (data.openFolder) openInSystem(folderPath, true)
     } else {
         mediaBeingCaptured = Math.max(0, mediaBeingCaptured - 1)
-        if (mediaBeingCaptured === 0) currentlyGenerating.clear()
+        // leva E: o clear() global das travas de TODOS os itens saiu (a fila cuida de cada um)
     }
 
     if ((!dataURL && !buffer) || !savePath) {
         if (!data.id) return
-        failedPaths.push(data.id)
-        setTimeout(() => generationFinished(data.id!))
+        setTimeout(() => generationFinished(data.id!, false))
         return
     }
-    if (data.id && failedPaths.includes(data.id)) failedPaths.splice(failedPaths.indexOf(data.id), 1)
 
     const image = buffer ? nativeImage.createFromBuffer(Buffer.from(buffer)) : nativeImage.createFromDataURL(dataURL!)
     saveToDisk(savePath, image, data.format || "png", data.id)
@@ -388,8 +335,7 @@ function saveToDisk(savePath: string, image: NativeImage, format: "png" | "jpg",
 
     fs.writeFile(savePath, img, (err) => {
         if (!id) return
-        if (err) failedPaths.push(id)
-        generationFinished(id)
+        generationFinished(id, !err)
     })
 }
 
