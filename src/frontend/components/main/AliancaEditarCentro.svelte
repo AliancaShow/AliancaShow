@@ -22,6 +22,43 @@
     import AliancaDividir from "../show/AliancaDividir.svelte"
     import AliancaAdicionarItem from "./AliancaAdicionarItem.svelte"
     import AliancaModeloCabecalho from "./AliancaModeloCabecalho.svelte"
+    import { onDestroy, onMount } from "svelte"
+    import { get } from "svelte/store"
+    import { falhaAlta } from "../../utils/aliancaFalha"
+    import { anotarRastroEditar, noVisivelNoCentro, vistaAoEntrar } from "../../utils/aliancaEditarRastro"
+
+    // ----- leva G (G6): o Editar sempre abre na vista Slide -----
+    // a vista Texto (Ctrl+Shift+T) ficava grudada de uma ida ao Editar para a outra e mostrava o show inteiro como lista no lugar da edicao.
+    // Dentro da visita, Texto/Acordes continuam; so nao passam para a proxima. Quando grudaria, deixa rastro (localStorage), sem acender nada.
+    // Sincrono (na criacao, nao no onMount): o cabecalho e as ferramentas ja nascem na vista Slide.
+    const entrada = vistaAoEntrar(get(editMode))
+    if (entrada.grudou) {
+        anotarRastroEditar({ em: Date.now(), tipo: "abriu-em-texto", show: get(activeShow)?.id || get(activeEdit)?.showId || "", modo: String(get(editMode)) })
+        editMode.set(entrada.modo)
+    }
+    if (get(dividirAberto)) fecharDividir()
+    // detector do sintoma: 1,5 s depois de entrar, o centro do Mostrar nao pode estar no documento. Achou: rastro; e a faixa de falha so se ele estiver a vista.
+    let detector: ReturnType<typeof setTimeout> | null = null
+    onMount(() => {
+        detector = setTimeout(conferirMostrarDentro, 1500)
+    })
+    onDestroy(() => {
+        if (detector) clearTimeout(detector)
+    })
+    function conferirMostrarDentro() {
+        detector = null
+        const nos = Array.from(document.querySelectorAll('[data-acao="grade-slides"], [data-acao="modo-texto"]'))
+        if (!nos.length) return
+        const centro = document.querySelector('section[data-regiao="centro"]')?.getBoundingClientRect()
+        const visivel = nos.some((n) => noVisivelNoCentro(n.getBoundingClientRect(), centro))
+        const animacoes = (document.getAnimations?.() || []).filter((a) => {
+            const alvo = (a.effect as KeyframeEffect | null)?.target
+            return !!alvo && nos.some((n) => n.contains(alvo))
+        }).length
+        const extra = `modo=${get(editMode)} dividir=${get(dividirAberto) || "-"} nos=${nos.length} visivel=${visivel} animacoes=${animacoes}`
+        anotarRastroEditar({ em: Date.now(), tipo: "mostrar-dentro", show: get(activeShow)?.id || "", modo: String(get(editMode)), extra })
+        if (visivel) falhaAlta("mostrar-dentro-do-editar", new Error("O centro do Mostrar apareceu dentro do Editar (" + extra + ")"))
+    }
 
     $: ehShow = ($activeEdit.type || "show") === "show"
     $: showId = ehShow ? ($activeShow?.type === undefined || $activeShow?.type === "show" ? $activeShow?.id : "") || $activeEdit.showId || "" : ""
