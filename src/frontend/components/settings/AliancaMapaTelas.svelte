@@ -120,7 +120,7 @@
     <div class="rot">ONDE ESTÁ CADA TELA</div>
     <div class="mapa" data-acao="saidas-mapa-telas">
         {#each telas as t, i (t.id)}
-            {@const r = rotuloDaTela(t, $outputs, escolhida)}
+            {@const r = rotuloDaTela(t, $outputs, escolhida, telas)}
             {@const m = tamanho(t)}
             <button type="button" class="tela" class:minha={r.ocupadaPelaEscolhida} class:alvo={pedido && String(pedido.tela.id) === String(t.id)} style="width: {m.w}px; height: {m.h}px;" data-tela={t.id} data-numero={i + 1} tabindex="-1" disabled={!escolhida} on:click={() => pedir(t)}>
                 <b>{i + 1}</b>
@@ -158,7 +158,7 @@
             <button type="button" class="linha" class:a={o.id === escolhida} data-saida={o.id} tabindex="-1" on:click={() => currentOutputSettings.set(o.id)}>
                 {#if est !== ""}<i class="pt {est}"></i>{:else}<i class="pt"></i>{/if}
                 <b>{o.name || "Sem nome"}</b>
-                <span class="res">{resumoDaSaida(o, telas, o.stageOutput ? $stageShows[o.stageOutput]?.name || "" : "")}</span>
+                <span class="res">{resumoDaSaida(o, telas, o.stageOutput ? $stageShows[o.stageOutput]?.name || "" : "", $outputs)}</span>
             </button>
         {/each}
     </div>

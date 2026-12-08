@@ -5,12 +5,13 @@
 
 /** janela principal -> processo principal: o que o operador escolheu para a saida (monitor, tamanho, se esta ligada) */
 export const ALIANCA_MONITOR_REGISTRO = "ALIANCA_MONITOR_REGISTRO"
-/** processo principal -> janela principal: o monitor de uma saida sumiu, voltou */
+/** processo principal -> janela principal: o monitor de uma saida sumiu, voltou, ou foi achado pelo nome com numero novo ("renumerado", G9) */
 export const ALIANCA_MONITOR_AVISO = "ALIANCA_MONITOR_AVISO"
 
 /**
  * o monitor de uma saida de tamanho proprio (o LED 896x320) e a posicao da janela DENTRO dele, em pixels logicos (como `bounds`).
- * `id` = `Display.id` do Electron (estavel: trocar a ordem e desconectar/reconectar nao o mudam, testes de 23/nov); `nome` = `Display.label`, so para mostrar.
+ * `id` = `Display.id` do Electron: trocar a ordem e desconectar/reconectar nao o mudam (23/nov), mas reiniciar o Windows muda (8/dez, G9).
+ * `nome` = `Display.label`, que fica: com ele o monitor e achado de novo (aliancaMonitorLogica.acharMonitor) e o numero novo e regravado.
  */
 export type AliancaMonitor = { id: string; nome: string; dx: number; dy: number; escala?: number }
 
@@ -26,7 +27,7 @@ export type RegistroMonitor = {
     alwaysOnTop?: boolean
 }
 
-export type EstadoMonitor = "desconectado" | "voltou" | "sem-monitor" | "escala"
+export type EstadoMonitor = "desconectado" | "voltou" | "sem-monitor" | "escala" | "renumerado"
 
 export type AvisoMonitor = {
     outputId: string

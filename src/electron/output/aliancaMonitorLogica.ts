@@ -9,25 +9,41 @@ export type Retangulo = { x: number; y: number; width: number; height: number }
 export type Monitor = { id: string | number; label?: string; bounds: Retangulo; scaleFactor?: number }
 export type SaidaNoMonitor = { screen?: string | null; aliancaMonitor?: AliancaMonitor | null; bounds?: Partial<Retangulo> | null }
 
-export type Destino = { tipo: "monitor-inteiro"; bounds: Retangulo; monitor: Monitor } | { tipo: "dentro-do-monitor"; bounds: Retangulo; monitor: Monitor; escalaMudou: boolean } | { tipo: "desconectado"; monitor: string } | { tipo: "antigo" }
+export type Destino = { tipo: "monitor-inteiro"; bounds: Retangulo; monitor: Monitor; peloNome?: true } | { tipo: "dentro-do-monitor"; bounds: Retangulo; monitor: Monitor; escalaMudou: boolean; peloNome?: true } | { tipo: "desconectado"; monitor: string } | { tipo: "antigo" }
 
 const temScreen = (s: SaidaNoMonitor) => s.screen !== null && s.screen !== undefined && s.screen !== ""
 
-export function destinoDaSaida(s: SaidaNoMonitor, monitores: Monitor[]): Destino {
+/**
+ * leva G (G9): o Windows troca o `Display.id` ao reiniciar (8/dez) e o nome (`Display.label`) fica. Acha pelo numero; senao pelo nome, so se
+ * for unico dos dois lados: um so monitor ligado com o nome E nenhum carimbo salvo com o mesmo nome e outro numero (dois aparelhos iguais:
+ * nao adivinha). Nome vazio ou generico nao vale. Nunca por posicao.
+ */
+export function acharMonitor(numero: string, nome: string | undefined, monitores: Monitor[], salvas: { aliancaMonitor?: { id: string | number; nome?: string } | null }[] = []): { monitor: Monitor; peloNome: boolean } | null {
+    const m = monitores.find((d) => String(d.id) === numero)
+    if (m) return { monitor: m, peloNome: false }
+    if (!nome || !nome.trim() || /generic|gen[eé]ric|pnp|^default|^monitor$/i.test(nome.trim())) return null
+    const iguais = monitores.filter((d) => d.label === nome)
+    if (iguais.length !== 1 || salvas.some((s) => s?.aliancaMonitor?.nome === nome && ![numero, String(iguais[0].id)].includes(String(s.aliancaMonitor.id)))) return null
+    return { monitor: iguais[0], peloNome: true }
+}
+
+export function destinoDaSaida(s: SaidaNoMonitor, monitores: Monitor[], salvas: SaidaNoMonitor[] = []): Destino {
     if (temScreen(s)) {
-        const m = monitores.find((d) => String(d.id) === String(s.screen))
-        if (!m) return { tipo: "desconectado", monitor: s.aliancaMonitor && String(s.aliancaMonitor.id) === String(s.screen) && s.aliancaMonitor.nome ? s.aliancaMonitor.nome : String(s.screen) }
-        return { tipo: "monitor-inteiro", bounds: { ...m.bounds }, monitor: m }
+        const nome = s.aliancaMonitor && String(s.aliancaMonitor.id) === String(s.screen) ? s.aliancaMonitor.nome : ""
+        const a = acharMonitor(String(s.screen), nome, monitores, salvas)
+        if (!a) return { tipo: "desconectado", monitor: nome || String(s.screen) }
+        return { tipo: "monitor-inteiro", bounds: { ...a.monitor.bounds }, monitor: a.monitor, ...(a.peloNome ? { peloNome: true as const } : {}) }
     }
 
     const am = s.aliancaMonitor
     if (am && am.id !== undefined && am.id !== null && String(am.id) !== "") {
-        const m = monitores.find((d) => String(d.id) === String(am.id))
-        if (!m) return { tipo: "desconectado", monitor: am.nome || String(am.id) }
+        const a = acharMonitor(String(am.id), am.nome, monitores, salvas)
+        if (!a) return { tipo: "desconectado", monitor: am.nome || String(am.id) }
+        const m = a.monitor
         const width = Number(s.bounds?.width) || m.bounds.width
         const height = Number(s.bounds?.height) || m.bounds.height
         const escalaMudou = am.escala !== undefined && m.scaleFactor !== undefined && am.escala !== m.scaleFactor
-        return { tipo: "dentro-do-monitor", bounds: { x: m.bounds.x + (Number(am.dx) || 0), y: m.bounds.y + (Number(am.dy) || 0), width, height }, monitor: m, escalaMudou }
+        return { tipo: "dentro-do-monitor", bounds: { x: m.bounds.x + (Number(am.dx) || 0), y: m.bounds.y + (Number(am.dy) || 0), width, height }, monitor: m, escalaMudou, ...(a.peloNome ? { peloNome: true as const } : {}) }
     }
 
     return { tipo: "antigo" }

@@ -2,7 +2,7 @@
 //   - registro por saida (screen, aliancaMonitor, tamanho, ligada): o processo principal guarda so uma copia feita na CRIACAO da janela e o
 //     UPDATE_BOUNDS nao traz screen/aliancaMonitor (revisao cetica, achado 1). A janela principal manda cada mudanca por ALIANCA_MONITOR_REGISTRO.
 //   - DESCONECTADO: o monitor da saida nao esta ligado. A janela fica ESCONDIDA, nada da configuracao muda, a saida continua ligada e o aviso
-//     vermelho fica na linha de avisos. Quando o monitor volta (mesmo Display.id), ela volta sozinha. Nunca vai para o monitor que ficou no lugar.
+//     vermelho fica na linha de avisos. Quando o monitor volta (mesmo Display.id, ou o mesmo nome: G9), ela volta sozinha. Nunca vai para o monitor que ficou no lugar.
 // Ligado por OutputVisibility (a unica mudanca no fecho). As funcoes de janela entram por `ligarMonitores` para nao criar ciclo de import.
 import { ipcMain, screen, type BrowserWindow, type Rectangle } from "electron"
 import { toApp } from ".."
@@ -30,6 +30,8 @@ type Janelas = {
 const registros = new Map<string, Registro>()
 /** saida -> nome do monitor que sumiu */
 const desconectadas = new Map<string, string>()
+/** leva G (G9): saida -> numero novo do monitor achado pelo nome (avisa a janela principal uma vez, para ela regravar o numero) */
+const renumeradas = new Map<string, string>()
 let janelas: Janelas | null = null
 
 export function monitoresDoSistema(): Monitor[] {
@@ -67,7 +69,7 @@ function aplicarDados(id: string, d: Partial<RegistroMonitor> & { name?: string 
 export function destinoRegistrado(id: string, saida?: { screen?: string | null; aliancaMonitor?: AliancaMonitor | null; bounds?: Partial<Rectangle> | null }): Destino {
     const r = registros.get(id)
     const s = r ? { screen: r.screen, aliancaMonitor: r.aliancaMonitor, bounds: r.bounds || saida?.bounds } : saida || {}
-    return destinoDaSaida(s, monitoresDoSistema())
+    return destinoDaSaida(s, monitoresDoSistema(), [...registros.values()])
 }
 
 /** TOGGLE_OUTPUTS de uma saida com janela: guarda o que o operador mandou */
@@ -96,6 +98,10 @@ function marcar(id: string, d: Destino) {
     if (sumido !== undefined) {
         desconectadas.delete(id)
         avisar(id, "voltou", d.tipo === "antigo" ? sumido : d.monitor.label || String(d.monitor.id))
+    }
+    if (d.tipo !== "antigo" && d.peloNome && renumeradas.get(id) !== String(d.monitor.id)) {
+        renumeradas.set(id, String(d.monitor.id))
+        avisar(id, "renumerado", `${d.monitor.label} (numero novo ${d.monitor.id})`)
     }
     if (d.tipo === "dentro-do-monitor" && d.escalaMudou) avisar(id, "escala", d.monitor.label || String(d.monitor.id))
 }

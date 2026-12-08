@@ -3,6 +3,7 @@
 // `bounds`. Nunca na carga inicial nem numa troca do store inteiro (perfil): uma config antiga carimbaria o monitor errado (o LED de 23/nov
 // estava em cima do retorno). Revisao cetica, achado 6.
 import type { AliancaMonitor, RegistroMonitor } from "../../types/aliancaMonitorCanais"
+import { destinoDaSaida, type Monitor } from "../../electron/output/aliancaMonitorLogica"
 
 export type SaidaVista = {
     name?: string
@@ -84,4 +85,26 @@ export function textoDoMonitor(estado: string, saida: string, monitor: string): 
             return { texto: `${saida}: a janela não está em nenhum monitor. Escolha a tela em Configurações › Saídas.`, nivel: "aviso", fixo: false }
     }
     return null
+}
+
+export type Renumeracao = { screen?: string; aliancaMonitor: AliancaMonitor }
+
+/**
+ * leva G (G9): o Windows troca o numero do monitor ao reiniciar e o nome fica. As saidas com carimbo cujo monitor so e achado pelo NOME (a
+ * mesma regra do processo principal, destinoDaSaida) recebem o numero novo: `screen` (se tinha) e `aliancaMonitor.id`. Nada mais muda (nome,
+ * dx, dy, escala, bounds): o aviso "a escala mudou" continua valendo. Nao fere a regra de 23/nov "nunca carimba na partida": nao cria
+ * carimbo, nao acha por posicao, so troca o numero de um monitor que o operador ja escolheu. Depois disso acha pelo numero: nada a fazer.
+ */
+export function renumeracoes(saidas: { [id: string]: SaidaVista }, telas: Monitor[]): { [id: string]: Renumeracao } {
+    const r: { [id: string]: Renumeracao } = {}
+    const todas = Object.values(saidas)
+    for (const [id, s] of Object.entries(saidas)) {
+        if (!temJanela(s) || !s.aliancaMonitor) continue
+        const d = destinoDaSaida(s, telas, todas)
+        if (d.tipo !== "monitor-inteiro" && d.tipo !== "dentro-do-monitor") continue
+        if (!d.peloNome) continue
+        const novo = String(d.monitor.id)
+        r[id] = { ...(screenDe(s) !== null ? { screen: novo } : {}), aliancaMonitor: { ...s.aliancaMonitor, id: novo } }
+    }
+    return r
 }
