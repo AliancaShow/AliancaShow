@@ -128,7 +128,7 @@
                             <div class="it">
                                 <div class="cab">
                                     <span class="nome">{i.nome}</span>
-                                    <span class="org" data-acao="selo-consulta">{seloDaConsulta(i.consulta, i.decisao.origem)}</span>
+                                    <span class="org" data-acao="selo-consulta">{seloDaConsulta(i.consulta, i.decisao.origem, i.soEsta)}</span>
                                     <span class="rod">{i.rodada ? `rodada ${i.rodada}` : "de antes"}</span>
                                     <span class="esp"></span>
                                     <button type="button" class="sec" disabled={!!ocupadoItem || ocupado || i.mudou || (!i.pendente && !i.mudancas.length)} title={i.mudou ? "A música mudou depois da sugestão: rode só esta música" : ""} on:click={() => aplicar(i.showId)}>Aplicar</button>

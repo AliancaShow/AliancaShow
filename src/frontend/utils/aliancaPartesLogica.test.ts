@@ -1,6 +1,10 @@
 // Leva F (F4): casos de musicas de louvor em portugues (letras inventadas para o teste, no estilo das reais).
 import { describe, expect, it } from "vitest"
 import {
+    candidatosDaBusca,
+    consultarLetra,
+    motivoDaConsulta,
+    seloDaConsulta,
     analisarTextoDaInternet,
     anotarNaMemoria,
     classificarBusca,
@@ -415,7 +419,7 @@ describe("leva G: rodadas de 20 e a memoria", () => {
         expect(memoriaDoPulo({ noAr: true })).toBeNull()
         expect(memoriaDoPulo({ rascunho: true })).toBeNull()
         expect(memoriaDoPulo({ somenteLeitura: true })).toBeNull()
-        expect(memoriaDoPulo({ travada: true })).toBe("sem-precisar")
+        expect(memoriaDoPulo({ travada: true })).toBeNull() // segunda revisao 5: travada e passageira
         expect(memoriaDoPulo({ referencia: "scripture" })).toBe("nao-musica")
     })
     it("revisao 7: 'faltam' conta so as que vao para a internet; as nao lidas ficam a parte; puladas agora fora", () => {
@@ -443,10 +447,21 @@ describe("leva G: rodadas de 20 e a memoria", () => {
         expect(rodadas.map((r) => r.length)).toEqual([20, 20, 5, 0])
         expect(new Set(rodadas.flat()).size).toBe(45)
     })
-    it("teto da memoria: saem as mais antigas", () => {
+    it("teto da memoria: saem as mais antigas das que se refazem so lendo", () => {
         let mem: MemoriaDasConsultas = {}
-        for (let i = 0; i < 6; i++) mem = anotarNaMemoria(mem, "m" + i, "achou", 1, i, 4)
+        for (let i = 0; i < 6; i++) mem = anotarNaMemoria(mem, "m" + i, "sem-precisar", 1, i, 4)
         expect(Object.keys(mem).sort()).toEqual(["m2", "m3", "m4", "m5"])
+    })
+    it("segunda revisao 4: o que custou consulta (nao-achou, achou, desistiu) nunca e podado por idade", () => {
+        let mem: MemoriaDasConsultas = {}
+        mem = anotarNaMemoria(mem, "velha-nao-achou", "nao-achou", 1, 0, 3)
+        for (let t = 0; t < TENTATIVAS_MAX; t++) mem = anotarNaMemoria(mem, "velha-desistiu", "falhou", 1, 1, 3)
+        mem = anotarNaMemoria(mem, "velha-achou", "achou", 1, 2, 3)
+        for (let i = 0; i < 5; i++) mem = anotarNaMemoria(mem, "leitura" + i, i % 2 ? "nao-musica" : "precisa", 1, 10 + i, 3)
+        expect(mem["velha-nao-achou"]?.resultado).toBe("nao-achou")
+        expect(desistiu(mem["velha-desistiu"])).toBe(true)
+        expect(mem["velha-achou"]?.resultado).toBe("achou")
+        expect(Object.keys(mem).filter((k) => k.startsWith("leitura"))).toEqual([])
     })
     it("memoria ilegivel ou com lixo: recomeca limpa; falhou guarda as tentativas", () => {
         expect(lerMemoria("{")).toEqual({})
@@ -531,5 +546,65 @@ describe("leva G: o resumo da rodada", () => {
     })
     it("sem nada faltando", () => {
         expect(resumoDaRodada({ rodada: 3, consultadas: 5, achadas: 0, aplicadas: 0, paraRevisar: 0, jaCertas: 0, naoAchou: 5, falhou: 0, jaTinham: 0, faltam: 0 })).toBe("Rodada 3: 5 consultadas — 0 achadas, 5 a internet não achou. Não falta nenhuma música.")
+        // segunda revisao 6: com puladas (em uso na hora do clique) nunca "Não falta nenhuma música"
+        const comPuladas = resumoDaRodada({ rodada: 3, consultadas: 0, achadas: 0, aplicadas: 0, paraRevisar: 0, jaCertas: 0, naoAchou: 0, falhou: 0, jaTinham: 0, faltam: 0, puladas: { "está aberta no centro": 1 } })
+        expect(comPuladas).not.toContain("Não falta nenhuma música")
+        expect(comPuladas).toContain("Só faltam as puladas agora.")
+    })
+})
+
+describe("leva G, segunda revisao: a consulta de uma musica (consultarLetra, o caminho do lote)", () => {
+    const genius = { source: "Genius", key: "https://genius.com/santo-lyrics", title: "Santo", artist: "A" }
+    const ug = { source: "Ultimate Guitar", key: "https://tabs.ultimate-guitar.com/tab/a/santo", title: "Santo", artist: "A" }
+    const internet = (busca: any, paginas: { [key: string]: any }) => {
+        const pedidos: any[] = []
+        const perguntar = async (p: any) => {
+            pedidos.push(p)
+            return p.acao === "buscar" ? busca : paginas[p.resultado.key] ?? null
+        }
+        return { perguntar, pedidos }
+    }
+    it("1: UG recusou (bloqueado:true) e o Genius achou: vale o que o Genius achou", async () => {
+        const { perguntar } = internet({ resultados: [genius], respondeu: 1, falhou: 0, bloqueado: true, fontes: { Genius: "respondeu", "Ultimate Guitar": "bloqueado" } }, { [genius.key]: { texto: "[Chorus]\nSanto santo", estado: "respondeu" } })
+        const r = await consultarLetra({ nome: "Santo", artista: "A" }, perguntar)
+        expect(r.resultado).toBe("achou")
+        expect(r.titulo).toBe("Santo")
+        expect(r.fontes?.["Ultimate Guitar"]).toBe("bloqueado")
+    })
+    it("1: UG em pausa (indisponivel) e o Genius respondeu sem achar: nao achou (como o Genius indisponivel)", async () => {
+        const { perguntar } = internet({ resultados: [], respondeu: 1, falhou: 0, indisponivel: 1, bloqueado: false, fontes: { Genius: "respondeu", "Ultimate Guitar": "indisponivel" } }, {})
+        expect((await consultarLetra({ nome: "Santo" }, perguntar)).resultado).toBe("nao-achou")
+    })
+    it("1: UG recusou e o Genius nada achou: bloqueado (volta)", async () => {
+        const { perguntar } = internet({ resultados: [], respondeu: 1, falhou: 0, bloqueado: true, fontes: { Genius: "respondeu", "Ultimate Guitar": "bloqueado" } }, {})
+        expect((await consultarLetra({ nome: "Santo" }, perguntar)).resultado).toBe("bloqueado")
+    })
+    it("3: o Genius sem letra ainda tenta o resultado do UG", async () => {
+        const { perguntar, pedidos } = internet({ resultados: [genius, ug], respondeu: 2, falhou: 0, bloqueado: false }, { [genius.key]: { texto: "", estado: "respondeu" }, [ug.key]: { texto: "[Verse 1]\nLinha\n[Chorus]\nSanto", estado: "respondeu" } })
+        const r = await consultarLetra({ nome: "Santo", artista: "A" }, perguntar)
+        expect(r.resultado).toBe("achou")
+        expect(pedidos.filter((p) => p.acao === "pegar").map((p) => p.resultado.source)).toEqual(["Genius", "Ultimate Guitar"])
+    })
+    it("3: as duas paginas sem letra: nao achou; uma falhou: falhou (volta)", async () => {
+        const vazia = { texto: "", estado: "respondeu" }
+        const a = internet({ resultados: [genius, ug], respondeu: 2, falhou: 0 }, { [genius.key]: vazia, [ug.key]: vazia })
+        expect((await consultarLetra({ nome: "Santo" }, a.perguntar)).resultado).toBe("nao-achou")
+        const b = internet({ resultados: [genius, ug], respondeu: 2, falhou: 0 }, { [genius.key]: vazia, [ug.key]: { texto: "", estado: "falhou" } })
+        expect((await consultarLetra({ nome: "Santo" }, b.perguntar)).resultado).toBe("falhou")
+    })
+    it("3: pagina do Genius sem letra e o UG tinha falhado na busca: falhou (nunca nao achou)", async () => {
+        const { perguntar } = internet({ resultados: [genius], respondeu: 1, falhou: 1 }, { [genius.key]: { texto: "", estado: "respondeu" } })
+        expect((await consultarLetra({ nome: "Santo" }, perguntar)).resultado).toBe("falhou")
+    })
+    it("candidatos: o melhor e o melhor da outra fonte, nada que nao bata o titulo", () => {
+        expect(candidatosDaBusca("Santo", "", [genius, { ...genius, key: "x" }, ug]).map((r) => r.source)).toEqual(["Genius", "Ultimate Guitar"])
+        expect(candidatosDaBusca("Santo", "", [{ ...ug, title: "Outra Coisa" }])).toEqual([])
+    })
+    it("6: no ⋮ (so esta musica) os textos nao falam de rodada nem de arrumar a mao", () => {
+        for (const c of ["falhou", "desistiu", "bloqueado"] as const) {
+            expect(motivoDaConsulta(c, true)).not.toMatch(/rodada|à mão/)
+            expect(seloDaConsulta(c, "letra", true)).not.toMatch(/rodada|à mão|3 tentativas/)
+        }
+        expect(motivoDaConsulta("falhou")).toMatch(/próxima rodada/)
     })
 })

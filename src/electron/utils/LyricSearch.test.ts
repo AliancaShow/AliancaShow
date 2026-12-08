@@ -25,6 +25,7 @@ const jsonGenius = (hits: any[]) => JSON.stringify({ response: { sections: [{ hi
 beforeEach(() => {
     for (const k of Object.keys(respostas)) delete respostas[k]
     LyricSearch.geniusIndisponivel = false
+    LyricSearch.geniusRecusas = 0
     LyricSearch.ugRecusouEm = 0
 })
 
@@ -60,9 +61,12 @@ describe("filtro de artista do Ultimate Guitar", () => {
 })
 
 describe("busca com rotulos: respondeu x falhou", () => {
-    it("UG responde, Genius com pagina no lugar do JSON: Genius indisponivel (falha daquela fonte), UG respondeu", async () => {
-        respostas[GENIUS] = async () => ({ status: 200, texto: "<!DOCTYPE html><html>desafio</html>" })
+    it("UG responde, Genius com desafio no lugar do JSON: 1a vez bloqueado (volta), 2a seguida indisponivel ate fechar o app", async () => {
+        respostas[GENIUS] = async () => ({ status: 200, texto: "<!DOCTYPE html><html><head><title>Just a moment...</title></head></html>" })
         respostas[UG] = async () => ({ status: 200, texto: lojaUG([tab(1, "A")]) })
+        const r1 = await LyricSearch.buscarComRotulos("A", "Musica 1")
+        expect(r1.fontes).toEqual({ Genius: "bloqueado", "Ultimate Guitar": "respondeu" })
+        expect(LyricSearch.geniusIndisponivel).toBe(false)
         const r = await LyricSearch.buscarComRotulos("A", "Musica 1")
         expect(r.respondeu).toBe(1)
         expect(r.falhou).toBe(0)
@@ -70,6 +74,14 @@ describe("busca com rotulos: respondeu x falhou", () => {
         expect(r.fontes).toEqual({ Genius: "indisponivel", "Ultimate Guitar": "respondeu" })
         expect(r.resultados.map((x) => x.source)).toEqual(["Ultimate Guitar"])
         expect(LyricSearch.geniusIndisponivel).toBe(true)
+    })
+    it("segunda revisao 2: HTML qualquer no lugar do JSON (sem sinal forte de desafio) = falhou, nao derruba o Genius", async () => {
+        respostas[GENIUS] = async () => ({ status: 200, texto: '<!DOCTYPE html><html><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script><div class="g-recaptcha"></div></html>' })
+        respostas[UG] = async () => ({ status: 404, texto: "" })
+        const r = await LyricSearch.buscarComRotulos("", "x")
+        expect(r.fontes.Genius).toBe("falhou")
+        expect(LyricSearch.geniusRecusas).toBe(0)
+        expect(LyricSearch.geniusIndisponivel).toBe(false)
     })
     it("Genius indisponivel nao e consultado de novo ate fechar o app", async () => {
         LyricSearch.geniusIndisponivel = true
@@ -135,14 +147,46 @@ describe("pegar a letra: respondeu x falhou", () => {
         respostas["https://genius.com/a"] = async () => ({ status: 200, texto: "<html>outra coisa</html>" })
         expect((await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })).estado).toBe("falhou")
     })
+    it("segunda revisao 2: pagina normal com scripts do Cloudflare (challenge-platform) e recaptcha: le a letra, nao e desafio", async () => {
+        respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<html><head><title>Santo Lyrics | Genius</title><script src="/cdn-cgi/challenge-platform/h/b/scripts/jsd/x/main.js"></script><script src="https://www.google.com/recaptcha/api.js"></script></head><body><div data-lyrics-container="true">[Chorus]<br>Santo</div></body></html>` })
+        expect(await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })).toEqual({ texto: "[Chorus]\nSanto", estado: "respondeu" })
+        expect(LyricSearch.geniusIndisponivel).toBe(false)
+    })
+    it("segunda revisao 2: pagina normal com challenge-platform/recaptcha e sem o bloco da letra = falhou (nao derruba o Genius)", async () => {
+        respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<html><script src="/cdn-cgi/challenge-platform/h/b/main.js"></script><div class="captcha-box"></div><div id="lyrics-root"></div></html>` })
+        expect((await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })).estado).toBe("falhou")
+        expect(LyricSearch.geniusRecusas).toBe(0)
+    })
+    it("segunda revisao 3: atributo sem aspas (data-lyrics-container=true) tambem e lido", async () => {
+        respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<div data-lyrics-container=true>[Verse]<br>Linha</div>` })
+        expect(await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })).toEqual({ texto: "[Verse]\nLinha", estado: "respondeu" })
+    })
+    it("segunda revisao 3: pagina da musica sem letra e sem aviso explicito (estrutura desconhecida) = falhou (volta)", async () => {
+        respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<div id="lyrics-root"><div class="LyricsPlaceholder"></div></div><meta property="og:url" content="https://genius.com/a-lyrics">` })
+        expect((await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })).estado).toBe("falhou")
+    })
     it("revisao 3: pagina da musica no Genius sem letra (instrumental, ainda nao lancada) = respondeu sem letra", async () => {
         respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<div id="lyrics-root"><div class="LyricsPlaceholder">This song is an instrumental</div></div>` })
         expect(await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })).toEqual({ texto: "", estado: "respondeu" })
     })
-    it("revisao 3: desafio/captcha na pagina do Genius = Genius indisponivel", async () => {
+    it("desafio na pagina do Genius: 1a vez bloqueado, 2 seguidos = Genius indisponivel; 503 com desafio tambem conta", async () => {
         respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<html><title>Just a moment...</title><div id="cf-chl-widget"></div></html>` })
-        expect((await LyricSearch.pegarComRotulos({ source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" })).estado).toBe("indisponivel")
+        const g = { source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" } as const
+        expect((await LyricSearch.pegarComRotulos(g as any)).estado).toBe("bloqueado")
+        expect(LyricSearch.geniusIndisponivel).toBe(false)
+        respostas["https://genius.com/a"] = async () => ({ status: 503, texto: `<html><title>Just a moment...</title><script>window._cf_chl_opt={}</script></html>` })
+        expect((await LyricSearch.pegarComRotulos(g as any)).estado).toBe("indisponivel")
         expect(LyricSearch.geniusIndisponivel).toBe(true)
+    })
+    it("um desafio, depois uma resposta normal: a contagem zera (nao sao seguidos)", async () => {
+        const g = { source: "Genius", key: "https://genius.com/a-lyrics", artist: "", title: "" } as const
+        respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<title>Just a moment...</title>` })
+        await LyricSearch.pegarComRotulos(g as any)
+        respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<div data-lyrics-container="true">[Chorus]<br>Santo</div>` })
+        await LyricSearch.pegarComRotulos(g as any)
+        respostas["https://genius.com/a"] = async () => ({ status: 200, texto: `<title>Just a moment...</title>` })
+        expect((await LyricSearch.pegarComRotulos(g as any)).estado).toBe("bloqueado")
+        expect(LyricSearch.geniusIndisponivel).toBe(false)
     })
     it("endereco fora dos sites conhecidos nao e buscado", async () => {
         expect(enderecoPermitido("https://genius.com/x", "Genius")).toBe(true)
@@ -155,14 +199,15 @@ describe("pegar a letra: respondeu x falhou", () => {
 })
 
 describe("revisao da leva G", () => {
-    it("2: Genius com prazo/5xx conta como falhou; Genius recusado conta como indisponivel (a parte)", async () => {
+    it("2: Genius com prazo/5xx conta como falhou; Genius recusado 2 vezes seguidas conta como indisponivel (a parte)", async () => {
         respostas[GENIUS] = async () => ({ status: 502, texto: "" })
         respostas[UG] = async () => ({ status: 404, texto: lojaUG([]) })
         expect(await LyricSearch.buscarComRotulos("", "x")).toMatchObject({ respondeu: 1, falhou: 1, indisponivel: 0 })
         respostas[GENIUS] = async () => ({ status: 429, texto: "" })
-        expect(await LyricSearch.buscarComRotulos("", "x")).toMatchObject({ respondeu: 1, falhou: 0, indisponivel: 1 })
+        expect(await LyricSearch.buscarComRotulos("", "x")).toMatchObject({ respondeu: 1, falhou: 0, indisponivel: 0, bloqueado: true })
+        expect(await LyricSearch.buscarComRotulos("", "x")).toMatchObject({ respondeu: 1, falhou: 0, indisponivel: 1, bloqueado: false })
     })
-    it("6: UG 429 nao descarta o que o Genius achou; depois o UG fica em pausa (sem pedido)", async () => {
+    it("6: UG 429 nao descarta o que o Genius achou; depois o UG fica em pausa (sem pedido, 'indisponivel', nao 'bloqueado')", async () => {
         let pedidosUG = 0
         respostas[GENIUS] = async () => ({ status: 200, texto: jsonGenius([{ type: "song", result: { url: "https://genius.com/a-lyrics", title: "Santo", primary_artist: { name: "A" } } }]) })
         respostas[UG] = async () => ((pedidosUG += 1), { status: 429, texto: "" })
@@ -170,7 +215,8 @@ describe("revisao da leva G", () => {
         expect(r.bloqueado).toBe(true)
         expect(r.resultados.length).toBe(1)
         const r2 = await LyricSearch.buscarComRotulos("A", "Santo")
-        expect(r2.fontes["Ultimate Guitar"]).toBe("bloqueado")
+        expect(r2.fontes["Ultimate Guitar"]).toBe("indisponivel")
+        expect(r2.bloqueado).toBe(false)
         expect(r2.resultados.length).toBe(1)
         expect(pedidosUG).toBe(1)
     })

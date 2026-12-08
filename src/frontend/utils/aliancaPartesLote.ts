@@ -17,13 +17,12 @@
 // - leva G (G1/G8): com a internet, rodadas de 20 consultas que continuam de onde pararam (memoria por maquina no localStorage,
 //   `aliancaShow.partes.consultadas`). O que a internet NAO achou nunca e consultado de novo sozinho (o dono arruma a mao pelo ⋮); falha de
 //   rede/da fonte volta na proxima rodada; 3 falhas seguidas encerram a rodada. "Para revisar" acumula e volta ao reabrir a janela
-//   (`aliancaShow.partes.revisar`, so os rotulos sugeridos). Um backup por sessao da janela (o loteId nasce ao abrir).
+//   (`aliancaShow.partes.revisar`, so os rotulos sugeridos). Um backup novo a cada rodada.
 import { get, writable } from "svelte/store"
 import { uid } from "uid"
 import { Main } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
 import { ALIANCA_PARTES_LETRA } from "../../types/aliancaPartesCanal"
-import type { LyricSearchResult } from "../../types/Main"
 import type { Show } from "../../types/Show"
 import { MAIN } from "../../types/IPC/Main"
 import { requestMain, receiveToMain } from "../IPC/main"
@@ -40,19 +39,18 @@ import {
     gravarComPrioridade,
     memoriaDoPulo,
     MOTIVO_DA_CONSULTA,
-    classificarBusca,
-    classificarPegar,
+    consultarLetra,
     decidir,
     FALHAS_SEGUIDAS,
     juntarRevisar,
     lerMemoria,
     lerRevisar,
-    melhorResultado,
     motivoParaPular,
     mudancasDe,
     mudouDesde,
     oQueDesfazer,
     proximaRodada,
+    pulaPelaMemoria,
     resumoDaRodada,
     resumoDoLote,
     rodadaCheia,
@@ -61,7 +59,6 @@ import {
     type Decisao,
     type ItemGuardado,
     type MemoriaDasConsultas,
-    type ResultadoDaConsulta,
     type SituacaoDaMusica,
     type EntradaDoDiario,
     type EstadoDoSlide,
@@ -86,7 +83,7 @@ const LOTES_GUARDADOS = 5
 export type EstadoDoItem = "aplicada" | "revisar" | "sem-mudanca" | "pulada" | "aplicada-a-mao" | "pulada-a-mao" | "desfeita" | "erro"
 /** `consulta` = o que a internet deu; `rodada` = a rodada desta sessao (0 = guardado de antes); `mudou` = a musica mudou depois da sugestao
  *  (o Aplicar fica desligado); `pendente` = guardado de antes, mudancas ainda nao recalculadas (lidas sob demanda) */
-export type ItemDoLote = { showId: string; nome: string; decisao: Decisao; mudancas: Mudanca[]; estado: EstadoDoItem; consulta?: Consulta; rodada?: number; mudou?: boolean; pendente?: boolean; modificado?: number | null }
+export type ItemDoLote = { showId: string; nome: string; decisao: Decisao; mudancas: Mudanca[]; estado: EstadoDoItem; consulta?: Consulta; rodada?: number; soEsta?: boolean; mudou?: boolean; pendente?: boolean; modificado?: number | null }
 export type EstadoDoLote = {
     aberto: boolean
     fase: "pronto" | "rodando" | "aplicando" | "fim"
@@ -183,21 +180,8 @@ function perguntar<T>(pedido: unknown, prazo = 20000): Promise<T | null> {
 /** quem faz a pergunta ao main (a fumaca t31 troca por uma internet simulada; o app usa sempre o canal) */
 export const internetDoLote = { perguntar }
 
-type RespostaBusca = { resultados?: LyricSearchResult[]; respondeu?: number; falhou?: number; bloqueado?: boolean; fontes?: { [fonte: string]: string } }
-type RespostaPegar = { texto?: string; estado?: string; bloqueado?: boolean }
-type Achado = { resultado: ResultadoDaConsulta; secoes?: Secao[]; titulo?: string; artista?: string; fontes?: { [fonte: string]: string } }
-
-/** "achou" (com rotulos), "sem-rotulos", "nao-achou" (alguma fonte respondeu e nada serviu), "falhou" (rede/fonte) ou "bloqueado" */
-async function letraDaInternet(m: MusicaParaPartes): Promise<Achado> {
-    const busca = await internetDoLote.perguntar<RespostaBusca>({ acao: "buscar", titulo: m.nome.replace(/\(.*?\)/g, "").trim(), artista: m.artista || "" })
-    const lista = Array.isArray(busca?.resultados) ? busca!.resultados! : []
-    const melhor = busca && !busca.bloqueado ? melhorResultado(m.nome, m.artista || "", lista) : null
-    const r1 = classificarBusca(busca, !!melhor)
-    if (r1 || !melhor) return { resultado: r1 || "nao-achou", fontes: busca?.fontes }
-    const pegar = await internetDoLote.perguntar<RespostaPegar>({ acao: "pegar", resultado: melhor })
-    const secoes = pegar?.texto ? analisarTextoDaInternet(pegar.texto) : []
-    return { resultado: classificarPegar(pegar, secoes), secoes, titulo: melhor.title, artista: melhor.artist, fontes: busca?.fontes }
-}
+/** "achou" (com rotulos), "sem-rotulos", "nao-achou" (as fontes responderam e nada serviu), "falhou" (rede/fonte) ou "bloqueado" */
+const letraDaInternet = (m: MusicaParaPartes) => consultarLetra(m, (pedido) => internetDoLote.perguntar(pedido))
 
 // ---------------------------------------------------------------- memoria das consultas e "Para revisar" guardado (localStorage)
 
@@ -464,6 +448,9 @@ const PULADA: Omit<Decisao, "motivos"> = { acao: "pular", origem: null, rotulos:
  *  (senao o "proximas" ficaria preso neles); voltam ao reabrir a janela (revisao 1) */
 const puladasAgora = { loteId: "", ids: new Set<string>() }
 const NAO_DEU_PARA_LER = "não deu para ler"
+/** depois das 20 consultas, quantas musicas a rodada ainda le (sem internet) para o "Faltam": aos poucos, sem segurar o fim da rodada num
+ *  acervo grande (segunda revisao, 4). O que nao foi lido aparece como "ainda não lidas" e e lido nas proximas rodadas */
+export const LEITURA_EXTRA = 60
 
 export async function rodarLote() {
     const e0 = get(lotePartes)
@@ -485,8 +472,16 @@ export async function rodarLote() {
     let memoria: MemoriaDasConsultas = e0.internet ? lerMemoriaLocal() : {}
     const leve = get(shows) as { [id: string]: any }
     const lista = Object.entries(leve)
+    // em uso na hora do clique (aberta, no roteiro, no ar, rascunho...): fora desta rodada, mas contadas nas puladas do resumo
+    // (senao o resumo diria "Não falta nenhuma música" sem elas lidas; segunda revisao, 6)
+    const puladas: { [motivo: string]: number } = {}
     const base = (e0.ids ? lista.filter(([id]) => e0.ids!.includes(id)) : lista)
-        .filter(([id]) => !todas || !motivoParaPular(situacaoDe(id), todas))
+        .filter(([id, s]) => {
+            const motivo = todas ? motivoParaPular(situacaoDe(id), todas) : null
+            const contaComoPulada = motivo && emRodadas && !pulaPelaMemoria(memoria[id], s?.timestamps?.modified ?? null, e0.refazer)
+            if (motivo && (contaComoPulada || !emRodadas)) puladas[motivo] = (puladas[motivo] || 0) + 1
+            return !motivo
+        })
         .map(([id, s]) => ({ id, nome: String(s?.name || id), modificado: (s?.timestamps?.modified ?? null) as number | null }))
         .sort((a, b) => a.nome.localeCompare(b.nome))
     const candidatos = emRodadas ? proximaRodada(base, memoria, e0.refazer, puladasAgora.ids) : base
@@ -498,8 +493,9 @@ export async function rodarLote() {
     let houveBloqueio = false
     let semResposta = false
     let geniusFora = false
+    let ugEmPausa = false
+    let lidasSoLer = 0
     const conta = { naoAchou: 0, falhou: 0, desistiu: 0, jaTinham: 0 }
-    const puladas: { [motivo: string]: number } = {}
     const itens: ItemDoLote[] = []
     const anotar = (id: string, resultado: string, modificado: number | null) => {
         if (e0.internet) memoria = anotarNaMemoria(memoria, id, resultado, modificado, Date.now())
@@ -518,6 +514,7 @@ export async function rodarLote() {
         // verdade: as que ja tem partes vao para a memoria; as que precisam da internet ficam na fila ("precisa"). Nada vai para a lista
         const soLer = emRodadas && (rodadaCheia(consultas) || semResposta)
         if (soLer && (memoria[c.id]?.resultado === "precisa" || memoria[c.id]?.resultado === "falhou")) continue
+        if (soLer && lidasSoLer++ >= LEITURA_EXTRA) break
         lotePartes.update((e) => ({ ...e, atual: c.nome }))
         try {
             const show = await lerShow(c.id)
@@ -552,6 +549,8 @@ export async function rodarLote() {
                             const r = await letraDaInternet(m)
                             consulta = r.resultado
                             if (r.fontes?.Genius === "indisponivel") geniusFora = true
+                            // UG recusou (403/429) ou esta na pausa de 10 min: a consulta segue so com o Genius (segunda revisao, 1)
+                            if (r.fontes?.["Ultimate Guitar"] === "indisponivel" || r.fontes?.["Ultimate Guitar"] === "bloqueado") ugEmPausa = true
                             if (r.resultado === "bloqueado") houveBloqueio = true
                             // revisao 3/6: so 3 musicas SEGUIDAS sem resposta (rede ou recusa) encerram a rodada; uma falha sozinha nao
                             if (r.resultado === "falhou" || r.resultado === "bloqueado") {
@@ -563,16 +562,16 @@ export async function rodarLote() {
                             anotar(c.id, r.resultado, c.modificado)
                             if (r.resultado === "falhou") {
                                 // revisao 3: falhou TENTATIVAS_MAX rodadas seguidas = sai da fila automatica e fica na lista para o operador
-                                if (desistiu(memoria[c.id])) {
+                                if (emRodadas && desistiu(memoria[c.id])) {
                                     consulta = "desistiu"
                                     conta.desistiu++
                                 } else conta.falhou++
                             }
                         } else if (precisa && e0.internet && m.pais.length && emRodadas) anotar(c.id, "precisa", c.modificado)
-                        const decisao = decidir(m, { internet, consulta, refazer: e0.refazer })
+                        const decisao = decidir(m, { internet, consulta, refazer: e0.refazer, soEsta: !todas })
                         const mudancas = mudancasDe(m, decisao.rotulos, get(groups) as any, nomeTraduzido)
                         const estado: EstadoDoItem = decisao.acao === "pular" ? "pulada" : decisao.acao === "sem-mudanca" ? "sem-mudanca" : "revisar"
-                        itens.push({ showId: c.id, nome: c.nome, decisao, mudancas, estado, consulta, rodada, modificado: c.modificado })
+                        itens.push({ showId: c.id, nome: c.nome, decisao, mudancas, estado, consulta, rodada, modificado: c.modificado, soEsta: !todas })
                     }
                 }
             }
@@ -590,9 +589,11 @@ export async function rodarLote() {
     const avisos: string[] = []
     // a musica do ⋮ que ficou de fora diz por que
     if (!todas) itens.filter((i) => i.estado === "pulada" && i.decisao.motivos.length).forEach((i) => avisos.push(`“${i.nome}”: ${i.decisao.motivos.join(", ")}.`))
-    if (houveBloqueio) avisos.push("O Ultimate Guitar recusou consultas (excesso de pedidos): essas músicas voltam na próxima rodada.")
+    if (houveBloqueio) avisos.push(todas ? "Um site recusou consultas (excesso de pedidos): essas músicas voltam na próxima rodada." : "O site recusou a consulta (excesso de pedidos): tente de novo daqui a pouco.")
     if (semResposta) avisos.push("A internet não está respondendo (3 músicas seguidas sem resposta): parei as consultas desta rodada; tente mais tarde.")
-    if (geniusFora) avisos.push("Genius indisponível: só Ultimate Guitar.")
+    if (geniusFora && ugEmPausa) avisos.push("Genius indisponível e Ultimate Guitar em pausa: a internet volta a ser consultada mais tarde.")
+    else if (geniusFora) avisos.push("Genius indisponível: só Ultimate Guitar.")
+    else if (ugEmPausa) avisos.push("Ultimate Guitar em pausa por uns 10 minutos (recusou por excesso de pedidos): só Genius.")
     const fechar = (aviso = "") => {
         // "Para revisar" guardado: os novos entram, os resolvidos nesta rodada saem
         guardarRevisar(

@@ -312,7 +312,7 @@ export const rotuloAtual = (p: PaiDaMusica): GrupoGlobal | null => (GRUPOS.inclu
 export const mudaAlgo = (m: MusicaParaPartes, rotulos: Rotulos): boolean => m.pais.some((p) => rotulos[p.id] && rotulos[p.id] !== rotuloAtual(p))
 
 /** `consulta` = o que a consulta a internet deu (leva G, G1/G8). Sem ela: "desligada" (sem `internet`) ou "nao-achou" (com `internet`) */
-export function decidir(m: MusicaParaPartes, opcoes: { internet?: { secoes: Secao[]; titulo?: string; artista?: string } | null; consulta?: Consulta; refazer?: boolean } = {}): Decisao {
+export function decidir(m: MusicaParaPartes, opcoes: { internet?: { secoes: Secao[]; titulo?: string; artista?: string } | null; consulta?: Consulta; refazer?: boolean; soEsta?: boolean } = {}): Decisao {
     if (jaTemPartes(m) && !opcoes.refazer) return { acao: "pular", origem: null, rotulos: {}, motivos: ["já tem partes"], avisos: [] }
     const letra = sugestaoPelaLetra(m)
     const net = opcoes.internet && temRotulos(opcoes.internet.secoes) ? casarComInternet(m, opcoes.internet.secoes, opcoes.internet) : null
@@ -325,7 +325,7 @@ export function decidir(m: MusicaParaPartes, opcoes: { internet?: { secoes: Seca
     const usarNet = !!net && net.cobertura >= 0.5 && net.tituloOk
     const rotulos = usarNet ? { ...letra.rotulos, ...net!.rotulos } : letra.rotulos
     const consulta: Consulta = opcoes.consulta ?? (opcoes.internet === undefined || opcoes.internet === null ? "desligada" : "nao-achou")
-    const motivos = [...(net ? net.motivos : [MOTIVO_DA_CONSULTA[consulta]].filter(Boolean)), ...(usarNet ? [] : letra.motivos)]
+    const motivos = [...(net ? net.motivos : [motivoDaConsulta(consulta, opcoes.soEsta)].filter(Boolean)), ...(usarNet ? [] : letra.motivos)]
     if (!mudaAlgo(m, rotulos)) return { acao: "sem-mudanca", origem: usarNet ? "internet" : "letra", rotulos, motivos, avisos: letra.avisos }
     return { acao: "revisar", origem: usarNet ? "internet" : "letra", rotulos, motivos, avisos: letra.avisos }
 }
@@ -343,7 +343,7 @@ export function decidir(m: MusicaParaPartes, opcoes: { internet?: { secoes: Seca
 export const RODADA_INTERNET = 20
 export const FALHAS_SEGUIDAS = 3
 export const TENTATIVAS_MAX = 3
-export const TETO_MEMORIA = 5000
+export const TETO_MEMORIA = 20000
 export const TETO_REVISAR = 500
 
 export type ResultadoDaConsulta = "achou" | "sem-rotulos" | "nao-achou" | "falhou" | "bloqueado"
@@ -362,9 +362,18 @@ export const MOTIVO_DA_CONSULTA: { [c in Consulta]: string } = {
     "nao-consultada": "não consultada ainda (próxima rodada)"
 }
 
+/** no ⋮ "Organizar só esta música" nao ha rodada nem fila automatica: sem "próxima rodada" nem "arrume à mão" (segunda revisao, 6) */
+const MOTIVO_SO_ESTA: { [c in Consulta]?: string } = {
+    falhou: "a internet não respondeu: tente de novo daqui a pouco",
+    desistiu: "a internet não respondeu: tente de novo daqui a pouco",
+    bloqueado: "o site recusou (excesso de pedidos): tente de novo daqui a pouco"
+}
+export const motivoDaConsulta = (c: Consulta, soEsta = false): string => (soEsta && MOTIVO_SO_ESTA[c]) || MOTIVO_DA_CONSULTA[c]
+
 /** a frase curta ao lado do nome da musica */
-export function seloDaConsulta(consulta: Consulta | undefined, origem: Decisao["origem"]): string {
+export function seloDaConsulta(consulta: Consulta | undefined, origem: Decisao["origem"], soEsta = false): string {
     if (origem === "internet") return "pela internet"
+    if (soEsta && (consulta === "falhou" || consulta === "desistiu")) return "a internet não respondeu agora"
     if (consulta === "nao-achou") return "a internet não achou"
     if (consulta === "sem-rotulos") return "achou a letra, sem as partes marcadas"
     if (consulta === "desistiu") return `não respondeu (${TENTATIVAS_MAX} tentativas)`
@@ -374,7 +383,8 @@ export function seloDaConsulta(consulta: Consulta | undefined, origem: Decisao["
     return "consulta desligada"
 }
 
-export type RespostaDaBusca = { respondeu?: number; falhou?: number; indisponivel?: number; bloqueado?: boolean } | null | undefined
+export type RespostaDaBusca = { resultados?: ResultadoDaBusca[]; respondeu?: number; falhou?: number; indisponivel?: number; bloqueado?: boolean; fontes?: { [fonte: string]: string } } | null | undefined
+export type ResultadoDaBusca = { source?: string; title?: string; artist?: string; key?: string }
 export type RespostaDoPegar = { texto?: string; estado?: string; bloqueado?: boolean } | null | undefined
 
 /** a busca: null = achou um resultado, segue para pegar a letra (mesmo que outra fonte tenha recusado). Ver a regra do "nao achou" acima */
@@ -394,6 +404,46 @@ export function classificarPegar(pegar: RespostaDoPegar, secoes: Secao[]): Resul
     if (pegar.estado !== "respondeu") return "falhou"
     if (!String(pegar.texto || "").trim()) return "nao-achou"
     return temRotulos(secoes) ? "achou" : "sem-rotulos"
+}
+
+/** os resultados a tentar, na ordem: o melhor e, se houver, o melhor da OUTRA fonte (o Genius sem letra ainda tenta o UG; segunda revisao, 3) */
+export function candidatosDaBusca<T extends ResultadoDaBusca>(nome: string, artista: string, lista: T[]): T[] {
+    const melhor = melhorResultado(nome, artista, lista)
+    if (!melhor) return []
+    const outro = melhorResultado(nome, artista, lista.filter((r) => r.source !== melhor.source))
+    return outro ? [melhor, outro] : [melhor]
+}
+
+export type AchadoDaInternet = { resultado: ResultadoDaConsulta; secoes?: Secao[]; titulo?: string; artista?: string; fontes?: { [fonte: string]: string } }
+/** pergunta ao main (o lote passa o canal; os testes, uma internet simulada) */
+export type PerguntaDaInternet = (pedido: { acao: "buscar"; titulo: string; artista: string } | { acao: "pegar"; resultado: ResultadoDaBusca }) => Promise<any>
+
+/** a consulta de uma musica: busca, escolhe e pega a letra. O que uma fonte achou vale mesmo com a outra recusando (bloqueado ou em pausa;
+ *  segunda revisao, 1). Sem pagina com letra, "nao achou" so se todas as fontes consultaveis responderam (a regra acima) */
+export async function consultarLetra(m: { nome: string; artista?: string }, perguntar: PerguntaDaInternet): Promise<AchadoDaInternet> {
+    const busca: RespostaDaBusca = await perguntar({ acao: "buscar", titulo: m.nome.replace(/\(.*?\)/g, "").trim(), artista: m.artista || "" })
+    const lista = Array.isArray(busca?.resultados) ? busca!.resultados! : []
+    const fontes = busca?.fontes
+    const tentar = candidatosDaBusca(m.nome, m.artista || "", lista)
+    const r1 = classificarBusca(busca, tentar.length > 0)
+    if (r1 || !tentar.length) return { resultado: r1 || "nao-achou", fontes }
+    let semRotulos: AchadoDaInternet | null = null
+    const ruins: ResultadoDaConsulta[] = []
+    for (const c of tentar) {
+        const pegar: RespostaDoPegar = await perguntar({ acao: "pegar", resultado: c })
+        const secoes = pegar?.texto ? analisarTextoDaInternet(pegar.texto) : []
+        const r = classificarPegar(pegar, secoes)
+        const achado: AchadoDaInternet = { resultado: r, secoes, titulo: c.title, artista: c.artist, fontes }
+        if (r === "achou") return achado
+        if (r === "sem-rotulos") semRotulos = semRotulos || achado
+        else ruins.push(r)
+    }
+    if (semRotulos) return semRotulos
+    if (ruins.includes("falhou")) return { resultado: "falhou", fontes }
+    if (ruins.includes("bloqueado")) return { resultado: "bloqueado", fontes }
+    // as paginas vieram sem letra; se alguma fonte da busca falhou ou recusou, ela ainda pode ter a letra: volta
+    const daBusca = classificarBusca(busca, false)
+    return { resultado: daBusca === "falhou" || daBusca === "bloqueado" ? daBusca : "nao-achou", fontes }
 }
 
 // ----- a memoria das consultas (localStorage)
@@ -439,7 +489,11 @@ export function contarFaltam<T extends { id: string; modificado?: number | null 
 /** a rodada ja fez as consultas dela */
 export const rodadaCheia = (consultas: number, teto = RODADA_INTERNET) => consultas >= teto
 
-/** anota (bloqueado nao entra) e poda as mais antigas acima do teto. "falhou" soma uma tentativa a uma falha anterior */
+/** o que custou uma consulta (ou desistiu) nunca e podado por idade: podar faria a internet ser consultada de novo (segunda revisao, 4) */
+const guardaParaSempre = (e: EntradaDaMemoria) => e.resultado === "achou" || e.resultado === "sem-rotulos" || e.resultado === "nao-achou" || e.resultado === "falhou"
+
+/** anota (bloqueado nao entra) e, acima do teto, poda as mais antigas das que se refazem so lendo (sem-precisar, nao-musica, precisa).
+ *  "falhou" soma uma tentativa a uma falha anterior */
 export function anotarNaMemoria(mem: MemoriaDasConsultas, showId: string, resultado: string | undefined, modificado: number | null | undefined, agora: number, teto = TETO_MEMORIA): MemoriaDasConsultas {
     if (!entraNaMemoria(resultado)) return mem
     const antes = mem[showId]
@@ -448,7 +502,8 @@ export function anotarNaMemoria(mem: MemoriaDasConsultas, showId: string, result
     const novo = { ...mem, [showId]: entrada }
     const ids = Object.keys(novo)
     if (ids.length <= teto) return novo
-    ids.sort((a, b) => novo[a].em - novo[b].em)
+    ids.filter((id) => !guardaParaSempre(novo[id]))
+        .sort((a, b) => novo[a].em - novo[b].em)
         .slice(0, ids.length - teto)
         .forEach((id) => delete novo[id])
     return novo
@@ -473,9 +528,9 @@ export function lerMemoria(texto: string | null | undefined): MemoriaDasConsulta
 
 /** musica pulada com o show lido: so o que e permanente vai para a memoria (e volta se a musica mudar). Em uso (aberta, no roteiro, no ar),
  *  rascunho do Sirvo e categoria so de leitura sao passageiros: null = "pulada agora", volta na proxima rodada */
-export function memoriaDoPulo(s: SituacaoDaMusica): "nao-musica" | "sem-precisar" | null {
+export function memoriaDoPulo(s: SituacaoDaMusica): "nao-musica" | null {
+    // travada e passageira (volta quando destravar): pulada agora, como as em uso (segunda revisao, 5)
     if (s.referencia) return "nao-musica"
-    if (s.travada) return "sem-precisar"
     return null
 }
 
@@ -561,7 +616,7 @@ export function resumoDaRodada(n: NumerosDaRodada): string {
     const totalPuladas = motivos.reduce((t, [, q]) => t + q, 0)
     const puladas = totalPuladas ? ` ${plural(totalPuladas, "pulada", "puladas")} agora (${motivos.map(([m, q]) => `${m}: ${q}`).join("; ")}); ${totalPuladas === 1 ? "volta" : "voltam"} na próxima vez que abrir a janela.` : ""
     const naoLidas = n.naoLidas ? ` (e ${plural(n.naoLidas, "ainda não lida", "ainda não lidas")})` : ""
-    const faltam = n.faltam ? ` Faltam ${plural(n.faltam, "música", "músicas")} para consultar na internet${naoLidas}.` : n.naoLidas ? ` ${plural(n.naoLidas, "música ainda não lida", "músicas ainda não lidas")}.` : " Não falta nenhuma música."
+    const faltam = n.faltam ? ` Faltam ${plural(n.faltam, "música", "músicas")} para consultar na internet${naoLidas}.` : n.naoLidas ? ` ${plural(n.naoLidas, "música ainda não lida", "músicas ainda não lidas")}.` : totalPuladas ? " Só faltam as puladas agora." : " Não falta nenhuma música."
     return inicio + tinham + puladas + faltam
 }
 
