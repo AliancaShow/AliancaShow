@@ -1,5 +1,5 @@
 // Leva F: o texto de um slide LINHA A LINHA (o getSlideText do FreeShow cola as linhas sem quebra). Puro, sem stores.
-// Usado pelo modo "So texto"/"Por partes" do Mostrar e pela organizacao das partes (texto do pai + filhos).
+// Usado pelo modo "So texto" do Mostrar e pela organizacao das partes (texto do pai + filhos).
 
 type ItemComLinhas = { lines?: { text?: { value?: string }[] }[] | null; type?: string } | null | undefined
 type SlideComItens = { items?: ItemComLinhas[] | null; children?: string[] | null } | null | undefined

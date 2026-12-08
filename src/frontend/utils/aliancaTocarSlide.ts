@@ -1,6 +1,6 @@
 // Leva F (F2/F3): "tocar o slide i" do show ABERTO no centro, o MESMO caminho do clique na miniatura (Slides.svelte slideClick):
 // acao "slide_click", gatilhos de acao do slide (checkActionTrigger), linhas, revelar por clique, revelar por linha, e o refresh quando o
-// slide ja estava no ar. Serve a grade, aos modos "Por partes" e "So texto", ao numero + Enter e as letras das partes.
+// slide ja estava no ar. Serve a grade, ao modo "So texto", ao numero + Enter e as letras das partes.
 // Antes o numero (numberKeys) usava `playSlideAtIndex` do Preview, que pulava as acoes do clique.
 import { get } from "svelte/store"
 import { outLocked, outputs } from "../stores"
@@ -78,7 +78,7 @@ export function tocarSlide(showId: string, index: number, opcoes: OpcoesDoToque 
     return true
 }
 
-/** as posicoes do arranjo que estao no ar (marcadas nos modos "Por partes" e "So texto", como o `activeSlides` da grade) */
+/** as posicoes do arranjo que estao no ar (marcadas no modo "So texto", como o `activeSlides` da grade) */
 export function indicesNoAr(showId: string, layoutId: string, outs: any, cache: any = {}): Set<number> {
     const r = new Set<number>()
     getActiveOutputs(outs, false, true).forEach((id) => {

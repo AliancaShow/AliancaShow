@@ -2,7 +2,8 @@
 //   node scripts/prova-culto/t30-slides.mjs
 // Cria uma musica de teste SO no cache do app (nao grava: tira no fim) com 13 slides: V1 C V2 C V3 C P C C V1 C V2 C.
 //   F1  cabecalho sem a linha de pilulas e sem a dica fixa; o "?" abre a folha dos atalhos; o ⋮ tem "Saídas e modelos" e "Notas do show…"
-//   F2  slides menores/maiores mudam as colunas da grade; os 3 modos (Grade, Por partes, So texto) aparecem e o clique num paragrafo poe no ar
+//   F2  slides menores/maiores mudam as colunas da grade; os 2 modos (Grade, So texto) aparecem e o clique num paragrafo poe no ar
+//   G5  o "Por partes" saiu: so Grade e So texto no seletor; "partes" guardado abre no So texto
 //   F3  1, 2, Enter vai ao 12; o 5 sozinho nao escreve em outputs; Q/W/E vao as partes; Z ao proximo refrao; o Esc continua limpando
 //       (com numero pendente); selos Q/W/Z nas miniaturas
 // Nao mede a Biblia na saida 16:9 (precisa de saida NDI real): fica para a prova na cabine.
@@ -65,9 +66,10 @@ ok("F2 slides menores e maiores mudam a largura da miniatura", w1 < w0 && w2 > w
 const guardado = await j.ev(`return localStorage.getItem("aliancaShow.mostrar.vista") + (JSON.stringify(get(S.special)).includes("mostrar.vista") ? " [special]" : "")`)
 ok("F2 o tamanho fica no armazenamento da maquina (nao em special)", /"colunas":\d/.test(guardado || "") && !(guardado || "").includes("[special]"), guardado)
 
-await j.ev(`document.querySelector('[data-acao="modo-partes"]').click(); await esp(500); return 1`)
-const faixas = await j.ev(`return document.querySelectorAll('[data-acao="modo-partes"] .faixa').length`)
-ok("F2 Por partes: uma faixa por aparicao (13)", faixas === 13, String(faixas))
+const modos = await j.ev(`return JSON.stringify([...document.querySelectorAll('[data-acao="centro-vista"] .modos [data-acao^="modo-"]')].map(b=>b.dataset.acao))`)
+ok("G5 o seletor tem so Grade e So texto (sem Por partes)", modos === JSON.stringify(["modo-grade", "modo-texto"]), modos)
+const partesGuardado = await j.ev(`const L=await import(U("utils/aliancaMostrarLogica")); return L.lerVista('{"colunas":null,"modo":"partes"}').modo`)
+ok("G5 quem tinha 'partes' guardado abre no So texto", partesGuardado === "texto", partesGuardado)
 await j.ev(`document.querySelector('[data-acao="modo-texto"]').click(); await esp(500); return 1`)
 const pars = await j.ev(`return document.querySelectorAll('[data-acao="modo-texto"] .par').length`)
 ok("F2 So texto: um paragrafo por slide (13)", pars === 13, String(pars))

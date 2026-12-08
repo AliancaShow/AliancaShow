@@ -12,6 +12,7 @@ import {
     indiceDoNumero,
     indicesDosRefroes,
     lerVista,
+    MODOS,
     mudarTamanho,
     partesDoArranjo,
     podeMudar,
@@ -45,6 +46,11 @@ describe("F2: tamanho e modo guardados por maquina", () => {
         expect(lerVista(gravarVista({ colunas: 5, modo: "texto" }))).toEqual({ colunas: 5, modo: "texto" })
         expect(lerVista('{"colunas":40,"modo":"x"}')).toEqual({ colunas: COLUNAS_MAX, modo: "grade" })
         expect(lerVista('{"colunas":1}').colunas).toBe(COLUNAS_MIN)
+    })
+    it("leva G (G5): o Por partes saiu; quem tinha partes guardado abre no So texto", () => {
+        expect(MODOS.map((m) => m.id)).toEqual(["grade", "texto"])
+        expect(lerVista('{"colunas":null,"modo":"partes"}').modo).toBe("texto")
+        expect(gravarVista(lerVista('{"modo":"partes"}'))).not.toContain("partes")
     })
     it("automatico ate o operador mexer; o primeiro clique parte do automatico", () => {
         const v = { colunas: null, modo: "grade" as const }
@@ -194,7 +200,7 @@ describe("F3: conflitos e selos", () => {
     })
 })
 
-describe("F2: faixas do modo Por partes", () => {
+describe("F2: faixas do modo So texto", () => {
     it("uma faixa por aparicao, com os filhos; numero = posicao + 1; nomes numerados como o FreeShow", () => {
         const f = faixasDoArranjo(arranjo, { ...slides, v1: { ...slides.v1, color: "#5825f5" } })
         expect(f.map((x) => [x.nome, x.linhas.map((l) => l.numero)])).toEqual([

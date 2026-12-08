@@ -1,5 +1,5 @@
 // Leva F (F2 e F3): a conta da tela Mostrar, sem Svelte nem stores (para o teste).
-// - F2: o tamanho dos slides (colunas escolhidas pelo operador ou o automatico de sempre) e o modo de ver (Grade, Por partes, So texto),
+// - F2: o tamanho dos slides (colunas escolhidas pelo operador ou o automatico de sempre) e o modo de ver (Grade, So texto),
 //   guardados POR MAQUINA (localStorage). Nunca em `special` (vai inteiro para a janela de saida) nem em `slidesOptions` (salvo e compartilhado).
 // - F3: as teclas novas do Mostrar. Numero + Enter (o numero da miniatura, na ordem do arranjo), Q W E R T Y U I O P = 1a a 10a parte
 //   (parte = slide-pai distinto, pela 1a aparicao no arranjo) e Z = proximo refrao. Por `e.code` (CapsLock, Shift e o ABNT2 nao mudam a
@@ -8,10 +8,10 @@
 
 // ---------------------------------------------------------------- F2: tamanho e modo
 
-export type ModoMostrar = "grade" | "partes" | "texto"
+// Leva G (G5): o "Por partes" saiu. Quem tinha "partes" guardado abre no So texto (lerVista).
+export type ModoMostrar = "grade" | "texto"
 export const MODOS: { id: ModoMostrar; nome: string; dica: string }[] = [
     { id: "grade", nome: "Grade", dica: "Grade: as miniaturas dos slides" },
-    { id: "partes", nome: "Por partes", dica: "Por partes: uma faixa por parte da música, na ordem do arranjo" },
     { id: "texto", nome: "Só texto", dica: "Só texto: a letra corrida, um parágrafo por slide" }
 ]
 export const CHAVE_VISTA = "aliancaShow.mostrar.vista"
@@ -28,7 +28,7 @@ export function lerVista(texto: string | null | undefined): VistaMostrar {
     if (!texto) return { ...VISTA_PADRAO }
     try {
         const v = JSON.parse(texto)
-        const modo: ModoMostrar = MODOS.some((m) => m.id === v?.modo) ? v.modo : "grade"
+        const modo: ModoMostrar = v?.modo === "partes" ? "texto" : MODOS.some((m) => m.id === v?.modo) ? v.modo : "grade"
         const colunas = typeof v?.colunas === "number" && isFinite(v.colunas) ? limitar(v.colunas) : null
         return { colunas, modo }
     } catch {
@@ -246,14 +246,14 @@ export function folhaDeAtalhos(ocupadas: Set<string>): LinhaDeAtalho[] {
     return linhas
 }
 
-// ---------------------------------------------------------------- F2: os modos "Por partes" e "So texto"
+// ---------------------------------------------------------------- F2: o modo "So texto"
 
 export type SlideDaVista = SlideDaParte & { color?: string | null }
 export type LinhaDaVista = { indice: number; numero: number; slideId: string; desativado: boolean; pai: boolean }
 export type Faixa = { indice: number; slideId: string; nome: string; cor: string | null; linhas: LinhaDaVista[] }
 
 /**
- * As faixas do modo "Por partes" (e as cores do "So texto"): cada aparicao de um pai no arranjo abre uma faixa com ele e os filhos, na ordem do
+ * As faixas do modo "So texto" (nome e cor da parte a esquerda): cada aparicao de um pai no arranjo abre uma faixa com ele e os filhos, na ordem do
  * arranjo (parte repetida aparece de novo). O nome segue o FreeShow: pais DISTINTOS com o mesmo nome ganham " 1", " 2" (o mesmo pai repetido
  * fica com o mesmo nome). O numero de cada slide e a posicao no arranjo + 1 (filhos e desativados contam), o mesmo da miniatura.
  */

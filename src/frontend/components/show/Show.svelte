@@ -22,13 +22,12 @@
     import Section from "./Section.svelte"
     import ShowNotes from "./ShowNotes.svelte"
     import Slides from "./Slides.svelte"
-    import AliancaSlidesPartes from "./AliancaSlidesPartes.svelte"
     import AliancaSlidesTexto from "./AliancaSlidesTexto.svelte"
 
     // leiaute v2: com `colunas` (a grade automatica do centro) o rodape de leiautes nao e montado (P4) e o zoom e automatico
     export let colunas: number | null = null
-    // leva F (F2): o modo de ver do Mostrar (Grade = a grade de sempre; Por partes e So texto = componentes proprios, leves)
-    export let modo: "grade" | "partes" | "texto" = "grade"
+    // leva F (F2): o modo de ver do Mostrar (Grade = a grade de sempre; So texto = componente proprio, leve). Leva G: o "Por partes" saiu
+    export let modo: "grade" | "texto" = "grade"
 
     $: show = $activeShow
 
@@ -98,9 +97,7 @@
                     <FolderShow path={show.id} index={show.index || 0} />
                 {/key}
             {:else if (show.type || "show") === "show"}
-                {#if colunas !== null && modo === "partes"}
-                    <AliancaSlidesPartes showId={$activeShow?.id || ""} />
-                {:else if colunas !== null && modo === "texto"}
+                {#if colunas !== null && modo === "texto"}
                     <AliancaSlidesTexto showId={$activeShow?.id || ""} />
                 {:else}
                     <Slides showId={$activeShow?.id || ""} {colunas} />

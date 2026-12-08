@@ -2,7 +2,7 @@
     // Leiaute v2: o centro. Em Mostrar: cabecalho + a grade de slides de `Show.svelte` em colunas automaticas
     // (`colunasDaGrade`: repeat(auto-fill, minmax(180px, 1fr)) do prototipo). Em Editar (commit 9): o editor de hoje, sem acabamento (D1).
     // Leva F: a linha de pilulas de origem (Visual e modelo de cada saida) saiu da tela e mora no menu ⋮ ("Saídas e modelos"); o tamanho dos
-    // slides (colunas) e o modo de ver (Grade, Por partes, So texto) vem da escolha do operador, guardada por maquina (aliancaMostrarVista).
+    // slides (colunas) e o modo de ver (Grade, So texto) vem da escolha do operador, guardada por maquina (aliancaMostrarVista).
     import { onMount } from "svelte"
     import { colunasDaGrade } from "../../utils/aliancaTelaLogica"
     import { colunasEfetivas } from "../../utils/aliancaMostrarLogica"

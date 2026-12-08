@@ -1,5 +1,5 @@
 <script lang="ts">
-    // Leva F (F2): no cabecalho do Mostrar, o tamanho dos slides (− / colunas / +) e o modo de ver (Grade, Por partes, So texto).
+    // Leva F (F2): no cabecalho do Mostrar, o tamanho dos slides (− / colunas / +) e o modo de ver (Grade, So texto).
     // Guardados por maquina (aliancaMostrarVista). O numero do meio volta ao automatico quando clicado.
     import { MODOS, colunasEfetivas, mudarTamanho, podeMudar, VISTA_PADRAO, type ModoMostrar } from "../../utils/aliancaMostrarLogica"
     import { vistaMostrar } from "../../utils/aliancaMostrarVista"
@@ -28,8 +28,6 @@
                 <svg viewBox="0 0 16 16" aria-hidden="true">
                     {#if m.id === "grade"}
                         <rect x="1.5" y="2" width="5.5" height="5" rx="1" /><rect x="9" y="2" width="5.5" height="5" rx="1" /><rect x="1.5" y="9" width="5.5" height="5" rx="1" /><rect x="9" y="9" width="5.5" height="5" rx="1" />
-                    {:else if m.id === "partes"}
-                        <rect x="1.5" y="2" width="2" height="5" rx="0.5" /><rect x="5" y="2" width="9.5" height="5" rx="1" /><rect x="1.5" y="9" width="2" height="5" rx="0.5" /><rect x="5" y="9" width="9.5" height="5" rx="1" />
                     {:else}
                         <rect x="1.5" y="2.5" width="13" height="1.6" rx="0.8" /><rect x="1.5" y="6" width="10" height="1.6" rx="0.8" /><rect x="1.5" y="9.5" width="13" height="1.6" rx="0.8" /><rect x="1.5" y="13" width="8" height="1.6" rx="0.8" />
                     {/if}
