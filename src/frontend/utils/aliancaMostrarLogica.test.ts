@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+    cancelaNumero,
     COLUNAS_MAX,
     COLUNAS_MIN,
     colunasEfetivas,
@@ -210,5 +211,19 @@ describe("F2: faixas do modo Por partes", () => {
     it("desativado continua com o seu numero (marcado)", () => {
         const f = faixasDoArranjo([pai("v1"), pai("c", { disabled: true })], slides)
         expect(f[1].linhas[0]).toMatchObject({ numero: 2, desativado: true })
+    })
+})
+
+describe("revisao: o numero pendente e cancelado por qualquer outra tecla (A1) e as letras pulam o desativado (B3)", () => {
+    it("Esc, setas, Espaco, letras e F-keys cancelam; digito, Enter e modificador sozinho nao", () => {
+        for (const key of ["Escape", "ArrowRight", "ArrowLeft", " ", "PageDown", "q", "F2", "Backspace"]) expect(cancelaNumero({ key })).toBe(true)
+        for (const key of ["1", "Enter", "Shift", "Control", "Alt", "NumLock"]) expect(cancelaNumero({ key })).toBe(false)
+        expect(cancelaNumero({ key: "1", ctrlKey: true })).toBe(true)
+    })
+    it("a parte cuja 1a aparicao esta desativada vai para a 1a aparicao ativa", () => {
+        const arr = [pai("v1"), pai("c", { disabled: true }), pai("v2"), pai("c")]
+        const p = partesDoArranjo(arr, slides)
+        expect(p.find((x) => x.slideId === "c")).toMatchObject({ indice: 3, letra: "E" })
+        expect(p.find((x) => x.slideId === "v2")).toMatchObject({ indice: 2, letra: "W" })
     })
 })

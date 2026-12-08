@@ -2,7 +2,7 @@
 // acao "slide_click", gatilhos de acao do slide (checkActionTrigger), linhas, revelar por clique, revelar por linha, e o refresh quando o
 // slide ja estava no ar. Serve a grade, aos modos "Por partes" e "So texto", ao numero + Enter e as letras das partes.
 // Antes o numero (numberKeys) usava `playSlideAtIndex` do Preview, que pulava as acoes do clique.
-import { get, writable } from "svelte/store"
+import { get } from "svelte/store"
 import { outLocked, outputs } from "../stores"
 import { customActionActivation } from "../components/actions/actions"
 import { getActiveOutputs, refreshOut, setOutput } from "../components/helpers/output"
@@ -10,9 +10,8 @@ import { checkActionTrigger, getFewestOutputLines, getItemWithMostLines, updateO
 import { _show } from "../components/helpers/shows"
 import { soRetornoLigado } from "./aliancaSoRetorno"
 import { indiceDaFoto } from "./aliancaFotoLogica"
+import { zerarNumero } from "./aliancaNumeroPendente"
 
-/** o numero digitado esperando o Enter ("→ 12" no canto da grade); some com o clique em qualquer slide */
-export const numeroDigitado = writable<string>("")
 
 /** o slide `index` (posicao no arranjo do leiaute ativo) do show `showId` ja esta no ar em alguma saida? */
 export function slideJaNoAr(showId: string, layoutId: string, index: number): boolean {
@@ -27,7 +26,8 @@ export type OpcoesDoToque = { altKey?: boolean; jaNoAr?: boolean; layout?: strin
 
 /** devolve false quando nao tocou (saida travada, slide inexistente) */
 export function tocarSlide(showId: string, index: number, opcoes: OpcoesDoToque = {}): boolean {
-    numeroDigitado.set("")
+    // o clique (e as letras, o Z, o Enter do numero) cancela o numero pendente inteiro, nao so o selo (revisao A1)
+    zerarNumero()
     if (get(outLocked) || !showId) return false
     const activeLayout: string = opcoes.layout || _show(showId).get("settings.activeLayout")
     const slideRef = _show(showId).layouts([activeLayout]).ref()[0] || []

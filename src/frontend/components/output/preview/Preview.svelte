@@ -3,7 +3,7 @@
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
-    import { emMostrar, teclaNoMostrar } from "../../../utils/aliancaTeclasMostrar"
+    import { emMostrar, talvezCancelarNumero, teclaNoMostrar } from "../../../utils/aliancaTeclasMostrar"
     import { limparParaLogo } from "../../../utils/aliancaLogo"
     import { pararSpotifyComoAudio, pararSpotifyNoEsc } from "../../../utils/aliancaSpotifyCartao"
     import { getNormalizedKey, previewCtrlShortcuts, previewShortcuts } from "../../../utils/shortcuts"
@@ -44,6 +44,9 @@
     let numberKeyTimeout: NodeJS.Timeout | null = null
     let previousNumberKey = ""
     function keydown(e: KeyboardEvent) {
+        // AliancaShow (leva F, revisao A1): no Mostrar, Esc, setas e qualquer tecla que nao seja digito/Enter cancelam o numero pendente
+        // (sem deixar de fazer o que fazem)
+        talvezCancelarNumero(e)
         if ($contextActive) return
         if ($guideActive || $activePopup === "assign_shortcut") return
         // AliancaShow: no Preparar nenhuma tecla mexe no telao (antes de Ctrl+R/L, que rodam antes da checagem de campo)
@@ -80,7 +83,8 @@
         if ((outSlide?.id || $activeShow) && !e.ctrlKey && !e.metaKey && !$outLocked) {
             // play slide with custom shortcut key
             let layoutRef = getLayoutRef(outSlide?.id || "active")
-            let slideShortcutMatch = layoutRef.findIndex((ref) => ref.data?.actions?.slide_shortcut?.key === e.key)
+            // (no Mostrar o atalho posto a mao e procurado no show ABERTO, em teclaNoMostrar: revisao M2)
+            let slideShortcutMatch = emMostrar() ? -1 : layoutRef.findIndex((ref) => ref.data?.actions?.slide_shortcut?.key === e.key)
             if (slideShortcutMatch > -1 && !e.altKey && !e.shiftKey) {
                 playSlideAtIndex(slideShortcutMatch)
                 e.preventDefault()

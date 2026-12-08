@@ -93,7 +93,8 @@ export function partesDoArranjo(arranjo: ItemDoArranjo[], slides: { [id: string]
     const vistos = new Set<string>()
     const partes: ParteDoArranjo[] = []
     arranjo.forEach((item, indice) => {
-        if (item.type !== "parent" || vistos.has(item.id)) return
+        // aparicao desativada nao conta (a letra iria a um slide desativado): vale a 1a aparicao ATIVA do pai
+        if (item.type !== "parent" || vistos.has(item.id) || item.data?.disabled) return
         const s = slides[item.id]
         if (!s || s.group === null) return
         vistos.add(item.id)
@@ -191,6 +192,17 @@ export function teclaDoMostrar(e: EventoDeTecla, numeroPendente: boolean): Tecla
 }
 
 // ---------------------------------------------------------------- F3: o numero pendente
+
+/**
+ * Qualquer outra tecla (Esc, setas, Espaco, letras, F1-F5...) cancela o numero pendente, SEM deixar de fazer o que ela faz (o Esc continua
+ * limpando o telao). So os digitos, o Enter e as teclas de modificador sozinhas (Shift, Ctrl, Alt...) nao cancelam.
+ */
+export function cancelaNumero(e: EventoDeTecla): boolean {
+    const key = e.key || ""
+    if (["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "NumLock", "Dead", "Unidentified"].includes(key)) return false
+    if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (/^[0-9]$/.test(key) || key === "Enter")) return false
+    return true
+}
 
 export const PRAZO_NUMERO_MS = 2000
 export const DIGITOS_MAX = 3

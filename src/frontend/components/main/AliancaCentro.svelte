@@ -7,7 +7,7 @@
     import { colunasDaGrade } from "../../utils/aliancaTelaLogica"
     import { colunasEfetivas } from "../../utils/aliancaMostrarLogica"
     import { vistaMostrar } from "../../utils/aliancaMostrarVista"
-    import { numeroDigitado } from "../../utils/aliancaTocarSlide"
+    import { numeroDigitado } from "../../utils/aliancaNumeroPendente"
     import Show from "../show/Show.svelte"
     import AliancaCentroCabecalho from "./AliancaCentroCabecalho.svelte"
 

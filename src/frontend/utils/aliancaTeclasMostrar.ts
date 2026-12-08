@@ -12,8 +12,9 @@ import { _show } from "../components/helpers/shows"
 import { getActiveOutputs } from "../components/helpers/output"
 import { ehCampoDeDigitar } from "./aliancaCampoDeTexto"
 import { telaAtual } from "./aliancaTela"
-import { confirmar, digitar, indiceDoNumero, indicesDosRefroes, partesDoArranjo, proximoRefrao, selosDasMiniaturas, teclaDoMostrar, teclasOcupadas, vivo, PRAZO_NUMERO_MS, type ItemDoArranjo, type NumeroPendente, type SlideDaParte } from "./aliancaMostrarLogica"
-import { numeroDigitado, tocarSlide } from "./aliancaTocarSlide"
+import { cancelaNumero, confirmar, indiceDoNumero, indicesDosRefroes, partesDoArranjo, proximoRefrao, selosDasMiniaturas, teclaDoMostrar, teclasOcupadas, type ItemDoArranjo, type SlideDaParte } from "./aliancaMostrarLogica"
+import { numeroAgora, somarDigito, zerarNumero } from "./aliancaNumeroPendente"
+import { tocarSlide } from "./aliancaTocarSlide"
 
 const letrasDasAcoes = (acoes: unknown): unknown[] => Object.values((acoes || {}) as { [id: string]: { keypressActivate?: unknown } }).map((a) => a?.keypressActivate)
 
@@ -57,20 +58,8 @@ function posicaoNoAr(showId: string): number | null {
 /** ha janela, menu ou busca aberta por cima do Mostrar */
 function algoAberto(): boolean {
     if (get(activePopup) || get(quickSearchActive)) return true
-    return typeof document !== "undefined" && !!document.querySelector('[role="menu"], .luz-janelinha, .contextMenu')
-}
-
-let pendente: NumeroPendente = null
-let relogio: ReturnType<typeof setTimeout> | null = null
-function mostrarNumero() {
-    numeroDigitado.set(pendente?.texto || "")
-    if (relogio) clearTimeout(relogio)
-    relogio = pendente
-        ? setTimeout(() => {
-              pendente = null
-              numeroDigitado.set("")
-          }, PRAZO_NUMERO_MS)
-        : null
+    // revisao M3: qualquer janela (role=dialog), como a de Organizar partes, tambem conta
+    return typeof document !== "undefined" && !!document.querySelector('[role="menu"], [role="dialog"], .luz-janelinha, .contextMenu')
 }
 
 /** as teclas do Mostrar valem agora (e nao a regra antiga do FreeShow)? */
@@ -82,28 +71,37 @@ export const emMostrar = (): boolean => telaAtual() === "mostrar"
  */
 export function teclaNoMostrar(e: KeyboardEvent): boolean {
     if (!emMostrar() || algoAberto() || ehCampoDeDigitar(e.target) || ehCampoDeDigitar(document.activeElement)) return false
-    const agora = Date.now()
-    pendente = vivo(pendente, agora)
-    const t = teclaDoMostrar(e, !!pendente)
-    if (!t) return false
-    if (t.tipo === "segurada") return true
     const showId = showAberto()
     if (!showId) return false
+    const arranjo = arranjoDe(showId)
+
+    // revisao M2: o atalho posto a mao num slide e procurado no show ABERTO (onde esta o selo) e toca pelo caminho do clique.
+    // Antes o Preview procurava no show do AR e tocava aquele indice no show aberto.
+    if (!e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key || "").length === 1) {
+        const k = e.key.toLowerCase()
+        const i = arranjo.findIndex((item) => (item.data?.actions?.slide_shortcut?.key || "").toLowerCase() === k)
+        if (i > -1) {
+            if (!e.repeat) tocarSlide(showId, i)
+            return true
+        }
+    }
+
+    const agora = Date.now()
+    const t = teclaDoMostrar(e, !!numeroAgora(agora))
+    if (!t) return false
+    if (t.tipo === "segurada") return true
 
     if (t.tipo === "digito") {
-        pendente = digitar(pendente, t.digito, agora)
-        mostrarNumero()
+        somarDigito(t.digito, agora)
         return true
     }
     if (t.tipo === "enter") {
-        const n = confirmar(pendente, agora)
-        pendente = null
-        mostrarNumero()
-        const i = n === null ? null : indiceDoNumero(n, arranjoDe(showId))
+        const n = confirmar(numeroAgora(agora), agora)
+        zerarNumero()
+        const i = n === null ? null : indiceDoNumero(n, arranjo)
         if (i !== null) tocarSlide(showId, i)
         return true
     }
-    const arranjo = arranjoDe(showId)
     const slides = (get(showsCache)[showId]?.slides || {}) as { [id: string]: SlideDaParte }
     const ocupadas = teclasOcupadas(letrasDasAcoes(get(actions)), arranjo)
     if (t.tipo === "parte") {
@@ -118,4 +116,9 @@ export function teclaNoMostrar(e: KeyboardEvent): boolean {
     if (i === null) return false
     tocarSlide(showId, i)
     return true
+}
+
+/** revisao A1: no Mostrar, qualquer tecla que nao seja digito/Enter cancela o numero pendente (chamado no comeco do keydown do Preview) */
+export function talvezCancelarNumero(e: KeyboardEvent) {
+    if (emMostrar() && cancelaNumero(e)) zerarNumero()
 }

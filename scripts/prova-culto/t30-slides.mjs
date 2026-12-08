@@ -31,6 +31,8 @@ S.activeShow.set({id:${JSON.stringify(ID)},type:"show"}); await esp(1500)
 localStorage.removeItem("aliancaShow.mostrar.vista")
 return 1`
 await j.ev(criar)
+// tudo dentro de try/finally: a musica de teste sai e a vista volta a Grade + tamanho automatico mesmo se algo quebrar no meio
+try {
 // a vista volta ao padrao (o modulo le o localStorage na carga): forca pelo store
 await j.ev(`const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade"}); await esp(500); document.activeElement?.blur?.(); return 1`)
 
@@ -49,7 +51,7 @@ await tecla(j, "Escape")
 await esperar(300)
 await j.ev(`document.querySelector('[data-acao="centro-mais"] .mais').click(); await esp(300); return 1`)
 const menu = await j.ev(`return document.querySelector('[data-acao="centro-mais"] .menu')?.innerText || ""`)
-ok("F1 o ⋮ tem Saídas e modelos, Notas do show e Organizar partes", /Saídas e modelos/.test(menu) && /Notas do show/.test(menu) && /Organizar partes/.test(menu), menu.replace(/\s+/g, " ").slice(0, 160))
+ok("F1 o ⋮ tem Saídas e modelos, Notas do show e Organizar partes", /Saídas e modelos/i.test(menu) && /Notas do show/i.test(menu) && /Organizar partes/i.test(menu), menu.replace(/\s+/g, " ").slice(0, 160))
 await j.ev(`document.querySelector('[data-acao="centro-mais"] .mais').click(); await esp(200); return 1`)
 
 // ---------------------------------------------------------------- F2
@@ -95,7 +97,23 @@ await esperar(700)
 ok("F3 o 5 sozinho nao poe nada no ar", (await slideNoAr()) === "null", await slideNoAr())
 await tecla(j, "Escape")
 await esperar(500)
-ok("F3 Esc com numero pendente continua limpando (e o numero nao vira Enter depois)", (await slideNoAr()) === "null")
+ok("F3 Esc com numero pendente continua limpando", (await slideNoAr()) === "null")
+await tecla(j, "Enter")
+await esperar(600)
+ok("F3 Esc zera o numero escondido: Enter logo depois nao faz nada", (await slideNoAr()) === "null", await slideNoAr())
+// digito, clique num slide, digito + Enter: vai ao slide do digito sozinho (3), nao ao 13
+await tecla(j, "1")
+await esperar(200)
+const r5g = JSON.parse(await j.ev(`const b=document.querySelectorAll('[data-acao="grade-slides"] .grid > *')[4].getBoundingClientRect(); return JSON.stringify({x:b.left+b.width/2,y:b.top+b.height/2})`))
+await clicarEm(j, r5g.x, r5g.y)
+await esperar(600)
+ok("F3 clique num slide poe ele no ar (slide 5)", (await slideNoAr()) === JSON.stringify({ id: ID, i: 4 }), await slideNoAr())
+await j.ev(`document.activeElement?.blur?.(); return 1`)
+await tecla(j, "3")
+await tecla(j, "Enter")
+await esperar(600)
+ok("F3 depois do clique o numero recomeca: 3 + Enter vai ao slide 3 (nao ao 13)", (await slideNoAr()) === JSON.stringify({ id: ID, i: 2 }), await slideNoAr())
+await limpar()
 await esperar(2100)
 await tecla(j, "q")
 await esperar(600)
@@ -113,8 +131,10 @@ await tecla(j, "w", { shift: true })
 await esperar(600)
 ok("F3 Shift+W e inerte", (await slideNoAr()) === JSON.stringify({ id: ID, i: 5 }), await slideNoAr())
 await limpar()
-
-// ---------------------------------------------------------------- fim: tira a musica de teste
-await j.ev(`S.activeShow.set(null); S.showsCache.update(a=>{delete a[${JSON.stringify(ID)}];return a}); S.shows.update(a=>{delete a[${JSON.stringify(ID)}];return a}); const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade"}); return 1`)
+} finally {
+// ---------------------------------------------------------------- fim: tira a musica de teste e volta a vista (Grade, tamanho automatico)
+await tecla(j, "Escape").catch(() => {})
+await j.ev(`S.activeShow.set(null); S.showsCache.update(a=>{delete a[${JSON.stringify(ID)}];return a}); S.shows.update(a=>{delete a[${JSON.stringify(ID)}];return a}); const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade"}); await esp(300); localStorage.removeItem("aliancaShow.mostrar.vista"); return 1`)
+}
 console.log(falhas.length ? `\nt30: ${falhas.length} falha(s): ${falhas.join("; ")}` : "\nt30: ok")
 process.exit(falhas.length ? 1 : 0)

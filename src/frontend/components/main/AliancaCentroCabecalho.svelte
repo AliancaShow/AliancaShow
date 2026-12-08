@@ -70,7 +70,7 @@
 </div>
 
 <AliancaNotasShow ancora={cab} bind:aberto={notasAbertas} />
-<AliancaJanelinha ancora={botaoAtalhos} bind:aberto={atalhosAbertos} larguraMin={380} acao="folha-atalhos">
+<AliancaJanelinha ancora={botaoAtalhos} bind:aberto={atalhosAbertos} larguraMin={380} acao="folha-atalhos" soltarEsc>
     <div class="folha">
         <div class="tit">Atalhos do Mostrar</div>
         {#each folha as l}
