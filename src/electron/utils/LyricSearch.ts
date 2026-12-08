@@ -3,6 +3,54 @@ import { net } from "electron"
 import type { LyricSearchResult } from "../../types/Main"
 
 const lyricsSearchCache: Map<string, LyricSearchResult[]> = new Map()
+
+// AliancaShow (leva G, G1): o "organizar partes" precisa saber, por fonte, se ela RESPONDEU (e nao achou) ou FALHOU (rede, prazo, 5xx,
+// resposta em outro formato). "Nao achou" com resposta de verdade fica guardado e nunca e consultado de novo sozinho; falha volta na proxima rodada.
+// 4xx (fora 403/429) e resposta do site ("nao tem"); 403/429 = recusou por excesso (bloqueado).
+export type EstadoDaFonte = "respondeu" | "falhou" | "bloqueado" | "indisponivel"
+export type BuscaComRotulos = { resultados: LyricSearchResult[]; respondeu: number; falhou: number; bloqueado: boolean; fontes: { [fonte: string]: EstadoDaFonte } }
+export type LetraComRotulos = { texto: string; estado: EstadoDaFonte }
+
+/** o que o status HTTP diz: "ok" (2xx), "vazio" (4xx: o site respondeu que nao tem), "bloqueado" (403/429) ou "falhou" (5xx e o resto) */
+export function estadoDoStatus(status: number): "ok" | "vazio" | "bloqueado" | "falhou" {
+    if (status >= 200 && status < 300) return "ok"
+    if (status === 403 || status === 429) return "bloqueado"
+    if (status >= 400 && status < 500) return "vazio"
+    return "falhou"
+}
+
+const semAcento = (t: string) =>
+    String(t || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim()
+
+/** filtro de artista do Ultimate Guitar: texto normalizado (sem acento, minusculas), "contem" nos dois sentidos. Nada de RegExp com o texto
+ *  do usuario. Se o filtro zerar a lista, ficam os resultados sem filtro (quem escolhe confere o titulo). */
+export function filtrarPorArtista<T extends { artist_name?: string }>(resultados: T[], artista: string): T[] {
+    const a = semAcento(artista)
+    if (!a) return resultados
+    const filtrados = resultados.filter((r) => {
+        const n = semAcento(r.artist_name || "")
+        return !!n && (n.includes(a) || a.includes(n))
+    })
+    return filtrados.length ? filtrados : resultados
+}
+
+/** so paginas https dos sites conhecidos (o resultado vem do renderizador: nao se busca qualquer endereco) */
+export function enderecoPermitido(url: string, fonte: "Genius" | "Ultimate Guitar"): boolean {
+    try {
+        const u = new URL(url)
+        if (u.protocol !== "https:") return false
+        if (fonte === "Genius") return u.hostname === "genius.com"
+        return u.hostname === "ultimate-guitar.com" || u.hostname.endsWith(".ultimate-guitar.com")
+    } catch (e) {
+        // endereco invalido
+        return false
+    }
+}
 const LIMITE_MS = 8000
 const BUSCA_MS = 5000
 export class LyricSearch {
@@ -38,13 +86,137 @@ export class LyricSearch {
         const msg = String((err as any)?.status || "") + " " + String((err as any)?.message || err || "")
         if (/\b(403|429)\b/.test(msg)) LyricSearch.recusou = true
     }
-    // AliancaShow (leva F, organizar partes): so as fontes que trazem os rotulos das partes ([Verse 1], [Chorus], [Refrão]...): Genius e
-    // Ultimate Guitar. Cada uma com ate BUSCA_MS. Sem cache (o lote consulta uma musica por vez, com pausa, e nao repete). O Genius recebe
-    // "titulo artista" com espaco (a busca de sempre cola os dois).
-    static buscarComRotulos = async (artist: string, title: string): Promise<LyricSearchResult[]> => {
-        const limitar = (p: Promise<LyricSearchResult[]>) => Promise.race([p.catch(() => [] as LyricSearchResult[]), new Promise<LyricSearchResult[]>((resolve) => setTimeout(() => resolve([]), BUSCA_MS))])
-        const results = await Promise.all([limitar(LyricSearch.searchGenius(artist ? " " + artist : "", title)), limitar(LyricSearch.searchUltimateGuitar(artist, title))])
-        return results.flat()
+    // AliancaShow (leva F, organizar partes; leva G, G1): so as fontes que trazem os rotulos das partes ([Verse 1], [Chorus], [Refrão]...): Genius e
+    // Ultimate Guitar. Cada uma com ate BUSCA_MS. Sem cache (o lote consulta uma musica por vez, com pausa, e nao repete).
+    // Devolve, alem dos resultados, quantas fontes responderam de verdade e quantas falharam (por pedido, nunca estatico).
+    // Genius: so pelo net.fetch do Electron, de forma honesta. Se ele recusar (403/429 ou pagina no lugar do JSON), fica "indisponivel" ate
+    // fechar o app e conta como falha daquela fonte; o lote segue com o Ultimate Guitar.
+    static geniusIndisponivel = false
+    static buscarComRotulos = async (artist: string, title: string): Promise<BuscaComRotulos> => {
+        const prazo = <T>(p: Promise<T>, falha: T) => Promise.race([p.catch(() => falha), new Promise<T>((resolve) => setTimeout(() => resolve(falha), BUSCA_MS + 500))])
+        const falhou = { estado: "falhou" as EstadoDaFonte, resultados: [] as LyricSearchResult[] }
+        const [genius, ug] = await Promise.all([LyricSearch.geniusIndisponivel ? Promise.resolve({ estado: "indisponivel" as EstadoDaFonte, resultados: [] }) : prazo(LyricSearch.buscarGenius(artist, title), falhou), prazo(LyricSearch.buscarUG(artist, title), falhou)])
+        const fontes = { Genius: genius.estado, "Ultimate Guitar": ug.estado }
+        const estados = Object.values(fontes)
+        return {
+            resultados: [...genius.resultados, ...ug.resultados],
+            respondeu: estados.filter((e) => e === "respondeu").length,
+            falhou: estados.filter((e) => e === "falhou" || e === "indisponivel").length,
+            bloqueado: estados.includes("bloqueado"),
+            fontes
+        }
+    }
+
+    /** pega o texto do resultado escolhido, dizendo se a fonte respondeu (texto vazio = a pagina veio, sem letra) ou falhou */
+    static pegarComRotulos = async (song: LyricSearchResult): Promise<LetraComRotulos> => {
+        const falhou: LetraComRotulos = { texto: "", estado: "falhou" }
+        if (song?.source !== "Genius" && song?.source !== "Ultimate Guitar") return falhou
+        if (!enderecoPermitido(song.key, song.source)) return falhou
+        const pedido = song.source === "Genius" ? LyricSearch.pegarGenius(song.key) : LyricSearch.pegarUG(song.key)
+        return Promise.race([pedido.catch(() => falhou), new Promise<LetraComRotulos>((resolve) => setTimeout(() => resolve(falhou), LIMITE_MS + 500))])
+    }
+
+    /** um pedido com prazo. Lanca em erro de rede/prazo (= falhou) */
+    private static pedir = async (url: string, headers: Record<string, string>, ms: number) => {
+        const r = await net.fetch(url, { headers, signal: AbortSignal.timeout(ms) })
+        return { status: r.status, texto: await r.text() }
+    }
+
+    private static geniusHeaders = { Accept: "application/json" }
+    private static buscarGenius = async (artist: string, title: string): Promise<{ estado: EstadoDaFonte; resultados: LyricSearchResult[] }> => {
+        const q = [title, artist].filter(Boolean).join(" ")
+        let r: { status: number; texto: string }
+        try {
+            r = await LyricSearch.pedir(`https://genius.com/api/search/song?per_page=5&q=${encodeURIComponent(q)}`, LyricSearch.geniusHeaders, BUSCA_MS)
+        } catch (err) {
+            // rede ou prazo
+            return { estado: "falhou", resultados: [] }
+        }
+        const st = estadoDoStatus(r.status)
+        if (st === "bloqueado") {
+            LyricSearch.geniusIndisponivel = true
+            return { estado: "indisponivel", resultados: [] }
+        }
+        if (st === "vazio") return { estado: "respondeu", resultados: [] }
+        if (st === "falhou") return { estado: "falhou", resultados: [] }
+        let json: any
+        try {
+            json = JSON.parse(r.texto)
+        } catch (err) {
+            // pagina (desafio, aviso) no lugar do JSON: o Genius recusou o pedido
+            LyricSearch.geniusIndisponivel = true
+            return { estado: "indisponivel", resultados: [] }
+        }
+        const secoes = json?.response?.sections
+        if (!Array.isArray(secoes)) return { estado: "falhou", resultados: [] }
+        const hits = secoes.flatMap((x: any) => (Array.isArray(x?.hits) ? x.hits : [])).filter((h: any) => h?.type === "song" && h?.result?.url)
+        const resultados = hits.slice(0, 3).map((h: any) => ({ source: "Genius", key: String(h.result.url), artist: String(h.result.primary_artist?.name || h.result.artist_names || ""), title: String(h.result.title || ""), originalQuery: q }) as LyricSearchResult)
+        return { estado: "respondeu", resultados }
+    }
+
+    private static pegarGenius = async (url: string): Promise<LetraComRotulos> => {
+        const r = await LyricSearch.pedir(url, { Accept: "text/html" }, LIMITE_MS)
+        const st = estadoDoStatus(r.status)
+        if (st === "bloqueado") {
+            LyricSearch.geniusIndisponivel = true
+            return { texto: "", estado: "indisponivel" }
+        }
+        if (st === "vazio") return { texto: "", estado: "respondeu" }
+        if (st === "falhou") return { texto: "", estado: "falhou" }
+        const texto = LyricSearch.letraDaPaginaDoGenius(r.texto)
+        // sem o bloco da letra: formato que nao conhecemos (ou desafio) = falhou, nao "nao achou"
+        return texto === null ? { texto: "", estado: "falhou" } : { texto, estado: "respondeu" }
+    }
+
+    /** a letra de uma pagina do Genius (os blocos [data-lyrics-container], com os rotulos [Verse]/[Chorus]). null = a pagina nao tem o bloco */
+    static letraDaPaginaDoGenius(html: string): string | null {
+        if (!/data-lyrics-container=["']true["']/.test(html)) return null
+        const parse = require("node-html-parser").default
+        const doc = parse(html)
+        const blocos = doc.querySelectorAll("[data-lyrics-container='true']")
+        if (!blocos.length) return null
+        return blocos
+            .map((x: any) => {
+                x.querySelectorAll("br").forEach((y: any) => y.replaceWith("\n"))
+                return String(x.text || "")
+            })
+            .join("\n")
+            .trim()
+    }
+
+    private static buscarUG = async (artist: string, title: string): Promise<{ estado: EstadoDaFonte; resultados: LyricSearchResult[] }> => {
+        let r: { status: number; texto: string }
+        try {
+            r = await LyricSearch.pedir(`https://www.ultimate-guitar.com/search.php?title=${encodeURIComponent(title)}&type=300`, LyricSearch.ugHeaders, BUSCA_MS)
+        } catch (err) {
+            // rede ou prazo
+            return { estado: "falhou", resultados: [] }
+        }
+        const st = estadoDoStatus(r.status)
+        if (st === "bloqueado") return { estado: "bloqueado", resultados: [] }
+        if (st === "falhou") return { estado: "falhou", resultados: [] }
+        const results = LyricSearch.parseUGStore(r.texto)?.store?.page?.data?.results
+        if (!Array.isArray(results)) return st === "vazio" ? { estado: "respondeu", resultados: [] } : { estado: "falhou", resultados: [] }
+        const query = artist ? `${title} ${artist}` : title
+        return { estado: "respondeu", resultados: LyricSearch.resultadosUG(results, artist).map((song: any) => LyricSearch.convertUltimateGuitarToResult(song, query)) }
+    }
+
+    /** os resultados que servem: sem "pro"/propaganda, so paginas de cifra do UG; o filtro de artista; no maximo 3 */
+    static resultadosUG(results: any[], artist: string): any[] {
+        const bons = results.filter((r: any) => r && r.type?.toLowerCase() !== "pro" && r.marketing_type === undefined && typeof r.tab_url === "string" && enderecoPermitido(r.tab_url, "Ultimate Guitar"))
+        return filtrarPorArtista(bons, artist).slice(0, 3)
+    }
+
+    private static pegarUG = async (url: string): Promise<LetraComRotulos> => {
+        const r = await LyricSearch.pedir(url, LyricSearch.ugHeaders, LIMITE_MS)
+        const st = estadoDoStatus(r.status)
+        if (st === "bloqueado") return { texto: "", estado: "bloqueado" }
+        if (st === "vazio") return { texto: "", estado: "respondeu" }
+        if (st === "falhou") return { texto: "", estado: "falhou" }
+        const store = LyricSearch.parseUGStore(r.texto)
+        if (!store?.store?.page?.data) return { texto: "", estado: "falhou" }
+        const content: string = store.store.page.data.tab_view?.wiki_tab?.content || ""
+        return { texto: content ? LyricSearch.decodeHtmlEntities(content.replace(/(\[\/ch\]|\[\/tab\]|\[tab\]|\[ch\])/gi, "").replace(/^[ \t]+/gm, "")) : "", estado: "respondeu" }
     }
 
     // AliancaShow (26/nov): a resposta sempre volta, em ate 8 s. Antes, uma fonte que recusava (Letras.mus.br
@@ -241,13 +413,12 @@ export class LyricSearch {
             let results: any[] = store?.store?.page?.data?.results
             if (!Array.isArray(results)) return []
 
+            // AliancaShow (leva G, G1): filtro de artista sem RegExp montada com o texto do usuario (a bandeira "g" pulava resultados alternados
+            // e um "(" no nome lancava erro); se o filtro zerar a lista, ficam os 3 primeiros
             results = results.filter((r: any) => r.type?.toLowerCase() !== "pro" && r.marketing_type === undefined)
-            if (artist) {
-                const artistRegex = new RegExp(artist, "gi")
-                results = results.filter((r: any) => r.artist_name && artistRegex.test(r.artist_name))
-            }
-
-            return results.slice(0, 3).map((song: any) => LyricSearch.convertUltimateGuitarToResult(song, query))
+            return filtrarPorArtista(results, artist)
+                .slice(0, 3)
+                .map((song: any) => LyricSearch.convertUltimateGuitarToResult(song, query))
         } catch (err) {
             LyricSearch.anotarRecusa(err)
             console.error("Ultimate Guitar search error:", err)

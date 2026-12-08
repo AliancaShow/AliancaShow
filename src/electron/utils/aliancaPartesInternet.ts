@@ -1,7 +1,9 @@
 // AliancaShow (leva F, F4 "organizar partes"): canal IPC proprio do lote, fora de Main/ToMain (o WebSearch.svelte escuta SEARCH_LYRICS/GET_LYRICS
 // sem filtrar o id de escuta, e receberia os resultados do lote). Uma pergunta por vez, respondida no mesmo canal com o id de escuta.
-//  { acao: "buscar", titulo, artista } -> { resultados: LyricSearchResult[], bloqueado } (so Genius e Ultimate Guitar, as que trazem rotulos)
-//  { acao: "pegar", resultado }        -> { texto, bloqueado }   bloqueado = o site respondeu 403/429 (o lote para de consultar)
+//  { acao: "buscar", titulo, artista } -> { resultados, respondeu, falhou, bloqueado, fontes } (so Genius e Ultimate Guitar, as que trazem rotulos)
+//  { acao: "pegar", resultado }        -> { texto, estado, bloqueado }
+// Leva G (G1): "respondeu" = quantas fontes deram a resposta esperada; "falhou" = rede, prazo, 5xx ou formato inesperado. O lote so grava
+// "a internet nao achou" (para nunca mais consultar sozinho) quando alguma fonte respondeu de verdade. bloqueado = 403/429 (o lote para).
 import { ipcMain, type IpcMainEvent } from "electron"
 import type { LyricSearchResult } from "../../types/Main"
 import { ALIANCA_PARTES_LETRA } from "../../types/aliancaPartesCanal"
@@ -15,10 +17,12 @@ export function ligarPartesInternet() {
     ligado = true
     ipcMain.on(ALIANCA_PARTES_LETRA, async (e: IpcMainEvent, pedido: Pedido | undefined, listenerId?: string) => {
         let resposta: unknown = null
-        LyricSearch.recusou = false
         try {
-            if (pedido?.acao === "buscar") resposta = { resultados: await LyricSearch.buscarComRotulos(String(pedido.artista || ""), String(pedido.titulo || "")), bloqueado: LyricSearch.recusou }
-            else if (pedido?.acao === "pegar" && pedido.resultado) resposta = { texto: await LyricSearch.get(pedido.resultado), bloqueado: LyricSearch.recusou }
+            if (pedido?.acao === "buscar") resposta = await LyricSearch.buscarComRotulos(String(pedido.artista || ""), String(pedido.titulo || ""))
+            else if (pedido?.acao === "pegar" && pedido.resultado) {
+                const r = await LyricSearch.pegarComRotulos(pedido.resultado)
+                resposta = { texto: r.texto, estado: r.estado, bloqueado: r.estado === "bloqueado" }
+            }
         } catch (err) {
             console.error("[AliancaShow] organizar partes: busca na internet falhou", err)
             resposta = null
