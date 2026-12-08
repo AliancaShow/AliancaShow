@@ -1,5 +1,5 @@
 // Apagar modelo (André, 25/nov: "temos como apagar modelos? isso tava faltando"). Editar > Modelos: × no cartao (ou botao direito) confirma no proprio
-// cartao e apaga; Ctrl+Z traz de volta; modelo em uso (Visual, estilo, Biblia padrao...) NAO apaga e diz onde. Miniatura na proporcao do telao.
+// cartao e apaga (o botao direito abre o menu Duplicar/Apagar…, leva G); Ctrl+Z traz de volta; modelo em uso (Visual, estilo, Biblia padrao...) NAO apaga e diz onde. Miniatura na proporcao do telao.
 // Contra o Show de dev (CDP), perfil de prova. Cliques REAIS.
 //   node scripts/prova-culto/t20-apagar-modelo.mjs
 import { writeFileSync } from "node:fs"
@@ -53,9 +53,10 @@ try {
     await esperar(700)
     ok("B Ctrl+Z traz o modelo de volta", await existe(novo))
 
-    // C: botao direito no cartao pede confirmacao; Nao cancela; sem o menu do FreeShow
+    // C: botao direito no cartao abre o menu proprio (leva G, G7a); Apagar… pede confirmacao; Nao cancela; sem o menu do FreeShow
     await direito(cartao(novo))
-    ok("C botao direito pede confirmacao e nao abre o menu do FreeShow", (await j.ev(`return !!document.querySelector('[data-acao="modelo-apagar-confirma"]')`)) && !(await j.ev(`return !!document.querySelector('.contextMenu')`)))
+    await clicar("Apagar… (menu do botao direito)", `document.querySelector('[data-acao="modelo-menu-apagar"]')`)
+    ok("C botao direito > Apagar… pede confirmacao e nao abre o menu do FreeShow", (await j.ev(`return !!document.querySelector('[data-acao="modelo-apagar-confirma"]')`)) && !(await j.ev(`return !!document.querySelector('.contextMenu')`)))
     await clicar("Nao", `document.querySelector('[data-acao="modelo-apagar-confirma"] .nao')`)
     ok("C Nao cancela", (await existe(novo)) && !(await j.ev(`return !!document.querySelector('[data-acao="modelo-apagar-confirma"]')`)))
 

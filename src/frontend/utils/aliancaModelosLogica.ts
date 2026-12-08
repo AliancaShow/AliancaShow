@@ -83,6 +83,25 @@ export function nomeLivre(base: string, usados: string[]): string {
     return `${base} ${i}`
 }
 
+// leva G (G7a): "Duplicar" no botao direito do modelo
+const SUFIXO_DA_COPIA = / \(cópia\)( \d+)?$/
+
+/** o nome da copia: "X (cópia)", "X (cópia) 2"... A copia de uma copia nao vira "X (cópia) (cópia)" */
+export function nomeDaCopia(nome: string | undefined, usados: string[]): string {
+    const base = String(nome || "").trim().replace(SUFIXO_DA_COPIA, "").trim() || "Modelo sem nome"
+    return nomeLivre(`${base} (cópia)`, usados)
+}
+
+/** a copia inteira do modelo (settings, items e qualquer chave futura), na mesma categoria, com nome livre. Sem o selo de protegido
+ *  (`isDefault`) e sem o `modified` da sincronizacao da nuvem. Nao compartilha nada com o original. */
+export function copiaDoModelo<T extends { name?: string; isDefault?: boolean; modified?: number }>(modelo: T, usados: string[]): T {
+    const copia = JSON.parse(JSON.stringify(modelo)) as T
+    delete copia.isDefault
+    delete copia.modified
+    copia.name = nomeDaCopia(modelo.name, usados)
+    return copia
+}
+
 /** busca de musica para "Aplicar numa musica…": nome sem acento, as que comecam com a busca primeiro; no maximo `limite` */
 export function musicasDaBusca(shows: Mapa<{ name?: string; private?: boolean }>, busca: string, limite = 40): { id: string; nome: string }[] {
     const b = normal(busca)

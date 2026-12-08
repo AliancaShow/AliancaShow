@@ -6,7 +6,7 @@
     import { uid } from "uid"
     import { activeEdit, activeRename, categories, groups, outputs, scriptureSettings, special, styles, templateCategories, templates } from "../../stores"
     import { categoriaDosModelos, ultimoModelo } from "../../utils/aliancaEditarEstado"
-    import { TODOS, categoriaDoNovo, categoriasDaLista, modelosDaLista, nomeLivre, usosDoModelo } from "../../utils/aliancaModelosLogica"
+    import { TODOS, categoriaDoNovo, categoriasDaLista, copiaDoModelo, modelosDaLista, nomeLivre, usosDoModelo } from "../../utils/aliancaModelosLogica"
     import { saidaDoEditor } from "../../utils/aliancaSaidaDoEditorLogica"
     import { lerVisuais } from "../../utils/aliancaVisualLogica"
     import { abrirModelosDeRetorno } from "../../utils/aliancaModelosRetorno"
@@ -102,6 +102,67 @@
         if (aberto === id) activeEdit.set({ items: [] } as any)
         deleteAction({ id: "template", data: [id] } as any)
     }
+    // ---- leva G (G7a): menu proprio no botao direito do modelo: Duplicar e Apagar…
+    // O menu do FreeShow fica de fora (os registros de menu sao TOPO/vigiados). Abre no ponto do clique, preso dentro da janela, recebe o foco
+    // (o Esc para nele e nao chega ao atalho global, que tiraria a selecao do editor) e fecha com Esc, clique fora, rolagem ou a janela perdendo o foco.
+    let menu: { id: string; x: number; y: number } | null = null
+    let menuNo: HTMLElement | undefined
+    let focoAntes: HTMLElement | null = null
+    function portal(no: HTMLElement) {
+        document.body.appendChild(no)
+        return { destroy: () => no.remove() }
+    }
+    async function abrirMenu(e: MouseEvent, id: string) {
+        apagandoModelo = ""
+        emUso = null
+        focoAntes = e.currentTarget as HTMLElement
+        menu = { id, x: e.clientX, y: e.clientY }
+        await tick()
+        if (!menu || !menuNo) return
+        const r = menuNo.getBoundingClientRect()
+        menu = { ...menu, x: Math.max(4, Math.min(menu.x, window.innerWidth - r.width - 4)), y: Math.max(4, Math.min(menu.y, window.innerHeight - r.height - 4)) }
+        menuNo.focus()
+    }
+    function fecharMenu(devolverFoco = false) {
+        if (!menu) return
+        menu = null
+        if (devolverFoco) focoAntes?.focus?.()
+        focoAntes = null
+    }
+    function teclaMenu(e: KeyboardEvent) {
+        if (e.key !== "Escape") return
+        e.preventDefault()
+        e.stopPropagation()
+        fecharMenu(true)
+    }
+    function foraDoMenu(e: MouseEvent) {
+        if (menu && menuNo && !menuNo.contains(e.target as Node)) fecharMenu()
+    }
+    // o modelo sumiu com o menu aberto (Ctrl+Z, apagado pelo ×): fecha
+    $: if (menu && !$templates[menu.id]) menu = null
+    $: menuId = menu?.id || ""
+    async function duplicar(id: string) {
+        fecharMenu()
+        const original = $templates[id]
+        if (soLeitura || !original) return
+        const novo = uid()
+        const data = copiaDoModelo(
+            original as any,
+            Object.values($templates || {}).map((t: any) => t?.name || "")
+        )
+        history({ id: "UPDATE", oldData: { id: novo }, newData: { data }, location: { page: "drawer", id: "template" } })
+        busca = ""
+        abrir(novo)
+        // o nome da copia ja selecionado no cabecalho, pronto para renomear
+        await tick()
+        ;(document.querySelector('[data-acao="modelo-nome"]') as HTMLInputElement | null)?.select()
+    }
+    function apagarDoMenu(id: string) {
+        fecharMenu()
+        if (!$templates[id]) return
+        pedirApagar(id)
+    }
+
     // a miniatura na proporcao do telao (a mesma do editor)
     $: res = getResolution(null, { $outputs, $styles }, false, saidaDoEditor($outputs, $special?.aliancaSaidaPrincipal))
 
@@ -118,6 +179,8 @@
         }
     }
 </script>
+
+<svelte:window on:mousedown|capture={foraDoMenu} on:scroll|capture={() => fecharMenu()} on:resize={() => fecharMenu()} on:blur={() => fecharMenu()} />
 
 <div class="modelos" data-acao="modelos-lista">
     <!-- 25/nov ("aprovo papeis-saida"): Modelos de slides e Modelos de retorno moram juntos; Retorno abre o editor de retorno -->
@@ -157,7 +220,7 @@
         {#each lista as m (m.id)}
             {@const t = $templates[m.id]}
             <div class="celula">
-                <button type="button" class="card" class:on={aberto === m.id} title={m.nome} tabindex="-1" data-modelo={m.id} on:click={() => abrir(m.id)} on:contextmenu|preventDefault|stopPropagation={() => pedirApagar(m.id)}>
+                <button type="button" class="card" class:on={aberto === m.id} title={m.nome} tabindex="-1" data-modelo={m.id} on:click={() => abrir(m.id)} on:contextmenu|preventDefault|stopPropagation={(e) => abrirMenu(e, m.id)}>
                     <span class="mini" style="aspect-ratio: {res.width} / {res.height}"
                         >{#if t}<TemplateSlide templateId={m.id} template={t} preview />{/if}</span
                     >
@@ -185,6 +248,13 @@
         {/each}
     </div>
 </div>
+
+{#if menu}
+    <div class="menuModelo" use:portal bind:this={menuNo} role="menu" tabindex="-1" data-acao="modelo-menu" style="left: {menu.x}px; top: {menu.y}px" on:keydown={teclaMenu} on:contextmenu|preventDefault>
+        <button type="button" role="menuitem" tabindex="-1" disabled={soLeitura} data-acao="modelo-menu-duplicar" on:click={() => duplicar(menuId)}>Duplicar</button>
+        <button type="button" role="menuitem" tabindex="-1" disabled={soLeitura} data-acao="modelo-menu-apagar" on:click={() => apagarDoMenu(menuId)}>Apagar…</button>
+    </div>
+{/if}
 
 {#if !soLeitura}
     <button type="button" class="novo" data-acao="modelos-novo" on:click={novoModelo}>＋ Modelo</button>
@@ -451,6 +521,40 @@
         color: var(--luz-mudo);
         font-size: 12px;
         text-align: center;
+    }
+    .menuModelo {
+        position: fixed;
+        z-index: 8500;
+        min-width: 160px;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        background: var(--luz-pop-opaco);
+        border-radius: var(--luz-raio-menu);
+        box-shadow:
+            inset 0 0 0 1px var(--luz-borda-forte),
+            var(--luz-sombra-pop);
+        outline: none;
+    }
+    .menuModelo button {
+        height: 32px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: var(--luz-raio-campo);
+        background: transparent;
+        color: var(--luz-texto);
+        font: inherit;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+    }
+    .menuModelo button:hover:not(:disabled) {
+        background: var(--luz-hover);
+    }
+    .menuModelo button:disabled {
+        opacity: 0.4;
+        cursor: default;
     }
     .novo {
         margin: 8px;
