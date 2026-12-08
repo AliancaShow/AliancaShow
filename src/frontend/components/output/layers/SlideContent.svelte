@@ -10,7 +10,8 @@
     import Textbox from "../../slide/Textbox.svelte"
     import { SlideTimeline } from "../../timeline/SlideTimeline"
     import SlideItemTransition from "../transitions/SlideItemTransition.svelte"
-    import { esperaParaMostrar } from "../../../utils/aliancaCruzadoLogica"
+    import { esperaParaMostrar, planoDoFundo } from "../../../utils/aliancaCruzadoLogica"
+    import type { SegurarFundo } from "../../../utils/aliancaCruzadoLogica"
 
     export let outputId: string
     export let outSlide: OutSlide
@@ -136,6 +137,9 @@
     let transitioningBetween = false
     // AliançaShow leva E (E3): o grupo das caixas de texto deste slide para o "não empilhar textos" (aliancaCruzado.ts)
     const grupoCruzado = {}
+    // AliançaShow leva G (G2): a imagem de tela cheia do modelo não cruza, só o texto (aliancaCruzadoLogica.planoDoFundo)
+    let segurarFundo: SegurarFundo | null = null
+    let fimEntradaFundo: number | null = null
 
     // lightweight guard so we only precompute for text items that actually rely on autosize
     function shouldPrecomputeAutoSize(item: Item) {
@@ -204,6 +208,7 @@
             // Clear persistent items when no slide content
             persistentItems = []
             persistentItemIndexes = []
+            segurarFundo = null
             current = {
                 outSlide: clone(outSlide),
                 slideData: clone(slideData),
@@ -281,6 +286,9 @@
         // between
         const isDifferentSlide = current.currentSlide?.id !== currentSlide?.id || current.outSlide?.index !== outSlide?.index || current.outSlide?.id !== outSlide?.id
         if (isDifferentSlide && currentItems.length && currentSlide.items.length) transitioningBetween = true
+        const fundo = planoDoFundo(currentItems, currentSlide.items, { entre: isDifferentSlide, limpando: isClearing, duracao: currentTransitionDuration, espera: waitToShow, atrasoEntrada: incomingNeedsAutoSize ? 500 : 0, agora: Date.now(), fimAnterior: fimEntradaFundo })
+        segurarFundo = fundo.segurar
+        fimEntradaFundo = fundo.fimEntrada
 
         if (timeout) clearTimeout(timeout)
 
@@ -330,6 +338,7 @@
                     timeout = setTimeout(() => {
                         if (gen !== updateGeneration) return
                         transitioningBetween = false
+                        segurarFundo = null
                     })
                 }, waitToShow)
             })
@@ -454,7 +463,7 @@
             <!-- Transitioning item: render with animation wrapper inside {#key} -->
             {#key show}
                 {#if show}
-                    <SlideItemTransition {grupoCruzado} {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} currentSlide={current.currentSlide} {item} outSlide={current.outSlide} lines={current.lines} currentStyle={current.currentStyle} let:customSlide let:customItem let:customLines let:customOut let:transition>
+                    <SlideItemTransition {grupoCruzado} segurarFundo={segurarFundo?.indices.includes(index) ? segurarFundo : null} {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} currentSlide={current.currentSlide} {item} outSlide={current.outSlide} lines={current.lines} currentStyle={current.currentStyle} let:customSlide let:customItem let:customLines let:customOut let:transition>
                         <Textbox
                             backdropFilter={current.slideData?.["backdrop-filter"] || ""}
                             chords={customItem.chords?.enabled}

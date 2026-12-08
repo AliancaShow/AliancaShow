@@ -6,7 +6,8 @@
     import { getStyleTemplate, slideHasAutoSizeItem } from "../../helpers/output"
     import OutputTransition from "./OutputTransition.svelte"
     import { caixaComecouASair } from "../../../utils/aliancaCruzado"
-    import { atrasoSemAutoSize } from "../../../utils/aliancaCruzadoLogica"
+    import { atrasoSemAutoSize, ehItemDeFundo } from "../../../utils/aliancaCruzadoLogica"
+    import type { SegurarFundo } from "../../../utils/aliancaCruzadoLogica"
     // import { onMount } from "svelte"
 
     export let globalTransition: Transition
@@ -23,6 +24,8 @@
     export let currentStyle: any = {}
     // AliançaShow leva E (E3): o grupo das caixas de texto do slide (só o SlideContent passa; o Overlay não) para o "não empilhar textos"
     export let grupoCruzado: object | null = null
+    // AliançaShow leva G (G2): a imagem de tela cheia do modelo neste índice não cruza (só o SlideContent passa). Vai como ARGUMENTO no {@const}
+    export let segurarFundo: SegurarFundo | null = null
 
     let currentlyTransitioning: { [key: string]: any } = {}
 
@@ -142,8 +145,10 @@
         currentlyTransitioning = currentlyTransitioning
     }
 
-    function getOutTransition(transitioning: any, incomingNeedsAutoSize: boolean, transitioningBetween: boolean): Transition {
+    function getOutTransition(transitioning: any, incomingNeedsAutoSize: boolean, transitioningBetween: boolean, segurarFundo: SegurarFundo | null): Transition {
         const transition = transitioningBetween ? transitioning.transitionBetween : transitioning.outTransition
+        // G2: a velha fica inteira por baixo até a nova entrar; o Svelte a tira do DOM no fim
+        if (transitioningBetween && segurarFundo) return { ...transition, type: "fade", duration: 1, delay: segurarFundo.atraso }
         if (!incomingNeedsAutoSize && transitioning.autoSizeDelay) {
             return { ...transition, delay: atrasoSemAutoSize(transition.delay, transitioning.autoSizeDelay, true) }
         }
@@ -151,10 +156,23 @@
     }
 
     // AliançaShow leva E (E3): cruzado também com autosize. Com o pré-cálculo pronto a entrada não espera os 490 ms (a saída já não esperava)
-    function getInTransition(transitioning: any, incomingNeedsAutoSize: boolean): Transition {
+    function getInTransition(transitioning: any, incomingNeedsAutoSize: boolean, transitioningBetween: boolean, segurarFundo: SegurarFundo | null): Transition {
         const t = transitioning.inTransition
+        // G2: no clique rápido (a anterior ainda entrava) a nova entra inteira, sem fade nem o atraso do autosize
+        if (transitioningBetween && segurarFundo?.semFade && t) return { ...t, type: "fade", duration: 1, delay: atrasoSemAutoSize(t.delay, transitioning.inAutoSizeDelay, true) }
         if (incomingNeedsAutoSize || !transitioning.inAutoSizeDelay || !t) return t
         return { ...t, delay: atrasoSemAutoSize(t.delay, transitioning.inAutoSizeDelay, true) }
+    }
+
+    // G2: o fundo segurado fica fora do "não empilhar" (a imagem nova ainda pode estar pintando: Image.svelte faz 0,5 s de fade ao carregar).
+    // Ele some quando o slide é limpo ou quando uma imagem sai sem troca de fundo, como o quemSomeDeVez faria
+    function comecouASair(e: Event) {
+        const el = (e?.currentTarget || e?.target) as HTMLElement | null
+        if (transitioningBetween && segurarFundo) el?.setAttribute("data-fundo-segurado", "")
+        else {
+            if (isClearing || ehItemDeFundo(item)) el?.parentElement?.querySelectorAll<HTMLElement>(":scope > [data-fundo-segurado]").forEach((s) => (s.style.visibility = "hidden"))
+            caixaComecouASair(e, grupoCruzado)
+        }
     }
 
     // only update if new ID! Previous is removed, but output should not update until a new value is set
@@ -168,9 +186,9 @@
 </script>
 
 {#each Object.values(currentOut) as transitioning}
-    {@const outTransition = !transitionEnabled ? null : isClearing ? clearingOutTransition : getOutTransition(transitioning, incomingNeedsAutoSize, transitioningBetween)}
-    {@const inTransition = transitionEnabled ? getInTransition(transitioning, incomingNeedsAutoSize) : null}
-    <OutputTransition {inTransition} {outTransition} on:outrostart={(e) => caixaComecouASair(e, grupoCruzado)}>
+    {@const outTransition = !transitionEnabled ? null : isClearing ? clearingOutTransition : getOutTransition(transitioning, incomingNeedsAutoSize, transitioningBetween, segurarFundo)}
+    {@const inTransition = transitionEnabled ? getInTransition(transitioning, incomingNeedsAutoSize, transitioningBetween, segurarFundo) : null}
+    <OutputTransition {inTransition} {outTransition} on:outrostart={comecouASair}>
         <slot customItem={transitioning.item} customLines={transitioning.lines} customOut={transitioning.outSlide} customSlide={transitioning.currentSlide} transition={inTransition} />
     </OutputTransition>
 {/each}
