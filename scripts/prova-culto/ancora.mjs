@@ -418,7 +418,7 @@ export const EXCECOES = {
         sha: "62bfbf3abf25cd04dad88f722047a980e7de22388b5c64fd173cde7a522aa576"
     },
     "src/frontend/components/drawer/bible/scripture.ts": {
-        motivo: "aprovo 3 (aprovo André 30/nov, Aprovo 1 a 5): parametro umVersoPorSlide (padrao false) em getScriptureSlidesNew/getScriptureSlides/getScriptureShow e smartSplit por parametro em splitContent; o ao vivo (onlyOne) nao muda | leva F (AGUARDANDO APROVO do André): F5, o fundo do modelo da Biblia nao leva mais o estilo (fit, blur, volume) do PRIMEIRO telao ativo para todas as saidas; cada saida usa o ajuste da propria Tela, como o fundo de show (showActions.ts); o ajuste da propria midia e o da pasta continuam vencendo",
+        motivo: "aprovo 3 (aprovo André 30/nov, Aprovo 1 a 5): parametro umVersoPorSlide (padrao false) em getScriptureSlidesNew/getScriptureSlides/getScriptureShow e smartSplit por parametro em splitContent; o ao vivo (onlyOne) nao muda | leva F (aprovo André 8/dez): F5, o fundo do modelo da Biblia nao leva mais o estilo (fit, blur, volume) do PRIMEIRO telao ativo para todas as saidas; cada saida usa o ajuste da propria Tela, como o fundo de show (showActions.ts); o ajuste da propria midia e o da pasta continuam vencendo",
         sha: "8b3022375c6298627f4495bcc553feae68dbe292ac1fbf6d1b96c3ae3fc47730"
     },
     "src/frontend/utils/aliancaTirados.ts": {
@@ -562,7 +562,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "ea62ba7c138c1b939ee9e1cc3f8a96488d535a969edd0b5e2bbc3bdc4a6bbbc5"
+export const SHA_EXCECOES = "a3241454f33a7f79564f742d2444168b314c8ec8d223ef74c47beedf8bac174a"
 export const SHA_NOVOS = "f9604fa5c335e5502fa87a5a9d0b4a8717dfb4b52e71ccd4172ae00d56ae3393"
 export const SHA_TRAVADOS = "30b3ae349eeb1a8ab104f0b526d2a36b17766ac1fa14d0d6d96cea3d9551b4ba"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
