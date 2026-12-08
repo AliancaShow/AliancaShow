@@ -5,6 +5,7 @@
 //   F2  slides menores/maiores mudam as colunas da grade; os 2 modos (Grade, So texto) aparecem e o clique num paragrafo poe no ar
 //   G5  o "Por partes" saiu: so Grade e So texto no seletor; "partes" guardado abre no So texto
 //   G4  So texto com uma Biblia longa (26): o 1o paragrafo na area visivel; 20 + Enter e 1 + Enter trazem cada um a vista; o centro nao rola
+//   G3  So texto: o paragrafo usa >= 90% da largura do centro; + / − mudam a letra de 2 em 2 px; o valor fica no localStorage
 //   F3  1, 2, Enter vai ao 12; o 5 sozinho nao escreve em outputs; Q/W/E vao as partes; Z ao proximo refrao; o Esc continua limpando
 //       (com numero pendente); selos Q/W/Z nas miniaturas
 // Nao mede a Biblia na saida 16:9 (precisa de saida NDI real): fica para a prova na cabine.
@@ -37,7 +38,7 @@ await j.ev(criar)
 // tudo dentro de try/finally: a musica de teste sai e a vista volta a Grade + tamanho automatico mesmo se algo quebrar no meio
 try {
 // a vista volta ao padrao (o modulo le o localStorage na carga): forca pelo store
-await j.ev(`const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade"}); await esp(500); document.activeElement?.blur?.(); return 1`)
+await j.ev(`const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade",letra:null}); await esp(500); document.activeElement?.blur?.(); return 1`)
 
 const slideNoAr = () => j.ev(`const o=Object.values(get(S.outputs)).find(o=>!o.stageOutput && o.out?.slide); return o?JSON.stringify({id:o.out.slide.id,i:o.out.slide.index}):"null"`)
 const limpar = async () => (await tecla(j, "Escape"), await esperar(500))
@@ -167,10 +168,27 @@ const g1 = JSON.parse(await visivel(0))
 ok("G4 1, Enter: o 1o volta a vista (sobe ate o topo)", g1.ok, JSON.stringify(g1))
 ok("G4 o centro continua sem rolar (depois de subir)", g1.centro === 0, String(g1.centro))
 await limpar()
+
+// ---------------------------------------------------------------- G3: no So texto a letra usa a largura e o − / + muda o tamanho dela
+const medida = () => j.ev(`const area=document.querySelector('section[data-regiao="centro"] [data-acao="grade-slides"]'); const p=document.querySelector('[data-acao="modo-texto"] .par'); const l=p?.querySelector('.letra'); return JSON.stringify({fonte: l ? parseFloat(getComputedStyle(l).fontSize) : 0, par: p ? Math.round(p.getBoundingClientRect().width) : 0, area: Math.round(area.clientWidth), botao: document.querySelector('[data-acao="letra"]')?.innerText.replace(/\\s+/g," ") || ""})`)
+const m0 = JSON.parse(await medida())
+ok("G3 o paragrafo usa a largura do centro (>= 90%)", m0.par >= 0.9 * m0.area, JSON.stringify(m0))
+ok("G3 no So texto o cabecalho mostra o tamanho da letra (Aa)", /Aa\s*\d+/.test(m0.botao) && !(await j.ev(`return !!document.querySelector('[data-acao="colunas"]')`)), m0.botao)
+await j.ev(`document.querySelector('[data-acao="letra-maior"]').click(); await esp(400); return 1`)
+const m1 = JSON.parse(await medida())
+ok("G3 o + aumenta a letra (2 px)", m1.fonte === m0.fonte + 2, `${m0.fonte} -> ${m1.fonte}`)
+await j.ev(`document.querySelector('[data-acao="letra-menor"]').click(); document.querySelector('[data-acao="letra-menor"]').click(); await esp(400); return 1`)
+const m2 = JSON.parse(await medida())
+ok("G3 o − diminui a letra", m2.fonte === m0.fonte - 2, `${m0.fonte} -> ${m2.fonte}`)
+const guardadoLetra = await j.ev(`return localStorage.getItem("aliancaShow.mostrar.vista") + (JSON.stringify(get(S.special)).includes("mostrar.vista") ? " [special]" : "")`)
+ok("G3 a letra fica no armazenamento da maquina (nao em special)", new RegExp('"letra":' + m2.fonte).test(guardadoLetra || "") && !(guardadoLetra || "").includes("[special]"), guardadoLetra)
+await j.ev(`document.querySelector('[data-acao="letra"]').click(); await esp(400); return 1`)
+const m3 = JSON.parse(await medida())
+ok("G3 o botao do meio volta ao automatico", m3.fonte === m0.fonte && /auto/.test(m3.botao), JSON.stringify(m3))
 } finally {
 // ---------------------------------------------------------------- fim: tira a musica de teste e volta a vista (Grade, tamanho automatico)
 await tecla(j, "Escape").catch(() => {})
-await j.ev(`S.activeShow.set(null); S.showsCache.update(a=>{delete a[${JSON.stringify(ID)}];delete a[${JSON.stringify(ID_B)}];return a}); S.shows.update(a=>{delete a[${JSON.stringify(ID)}];delete a[${JSON.stringify(ID_B)}];return a}); const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade"}); await esp(300); localStorage.removeItem("aliancaShow.mostrar.vista"); return 1`)
+await j.ev(`S.activeShow.set(null); S.showsCache.update(a=>{delete a[${JSON.stringify(ID)}];delete a[${JSON.stringify(ID_B)}];return a}); S.shows.update(a=>{delete a[${JSON.stringify(ID)}];delete a[${JSON.stringify(ID_B)}];return a}); const V=await import(U("utils/aliancaMostrarVista")); V.vistaMostrar.set({colunas:null,modo:"grade",letra:null}); await esp(300); localStorage.removeItem("aliancaShow.mostrar.vista"); return 1`)
 }
 console.log(falhas.length ? `\nt30: ${falhas.length} falha(s): ${falhas.join("; ")}` : "\nt30: ok")
 process.exit(falhas.length ? 1 : 0)

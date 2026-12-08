@@ -1,14 +1,19 @@
 <script lang="ts">
     // Leva F (F2): no cabecalho do Mostrar, o tamanho dos slides (− / colunas / +) e o modo de ver (Grade, So texto).
     // Guardados por maquina (aliancaMostrarVista). O numero do meio volta ao automatico quando clicado.
-    import { MODOS, colunasEfetivas, mudarTamanho, podeMudar, VISTA_PADRAO, type ModoMostrar } from "../../utils/aliancaMostrarLogica"
+    // Leva G (G3): no So texto o mesmo − / + muda o tamanho da letra ("Aa 30"); na Grade continua mudando as colunas. Cada modo guarda o seu.
+    import { MODOS, colunasEfetivas, letraEfetiva, mudarLetra, mudarTamanho, podeMudar, podeMudarLetra, VISTA_PADRAO, type ModoMostrar } from "../../utils/aliancaMostrarLogica"
     import { vistaMostrar } from "../../utils/aliancaMostrarVista"
 
     export let automatico = 6
+    export let largura = 1274
 
     $: colunas = colunasEfetivas($vistaMostrar, automatico)
+    $: letra = letraEfetiva($vistaMostrar, largura)
     $: emGrade = $vistaMostrar.modo === "grade"
+    $: emTexto = $vistaMostrar.modo === "texto"
     const tamanho = (d: "maior" | "menor") => vistaMostrar.update((v) => mudarTamanho(v, automatico, d))
+    const tamanhoDaLetra = (d: "maior" | "menor") => vistaMostrar.update((v) => mudarLetra(v, largura, d))
     const modo = (m: ModoMostrar) => vistaMostrar.update((v) => ({ ...v, modo: m }))
 </script>
 
@@ -20,6 +25,14 @@
                 {colunas}{#if $vistaMostrar.colunas === null}<small>auto</small>{/if}
             </button>
             <button type="button" class="b" data-acao="slides-menores" data-title="Slides menores" aria-label="Slides menores" disabled={!podeMudar($vistaMostrar, automatico, "menor")} tabindex="-1" on:mousedown|preventDefault on:click={() => tamanho("menor")}>−</button>
+        </div>
+    {:else if emTexto}
+        <div class="tam" role="group" aria-label="Tamanho da letra">
+            <button type="button" class="b" data-acao="letra-maior" data-title="Letra maior" aria-label="Letra maior" disabled={!podeMudarLetra($vistaMostrar, largura, "maior")} tabindex="-1" on:mousedown|preventDefault on:click={() => tamanhoDaLetra("maior")}>+</button>
+            <button type="button" class="n" data-acao="letra" data-title={$vistaMostrar.letra === null ? "Letra automática pela largura" : "Voltar ao automático"} tabindex="-1" on:mousedown|preventDefault on:click={() => vistaMostrar.update((v) => ({ ...v, letra: VISTA_PADRAO.letra }))}>
+                Aa {letra}{#if $vistaMostrar.letra === null}<small>auto</small>{/if}
+            </button>
+            <button type="button" class="b" data-acao="letra-menor" data-title="Letra menor" aria-label="Letra menor" disabled={!podeMudarLetra($vistaMostrar, largura, "menor")} tabindex="-1" on:mousedown|preventDefault on:click={() => tamanhoDaLetra("menor")}>−</button>
         </div>
     {/if}
     <div class="modos" role="radiogroup" aria-label="Modo de ver">

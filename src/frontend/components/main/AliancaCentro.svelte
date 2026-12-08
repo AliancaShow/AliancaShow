@@ -5,7 +5,7 @@
     // slides (colunas) e o modo de ver (Grade, So texto) vem da escolha do operador, guardada por maquina (aliancaMostrarVista).
     import { onMount } from "svelte"
     import { colunasDaGrade } from "../../utils/aliancaTelaLogica"
-    import { colunasEfetivas } from "../../utils/aliancaMostrarLogica"
+    import { colunasEfetivas, letraEfetiva } from "../../utils/aliancaMostrarLogica"
     import { vistaMostrar } from "../../utils/aliancaMostrarVista"
     import { numeroDigitado } from "../../utils/aliancaNumeroPendente"
     import Show from "../show/Show.svelte"
@@ -14,6 +14,8 @@
     let largura = 1274
     $: automatico = colunasDaGrade(largura)
     $: colunas = colunasEfetivas($vistaMostrar, automatico)
+    // leva G (G3): a letra do So texto (a escolha do − / + ou o automatico pela largura), para o AliancaSlidesTexto pela variavel --letra-texto
+    $: letra = letraEfetiva($vistaMostrar, largura)
     let corpo: HTMLElement
     onMount(() => {
         const ro = new ResizeObserver(() => (largura = corpo?.clientWidth || largura))
@@ -22,9 +24,9 @@
     })
 </script>
 
-<AliancaCentroCabecalho {automatico} />
+<AliancaCentroCabecalho {automatico} {largura} />
 <div class="moldura">
-    <div class="corpo" bind:this={corpo} data-acao="grade-slides" data-modo={$vistaMostrar.modo}>
+    <div class="corpo" bind:this={corpo} data-acao="grade-slides" data-modo={$vistaMostrar.modo} style="--letra-texto: {letra}px">
         <Show {colunas} modo={$vistaMostrar.modo} />
     </div>
     {#if $numeroDigitado}

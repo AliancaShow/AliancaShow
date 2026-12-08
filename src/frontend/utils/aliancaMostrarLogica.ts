@@ -18,9 +18,9 @@ export const CHAVE_VISTA = "aliancaShow.mostrar.vista"
 export const COLUNAS_MIN = 3
 export const COLUNAS_MAX = 10
 
-/** `colunas` null = o automatico (`colunasDaGrade` pela largura) */
-export type VistaMostrar = { colunas: number | null; modo: ModoMostrar }
-export const VISTA_PADRAO: VistaMostrar = { colunas: null, modo: "grade" }
+/** `colunas` null = o automatico (`colunasDaGrade` pela largura). Leva G (G3): `letra` = tamanho da letra do So texto, null = automatico */
+export type VistaMostrar = { colunas: number | null; modo: ModoMostrar; letra: number | null }
+export const VISTA_PADRAO: VistaMostrar = { colunas: null, modo: "grade", letra: null }
 
 const limitar = (n: number) => Math.min(COLUNAS_MAX, Math.max(COLUNAS_MIN, Math.round(n)))
 
@@ -30,12 +30,13 @@ export function lerVista(texto: string | null | undefined): VistaMostrar {
         const v = JSON.parse(texto)
         const modo: ModoMostrar = v?.modo === "partes" ? "texto" : MODOS.some((m) => m.id === v?.modo) ? v.modo : "grade"
         const colunas = typeof v?.colunas === "number" && isFinite(v.colunas) ? limitar(v.colunas) : null
-        return { colunas, modo }
+        const letra = typeof v?.letra === "number" && isFinite(v.letra) ? limitarLetra(v.letra) : null
+        return { colunas, modo, letra }
     } catch {
         return { ...VISTA_PADRAO }
     }
 }
-export const gravarVista = (v: VistaMostrar): string => JSON.stringify({ colunas: v.colunas, modo: v.modo })
+export const gravarVista = (v: VistaMostrar): string => JSON.stringify({ colunas: v.colunas, modo: v.modo, letra: v.letra })
 
 /** as colunas que a grade usa: a escolha do operador, ou o automatico de sempre */
 export function colunasEfetivas(vista: VistaMostrar, automatico: number): number {
@@ -50,6 +51,37 @@ export function mudarTamanho(vista: VistaMostrar, automatico: number, direcao: "
 export const podeMudar = (vista: VistaMostrar, automatico: number, direcao: "maior" | "menor"): boolean => {
     const atual = limitar(colunasEfetivas(vista, automatico))
     return direcao === "maior" ? atual > COLUNAS_MIN : atual < COLUNAS_MAX
+}
+
+// ---------------------------------------------------------------- G3: o tamanho da letra do "So texto"
+
+// Leva G (G3): no So texto o − / + muda a letra (de 2 em 2 px, de 18 a 48). Automatico = largura do centro / 38, entre 22 e 34 px
+// (~30 px no centro de 1274 px). Na Grade o − / + continua mudando as colunas; cada modo guarda o seu valor.
+export const LETRA_MIN = 18
+export const LETRA_MAX = 48
+export const LETRA_PASSO = 2
+const LETRA_AUTO_MIN = 22
+const LETRA_AUTO_MAX = 34
+const LETRA_AUTO_DIVISOR = 38
+
+function limitarLetra(n: number): number {
+    return Math.min(LETRA_MAX, Math.max(LETRA_MIN, Math.round(n)))
+}
+export function letraAutomatica(largura: number): number {
+    return Math.min(LETRA_AUTO_MAX, Math.max(LETRA_AUTO_MIN, Math.round(largura / LETRA_AUTO_DIVISOR)))
+}
+/** a letra que o So texto usa: a escolha do operador, ou o automatico pela largura */
+export function letraEfetiva(vista: VistaMostrar, largura: number): number {
+    return vista.letra ?? letraAutomatica(largura)
+}
+/** "maior"/"menor" de 2 em 2 px, a partir do automatico na primeira vez; para nas pontas */
+export function mudarLetra(vista: VistaMostrar, largura: number, direcao: "maior" | "menor"): VistaMostrar {
+    const atual = limitarLetra(letraEfetiva(vista, largura))
+    return { ...vista, letra: limitarLetra(atual + (direcao === "maior" ? LETRA_PASSO : -LETRA_PASSO)) }
+}
+export function podeMudarLetra(vista: VistaMostrar, largura: number, direcao: "maior" | "menor"): boolean {
+    const atual = limitarLetra(letraEfetiva(vista, largura))
+    return direcao === "maior" ? atual < LETRA_MAX : atual > LETRA_MIN
 }
 
 // ---------------------------------------------------------------- F3: partes do arranjo

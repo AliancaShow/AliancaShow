@@ -3,6 +3,8 @@
     // (o nome da parte no 1o slide dela). Clique = no ar, pelo MESMO caminho da grade (aliancaTocarSlide); o slide no ar fica marcado.
     // Leva G (G4): a lista e o proprio rolador (preenche o .main do Show.svelte, que centraliza na vertical e cortava o topo: "comecava no
     // Verso 3"). O slide no ar e trazido a vista rolando SO a lista (sem scrollIntoView, que rolava tambem o centro da tela).
+    // Leva G (G3): a letra usa a largura do centro (sem o limite de 980 px) e o tamanho vem do − / + do cabecalho, pela variavel
+    // --letra-texto que o AliancaCentro poe no .corpo (o automatico e pela largura). Numero e nome da parte acompanham.
     import { tick } from "svelte"
     import { actions, outLocked, outputs, outputSlideCache, showsCache } from "../../stores"
     import { faixasDoArranjo, rolagemPara, type ItemDoArranjo, type SlideDaVista } from "../../utils/aliancaMostrarLogica"
@@ -64,8 +66,7 @@
         display: flex;
         flex-direction: column;
         gap: 4px;
-        padding: 12px 16px 60px;
-        max-width: 980px;
+        padding: 12px 24px 60px;
     }
     .par {
         display: flex;
@@ -93,7 +94,10 @@
     }
     .lado {
         flex: none;
-        width: 92px;
+        /* o em daqui e o tamanho do numero: a coluna cresce com a letra */
+        font-size: max(11px, calc(var(--letra-texto) * 0.55));
+        min-width: 4.5em;
+        max-width: 6em;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -101,13 +105,12 @@
         padding-top: 4px;
     }
     .num {
-        min-width: 22px;
+        min-width: 1.4em;
         color: var(--luz-mudo);
-        font-size: 13px;
         font-variant-numeric: tabular-nums;
     }
     .parte {
-        font-size: 11px;
+        font-size: max(11px, calc(var(--letra-texto) * 0.45));
         font-weight: 600;
         color: var(--luz-texto-80);
     }
@@ -125,7 +128,9 @@
         font-weight: 700;
     }
     .letra {
-        font-size: 20px;
+        flex: 1;
+        min-width: 0;
+        font-size: var(--letra-texto);
         line-height: 1.4;
         white-space: pre-line;
         overflow-wrap: anywhere;
