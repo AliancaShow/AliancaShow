@@ -14,7 +14,7 @@
 // Desfazer: fotos antes/depois dos slides afetados (4 campos; o slide inteiro quando ele some) e do `slides` de cada leiaute mudado.
 
 import type { Slide, SlideData } from "../../types/Show"
-import { casarComInternet, decidir, GRUPOS, linhasDe, NOMES_PT, rotuloAtual, semelhanca, SEMELHANCA_LINHA, temRotulos, type Decisao, type GrupoGlobal, type MusicaParaPartes, type Rotulos, type Secao } from "./aliancaPartesLogica"
+import { casarComInternet, decidir, GRUPOS, linhasDe, NOMES_PT, normalizarLinha, rotuloAtual, semelhanca, SEMELHANCA_LINHA, temRotulos, type Decisao, type GrupoGlobal, type MusicaParaPartes, type Rotulos, type Secao } from "./aliancaPartesLogica"
 import { linhasDoSlide, textoDaEstrofe } from "./aliancaTextoDoSlide"
 
 export type Rascunho = {
@@ -67,6 +67,18 @@ function casaEm(linhas: string[], s: Secao, ini: number): boolean {
 /** o arranjo do leiaute ativo em blocos: cada bloco = pais seguidos casados com linhas seguidas de UMA secao */
 export function blocosPelaInternet(m: MusicaParaPartes, secoes: Secao[]): BlocoDoArranjo[] {
     const linhasDoPai = new Map(m.pais.map((p) => [p.id, linhasDe(p.texto)]))
+    const continuaEm = (l: string[], s: Secao, k: number): number => {
+        for (let salto = 1; salto <= 1 + SALTO_MAXIMO; salto++) if (casaEm(l, s, k + salto)) return k + salto
+        return -1
+    }
+    /** revisao MEDIO 6: o slide casa com o FIM da secao atual, mas tambem com o INICIO de outra secao (de outra parte) e o slide seguinte
+     *  continua essa outra: e a 1a linha do refrao repetida no fim do verso no texto achado. Ele comeca o bloco novo */
+    const puxaOutraSecao = (j: number, rotuloAtual: GrupoGlobal | null): boolean => {
+        const l = linhasDoPai.get(m.arranjo[j])!
+        const prox = linhasDoPai.get(m.arranjo[j + 1])
+        if (!prox?.length) return false
+        return secoes.some((s2) => s2.rotulo !== rotuloAtual && casaEm(l, s2, 0) && continuaEm(prox, s2, l.length - 1) >= 0)
+    }
     const correr = (i: number, si: number, ini: number): { ids: string[]; linhas: number } => {
         const s = secoes[si]
         const ids = [m.arranjo[i]]
@@ -76,9 +88,8 @@ export function blocosPelaInternet(m: MusicaParaPartes, secoes: Secao[]): BlocoD
             const id = m.arranjo[j]
             const l = linhasDoPai.get(id)
             if (!l?.length || ids.includes(id)) break
-            let achou = -1
-            for (let salto = 1; salto <= 1 + SALTO_MAXIMO && achou < 0; salto++) if (casaEm(l, s, k + salto)) achou = k + salto
-            if (achou < 0) break
+            const achou = continuaEm(l, s, k)
+            if (achou < 0 || puxaOutraSecao(j, s.rotulo)) break
             ids.push(id)
             total += l.length
             k = achou + l.length - 1
@@ -259,11 +270,30 @@ function extrasDoSlide(s: Slide): string {
     return JSON.stringify({ outros: items.filter((it) => !ehTexto(it)).map(semId), caixas: items.filter(ehTexto).map(semId), ajustes: s.settings || {}, tl: s.timeline || null, din: s.customDynamicValues || null })
 }
 
-/** a copia pode sair? Mesmos extras do original, sem notas, sem dados nas entradas, sem trava, e o original antes dela em todo leiaute */
+/** as linhas do bloco como estao (texto e formatacao de cada trecho, alinhamento), para a copia ser IGUAL de verdade (revisao DETALHE 7) */
+function linhasCruas(r: Rascunho, ids: string[]): string[] {
+    const out: string[] = []
+    ids.forEach((id) =>
+        ((r.slides[id]?.items || []) as any[]).filter(ehTexto).forEach((it) =>
+            (it.lines || []).forEach((ln: any) => {
+                const trechos = (ln?.text || []).map((t: any) => ({ v: String(t?.value || ""), s: t?.style || "" })).filter((t: any) => t.v.trim())
+                if (trechos.length) out.push(JSON.stringify({ a: ln?.align || "", t: trechos }))
+            })
+        )
+    )
+    return out
+}
+const MARCA_DE_REPETICAO = /(\b\d+\s*x\b|\bx\s*\d+\b|\bbis\b|\brepete\b|\brepetir\b)/i
+
+/** a copia pode sair? Mesmas linhas (texto e formatacao, sem marca "2x"/"bis"), mesmos extras do original, sem notas, sem dados nas
+ *  entradas, sem trava, e o original antes dela em todo leiaute */
 function copiaOferecivel(r: Rascunho, copia: string, original: string): boolean {
     const sc = slidesDoPai(r, copia)
     const so = slidesDoPai(r, original)
     if (sc.some((id) => r.slides[id]?.locked) || r.slides[copia]?.locked) return false
+    const cruasC = linhasCruas(r, sc)
+    if (!mesmo(cruasC, linhasCruas(r, so))) return false
+    if (cruasC.some((l) => MARCA_DE_REPETICAO.test((JSON.parse(l).t as { v: string }[]).map((t) => t.v).join("")))) return false
     for (let i = 0; i < sc.length; i++) {
         const s = r.slides[sc[i]]
         if ((s.notes || "").trim()) return false
@@ -361,7 +391,9 @@ function tirarRepetidos(r: Rascunho, tirar: Repetido[]) {
 // ---------------------------------------------------------------- aplicar (rotulos + blocos + repetidos) num rascunho
 
 export type EstadoDoRotulo = { group: string | null | undefined; globalGroup: string | null | undefined; color: string | null | undefined }
-export type PlanoParaAplicar = { mudancas: { slideId: string; estado: EstadoDoRotulo }[]; cadeias: string[][]; tirar: Pick<Repetido, "tipo" | "cabeca" | "ocorrencia">[] }
+/** `arranjo` = os ids do leiaute ativo como a sugestao viu a musica JA em blocos: se o arranjo mudou depois, o "Tirar" recusa (revisao 2 e 9) */
+export type PlanoParaAplicar = { mudancas: { slideId: string; estado: EstadoDoRotulo }[]; cadeias: string[][]; tirar: Pick<Repetido, "tipo" | "cabeca" | "ocorrencia">[]; arranjo?: string[] }
+export const arranjoDe = (r: Rascunho): string[] => (r.layouts[r.ativo]?.slides || []).map((e) => e?.id)
 export const MUDOU_NO_MEIO = "a música mudou desde a sugestão"
 
 /** aplica tudo no rascunho. null = aplicou; texto = o motivo de NAO aplicar (o rascunho pode ter ficado pela metade: descarte) */
@@ -376,10 +408,11 @@ export function aplicarEstrutura(r: Rascunho, p: PlanoParaAplicar): string | nul
         s.group = estado.group ?? ""
         if (estado.globalGroup) s.globalGroup = estado.globalGroup
         else delete s.globalGroup
-        if (estado.color) s.color = estado.color
-        else delete s.color
+        // sem cor: null (estavel; apagar e recriar a chave fazia a foto mudar de ordem)
+        s.color = estado.color || null
     })
     p.cadeias.forEach((c) => juntarCadeia(r, c))
+    if (p.arranjo && !mesmo(arranjoDe(r), p.arranjo)) return MUDOU_NO_MEIO
     if (p.tirar.length) {
         const agora = new Set(repetidosDe(r).map(chaveDoRepetido))
         if (p.tirar.some((t) => !agora.has(chaveDoRepetido(t)))) return MUDOU_NO_MEIO
@@ -398,9 +431,20 @@ export function partesDoRascunho(r: Rascunho, nomeDe: (paiId: string) => string 
 
 // ---------------------------------------------------------------- a decisao com blocos
 
-export type Estrutura = { cadeias: string[][]; repetidos: Repetido[]; partes: ParteDoResumo[] }
+export type Estrutura = { cadeias: string[][]; repetidos: Repetido[]; partes: ParteDoResumo[]; arranjo?: string[] }
 export type DecisaoComBlocos = Decisao & { estrutura: Estrutura | null }
 export const MOTIVO_MUDADA_A_MAO = "as partes foram mudadas à mão depois de organizar: confira"
+export const MOTIVO_NOME_A_MAO = "há parte com nome posto à mão: confira (nada foi mudado sozinho)"
+const NOMES_GENERICOS = new Set(["", "verso", "verse", "slide", "estrofe"])
+const nomeSemNumero = (t: string | null | undefined) => normalizarLinha(t || "").replace(/\s*\d+$/, "")
+/** revisao MEDIO 1: o pai tem um nome que o dono deu a mao (nome livre sem grupo global, ou diferente do nome do grupo global) */
+export function nomeDadoAMao(p: { group?: string | null; globalGroup?: string | null }, nomeDoGrupo: (g: GrupoGlobal) => string = (g) => NOMES_PT[g]): boolean {
+    const nome = nomeSemNumero(p.group)
+    const g = GRUPOS.includes(p.globalGroup as GrupoGlobal) ? (p.globalGroup as GrupoGlobal) : null
+    if (!g) return !NOMES_GENERICOS.has(nome)
+    if (!nome) return false
+    return ![nomeDoGrupo(g), NOMES_PT[g], g.replace("_", " ")].some((n) => nomeSemNumero(n) === nome)
+}
 
 /** o rotulo de cada pai na musica JA organizada (o do bloco para os membros), para comparar com o que o dono pos */
 function rotuloDoPaiNoPlano(rotulos: Rotulos, cadeias: string[][]): Rotulos {
@@ -451,11 +495,16 @@ export function decidirComBlocos(m: MusicaParaPartes, r: Rascunho, opcoes: Param
         difere = m.pais.some((p) => finais[p.id] && rotuloAtual(p) && finais[p.id] !== rotuloAtual(p))
         if (difere) motivos.push(MOTIVO_MUDADA_A_MAO)
     }
+    // nome de parte posto a mao: a musica vai inteira para revisar, nada e tocado sozinho
+    if (m.pais.some((p) => nomeDadoAMao(p, nomeDoGrupo))) {
+        difere = true
+        if (!motivos.includes(MOTIVO_MUDADA_A_MAO)) motivos.push(MOTIVO_NOME_A_MAO)
+    }
     const rotuloMuda = m.pais.some((p) => rotulos[p.id] && rotulos[p.id] !== rotuloAtual(p))
     const muda = rotuloMuda || cadeias.length > 0
     const certa = net.alta && !plano.recusadas.length && !plano.grandes.length && !difere
     const acao: Decisao["acao"] = certa ? (muda ? "aplicar" : repetidos.length ? "revisar" : "sem-mudanca") : muda || repetidos.length ? "revisar" : "sem-mudanca"
-    const estrutura = cadeias.length || repetidos.length ? { cadeias, repetidos, partes } : null
+    const estrutura = cadeias.length || repetidos.length ? { cadeias, repetidos, partes, arranjo: arranjoDe(rj) } : null
     return { ...base, acao, rotulos, motivos: certa ? [] : motivos, estrutura }
 }
 
@@ -486,7 +535,23 @@ function camposDe(s: Slide): Campos {
     CAMPOS.forEach((k) => (s as any)[k] !== undefined && (c[k] = clone((s as any)[k])))
     return c
 }
-const mesmo = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+/** JSON com as chaves em ordem: a comparacao nao depende da ordem em que as chaves foram escritas (revisao, intermitente) */
+function estavel(x: unknown): string {
+    return JSON.stringify(x, (_k, v) =>
+        v && typeof v === "object" && !Array.isArray(v)
+            ? Object.fromEntries(
+                  Object.keys(v)
+                      .sort()
+                      .map((k) => [k, v[k]])
+              )
+            : v
+    )
+}
+function mesmo(a: unknown, b: unknown): boolean {
+    return estavel(a) === estavel(b)
+}
+/** para comparar: cor vazia (null, "" ou sem a chave) vale o mesmo */
+const camposParaComparar = (c: Campos) => ({ ...c, color: c.color || null })
 
 /** o que mudou de `antes` para `depois` (so os slides com campos de grupo/filhos diferentes, os que sumiram/apareceram, e os leiautes mudados) */
 export function fotosDaMudanca(antes: Rascunho, depois: Rascunho): { antes: Foto; depois: Foto } {
@@ -501,7 +566,7 @@ export function fotosDaMudanca(antes: Rascunho, depois: Rascunho): { antes: Foto
         } else if (!a && d) {
             fa.slides[id] = null
             fd.slides[id] = { inteiro: clone(d) }
-        } else if (a && d && !mesmo(camposDe(a), camposDe(d))) {
+        } else if (a && d && !mesmo(camposParaComparar(camposDe(a)), camposParaComparar(camposDe(d)))) {
             fa.slides[id] = { campos: camposDe(a) }
             fd.slides[id] = { campos: camposDe(d) }
         }
@@ -525,7 +590,7 @@ export function estaComoAFoto(atual: { slides?: { [id: string]: Slide }; layouts
         if (f === null) {
             if (s) return false
         } else if (!s) return false
-        else if (!mesmo(camposDe(s), "campos" in f ? f.campos : camposDe(f.inteiro))) return false
+        else if (!mesmo(camposParaComparar(camposDe(s)), camposParaComparar("campos" in f ? f.campos : camposDe(f.inteiro)))) return false
     }
     for (const [id, l] of Object.entries(foto.layouts)) if (!mesmo(atual.layouts?.[id]?.slides || [], l)) return false
     return true

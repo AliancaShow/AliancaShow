@@ -1,6 +1,6 @@
 // Leva H: blocos, repetidos, rodar de novo e o Desfazer da estrutura (letras inventadas, no estilo das reais).
 import { describe, expect, it } from "vitest"
-import { aplicarEstrutura, aplicarFoto, blocosPelaInternet, chaveDoRepetido, decidirComBlocos, estaComoAFoto, fotosDaMudanca, juntarFotos, MOTIVO_BLOQUEADO, MOTIVO_MUDADA_A_MAO, MOTIVO_PEDACOS, musicaDoShow, podarDiario, rascunhoDe, rotuloPorLinha, type Rascunho } from "./aliancaPartesBlocos"
+import { aplicarEstrutura, aplicarFoto, blocosPelaInternet, chaveDoRepetido, decidirComBlocos, estaComoAFoto, fotosDaMudanca, juntarFotos, MOTIVO_BLOQUEADO, MOTIVO_MUDADA_A_MAO, MOTIVO_NOME_A_MAO, MOTIVO_PEDACOS, musicaDoShow, nomeDadoAMao, podarDiario, rascunhoDe, rotuloPorLinha, type Rascunho } from "./aliancaPartesBlocos"
 import { analisarTextoDaInternet } from "./aliancaPartesLogica"
 
 const txt = (t: string) => [{ type: "text", style: "top:0;", lines: t.split("\n").map((l) => ({ align: "", text: [{ value: l, style: "" }] })) }]
@@ -101,6 +101,23 @@ describe("H1: blocos pela internet (casamento sequencial)", () => {
             ["a", "b", "c", "a2", "b2", "c2"]
         ])
         expect(d.estrutura?.repetidos).toEqual([])
+    })
+
+    it("a 1a linha do refrão repetida no fim do verso no texto achado: o slide começa o refrão", () => {
+        const site = `[Verse]
+Eu vou
+Cantar
+Santo santo
+[Chorus]
+Santo santo
+Deus forte
+Digno és`
+        const sh = show({ v1: "Eu vou", v2: "Cantar", c1: "Santo santo", c2: "Deus forte", c3: "Digno és" }, { L: ["v1", "v2", "c1", "c2", "c3"] })
+        const b = blocosPelaInternet(musicaDoShow(sh), analisarTextoDaInternet(site))
+        expect(b.map((x) => [x.ids, x.rotulo])).toEqual([
+            [["v1", "v2"], "verse"],
+            [["c1", "c2", "c3"], "chorus"]
+        ])
     })
 
     it("o mesmo pai seguido (x x x) nunca vira filho de si mesmo", () => {
@@ -236,14 +253,33 @@ describe("H2: repetidos", () => {
         expect(r.slides.c1.children).toEqual(["c2", "c3", "c4"])
     })
 
-    it("só uma linha a mais, ou só duas linhas: não é repetido; só um '(2x)' de diferença: é", () => {
+    it("só uma linha a mais, ou só duas linhas, ou uma marca '(2x)': não é repetido", () => {
         const umaAMais = show({ ...COPIA, d4: LINHAS.c4 + "\nE mais uma" } as any, { L: COM_COPIA })
         expect(decidirShow(umaAMais).d.estrutura?.repetidos.length || 0).toBe(0)
         const site2 = `[Verse]\nUm dois três\n[Chorus]\nSanto santo\nDigno`
         const duas = show({ v: "Um dois três", c1: "Santo santo", c2: "Digno", d1: "Santo santo", d2: "Digno" }, { L: ["v", "c1", "c2", "d1", "d2"] })
         expect(decidirComBlocosDe(duas, site2).d.estrutura?.repetidos || []).toEqual([])
         const bis = show({ ...COPIA, d4: LINHAS.c4 + " (2x)" }, { L: COM_COPIA })
-        expect(decidirShow(bis).d.estrutura?.repetidos.length).toBe(1)
+        expect(decidirShow(bis).d.estrutura?.repetidos || []).toEqual([])
+    })
+
+    it("linha com formatação diferente (uma palavra destacada) não é cópia", () => {
+        const sh: any = show(COPIA, { L: COM_COPIA })
+        sh.slides.d2.items[0].lines[0].text = [
+            { value: "Deus ", style: "" },
+            { value: "poderoso", style: "font-weight:bold;" }
+        ]
+        expect(decidirShow(sh).d.estrutura?.repetidos || []).toEqual([])
+    })
+
+    it("o arranjo mudou depois da sugestão: o 'Tirar' recusa", () => {
+        const sh = show(LINHAS, { L: ["a1", "a2", ...REFRAO, "b1", "b2", ...REFRAO] })
+        const { r, d } = decidirShow(sh)
+        const plano = { mudancas: [], cadeias: d.estrutura!.cadeias, tirar: d.estrutura!.repetidos, arranjo: d.estrutura!.arranjo }
+        const igual = JSON.parse(JSON.stringify(r))
+        expect(aplicarEstrutura(igual, plano)).toBeNull()
+        r.layouts.L.slides.splice(2, 0, { id: "b1" }, { id: "b2" })
+        expect(aplicarEstrutura(r, plano)).toBeTruthy()
     })
 
     it("variação poética (uma palavra diferente) não é cópia", () => {
@@ -304,6 +340,17 @@ describe("Desfazer da estrutura (fotos)", () => {
         expect(estaComoAFoto(r, fotos.depois)).toBe(false)
     })
 
+    it("a ordem das chaves e a cor vazia (null ou sem a chave) não fazem parecer 'mudou depois'", () => {
+        const { r, fotos } = preparar()
+        const e = r.layouts.L.slides[0] as any
+        r.layouts.L.slides[0] = Object.fromEntries(Object.entries(e).reverse()) as any
+        const s: any = r.slides.a1
+        r.slides.a1 = Object.fromEntries(Object.entries(s).reverse()) as any
+        expect(estaComoAFoto(r, fotos.depois)).toBe(true)
+        delete (r.slides.b1 as any).color
+        expect(estaComoAFoto(r, fotos.depois)).toBe(true)
+    })
+
     it("duas gravações seguidas da mesma música viram uma entrada só", () => {
         const sh = show(COPIA, { L: ["a1", "a2", ...REFRAO, "b1", "b2", "d1", "d2", "d3", "d4"] })
         const { r, d } = decidirShow(sh)
@@ -354,6 +401,25 @@ describe("H3: as já aplicadas com rótulo por linha", () => {
         const d = decidirComBlocos(musicaDoShow(sh), rascunhoDe(sh), { internet: internet(SITE), reagrupar: true })
         expect(d.acao).toBe("revisar")
         expect(d.motivos).toContain(MOTIVO_MUDADA_A_MAO)
+    })
+
+    it("nome de parte posto à mão ('Final do coro' sem grupo global, 'Coro da igreja'): revisar, nada sozinho", () => {
+        const sh: any = porLinha()
+        sh.slides.c4.group = "Final do coro"
+        delete sh.slides.c4.globalGroup
+        const d = decidirComBlocos(musicaDoShow(sh), rascunhoDe(sh), { internet: internet(SITE), reagrupar: true })
+        expect(d.acao).toBe("revisar")
+        expect(d.motivos).toContain(MOTIVO_NOME_A_MAO)
+        const coro: any = porLinha()
+        Object.keys(coro.slides)
+            .filter((k) => k.startsWith("c"))
+            .forEach((k) => (coro.slides[k].group = "Coro da igreja"))
+        const d2 = decidirComBlocos(musicaDoShow(coro), rascunhoDe(coro), { internet: internet(SITE), reagrupar: true })
+        expect(d2.acao).toBe("revisar")
+        expect(nomeDadoAMao({ group: "Coro da igreja", globalGroup: "chorus" })).toBe(true)
+        expect(nomeDadoAMao({ group: "Refrão", globalGroup: "chorus" })).toBe(false)
+        expect(nomeDadoAMao({ group: "Verso", globalGroup: null })).toBe(false)
+        expect(nomeDadoAMao({ group: "Final do coro", globalGroup: null })).toBe(true)
     })
 
     it("reagrupar sem a internet achar: sem mudança (nunca a sugestão da letra por cima das partes)", () => {
