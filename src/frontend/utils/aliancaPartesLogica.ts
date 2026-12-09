@@ -410,7 +410,11 @@ export function classificarPegar(pegar: RespostaDoPegar, secoes: Secao[]): Resul
 export function candidatosDaBusca<T extends ResultadoDaBusca>(nome: string, artista: string, lista: T[]): T[] {
     const melhor = melhorResultado(nome, artista, lista)
     if (!melhor) return []
-    const outro = melhorResultado(nome, artista, lista.filter((r) => r.source !== melhor.source))
+    const outro = melhorResultado(
+        nome,
+        artista,
+        lista.filter((r) => r.source !== melhor.source)
+    )
     return outro ? [melhor, outro] : [melhor]
 }
 
@@ -449,15 +453,16 @@ export async function consultarLetra(m: { nome: string; artista?: string }, perg
 // ----- a memoria das consultas (localStorage)
 /** `precisa` = lida, precisa da internet, ainda nao consultada (a fila); `falhou` = com `tentativas` (volta ate TENTATIVAS_MAX) */
 export type NaMemoria = "achou" | "sem-rotulos" | "nao-achou" | "sem-precisar" | "nao-musica" | "precisa" | "falhou"
-export type EntradaDaMemoria = { em: number; resultado: NaMemoria; modificado: number | null; tentativas?: number }
+/** `juntou` (leva H, H3): 1 = ja passou pela regra de blocos; 0 = "achou" de antes da leva H com um rotulo por linha (precisa consultar de
+ *  novo, uma vez); sem o campo = "achou" de antes da leva H ainda nao lida */
+export type EntradaDaMemoria = { em: number; resultado: NaMemoria; modificado: number | null; tentativas?: number; juntou?: 0 | 1 }
 export type MemoriaDasConsultas = { [showId: string]: EntradaDaMemoria }
 
 /** bloqueado (o site recusou por excesso) NAO entra: nao e culpa da musica, volta sem contar tentativa */
-export const entraNaMemoria = (r: string | undefined): r is NaMemoria =>
-    r === "achou" || r === "sem-rotulos" || r === "nao-achou" || r === "sem-precisar" || r === "nao-musica" || r === "precisa" || r === "falhou"
+export const entraNaMemoria = (r: string | undefined): r is NaMemoria => r === "achou" || r === "sem-rotulos" || r === "nao-achou" || r === "sem-precisar" || r === "nao-musica" || r === "precisa" || r === "falhou"
 
 /** falhou TENTATIVAS_MAX rodadas seguidas: sai da fila automatica */
-export const desistiu = (e: EntradaDaMemoria | undefined): boolean => e?.resultado === "falhou" && (e.tentativas || 0) >= TENTATIVAS_MAX
+export const desistiu = (e: EntradaDaMemoria | undefined): boolean => (e?.resultado === "falhou" || (e?.resultado === "achou" && e.juntou === 0)) && (e.tentativas || 0) >= TENTATIVAS_MAX
 
 /** a rodada pula esta musica? O que foi consultado nunca volta sozinho; "sem-precisar"/"nao-musica" voltam se a musica mudou depois
  *  (e "sem-precisar" tambem com "refazer as que ja tem partes"); "precisa" e a fila; "falhou" volta ate TENTATIVAS_MAX */
@@ -469,6 +474,8 @@ export function pulaPelaMemoria(e: EntradaDaMemoria | undefined, modificadoAgora
     }
     if (e.resultado === "precisa") return false
     if (e.resultado === "falhou") return desistiu(e)
+    // leva H (H3): o "achou" de antes da regra de blocos volta UMA vez (so e consultado de novo se tem um rotulo por linha)
+    if (e.resultado === "achou" && e.juntou !== 1) return desistiu(e)
     return true
 }
 
@@ -482,9 +489,12 @@ export function proximaRodada<T extends { id: string; modificado?: number | null
 /** o que falta: `paraConsultar` = ja lidas que precisam da internet (inclui as que falharam); `naoLidas` = ainda nao lidas (podem ja ter partes) */
 export function contarFaltam<T extends { id: string; modificado?: number | null }>(candidatos: T[], memoria: MemoriaDasConsultas, refazer = false, puladasAgora: Set<string> = new Set()): { paraConsultar: T[]; naoLidas: T[] } {
     const fila = proximaRodada(candidatos, memoria, refazer, puladasAgora)
-    const conhecida = (c: T) => memoria[c.id]?.resultado === "precisa" || memoria[c.id]?.resultado === "falhou"
+    const conhecida = (c: T) => memoria[c.id]?.resultado === "precisa" || memoria[c.id]?.resultado === "falhou" || precisaReagrupar(memoria[c.id])
     return { paraConsultar: fila.filter(conhecida), naoLidas: fila.filter((c) => !conhecida(c)) }
 }
+
+/** leva H (H3): ja lida, tem rotulo por linha, falta a consulta de novo */
+export const precisaReagrupar = (e: EntradaDaMemoria | undefined): boolean => e?.resultado === "achou" && e.juntou === 0
 
 /** a rodada ja fez as consultas dela */
 export const rodadaCheia = (consultas: number, teto = RODADA_INTERNET) => consultas >= teto
@@ -494,10 +504,13 @@ const guardaParaSempre = (e: EntradaDaMemoria) => e.resultado === "achou" || e.r
 
 /** anota (bloqueado nao entra) e, acima do teto, poda as mais antigas das que se refazem so lendo (sem-precisar, nao-musica, precisa).
  *  "falhou" soma uma tentativa a uma falha anterior */
-export function anotarNaMemoria(mem: MemoriaDasConsultas, showId: string, resultado: string | undefined, modificado: number | null | undefined, agora: number, teto = TETO_MEMORIA): MemoriaDasConsultas {
+/** `juntou` so vale para "achou"; `falhouAgora` (H3): a nova consulta de uma "achou" falhou e conta uma tentativa, como as demais */
+export function anotarNaMemoria(mem: MemoriaDasConsultas, showId: string, resultado: string | undefined, modificado: number | null | undefined, agora: number, teto = TETO_MEMORIA, juntou?: 0 | 1, falhouAgora = false): MemoriaDasConsultas {
     if (!entraNaMemoria(resultado)) return mem
     const antes = mem[showId]
     const entrada: EntradaDaMemoria = { em: agora, resultado, modificado: modificado ?? null }
+    if (resultado === "achou" && juntou !== undefined) entrada.juntou = juntou
+    if (resultado === "achou" && juntou === 0 && falhouAgora) entrada.tentativas = (antes?.resultado === "achou" && antes.juntou === 0 ? antes.tentativas || 0 : 0) + 1
     if (resultado === "falhou") entrada.tentativas = (antes?.resultado === "falhou" ? antes.tentativas || 1 : 0) + 1
     const novo = { ...mem, [showId]: entrada }
     const ids = Object.keys(novo)
@@ -518,6 +531,8 @@ export function lerMemoria(texto: string | null | undefined): MemoriaDasConsulta
             if (!e || !entraNaMemoria(e.resultado) || typeof e.em !== "number") return
             r[id] = { em: e.em, resultado: e.resultado, modificado: typeof e.modificado === "number" ? e.modificado : null }
             if (e.resultado === "falhou") r[id].tentativas = typeof e.tentativas === "number" ? e.tentativas : 1
+            if (e.resultado === "achou" && (e.juntou === 0 || e.juntou === 1)) r[id].juntou = e.juntou
+            if (e.resultado === "achou" && e.juntou === 0 && typeof e.tentativas === "number") r[id].tentativas = e.tentativas
         })
         return r
     } catch (e) {
@@ -535,7 +550,12 @@ export function memoriaDoPulo(s: SituacaoDaMusica): "nao-musica" | null {
 }
 
 // ----- "Para revisar" guardado entre as rodadas (so os rotulos sugeridos: nada de texto da internet nem motivos, que sao recalculados)
-export type ItemGuardado = { showId: string; nome: string; consulta?: Consulta; origem: Decisao["origem"]; rotulos: Rotulos; modificado: number | null }
+/** leva H: `cadeias` (os pais a juntar em bloco, como ids) e `repetidos` (os oferecidos para sair); `soRepetidos` = a musica ja foi organizada,
+ *  so os repetidos esperam. Refazer os blocos pela internet exigiria consultar de novo: por isso guarda as listas */
+export type ItemGuardado = { showId: string; nome: string; consulta?: Consulta; origem: Decisao["origem"]; rotulos: Rotulos; modificado: number | null; cadeias?: string[][]; repetidos?: RepetidoGuardado[]; soRepetidos?: boolean; arranjo?: string[] }
+export type RepetidoGuardado = { tipo: "copia" | "referencia"; cabeca: string; ocorrencia: number; nome: string; depoisDe: string | null; noFim: boolean; slides: number; linhas: string[] }
+const listaDeIds = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string")
+const repetidoValido = (x: any): x is RepetidoGuardado => !!x && (x.tipo === "copia" || x.tipo === "referencia") && typeof x.cabeca === "string" && typeof x.ocorrencia === "number"
 
 /** junta os novos (o mesmo show troca de lugar: vale o mais novo) e tira os resolvidos; guarda os ultimos `teto` */
 export function juntarRevisar(guardados: ItemGuardado[], novos: ItemGuardado[], tirar: string[] = [], teto = TETO_REVISAR): ItemGuardado[] {
@@ -547,7 +567,18 @@ export function lerRevisar(texto: string | null | undefined): ItemGuardado[] {
     try {
         const v = JSON.parse(texto || "[]")
         return Array.isArray(v)
-            ? v.filter((g) => g && typeof g.showId === "string" && g.rotulos && typeof g.rotulos === "object").map((g) => ({ showId: g.showId, nome: String(g.nome || ""), consulta: g.consulta, origem: g.origem ?? null, rotulos: g.rotulos, modificado: typeof g.modificado === "number" ? g.modificado : null }))
+            ? v
+                  .filter((g) => g && typeof g.showId === "string" && g.rotulos && typeof g.rotulos === "object")
+                  .map((g) => {
+                      const item: ItemGuardado = { showId: g.showId, nome: String(g.nome || ""), consulta: g.consulta, origem: g.origem ?? null, rotulos: g.rotulos, modificado: typeof g.modificado === "number" ? g.modificado : null }
+                      const cadeias = Array.isArray(g.cadeias) ? g.cadeias.filter(listaDeIds) : []
+                      const repetidos = Array.isArray(g.repetidos) ? g.repetidos.filter(repetidoValido).map((x: any) => ({ tipo: x.tipo, cabeca: x.cabeca, ocorrencia: x.ocorrencia, nome: String(x.nome || ""), depoisDe: typeof x.depoisDe === "string" ? x.depoisDe : null, noFim: !!x.noFim, slides: Number(x.slides) || 0, linhas: listaDeIds(x.linhas) ? x.linhas : [] })) : []
+                      if (cadeias.length) item.cadeias = cadeias
+                      if (repetidos.length) item.repetidos = repetidos
+                      if (g.soRepetidos === true) item.soRepetidos = true
+                      if (listaDeIds(g.arranjo)) item.arranjo = g.arranjo
+                      return item
+                  })
             : []
     } catch (e) {
         // ilegivel: lista vazia
@@ -598,20 +629,17 @@ export type NumerosDaRodada = {
     naoLidas?: number
     /** puladas agora (voltam na proxima rodada), por motivo */
     puladas?: { [motivo: string]: number }
+    /** leva H (H3): ja tinham partes (um rotulo por linha) e foram reorganizadas em blocos */
+    reorganizadas?: number
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 
 export function resumoDaRodada(n: NumerosDaRodada): string {
     const dasAchadas = [n.aplicadas ? plural(n.aplicadas, "aplicada", "aplicadas") : "", n.paraRevisar ? `${n.paraRevisar} para revisar` : "", n.jaCertas ? plural(n.jaCertas, "já certa", "já certas") : ""].filter(Boolean).join(", ")
-    const partes = [
-        plural(n.achadas, "achada", "achadas") + (dasAchadas ? ` (${dasAchadas})` : ""),
-        n.naoAchou ? `${n.naoAchou} a internet não achou` : "",
-        n.falhou ? `${n.falhou} sem resposta (tenta de novo na próxima)` : "",
-        n.desistiu ? `${n.desistiu} sem resposta ${TENTATIVAS_MAX} vezes (arrume à mão)` : ""
-    ].filter(Boolean)
+    const partes = [plural(n.achadas, "achada", "achadas") + (dasAchadas ? ` (${dasAchadas})` : ""), n.naoAchou ? `${n.naoAchou} a internet não achou` : "", n.falhou ? `${n.falhou} sem resposta (tenta de novo na próxima)` : "", n.desistiu ? `${n.desistiu} sem resposta ${TENTATIVAS_MAX} vezes (arrume à mão)` : ""].filter(Boolean)
     const inicio = `Rodada ${n.rodada}: ${plural(n.consultadas, "consultada", "consultadas")} — ${partes.join(", ")}.`
-    const tinham = n.jaTinham ? ` ${n.jaTinham} já ${n.jaTinham === 1 ? "tinha" : "tinham"} partes.` : ""
+    const tinham = (n.jaTinham ? ` ${n.jaTinham} já ${n.jaTinham === 1 ? "tinha" : "tinham"} partes.` : "") + (n.reorganizadas ? ` ${plural(n.reorganizadas, "música reorganizada", "músicas reorganizadas")} em blocos (já tinham partes).` : "")
     const motivos = Object.entries(n.puladas || {}).filter(([, q]) => q > 0)
     const totalPuladas = motivos.reduce((t, [, q]) => t + q, 0)
     const puladas = totalPuladas ? ` ${plural(totalPuladas, "pulada", "puladas")} agora (${motivos.map(([m, q]) => `${m}: ${q}`).join("; ")}); ${totalPuladas === 1 ? "volta" : "voltam"} na próxima vez que abrir a janela.` : ""
