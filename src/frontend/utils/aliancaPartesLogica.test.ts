@@ -367,11 +367,27 @@ describe("leva G: rodadas de 20 e a memoria", () => {
     it("pula as consultadas; 'nao achou' nunca volta, nem depois de 1 ano nem com a musica mudada", () => {
         let mem: MemoriaDasConsultas = {}
         mem = anotarNaMemoria(mem, "m00", "nao-achou", 100, 0)
-        mem = anotarNaMemoria(mem, "m01", "achou", 100, 0)
+        mem = anotarNaMemoria(mem, "m01", "achou", 100, 0, undefined, 1)
         mem = anotarNaMemoria(mem, "m02", "sem-rotulos", 100, 0)
         expect(pulaPelaMemoria(mem.m00, 100 + ANO)).toBe(true)
         expect(pulaPelaMemoria(mem.m00, 100, true)).toBe(true)
         expect(proximaRodada(cand(5), mem).map((c) => c.id)).toEqual(["m03", "m04"])
+    })
+    it("leva H (H3): 'achou' de antes da regra de blocos volta uma vez; lido sem o padrão sai; com o padrão é contado para consultar", () => {
+        let mem: MemoriaDasConsultas = {}
+        mem = anotarNaMemoria(mem, "m00", "achou", 100, 0)
+        mem = anotarNaMemoria(mem, "m01", "achou", 100, 0, undefined, 0)
+        mem = anotarNaMemoria(mem, "m02", "achou", 100, 0, undefined, 1)
+        expect(pulaPelaMemoria(mem.m00, 100)).toBe(false)
+        expect(pulaPelaMemoria(mem.m02, 100)).toBe(true)
+        expect(proximaRodada(cand(3), mem).map((c) => c.id)).toEqual(["m00", "m01"])
+        const f = contarFaltam(cand(3), mem)
+        expect(f.paraConsultar.map((c) => c.id)).toEqual(["m01"])
+        expect(f.naoLidas.map((c) => c.id)).toEqual(["m00"])
+        const lida = lerMemoria(JSON.stringify(mem))
+        expect([lida.m00.juntou, lida.m01.juntou, lida.m02.juntou]).toEqual([undefined, 0, 1])
+        // o "juntou" so vale para "achou"
+        expect(anotarNaMemoria({}, "x", "nao-achou", 1, 0, undefined, 1).x.juntou).toBeUndefined()
     })
     it("bloqueado nao entra na memoria; 'precisa' e a fila (nao pula)", () => {
         let mem: MemoriaDasConsultas = {}
@@ -494,6 +510,11 @@ describe("leva G: 'Para revisar' acumula e volta ao reabrir", () => {
         const lido = lerRevisar(JSON.stringify([{ ...g("a"), motivos: ["longo"], avisos: ["x"], texto: "letra inteira" }, { showId: "b" }]))
         expect(lido).toEqual([g("a")])
     })
+    it("leva H: guarda as cadeias e os repetidos (listas de ids) e descarta o lixo", () => {
+        const rep = { tipo: "copia", cabeca: "d1", ocorrencia: 0, nome: "Refrão", depoisDe: "Verso", noFim: true, slides: 4, linhas: ["Santo", "Digno"] }
+        const lido = lerRevisar(JSON.stringify([{ ...g("a"), cadeias: [["c1", "c2"], ["x", 3], "lixo"], repetidos: [rep, { tipo: "outro", cabeca: "z" }], soRepetidos: true }]))
+        expect(lido).toEqual([{ ...g("a"), cadeias: [["c1", "c2"]], repetidos: [rep], soRepetidos: true }])
+    })
 })
 
 describe("revisao 4: o diario do Desfazer tem prioridade no localStorage", () => {
@@ -505,23 +526,17 @@ describe("revisao 4: o diario do Desfazer tem prioridade no localStorage", () =>
     it("sem espaco: libera o 'Para revisar' e grava", () => {
         let livre = false
         const liberou: string[] = []
-        const ok = gravarComPrioridade(
-            () => {
-                if (!livre) throw new Error("QuotaExceededError")
-            },
-            [() => (liberou.push("revisar"), (livre = true))]
-        )
+        const ok = gravarComPrioridade(() => {
+            if (!livre) throw new Error("QuotaExceededError")
+        }, [() => (liberou.push("revisar"), (livre = true))])
         expect(ok).toBe(true)
         expect(liberou).toEqual(["revisar"])
     })
     it("nem liberando cabe: false (quem chama nao aplica a musica)", () => {
         expect(
-            gravarComPrioridade(
-                () => {
-                    throw new Error("QuotaExceededError")
-                },
-                [() => {}, () => {}]
-            )
+            gravarComPrioridade(() => {
+                throw new Error("QuotaExceededError")
+            }, [() => {}, () => {}])
         ).toBe(false)
     })
 })
@@ -535,9 +550,7 @@ describe("revisao 8: backup novo a cada rodada", () => {
 
 describe("leva G: o resumo da rodada", () => {
     it("com os numeros do desenho", () => {
-        expect(resumoDaRodada({ rodada: 2, consultadas: 20, achadas: 6, aplicadas: 4, paraRevisar: 2, jaCertas: 0, naoAchou: 13, falhou: 1, jaTinham: 31, faltam: 140 })).toBe(
-            "Rodada 2: 20 consultadas — 6 achadas (4 aplicadas, 2 para revisar), 13 a internet não achou, 1 sem resposta (tenta de novo na próxima). 31 já tinham partes. Faltam 140 músicas para consultar na internet."
-        )
+        expect(resumoDaRodada({ rodada: 2, consultadas: 20, achadas: 6, aplicadas: 4, paraRevisar: 2, jaCertas: 0, naoAchou: 13, falhou: 1, jaTinham: 31, faltam: 140 })).toBe("Rodada 2: 20 consultadas — 6 achadas (4 aplicadas, 2 para revisar), 13 a internet não achou, 1 sem resposta (tenta de novo na próxima). 31 já tinham partes. Faltam 140 músicas para consultar na internet.")
     })
     it("revisao 1 e 7: puladas agora por motivo, desistencias e as ainda nao lidas a parte", () => {
         expect(resumoDaRodada({ rodada: 1, consultadas: 3, achadas: 0, aplicadas: 0, paraRevisar: 0, jaCertas: 0, naoAchou: 1, falhou: 1, desistiu: 1, jaTinham: 0, faltam: 2, naoLidas: 5, puladas: { "está aberta no centro": 1, "não deu para ler": 1 } })).toBe(
@@ -551,6 +564,10 @@ describe("leva G: o resumo da rodada", () => {
         expect(comPuladas).not.toContain("Não falta nenhuma música")
         expect(comPuladas).toContain("Só faltam as puladas agora.")
     })
+    it("leva H: as reorganizadas em blocos aparecem no resumo", () => {
+        const r = resumoDaRodada({ rodada: 1, consultadas: 2, achadas: 2, aplicadas: 2, paraRevisar: 0, jaCertas: 0, naoAchou: 0, falhou: 0, jaTinham: 0, faltam: 0, reorganizadas: 2 })
+        expect(r).toContain("2 músicas reorganizadas em blocos (já tinham partes).")
+    })
 })
 
 describe("leva G, segunda revisao: a consulta de uma musica (consultarLetra, o caminho do lote)", () => {
@@ -560,7 +577,7 @@ describe("leva G, segunda revisao: a consulta de uma musica (consultarLetra, o c
         const pedidos: any[] = []
         const perguntar = async (p: any) => {
             pedidos.push(p)
-            return p.acao === "buscar" ? busca : paginas[p.resultado.key] ?? null
+            return p.acao === "buscar" ? busca : (paginas[p.resultado.key] ?? null)
         }
         return { perguntar, pedidos }
     }
