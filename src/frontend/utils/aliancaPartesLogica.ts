@@ -462,7 +462,7 @@ export type MemoriaDasConsultas = { [showId: string]: EntradaDaMemoria }
 export const entraNaMemoria = (r: string | undefined): r is NaMemoria => r === "achou" || r === "sem-rotulos" || r === "nao-achou" || r === "sem-precisar" || r === "nao-musica" || r === "precisa" || r === "falhou"
 
 /** falhou TENTATIVAS_MAX rodadas seguidas: sai da fila automatica */
-export const desistiu = (e: EntradaDaMemoria | undefined): boolean => e?.resultado === "falhou" && (e.tentativas || 0) >= TENTATIVAS_MAX
+export const desistiu = (e: EntradaDaMemoria | undefined): boolean => (e?.resultado === "falhou" || (e?.resultado === "achou" && e.juntou === 0)) && (e.tentativas || 0) >= TENTATIVAS_MAX
 
 /** a rodada pula esta musica? O que foi consultado nunca volta sozinho; "sem-precisar"/"nao-musica" voltam se a musica mudou depois
  *  (e "sem-precisar" tambem com "refazer as que ja tem partes"); "precisa" e a fila; "falhou" volta ate TENTATIVAS_MAX */
@@ -475,7 +475,7 @@ export function pulaPelaMemoria(e: EntradaDaMemoria | undefined, modificadoAgora
     if (e.resultado === "precisa") return false
     if (e.resultado === "falhou") return desistiu(e)
     // leva H (H3): o "achou" de antes da regra de blocos volta UMA vez (so e consultado de novo se tem um rotulo por linha)
-    if (e.resultado === "achou" && e.juntou !== 1) return false
+    if (e.resultado === "achou" && e.juntou !== 1) return desistiu(e)
     return true
 }
 
@@ -504,11 +504,13 @@ const guardaParaSempre = (e: EntradaDaMemoria) => e.resultado === "achou" || e.r
 
 /** anota (bloqueado nao entra) e, acima do teto, poda as mais antigas das que se refazem so lendo (sem-precisar, nao-musica, precisa).
  *  "falhou" soma uma tentativa a uma falha anterior */
-export function anotarNaMemoria(mem: MemoriaDasConsultas, showId: string, resultado: string | undefined, modificado: number | null | undefined, agora: number, teto = TETO_MEMORIA, juntou?: 0 | 1): MemoriaDasConsultas {
+/** `juntou` so vale para "achou"; `falhouAgora` (H3): a nova consulta de uma "achou" falhou e conta uma tentativa, como as demais */
+export function anotarNaMemoria(mem: MemoriaDasConsultas, showId: string, resultado: string | undefined, modificado: number | null | undefined, agora: number, teto = TETO_MEMORIA, juntou?: 0 | 1, falhouAgora = false): MemoriaDasConsultas {
     if (!entraNaMemoria(resultado)) return mem
     const antes = mem[showId]
     const entrada: EntradaDaMemoria = { em: agora, resultado, modificado: modificado ?? null }
     if (resultado === "achou" && juntou !== undefined) entrada.juntou = juntou
+    if (resultado === "achou" && juntou === 0 && falhouAgora) entrada.tentativas = (antes?.resultado === "achou" && antes.juntou === 0 ? antes.tentativas || 0 : 0) + 1
     if (resultado === "falhou") entrada.tentativas = (antes?.resultado === "falhou" ? antes.tentativas || 1 : 0) + 1
     const novo = { ...mem, [showId]: entrada }
     const ids = Object.keys(novo)
@@ -530,6 +532,7 @@ export function lerMemoria(texto: string | null | undefined): MemoriaDasConsulta
             r[id] = { em: e.em, resultado: e.resultado, modificado: typeof e.modificado === "number" ? e.modificado : null }
             if (e.resultado === "falhou") r[id].tentativas = typeof e.tentativas === "number" ? e.tentativas : 1
             if (e.resultado === "achou" && (e.juntou === 0 || e.juntou === 1)) r[id].juntou = e.juntou
+            if (e.resultado === "achou" && e.juntou === 0 && typeof e.tentativas === "number") r[id].tentativas = e.tentativas
         })
         return r
     } catch (e) {
@@ -549,7 +552,7 @@ export function memoriaDoPulo(s: SituacaoDaMusica): "nao-musica" | null {
 // ----- "Para revisar" guardado entre as rodadas (so os rotulos sugeridos: nada de texto da internet nem motivos, que sao recalculados)
 /** leva H: `cadeias` (os pais a juntar em bloco, como ids) e `repetidos` (os oferecidos para sair); `soRepetidos` = a musica ja foi organizada,
  *  so os repetidos esperam. Refazer os blocos pela internet exigiria consultar de novo: por isso guarda as listas */
-export type ItemGuardado = { showId: string; nome: string; consulta?: Consulta; origem: Decisao["origem"]; rotulos: Rotulos; modificado: number | null; cadeias?: string[][]; repetidos?: RepetidoGuardado[]; soRepetidos?: boolean }
+export type ItemGuardado = { showId: string; nome: string; consulta?: Consulta; origem: Decisao["origem"]; rotulos: Rotulos; modificado: number | null; cadeias?: string[][]; repetidos?: RepetidoGuardado[]; soRepetidos?: boolean; arranjo?: string[] }
 export type RepetidoGuardado = { tipo: "copia" | "referencia"; cabeca: string; ocorrencia: number; nome: string; depoisDe: string | null; noFim: boolean; slides: number; linhas: string[] }
 const listaDeIds = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string")
 const repetidoValido = (x: any): x is RepetidoGuardado => !!x && (x.tipo === "copia" || x.tipo === "referencia") && typeof x.cabeca === "string" && typeof x.ocorrencia === "number"
@@ -573,6 +576,7 @@ export function lerRevisar(texto: string | null | undefined): ItemGuardado[] {
                       if (cadeias.length) item.cadeias = cadeias
                       if (repetidos.length) item.repetidos = repetidos
                       if (g.soRepetidos === true) item.soRepetidos = true
+                      if (listaDeIds(g.arranjo)) item.arranjo = g.arranjo
                       return item
                   })
             : []

@@ -42,7 +42,11 @@ const fimDaRodada = async () => {
     return false
 }
 /** slides e leiautes da musica, como estao no cache */
-const foto = (k) => j.ev(`const s=get(S.showsCache)[${JSON.stringify(IDS[k])}]; return s?JSON.stringify({slides:s.slides,layouts:s.layouts}):"null"`).then(JSON.parse)
+// sem o ruido do Textbox (autoFontSize), com as chaves em ordem e a cor vazia igual a null (revisao: falha intermitente)
+const foto = (k) =>
+    j.ev(`const s=get(S.showsCache)[${JSON.stringify(IDS[k])}]; if(!s) return "null"
+const limpo=(v,k)=>{ if(Array.isArray(v)) return v.map(x=>limpo(x)); if(v&&typeof v==="object"){ const o={}; Object.keys(v).sort().forEach(c=>{ if(c==="autoFontSize"||c==="previewAutoFontSize") return; o[c]=limpo(v[c],c) }); return o } return k==="color"&&!v?null:v }
+return JSON.stringify(limpo({slides:s.slides,layouts:s.layouts}))`).then(JSON.parse)
 /** a ordem achatada (o que as setas percorrem), pelo proprio FreeShow (_show().layouts().ref()) */
 const achatado = (k) => j.ev(`const H=await import(U("components/helpers/shows")); const s=get(S.showsCache)[${JSON.stringify(IDS[k])}]; const ref=H._show(${JSON.stringify(IDS[k])}).layouts("active").ref()[0]||[]; return JSON.stringify(ref.map(r=>r.id+"="+(s.slides[r.id].items[0].lines.map(l=>l.text[0].value).join("/"))))`).then(JSON.parse)
 const entradas = (k) => j.ev(`const s=get(S.showsCache)[${JSON.stringify(IDS[k])}]; return JSON.stringify(s.layouts.L.slides)`).then(JSON.parse)
@@ -186,6 +190,12 @@ MODO("culto"); await esp(300); return 1`)
     ok("D Ja aplicada volta IDENTICA", JSON.stringify(await foto("ja")) === JSON.stringify(antes.ja))
     await j.ev(`S.outputSlideCache.set({}); ${L} await L.desfazer(${JSON.stringify(loteId)}); return 1`)
     ok("D limpo o cache do telao, Referencia volta IDENTICA", JSON.stringify(await foto("ref")) === JSON.stringify(antes.ref))
+    // revisao 2: a desfeita sai do "Para revisar" guardado e o "Tirar" dela recusa (o item virou "desfeita")
+    const guardado = await j.ev(`return localStorage.getItem("aliancaShow.partes.revisar")||""`)
+    ok("D desfeita sai do Para revisar guardado", !guardado.includes(JSON.stringify(IDS.ref)) && !guardado.includes(JSON.stringify(IDS.lin)), guardado.slice(0, 200))
+    const refAntesTirar = await foto("ref")
+    await j.ev(`${L} await L.aplicarUm(${JSON.stringify(IDS.ref)}); return 1`)
+    ok("D Tirar da desfeita recusa (nada muda)", JSON.stringify(await foto("ref")) === JSON.stringify(refAntesTirar))
     await j.ev(`${L} L.fecharOrganizarPartes(); return 1`)
 
     // ---------- E e F

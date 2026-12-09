@@ -74,7 +74,7 @@ import {
     type MusicaParaPartes,
     type Secao
 } from "./aliancaPartesLogica"
-import { aplicarEstrutura, aplicarFoto, chaveDoRepetido, decidirComBlocos, ehEstrutura, estaComoAFoto, fotosDaMudanca, juntarFotos, musicaDoShow, partesDoRascunho, podarDiario, rascunhoDe, repetidosDe, rotuloPorLinha, type EntradaEstrutura, type Estrutura, type Foto, type Rascunho, type Repetido } from "./aliancaPartesBlocos"
+import { aplicarEstrutura, aplicarFoto, arranjoDe, MUDOU_NO_MEIO, chaveDoRepetido, decidirComBlocos, ehEstrutura, estaComoAFoto, fotosDaMudanca, juntarFotos, musicaDoShow, partesDoRascunho, podarDiario, rascunhoDe, repetidosDe, rotuloPorLinha, type EntradaEstrutura, type Estrutura, type Foto, type Rascunho, type Repetido } from "./aliancaPartesBlocos"
 import { CATEGORIA_NOVAS } from "./aliancaSirvoMusicas"
 import { getAccess } from "./profile"
 import { save } from "./save"
@@ -239,6 +239,7 @@ const paraGuardar = (i: ItemDoLote): ItemGuardado => {
     if (cadeiasDoItem(i).length) g.cadeias = cadeiasDoItem(i)
     if (repetidosDoItem(i).length) g.repetidos = repetidosDoItem(i)
     if (i.soRepetidos) g.soRepetidos = true
+    if (i.decisao.estrutura?.arranjo) g.arranjo = i.decisao.estrutura.arranjo
     return g
 }
 
@@ -259,7 +260,7 @@ function restaurarRevisar(): ItemDoLote[] {
             const mudou = mudouDesde(g, modificadoNaLista(g.showId))
             const avisos = mudou ? ["mudou desde a sugestão: rode só esta música (⋮ › Organizar partes) ou dispense com Dispensar"] : []
             const motivos = g.consulta ? [MOTIVO_DA_CONSULTA[g.consulta]].filter(Boolean) : []
-            const estrutura: Estrutura | null = g.cadeias?.length || g.repetidos?.length ? { cadeias: g.cadeias || [], repetidos: g.repetidos || [], partes: [] } : null
+            const estrutura: Estrutura | null = g.cadeias?.length || g.repetidos?.length ? { cadeias: g.cadeias || [], repetidos: g.repetidos || [], partes: [], arranjo: g.arranjo } : null
             return { showId: g.showId, nome: g.nome, decisao: { acao: "revisar", origem: g.origem, rotulos: g.rotulos, motivos, avisos, estrutura }, mudancas: [], estado: "revisar", consulta: g.consulta, rodada: 0, mudou, pendente: !mudou, modificado: g.modificado, soRepetidos: g.soRepetidos } as ItemDoLote
         })
 }
@@ -281,13 +282,14 @@ async function completarItem(i: ItemDoLote): Promise<ItemDoLote | "sumiu" | "sem
     if (!e) return mudancas.length ? { ...i, mudancas, pendente: false } : "sem-mudanca"
     // leva H: os blocos guardados ainda valem (ids, vizinhos, unidade)? Os repetidos sao conferidos de novo no show como ficaria
     const r = rascunhoDe(show)
-    const motivo = aplicarEstrutura(r, { mudancas: mudancas.map((m) => ({ slideId: m.slideId, estado: m.depois })), cadeias: cadeiasDoItem(i), tirar: [] })
+    const desfeita = i.soRepetidos && e.arranjo && arranjoDe(r).join("|") !== e.arranjo.join("|")
+    const motivo = desfeita ? MUDOU_NO_MEIO : aplicarEstrutura(r, { mudancas: mudancas.map((m) => ({ slideId: m.slideId, estado: m.depois })), cadeias: cadeiasDoItem(i), tirar: [], arranjo: e.arranjo })
     if (motivo) return { ...i, mudancas, pendente: false, mudou: true, decisao: { ...i.decisao, avisos: [...i.decisao.avisos, "mudou desde a sugestão: rode só esta música (⋮ › Organizar partes) ou dispense com Dispensar"] } }
     const agora = new Map(repetidosDe(r).map((x) => [chaveDoRepetido(x), x]))
     const repetidos = e.repetidos.filter((x) => agora.has(chaveDoRepetido(x))).map((x) => agora.get(chaveDoRepetido(x))!)
     const cadeias = cadeiasDoItem(i)
     if (!mudancas.length && !cadeias.length && !repetidos.length) return "sem-mudanca"
-    return { ...i, mudancas, pendente: false, decisao: { ...i.decisao, estrutura: { cadeias: e.cadeias, repetidos, partes: partesDoRascunho(r) } } }
+    return { ...i, mudancas, pendente: false, decisao: { ...i.decisao, estrutura: { cadeias: e.cadeias, repetidos, partes: partesDoRascunho(r), arranjo: e.arranjo } } }
 }
 async function completarGuardados(loteId: string) {
     for (const i of get(lotePartes).itens.filter((x) => x.pendente)) {
@@ -555,12 +557,16 @@ function anotar(loteId: string, entradas: (EntradaDoDiario | EntradaEstrutura)[]
             l.entradas.push(e)
             continue
         }
-        // leva H (critica 6.3): o Desfazer de um lote ANTIGO desta musica deixaria o bloco sem rotulo: as entradas antigas dela saem
-        d.forEach((x) => x !== l && (x.entradas = x.entradas.filter((y) => y.showId !== e.showId)))
-        // a mesma musica de novo neste lote (organizar, depois tirar os repetidos): uma entrada so, tudo ou nada
-        const ja = l.entradas.find((y) => ehEstrutura(y) && y.showId === e.showId) as EntradaEstrutura | undefined
-        if (ja) Object.assign(ja, juntarFotos(ja, e), { backup: ja.backup || e.backup })
-        else l.entradas.push(e)
+        // leva H (critica 6.3 + revisao MEDIO 4): as entradas antigas de ROTULO desta musica (de outros lotes) saem: o Desfazer delas deixaria
+        // o bloco sem rotulo. As de ESTRUTURA (deste lote ou de lotes antigos, na ordem) sao JUNTADAS nesta: uma entrada so, tudo ou nada
+        const velhas: EntradaEstrutura[] = []
+        d.forEach((x) => {
+            x.entradas.forEach((y) => ehEstrutura(y) && y.showId === e.showId && velhas.push(y))
+            x.entradas = x.entradas.filter((y) => y.showId !== e.showId || (x === l && !ehEstrutura(y)))
+        })
+        const junta = velhas.reduce<{ antes: Foto; depois: Foto } | null>((acc, v) => (acc ? juntarFotos(acc, v) : { antes: v.antes, depois: v.depois }), null)
+        const final = junta ? juntarFotos(junta, e) : { antes: e.antes, depois: e.depois }
+        l.entradas.push({ ...e, ...final, backup: velhas.find((v) => v.backup)?.backup || e.backup })
     }
     return gravarDiario(d.filter((x) => x.entradas.length || x === l))
 }
@@ -700,16 +706,17 @@ export async function rodarLote() {
                             if (r.resultado === "nao-achou" || r.resultado === "sem-rotulos") conta.naoAchou++
                             if ((r.resultado === "achou" || r.resultado === "sem-rotulos") && r.secoes) internet = { secoes: r.secoes, titulo: r.titulo, artista: r.artista }
                             if (reagrupar) {
-                                // H3: continua "achou" (ja foi achada); sem resposta agora, volta na proxima rodada
-                                anotar(c.id, "achou", c.modificado, r.resultado === "falhou" || r.resultado === "bloqueado" ? 0 : 1)
+                                // H3: continua "achou" (ja foi achada); sem resposta agora volta, e a falha conta tentativa como as demais
+                                const semResp = r.resultado === "falhou" || r.resultado === "bloqueado"
+                                if (e0.internet) memoria = anotarNaMemoria(memoria, c.id, "achou", c.modificado, Date.now(), undefined, semResp ? 0 : 1, r.resultado === "falhou")
                             } else anotar(c.id, r.resultado, c.modificado, 1)
-                            if (r.resultado === "falhou" && !reagrupar) {
+                            if (r.resultado === "falhou") {
                                 // revisao 3: falhou TENTATIVAS_MAX rodadas seguidas = sai da fila automatica e fica na lista para o operador
                                 if (emRodadas && desistiu(memoria[c.id])) {
                                     consulta = "desistiu"
                                     conta.desistiu++
                                 } else conta.falhou++
-                            } else if (r.resultado === "falhou") conta.falhou++
+                            }
                         } else if (reagrupar && emRodadas) anotar(c.id, "achou", c.modificado, 0)
                         else if (precisa && e0.internet && m.pais.length && emRodadas) anotar(c.id, "precisa", c.modificado)
                         const decisao = decidirComBlocos(m, rasc, { internet, consulta, refazer: e0.refazer, soEsta: !todas, reagrupar, nomeDoGrupo: nomeDoRotulo })
@@ -814,8 +821,11 @@ async function aplicarItens(lista: ItemDoLote[], loteId: string, todas: boolean,
     const gravacoes: Gravacao[] = lista.map((i) => {
         const mudancas = (i.soRepetidos ? [] : i.mudancas).map((m) => ({ slideId: m.slideId, estado: m.depois }))
         if (!i.decisao.estrutura) return { showId: i.showId, mudancas }
-        const plano = { mudancas, cadeias: cadeiasDoItem(i), tirar: tirar[i.showId] || [] }
-        return { showId: i.showId, mudancas: [], estrutura: (r: Rascunho) => aplicarEstrutura(r, plano) }
+        // revisao 2/9: o "Tirar" confere que a musica ainda esta como a sugestao viu (arranjo em blocos); desfeita ou mexida: recusa
+        const plano = { mudancas, cadeias: cadeiasDoItem(i), tirar: tirar[i.showId] || [], arranjo: i.decisao.estrutura.arranjo }
+        // so os repetidos (ja organizada): a musica tem de estar JA em blocos, como ficou ao organizar (desfeita: recusa)
+        const jaEmBlocos = (r: Rascunho) => !i.soRepetidos || !plano.arranjo || arranjoDe(r).join("|") === plano.arranjo.join("|")
+        return { showId: i.showId, mudancas: [], estrutura: (r: Rascunho) => (jaEmBlocos(r) ? aplicarEstrutura(r, plano) : MUDOU_NO_MEIO) }
     })
     // o diario anota so o que vai mesmo ser escrito (fatia a fatia)
     return gravarEmFatias(gravacoes, todas, (prontos) =>
@@ -834,7 +844,7 @@ async function aplicarItens(lista: ItemDoLote[], loteId: string, todas: boolean,
 export async function aplicarUm(showId: string) {
     const e = get(lotePartes)
     let item = e.itens.find((i) => i.showId === showId)
-    if (!item || item.mudou) return
+    if (!item || item.mudou || item.estado === "desfeita") return
     // guardado de antes: recalcula as mudancas agora (sob demanda)
     if (item.pendente) {
         const r = await completarItem(item)
@@ -906,6 +916,10 @@ export async function desfazer(loteId: string, showId?: string) {
     const entradas = lote.entradas.filter((x) => !showId || x.showId === showId)
     const noArAgora = noAr().ids
     const avisos: string[] = []
+    // revisao MEDIO 3: o "Desfazer este lote" segue a regra do lote ao gravar (pula a aberta, as do roteiro do dia e as no ar; algo no telao
+    // para tudo); "Desfazer esta música" e o pedido explicito de uma so (so o "no ar" impede)
+    const todas = !showId
+    const nomeDe = (id: string) => (entradas.find((x) => x.showId === id) as any)?.nome || (get(shows) as any)[id]?.name || "a música"
 
     // 1) a estrutura (antes dos rotulos: uma musica pode ter as duas no mesmo lote)
     const estruturas = entradas.filter(ehEstrutura).filter((x) => !noArAgora.has(x.showId))
@@ -920,12 +934,12 @@ export async function desfazer(loteId: string, showId?: string) {
                 return null
             }
         })),
-        false
+        todas
     )
     gE.fora.forEach((f) => {
         const x = estruturas.find((y) => y.showId === f.id)
         if (!x) return
-        const nome = x.nome || (get(shows) as any)[x.showId]?.name || "a música"
+        const nome = nomeDe(x.showId)
         const backup = x.backup ? ` Se precisar, há o backup ${x.backup.split(/[\\/]/).pop()}.` : ""
         avisos.push(f.motivo === MUDOU_DEPOIS ? `“${nome}”: ${MUDOU_DEPOIS}; o Desfazer não mexe nela.${backup}` : `“${nome}”: ${f.motivo}.`)
     })
@@ -943,7 +957,12 @@ export async function desfazer(loteId: string, showId?: string) {
         }
     )
     const porShow = ids.map((id) => ({ showId: id, mudancas: voltar.filter((v) => v.showId === id).map((v) => ({ slideId: v.slideId, estado: v.antes })) })).filter((p) => p.mudancas.length)
-    const g = await gravarEmFatias(porShow, false)
+    const g = await gravarEmFatias(porShow, todas)
+    g.fora.forEach((f) => avisos.push(`“${nomeDe(f.id)}”: ${f.motivo}.`))
+    ;[gE.parou, g.parou]
+        .filter(Boolean)
+        .map((p) => (p.startsWith("Algo entrou no telão") ? "Algo entrou no telão: parei de desfazer; o resto continua no diário. Desfaça de novo depois do culto." : p))
+        .forEach((p) => !avisos.includes(p) && avisos.push(p))
     // so o que voltou de verdade sai do diario e vira "desfeita" (revisao M5)
     const voltou = voltar.filter((v) => g.gravados.includes(v.showId))
     const d = lerDiario()
@@ -951,6 +970,8 @@ export async function desfazer(loteId: string, showId?: string) {
     if (l) l.entradas = l.entradas.filter((x) => (ehEstrutura(x) ? !gE.gravados.includes(x.showId) : !voltou.some((v) => v.showId === x.showId && v.slideId === x.slideId)))
     gravarDiario(d.filter((x) => x.entradas.length))
     const desfeitas = [...gE.gravados, ...g.gravados]
+    // revisao MEDIO 2: a musica desfeita sai do "Para revisar" guardado (senao voltaria como "ja organizada" com os repetidos marcados)
+    if (desfeitas.length) guardarRevisar([], desfeitas)
     if (ctrlZEsquecido) avisos.push("O Ctrl+Z dessas músicas foi zerado.")
     const nada = !voltou.length && !gE.gravados.length
     lotePartes.update((e) => ({

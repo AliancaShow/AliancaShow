@@ -155,11 +155,11 @@
                             {#if partesDe(i)}<div class="partes" data-acao="partes-item"><span class="mudo">Partes:</span> {partesDe(i)}</div>{/if}
                             {#if repetidosDe(i).length}
                                 <div class="reps" data-acao="repetidos-item">
-                                    <span class="mudo">Repetidos (saem da música só se marcados; no culto, volte à parte pela letra dela, Q a P, ou Z para o refrão):</span>
+                                    <span class="mudo">Repetidos (os marcados saem da ordem; a letra original continua na música. No culto, volte à parte pela letra dela, Q a P, ou Z para o refrão):</span>
                                     {#each repetidosDe(i) as r (chaveDoRepetido(r))}
                                         <label class="rep">
                                             <input type="checkbox" checked={(i.marcados ?? repetidosDe(i).map(chaveDoRepetido)).includes(chaveDoRepetido(r))} disabled={!!ocupadoItem || ocupado || i.mudou} on:change={(ev) => marcarRepetido(i.showId, chaveDoRepetido(r), ev.currentTarget.checked)} />
-                                            <span>{textoDoRepetido(r)} <i>{r.tipo === "referencia" ? "(o mesmo slide chamado de novo: sai só desta posição)" : "(cópia em outros slides: esses slides saem)"}</i></span>
+                                            <span>{textoDoRepetido(r)} <i>{r.tipo === "referencia" ? "(mesmo refrão chamado de novo na ordem: sai só esta vez da ordem deste arranjo; a letra continua na música)" : "(cópia escrita de novo: sai da ordem de todos os arranjos e os slides repetidos são apagados; a letra original continua)"}</i></span>
                                         </label>
                                     {/each}
                                 </div>

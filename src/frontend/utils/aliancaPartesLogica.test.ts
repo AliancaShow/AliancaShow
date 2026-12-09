@@ -386,6 +386,12 @@ describe("leva G: rodadas de 20 e a memoria", () => {
         expect(f.naoLidas.map((c) => c.id)).toEqual(["m00"])
         const lida = lerMemoria(JSON.stringify(mem))
         expect([lida.m00.juntou, lida.m01.juntou, lida.m02.juntou]).toEqual([undefined, 0, 1])
+        // H3 que falha conta tentativa e, como as demais, sai da fila depois de TENTATIVAS_MAX
+        let h: MemoriaDasConsultas = {}
+        for (let t = 0; t < TENTATIVAS_MAX; t++) h = anotarNaMemoria(h, "m", "achou", 100, t, undefined, 0, true)
+        expect(h.m.tentativas).toBe(TENTATIVAS_MAX)
+        expect(pulaPelaMemoria(h.m, 100)).toBe(true)
+        expect(lerMemoria(JSON.stringify(h)).m.tentativas).toBe(TENTATIVAS_MAX)
         // o "juntou" so vale para "achou"
         expect(anotarNaMemoria({}, "x", "nao-achou", 1, 0, undefined, 1).x.juntou).toBeUndefined()
     })
@@ -512,8 +518,8 @@ describe("leva G: 'Para revisar' acumula e volta ao reabrir", () => {
     })
     it("leva H: guarda as cadeias e os repetidos (listas de ids) e descarta o lixo", () => {
         const rep = { tipo: "copia", cabeca: "d1", ocorrencia: 0, nome: "Refrão", depoisDe: "Verso", noFim: true, slides: 4, linhas: ["Santo", "Digno"] }
-        const lido = lerRevisar(JSON.stringify([{ ...g("a"), cadeias: [["c1", "c2"], ["x", 3], "lixo"], repetidos: [rep, { tipo: "outro", cabeca: "z" }], soRepetidos: true }]))
-        expect(lido).toEqual([{ ...g("a"), cadeias: [["c1", "c2"]], repetidos: [rep], soRepetidos: true }])
+        const lido = lerRevisar(JSON.stringify([{ ...g("a"), cadeias: [["c1", "c2"], ["x", 3], "lixo"], repetidos: [rep, { tipo: "outro", cabeca: "z" }], soRepetidos: true, arranjo: ["c1", "v"] }]))
+        expect(lido).toEqual([{ ...g("a"), cadeias: [["c1", "c2"]], repetidos: [rep], soRepetidos: true, arranjo: ["c1", "v"] }])
     })
 })
 
