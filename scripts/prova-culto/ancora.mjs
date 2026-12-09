@@ -438,12 +438,12 @@ export const EXCECOES = {
         sha: "81b3eec6754df4e0fe134066b4c798cb439188b9b5236ba67957b75077fc2cc2"
     },
     "src/frontend/components/output/layers/SlideContent.svelte": {
-        motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: waitToShow vem de esperaParaMostrar (aliancaCruzadoLogica): fadeInOffset nao gravado = 0 (antes 50), valor gravado respeitado. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: passa um grupo proprio (grupoCruzado) ao SlideItemTransition: o sumir de vez so vale entre as caixas de texto deste slide",
-        sha: "99af05437743c3216ea5a049ef360db7a9192e198a986961448adfbfc3fe2e74"
+        motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: waitToShow vem de esperaParaMostrar (aliancaCruzadoLogica): fadeInOffset nao gravado = 0 (antes 50), valor gravado respeitado. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: passa um grupo proprio (grupoCruzado) ao SlideItemTransition: o sumir de vez so vale entre as caixas de texto deste slide | leva G (aprovo André 9/dez): G2 o fundo de tela cheia do modelo nao deixa vazar a camada Fundo no cruzado: planoDoFundo/fundoDoIndice por indice (segurar a imagem velha, entrar sem fade no clique rapido); Esc/slide vazio antes do novo solta as seguradas com fade",
+        sha: "92042d071059977c68ff2e03f3d990a61db343c6c84e55cad75a3c9c69ec351c"
     },
     "src/frontend/components/output/transitions/SlideItemTransition.svelte": {
-        motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: com o pre-calculo do autosize pronto a ENTRADA tambem deixa de esperar os 490 ms (a saida ja nao esperava os 500); caminho legado igual. outrostart chama caixaComecouASair (aliancaCruzado): o texto que ainda saia de uma troca anterior some de vez quando chega um terceiro. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: prop grupoCruzado (so o SlideContent passa; o Overlay de metadados fica fora do sumir de vez)",
-        sha: "ddda8addf2d360b0a579fe8526d20f911aa626d5158fb72e021d486754d25d50"
+        motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: com o pre-calculo do autosize pronto a ENTRADA tambem deixa de esperar os 490 ms (a saida ja nao esperava os 500); caminho legado igual. outrostart chama caixaComecouASair (aliancaCruzado): o texto que ainda saia de uma troca anterior some de vez quando chega um terceiro. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: prop grupoCruzado (so o SlideContent passa; o Overlay de metadados fica fora do sumir de vez) | leva G (aprovo André 9/dez): G2 prop segurarFundo: a imagem de tela cheia que sai fica inteira e some de vez (fade 1 ms com atraso, respeita hideTimer); a que entra no clique rapido entra sem fade; seguradas fora do quemSomeDeVez, soltas ao limpar",
+        sha: "7b81d1e452be442e40ed1e87f94171ef718e24aad686a457f9e1a21daf209618"
     },
     "src/frontend/components/main/popups/Transition.svelte": {
         motivo: "leva E (aprovo André 7/dez): E3: o campo fade in offset mostra o padrao novo (0, FADE_IN_OFFSET_PADRAO) em vez de 50, e o reset grava 0",
@@ -517,12 +517,12 @@ export const NOVOS_NO_FECHO = {
         sha: "04922194a3ab7c1baca3ccf0e3934775d3f9b3d3640e0c560945ef655c4da25a"
     },
     "src/electron/output/aliancaMonitorSaida.ts": {
-        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo (processo principal): registro por saida, estado DESCONECTADO, escutadores de monitor e o canal com a janela principal",
-        sha: "9d5834bc58a84d6807ca8d5e5daa1587603bd652355389c9f46d1df94538efc0"
+        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo (processo principal): registro por saida, estado DESCONECTADO, escutadores de monitor e o canal com a janela principal | leva G (aprovo André 9/dez): G9 passa as outras saidas e a cabine ao acharMonitor, aviso renumerado uma vez por saida+numero, perdidas apos display-removed, saidas apagadas/desabilitadas fora",
+        sha: "ac81016f713793c23341d6013f7b83db87f67f3338bbe403e3bfe9680a1d92d8"
     },
     "src/electron/output/aliancaMonitorLogica.ts": {
-        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo: logica pura (destinoDaSaida, monitorDaJanela), com testes",
-        sha: "d39857da5afd882fd52bafe273752d011d08385f0ea25c277a1d3d1b95c8512f"
+        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo: logica pura (destinoDaSaida, monitorDaJanela), com testes | leva G (aprovo André 9/dez): G9 o Display.id muda ao reiniciar o Windows: acharMonitor acha pelo numero e, se sumiu, pelo nome (unico; nunca a cabine; nao logo apos display-removed; so numero EXISTENTE de outra saida prova outro aparelho)",
+        sha: "70633e9895c973c4d6f6d52c6f7c6e18993daecc97fda109c55588df0fb33aac"
     },
     "src/frontend/utils/aliancaSaidaDoEditorLogica.ts": {
         motivo: "editor-telao (aprovado pelo André 25/nov, \"aprovo editor-telao\"): arquivo novo: funcao pura saidaDoEditor (qual saida da a proporcao do editor), com testes; entra no fecho via TemplateSlide.svelte | papeis-saida (aprovado pelo André 25/nov, \"aprovo papeis-saida\"): vira a regra unica telaPrincipal (escolhida em Telas, senao a primeira de slides com janela, retorno nunca); sem imports (aliancaTransporteLogica saiu do fecho)",
@@ -553,8 +553,8 @@ export const NOVOS_NO_FECHO = {
         sha: "517d7ae3da9c8cb6b3b5aa32d078b499d61916d8f8ffc4caee0aa00f4ab26af4"
     },
     "src/frontend/utils/aliancaCruzadoLogica.ts": {
-        motivo: "leva E (aprovo André 7/dez): E3 arquivo novo, puro (com testes): esperaParaMostrar, atrasoSemAutoSize, quemSomeDeVez; entra no fecho via SlideContent/SlideItemTransition/Transition",
-        sha: "022f94123a0eb05039d8e0f383535d3f92e1e49c95e6d1260d1ee5a569cc2859"
+        motivo: "leva E (aprovo André 7/dez): E3 arquivo novo, puro (com testes): esperaParaMostrar, atrasoSemAutoSize, quemSomeDeVez; entra no fecho via SlideContent/SlideItemTransition/Transition | leva G (aprovo André 9/dez): G2 funcoes puras ehItemDeFundo, trocaDeFundo, duracaoDeEntrada, atrasoDeSegurar (teto 2,5 s), entraSemFade, planoDoFundo, fundoDoIndice, seguradasCobertas",
+        sha: "dff90f6211f4c1457901ee55684f525201463ec249f70807cf9352b13c478e26"
     },
     "src/frontend/utils/aliancaCruzado.ts": {
         motivo: "leva E (aprovo André 7/dez): E3 arquivo novo: caixaComecouASair (DOM): esconde as caixas que ja saiam de uma troca anterior; entra no fecho via SlideItemTransition | leva E (aprovo André 7/dez), revisao: por grupo (o SlideContent), nao pelo elemento pai; a caixa escondida que o Svelte reaproveita (introstart) volta a aparecer na hora",
@@ -562,8 +562,8 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "a3241454f33a7f79564f742d2444168b314c8ec8d223ef74c47beedf8bac174a"
-export const SHA_NOVOS = "f9604fa5c335e5502fa87a5a9d0b4a8717dfb4b52e71ccd4172ae00d56ae3393"
+export const SHA_EXCECOES = "d8c9f5da45f1928e9cd10243e72b7d15e0acb9e10676113a8581b57dd3ab0918"
+export const SHA_NOVOS = "af868e133fb633c35f5ae89cad676aa322f2873e109ec34aa625d85a68ef5b05"
 export const SHA_TRAVADOS = "30b3ae349eeb1a8ab104f0b526d2a36b17766ac1fa14d0d6d96cea3d9551b4ba"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")

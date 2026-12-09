@@ -103,7 +103,7 @@
     function slideClick(e: any, index: number) {
         if ($outLocked || e.ctrlKey || e.metaKey || e.shiftKey) return
 
-        // leva F: o mesmo "tocar slide" dos modos Por partes/So texto, do numero + Enter e das letras das partes (utils/aliancaTocarSlide)
+        // leva F: o mesmo "tocar slide" do modo So texto, do numero + Enter e das letras das partes (utils/aliancaTocarSlide)
         tocarSlide(showId, index, { altKey: e.altKey, jaNoAr: !!activeSlides[index], layout: activeLayout })
 
         // set to active in focus mode
@@ -441,7 +441,7 @@
     }
 
     // leva F (F2): no Mostrar (`colunas` vindo de fora) a grade e sempre "grid": o modo global do FreeShow (Ctrl+Shift+V, slidesOptions.mode
-    // salvo no perfil) nao vale aqui; os outros modos do Mostrar sao componentes proprios (AliancaSlidesPartes, AliancaSlidesTexto)
+    // salvo no perfil) nao vale aqui; os outros modos do Mostrar sao componentes proprios (AliancaSlidesTexto)
     $: mode = isLessons || colunas !== null ? "grid" : $slidesOptions.mode
     // leva F (F3): os selos das teclas (letra da parte, Z do refrao, atalho posto a mao), so no Mostrar
     $: selos = colunas !== null && currentShow ? selosDoShow(showId, currentShow, layoutSlides, $actions) : {}

@@ -12,11 +12,19 @@ import {
     indiceDoNumero,
     indicesDosRefroes,
     lerVista,
+    letraAutomatica,
+    letraEfetiva,
+    LETRA_MAX,
+    LETRA_MIN,
+    mudarLetra,
+    podeMudarLetra,
+    MODOS,
     mudarTamanho,
     partesDoArranjo,
     podeMudar,
     PRAZO_NUMERO_MS,
     proximoRefrao,
+    rolagemPara,
     selosDasMiniaturas,
     teclaDoMostrar,
     teclasOcupadas,
@@ -38,16 +46,21 @@ const arranjo: ItemDoArranjo[] = [pai("v1"), filho("v1a", "v1"), pai("c"), pai("
 
 describe("F2: tamanho e modo guardados por maquina", () => {
     it("perfil novo: automatico e Grade", () => {
-        expect(lerVista(null)).toEqual({ colunas: null, modo: "grade" })
-        expect(lerVista("lixo{")).toEqual({ colunas: null, modo: "grade" })
+        expect(lerVista(null)).toEqual({ colunas: null, modo: "grade", letra: null })
+        expect(lerVista("lixo{")).toEqual({ colunas: null, modo: "grade", letra: null })
     })
     it("le de volta o que gravou e limita a faixa", () => {
-        expect(lerVista(gravarVista({ colunas: 5, modo: "texto" }))).toEqual({ colunas: 5, modo: "texto" })
-        expect(lerVista('{"colunas":40,"modo":"x"}')).toEqual({ colunas: COLUNAS_MAX, modo: "grade" })
+        expect(lerVista(gravarVista({ colunas: 5, modo: "texto", letra: 36 }))).toEqual({ colunas: 5, modo: "texto", letra: 36 })
+        expect(lerVista('{"colunas":40,"modo":"x"}')).toEqual({ colunas: COLUNAS_MAX, modo: "grade", letra: null })
         expect(lerVista('{"colunas":1}').colunas).toBe(COLUNAS_MIN)
     })
+    it("leva G (G5): o Por partes saiu; quem tinha partes guardado abre no So texto", () => {
+        expect(MODOS.map((m) => m.id)).toEqual(["grade", "texto"])
+        expect(lerVista('{"colunas":null,"modo":"partes"}').modo).toBe("texto")
+        expect(gravarVista(lerVista('{"modo":"partes"}'))).not.toContain("partes")
+    })
     it("automatico ate o operador mexer; o primeiro clique parte do automatico", () => {
-        const v = { colunas: null, modo: "grade" as const }
+        const v = { colunas: null, modo: "grade" as const, letra: null }
         expect(colunasEfetivas(v, 6)).toBe(6)
         expect(mudarTamanho(v, 6, "maior").colunas).toBe(5)
         expect(mudarTamanho(v, 6, "menor").colunas).toBe(7)
@@ -55,9 +68,9 @@ describe("F2: tamanho e modo guardados por maquina", () => {
         expect(mudarTamanho(v, 12, "menor").colunas).toBe(COLUNAS_MAX)
     })
     it("nas pontas o botao fica parado", () => {
-        expect(podeMudar({ colunas: 3, modo: "grade" }, 6, "maior")).toBe(false)
-        expect(podeMudar({ colunas: 10, modo: "grade" }, 6, "menor")).toBe(false)
-        expect(mudarTamanho({ colunas: 3, modo: "grade" }, 6, "maior").colunas).toBe(3)
+        expect(podeMudar({ colunas: 3, modo: "grade", letra: null }, 6, "maior")).toBe(false)
+        expect(podeMudar({ colunas: 10, modo: "grade", letra: null }, 6, "menor")).toBe(false)
+        expect(mudarTamanho({ colunas: 3, modo: "grade", letra: null }, 6, "maior").colunas).toBe(3)
     })
 })
 
@@ -194,7 +207,7 @@ describe("F3: conflitos e selos", () => {
     })
 })
 
-describe("F2: faixas do modo Por partes", () => {
+describe("F2: faixas do modo So texto", () => {
     it("uma faixa por aparicao, com os filhos; numero = posicao + 1; nomes numerados como o FreeShow", () => {
         const f = faixasDoArranjo(arranjo, { ...slides, v1: { ...slides.v1, color: "#5825f5" } })
         expect(f.map((x) => [x.nome, x.linhas.map((l) => l.numero)])).toEqual([
@@ -225,5 +238,52 @@ describe("revisao: o numero pendente e cancelado por qualquer outra tecla (A1) e
         const p = partesDoArranjo(arr, slides)
         expect(p.find((x) => x.slideId === "c")).toMatchObject({ indice: 3, letra: "E" })
         expect(p.find((x) => x.slideId === "v2")).toMatchObject({ indice: 2, letra: "W" })
+    })
+})
+
+describe("leva G (G4): a lista do So texto rola so ela", () => {
+    it("ja visivel: nao rola", () => {
+        expect(rolagemPara(100, 80, 0, 600)).toBeNull()
+        expect(rolagemPara(500, 80, 0, 600)).toBeNull()
+    })
+    it("acima da faixa: sobe ate o topo dele (com margem), nunca negativo", () => {
+        expect(rolagemPara(300, 80, 1000, 600)).toBe(288)
+        expect(rolagemPara(4, 80, 1000, 600)).toBe(0)
+    })
+    it("abaixo da faixa: desce o bastante para mostrar o fim dele", () => {
+        expect(rolagemPara(1700, 80, 1000, 600)).toBe(1192)
+    })
+    it("maior que a faixa: alinha o topo", () => {
+        expect(rolagemPara(2000, 900, 1000, 600)).toBe(1988)
+    })
+})
+
+describe("leva G (G3): o tamanho da letra do So texto", () => {
+    const v = { colunas: null, modo: "texto" as const, letra: null }
+    it("automatico pela largura, entre 22 e 34 (largura / 38)", () => {
+        expect(letraAutomatica(1274)).toBe(34)
+        expect(letraEfetiva(v, 1274)).toBe(34)
+        expect(letraEfetiva(v, 1140)).toBe(30)
+        expect(letraEfetiva(v, 400)).toBe(22)
+        expect(letraEfetiva(v, 3000)).toBe(34)
+        expect(letraEfetiva({ ...v, letra: 40 }, 400)).toBe(40)
+    })
+    it("+ e − de 2 em 2, partindo do automatico; param nas pontas", () => {
+        expect(mudarLetra(v, 1140, "maior").letra).toBe(32)
+        expect(mudarLetra(v, 1140, "menor").letra).toBe(28)
+        expect(mudarLetra({ ...v, letra: LETRA_MAX }, 1140, "maior").letra).toBe(LETRA_MAX)
+        expect(mudarLetra({ ...v, letra: LETRA_MIN }, 1140, "menor").letra).toBe(LETRA_MIN)
+        expect(podeMudarLetra({ ...v, letra: LETRA_MAX }, 1140, "maior")).toBe(false)
+        expect(podeMudarLetra({ ...v, letra: LETRA_MIN }, 1140, "menor")).toBe(false)
+        expect(podeMudarLetra(v, 1140, "maior")).toBe(true)
+    })
+    it("a letra nao mexe nas colunas da Grade (cada modo guarda o seu)", () => {
+        expect(mudarLetra({ ...v, colunas: 5 }, 1140, "maior").colunas).toBe(5)
+        expect(mudarTamanho({ ...v, letra: 40 }, 6, "maior").letra).toBe(40)
+    })
+    it("guardado antigo, sem letra: automatico; letra fora da faixa e limitada", () => {
+        expect(lerVista('{"colunas":5,"modo":"texto"}').letra).toBeNull()
+        expect(lerVista('{"modo":"texto","letra":200}').letra).toBe(LETRA_MAX)
+        expect(lerVista('{"modo":"texto","letra":"x"}').letra).toBeNull()
     })
 })

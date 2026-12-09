@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { atrasoSemAutoSize, esperaParaMostrar, quemSomeDeVez } from "./aliancaCruzadoLogica"
+import { atrasoDeSegurar, atrasoSemAutoSize, duracaoDeEntrada, ehItemDeFundo, entraSemFade, esperaParaMostrar, fundoDoIndice, planoDoFundo, quemSomeDeVez, seguradasCobertas, TETO_SEGURAR, trocaDeFundo } from "./aliancaCruzadoLogica"
 
 describe("esperaParaMostrar (E3)", () => {
     it("sem fadeInOffset gravado: cruzado (0)", () => {
@@ -44,5 +44,139 @@ describe("quemSomeDeVez (E3, cliques rápidos)", () => {
     })
     it("sem ninguém saindo, nada some", () => {
         expect(quemSomeDeVez([], 10)).toEqual([])
+    })
+})
+
+const img = (style: string, extra: any = {}) => ({ type: "media", src: "C:/x/a.png", style, ...extra })
+const CHEIA = "top:0px;left:0px;width:1920px;height:1080px;"
+const texto = { type: "text", style: "top:700px;left:100px;width:1720px;height:300px;", lines: [] }
+
+describe("ehItemDeFundo (G2)", () => {
+    it("imagem de tela cheia na base 1920x1080 sim; sem left/top (0/0) sim", () => {
+        expect(ehItemDeFundo(img(CHEIA))).toBe(true)
+        expect(ehItemDeFundo(img("width:1920px;height:1080px;"))).toBe(true)
+        expect(ehItemDeFundo(img("top:-20px;left:-40px;width:2000px;height:1120px;"))).toBe(true)
+    })
+    it("logo pequeno, texto, câmera e sem tamanho não", () => {
+        expect(ehItemDeFundo(img("top:40px;left:40px;width:300px;height:200px;"))).toBe(false)
+        expect(ehItemDeFundo(texto)).toBe(false)
+        expect(ehItemDeFundo({ type: "camera", style: CHEIA })).toBe(false)
+        expect(ehItemDeFundo(img(""))).toBe(false)
+        expect(ehItemDeFundo(null)).toBe(false)
+    })
+    it("caixa que passa da borda é recortada no quadro", () => {
+        expect(ehItemDeFundo(img("top:0px;left:960px;width:1920px;height:1080px;"))).toBe(false)
+        expect(ehItemDeFundo(img("top:0px;left:100px;width:1920px;height:1080px;"))).toBe(true)
+    })
+    it("girada, semitransparente, com condição ou clique para revelar: não", () => {
+        expect(ehItemDeFundo(img(CHEIA + "transform: rotate(3deg);"))).toBe(false)
+        expect(ehItemDeFundo(img(CHEIA + "opacity:0.5;"))).toBe(false)
+        expect(ehItemDeFundo(img(CHEIA + "opacity:1;"))).toBe(true)
+        expect(ehItemDeFundo(img(CHEIA, { blend: "multiply" }))).toBe(false)
+        expect(ehItemDeFundo(img(CHEIA, { blend: "normal" }))).toBe(true)
+        expect(ehItemDeFundo(img(CHEIA, { filter: "opacity(0.6)" }))).toBe(false)
+        expect(ehItemDeFundo(img(CHEIA, { conditions: { showItem: [] } }))).toBe(false)
+        expect(ehItemDeFundo(img(CHEIA, { clickReveal: true }))).toBe(false)
+    })
+})
+
+describe("trocaDeFundo (G2)", () => {
+    it("o mesmo índice com imagem de tela cheia nos dois slides", () => {
+        expect(trocaDeFundo([img(CHEIA), texto], [img(CHEIA), texto], false)).toEqual([0])
+    })
+    it("índice diferente, sem fundo de um dos lados ou limpando: nenhum", () => {
+        expect(trocaDeFundo([texto, img(CHEIA)], [img(CHEIA), texto], false)).toEqual([])
+        expect(trocaDeFundo([img(CHEIA), texto], [texto], false)).toEqual([])
+        expect(trocaDeFundo([texto], [img(CHEIA), texto], false)).toEqual([])
+        expect(trocaDeFundo([img(CHEIA), texto], [img(CHEIA), texto], true)).toEqual([])
+        expect(trocaDeFundo(null, [img(CHEIA)], false)).toEqual([])
+    })
+})
+
+describe("atrasoDeSegurar e entraSemFade (G2)", () => {
+    it("espera + atraso de entrada + fade (no mínimo os 500 ms do fade da imagem) + 250", () => {
+        expect(atrasoDeSegurar(0, 800, 0)).toBe(1050)
+        expect(atrasoDeSegurar(0, 800, 500)).toBe(1550)
+        expect(atrasoDeSegurar(400, 800, 0)).toBe(1450)
+        expect(atrasoDeSegurar(0, 0, 0)).toBe(750)
+        expect(atrasoDeSegurar(0, 200, 0)).toBe(750)
+    })
+    it("fade curto: a entrada termina com o fade da imagem", () => {
+        expect(planoDoFundo([img(CHEIA)], [img(CHEIA)], { entre: true, limpando: false, duracao: 200, duracaoGlobal: 200, espera: 0, atrasoEntrada: 0, agora: 0, fimAnterior: null }).fimEntrada).toBe(500)
+    })
+    it("sem fade só enquanto a anterior ainda entrava (+100 ms)", () => {
+        expect(entraSemFade(1000, null)).toBe(false)
+        expect(entraSemFade(1000, 1500)).toBe(true)
+        expect(entraSemFade(1599, 1500)).toBe(true)
+        expect(entraSemFade(1600, 1500)).toBe(false)
+    })
+})
+
+describe("planoDoFundo (G2)", () => {
+    const base = { entre: true, limpando: false, duracao: 800, duracaoGlobal: 800, espera: 0, atrasoEntrada: 0, agora: 10000, fimAnterior: null as number | null }
+    const A = [img(CHEIA), texto]
+    it("Bíblia (mesma imagem): segura a velha e a nova dissolve por cima no ritmo normal", () => {
+        expect(planoDoFundo(A, A, base)).toEqual({ segurar: { indices: [0], atraso: 1050, semFade: false }, fimEntrada: 10800 })
+    })
+    it("clique rápido: a nova entra sem fade", () => {
+        expect(planoDoFundo(A, A, { ...base, fimAnterior: 10500 }).segurar?.semFade).toBe(true)
+        expect(planoDoFundo(A, A, { ...base, fimAnterior: 9800 }).segurar?.semFade).toBe(false)
+    })
+    it("autosize e showTimer da imagem nova entram na conta", () => {
+        expect(planoDoFundo(A, A, { ...base, atrasoEntrada: 500 })).toEqual({ segurar: { indices: [0], atraso: 1550, semFade: false }, fimEntrada: 11300 })
+        const comTempo = [img(CHEIA, { actions: { showTimer: 2 } }), texto]
+        expect(planoDoFundo(A, comTempo, base).segurar?.atraso).toBe(2750) // 2000 + 800 passa do teto (2500)
+    })
+    it("sem fundo no novo, limpando, sem fade ou duração 0: o cruzado de sempre", () => {
+        expect(planoDoFundo(A, [texto], base)).toEqual({ segurar: null, fimEntrada: null })
+        expect(planoDoFundo(A, A, { ...base, limpando: true })).toEqual({ segurar: null, fimEntrada: null })
+        expect(planoDoFundo(A, A, { ...base, duracao: 0, duracaoGlobal: 0 })).toEqual({ segurar: null, fimEntrada: null })
+    })
+    it("sem fundo no velho (ou vindo do vazio): nada a segurar, mas a entrada fica marcada para o clique seguinte", () => {
+        expect(planoDoFundo([texto], A, base)).toEqual({ segurar: null, fimEntrada: 10800 })
+        expect(planoDoFundo([], A, base)).toEqual({ segurar: null, fimEntrada: 10800 })
+    })
+    it("o mesmo slide atualizado (entre falso): nada muda e o fim guardado continua", () => {
+        expect(planoDoFundo(A, A, { ...base, entre: false, fimAnterior: 123 })).toEqual({ segurar: null, fimEntrada: 123 })
+    })
+})
+
+describe("revisão do G2", () => {
+    const base = { entre: true, limpando: false, duracao: 800, duracaoGlobal: 800, espera: 0, atrasoEntrada: 0, agora: 10000, fimAnterior: null as number | null }
+    const A = [img(CHEIA), texto]
+    it("duracaoDeEntrada: a transição própria da imagem, senão a global", () => {
+        expect(duracaoDeEntrada(img(CHEIA), 1200)).toBe(1200)
+        expect(duracaoDeEntrada(img(CHEIA, { actions: { transition: { type: "fade", duration: 300 } } }), 1200)).toBe(300)
+        expect(duracaoDeEntrada(img(CHEIA, { actions: { transition: { type: "none", duration: 300 } } }), 1200)).toBe(0)
+        expect(duracaoDeEntrada(img(CHEIA, { actions: { transition: { type: "fade", between: { type: "fade", duration: 900 } } } }), 1200)).toBe(900)
+        expect(duracaoDeEntrada(img(CHEIA, { actions: { transition: { type: "fade" } } }), 1200)).toBe(500)
+    })
+    it("achado 2: só o TEXTO com transição curta (300) e global 1200: segura pela entrada da imagem (1200)", () => {
+        expect(planoDoFundo(A, A, { ...base, duracao: 300, duracaoGlobal: 1200 }).segurar?.atraso).toBe(1450)
+        const imgCurta = [img(CHEIA, { actions: { transition: { type: "fade", duration: 300 } } }), texto]
+        expect(planoDoFundo(A, imgCurta, { ...base, duracaoGlobal: 1200 }).segurar?.atraso).toBe(750)
+    })
+    it("achado 4: teto no atraso de entrada + fade (showTimer longo não segura por segundos)", () => {
+        expect(atrasoDeSegurar(0, 800, 5000)).toBe(TETO_SEGURAR + 250)
+        expect(atrasoDeSegurar(400, 800, 5000)).toBe(400 + TETO_SEGURAR + 250)
+        const comTempo = [img(CHEIA, { actions: { showTimer: 5 } }), texto]
+        expect(planoDoFundo(A, comTempo, base)).toEqual({ segurar: { indices: [0], atraso: TETO_SEGURAR + 250, semFade: false }, fimEntrada: 10000 + TETO_SEGURAR })
+    })
+    it("achado 1: fundoDoIndice avisa todos os índices que a troca segura algo; só o índice certo segura", () => {
+        const plano = { indices: [0], atraso: 1050, semFade: true }
+        expect(fundoDoIndice(plano, 0)).toEqual({ atraso: 1050, semFade: true, aqui: true })
+        expect(fundoDoIndice(plano, 2)).toEqual({ atraso: 1050, semFade: true, aqui: false })
+        expect(fundoDoIndice(null, 0)).toBe(null)
+    })
+    it("achado 4: seguradasCobertas some com as anteriores à mais nova inteira", () => {
+        expect(seguradasCobertas([true, false, false])).toEqual([])
+        expect(seguradasCobertas([true, true])).toEqual([0])
+        expect(seguradasCobertas([false, true, false, true, false])).toEqual([0, 1, 2])
+        expect(seguradasCobertas([false, false])).toEqual([])
+        expect(seguradasCobertas([])).toEqual([])
+    })
+    it("duração 0 no slide mas fade global na imagem: ainda segura", () => {
+        expect(planoDoFundo(A, A, { ...base, duracao: 0 }).segurar?.indices).toEqual([0])
+        expect(planoDoFundo(A, A, { ...base, duracao: 0, duracaoGlobal: 0 }).segurar).toBe(null)
     })
 })

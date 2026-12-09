@@ -2,7 +2,8 @@
 //   1. manda ao processo principal o registro de cada saida (screen, aliancaMonitor, tamanho, ligada) na carga e a cada mudanca (ALIANCA_MONITOR_REGISTRO);
 //   2. carimba `aliancaMonitor` SO em gesto do operador (aliancaMonitorVigiaLogica.gestosDoOperador), lendo as telas NA HORA;
 //   3. leva os avisos do processo principal (monitor desconectado / de volta / escala) para a linha de avisos;
-//   4. aviso laranja para a saida com janela que ainda nao diz em que monitor fica (config antiga).
+//   4. aviso laranja para a saida com janela que ainda nao diz em que monitor fica (config antiga);
+//   5. leva G (G9): grava o numero novo do monitor achado pelo nome (aliancaMonitorVigiaLogica.renumeracoes), na carga e no aviso "renumerado".
 // Ligado uma vez por AliancaTela (so a janela principal).
 import { get } from "svelte/store"
 import { ALIANCA_MONITOR_AVISO, ALIANCA_MONITOR_REGISTRO, type AvisoMonitor } from "../../types/aliancaMonitorCanais"
@@ -11,8 +12,9 @@ import { carimboDoMonitorInteiro, monitorDaJanela, type Monitor } from "../../el
 import { requestMain } from "../IPC/main"
 import { loaded, outputs } from "../stores"
 import { avisar, resolverAviso } from "./aliancaAvisos"
+import { telaDaCabine } from "./aliancaSaidasLogica"
 import { falhaAlta } from "./aliancaFalha"
-import { gestosDoOperador, precisaEscolherMonitor, registroDaSaida, registrosMudados, textoDoMonitor, trocaDoStoreInteiro, type SaidaVista } from "./aliancaMonitorVigiaLogica"
+import { gestosDoOperador, precisaEscolherMonitor, registroDaSaida, registrosMudados, renumeracoes, textoDoMonitor, trocaDoStoreInteiro, type SaidaVista } from "./aliancaMonitorVigiaLogica"
 
 const ESCUTA = "alianca-monitor-saida"
 const ESPERA_MS = 600
@@ -36,11 +38,33 @@ export function ligarMonitoresDasSaidas(): () => void {
         const lote = ids.filter((id) => s[id]).map((id) => registroDaSaida(id, s[id]))
         if (lote.length) api.send(ALIANCA_MONITOR_REGISTRO, lote)
     }
+    // G9: saida apagada sai das contas do processo principal (a regra do nome unico olha os carimbos das outras saidas)
+    const apagadas = (a: { [id: string]: SaidaVista } | null, s: { [id: string]: SaidaVista }) => {
+        const ids = Object.keys(a || {}).filter((id) => !s[id])
+        if (ids.length) api.send(ALIANCA_MONITOR_REGISTRO, ids.map((outputId) => ({ outputId, enabled: false })))
+    }
+
+    // 5. numero novo do monitor (o Windows troca ao reiniciar): para todas as saidas, com as telas lidas na hora (nao o numero do aviso)
+    async function renumerar() {
+        const telas = ((await requestMain(Main.GET_DISPLAYS)) || []) as unknown as Monitor[]
+        const r = renumeracoes(get(outputs) as { [id: string]: SaidaVista }, telas, telaDaCabine(telas as any, { x: window.screenX + window.outerWidth / 2, y: window.screenY + window.outerHeight / 2 }))
+        if (!Object.keys(r).length) return
+        console.info("[AliancaShow] monitor achado pelo nome, numero novo gravado:", JSON.stringify(r))
+        outputs.update((a: any) => {
+            for (const [id, n] of Object.entries(r)) {
+                if (!a[id]) continue
+                if (n.screen !== undefined) a[id].screen = n.screen
+                a[id].aliancaMonitor = n.aliancaMonitor
+            }
+            return a
+        })
+    }
 
     // 3. avisos do processo principal
     api.receive(
         ALIANCA_MONITOR_AVISO,
         (a: AvisoMonitor) => {
+            if (a?.estado === "renumerado") return void renumerar() // sem texto ao operador; antes de textoDoMonitor (que daria falha alta)
             const nome = get(outputs)[a?.outputId]?.name || a?.nome || "Saída"
             const t = textoDoMonitor(a?.estado, nome, a?.monitor)
             if (!t) return falhaAlta("monitor-aviso-torto", JSON.stringify(a))
@@ -89,7 +113,9 @@ export function ligarMonitoresDasSaidas(): () => void {
     function olhar() {
         if (!get(loaded)) return
         const agora = foto(get(outputs))
+        apagadas(antes, agora)
         if (antes && trocaDoStoreInteiro(antes, agora)) antes = null // outro perfil: nova carga inicial, sem carimbo
+        if (!antes) void renumerar() // carga: todas as saidas, inclusive as desligadas (o processo principal so ve as ligadas)
         const g = gestosDoOperador(antes, agora)
         g.peloScreen.forEach((id) => carimbar(id, "screen"))
         g.pelaJanela.forEach((id) => carimbar(id, "janela"))

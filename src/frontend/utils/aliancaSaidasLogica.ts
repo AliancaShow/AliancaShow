@@ -1,4 +1,5 @@
 // Configuracoes > Telas e saidas (C4): a parte pura do mapa das telas e da lista "Todas as saidas".
+import { acharMonitor } from "../../electron/output/aliancaMonitorLogica"
 
 export type SaidaDoMapa = {
     enabled?: boolean
@@ -18,13 +19,27 @@ export type SaidaDoMapa = {
 export type TelaDoSistema = { id: number | string; internal?: boolean; label?: string; bounds: { x: number; y: number; width: number; height: number } }
 
 const temScreen = (s: SaidaDoMapa) => s.screen !== null && s.screen !== undefined && s.screen !== ""
+const numeroSalvo = (s: SaidaDoMapa) => (temScreen(s) ? String(s.screen) : s.aliancaMonitor?.id ? String(s.aliancaMonitor.id) : null)
+const nomeSalvo = (s: SaidaDoMapa, id: string) => (s.aliancaMonitor && String(s.aliancaMonitor.id) === id ? s.aliancaMonitor.nome : undefined)
+
+/**
+ * leva G (G9): o monitor ligado de um numero salvo, pelo numero ou pelo nome (o Windows troca o numero ao reiniciar). A MESMA regra do
+ * processo principal (acharMonitor): o mapa nao diz "desconectado" para a saida que esta no ar. `saidas` = todas (o acharMonitor so olha as
+ * com janela e habilitadas); `cabine` = o monitor da janela principal (nunca e achado pelo nome).
+ */
+function telaSalva(s: SaidaDoMapa, telas: TelaDoSistema[], saidas: { [id: string]: SaidaDoMapa }, cabine: string | null): TelaDoSistema | null {
+    const id = numeroSalvo(s)
+    if (id === null) return null
+    const a = acharMonitor(id, nomeSalvo(s, id), telas, { salvas: Object.values(saidas), cabine })
+    return a ? (a.monitor as TelaDoSistema) : null
+}
 
 /** o monitor que a saida diz ocupar (screen ou carimbo) nao esta ligado? (lista vazia = ainda lendo: nao acusa) */
-export function monitorDesconectado(s: SaidaDoMapa, telas: TelaDoSistema[]): string | null {
+export function monitorDesconectado(s: SaidaDoMapa, telas: TelaDoSistema[], saidas: { [id: string]: SaidaDoMapa } = {}, cabine: string | null = null): string | null {
     if (s.invisible || !telas.length) return null
-    const id = temScreen(s) ? String(s.screen) : s.aliancaMonitor?.id ? String(s.aliancaMonitor.id) : null
-    if (id === null || telas.some((t) => String(t.id) === id)) return null
-    return s.aliancaMonitor && String(s.aliancaMonitor.id) === id && s.aliancaMonitor.nome ? s.aliancaMonitor.nome : "salvo"
+    const id = numeroSalvo(s)
+    if (id === null || telaSalva(s, telas, saidas, cabine)) return null
+    return nomeSalvo(s, id) || "salvo"
 }
 
 /** a saida tem tamanho proprio, menor que a tela (o LED 896x320 num monitor 1024x768)? Mover pelo mapa mantem o tamanho, no canto da tela */
@@ -40,15 +55,17 @@ export function ordenarTelas<T extends TelaDoSistema>(telas: T[]): T[] {
 }
 
 /** numero (1, 2, 3...) da tela na ordem acima; 0 = a saida nao esta em tela nenhuma */
-export function numeroDaTela(telas: TelaDoSistema[], s: SaidaDoMapa): number {
-    return ordenarTelas(telas).findIndex((t) => ocupaATela(s, t)) + 1
+export function numeroDaTela(telas: TelaDoSistema[], s: SaidaDoMapa, saidas: { [id: string]: SaidaDoMapa } = {}, cabine: string | null = null): number {
+    return ordenarTelas(telas).findIndex((t) => ocupaATela(s, t, telas, saidas, cabine)) + 1
 }
 
 /**
  * a saida e dona da tela? pelo id da tela; sem id, pelo monitor carimbado (o LED 896x320 ocupa o monitor dele sem cobri-lo inteiro: antes
- * aparecia "2 Livre"); sem os dois (saida antiga), pelos limites iguais (o mesmo casamento que o popup "Tela de saida" faz)
+ * aparecia "2 Livre"); sem os dois (saida antiga), pelos limites iguais (o mesmo casamento que o popup "Tela de saida" faz).
+ * Com `telas` (todas as ligadas), o numero salvo tambem acha a tela pelo nome (G9).
  */
-export function ocupaATela(s: SaidaDoMapa & { bounds?: { x?: number; y?: number; width?: number; height?: number } }, tela: TelaDoSistema): boolean {
+export function ocupaATela(s: SaidaDoMapa & { bounds?: { x?: number; y?: number; width?: number; height?: number } }, tela: TelaDoSistema, telas?: TelaDoSistema[], saidas: { [id: string]: SaidaDoMapa } = {}, cabine: string | null = null): boolean {
+    if (telas && numeroSalvo(s) !== null) return String(telaSalva(s, telas, saidas, cabine)?.id ?? "") === String(tela.id)
     if (temScreen(s)) return String(s.screen) === String(tela.id)
     if (s.aliancaMonitor?.id) return String(s.aliancaMonitor.id) === String(tela.id)
     const b = s.bounds
@@ -56,8 +73,8 @@ export function ocupaATela(s: SaidaDoMapa & { bounds?: { x?: number; y?: number;
 }
 
 /** o que a tela mostra no mapa: o nome da saida que a ocupa; sem saida, "Cabine" (tela interna) ou "Livre" */
-export function rotuloDaTela(tela: TelaDoSistema, saidas: { [id: string]: SaidaDoMapa }, escolhida: string): { nome: string; ocupadaPelaEscolhida: boolean } {
-    const donas = Object.entries(saidas).filter(([, s]) => s.enabled !== false && !s.invisible && ocupaATela(s, tela))
+export function rotuloDaTela(tela: TelaDoSistema, saidas: { [id: string]: SaidaDoMapa }, escolhida: string, telas?: TelaDoSistema[], cabine: string | null = null): { nome: string; ocupadaPelaEscolhida: boolean } {
+    const donas = Object.entries(saidas).filter(([, s]) => s.enabled !== false && !s.invisible && ocupaATela(s, tela, telas, saidas, cabine))
     const minha = donas.find(([id]) => id === escolhida)
     if (minha) return { nome: minha[1].name || "Saída", ocupadaPelaEscolhida: true }
     if (donas.length) return { nome: donas[0][1].name || "Saída", ocupadaPelaEscolhida: false }
@@ -65,10 +82,10 @@ export function rotuloDaTela(tela: TelaDoSistema, saidas: { [id: string]: SaidaD
 }
 
 /** a linha cinza de "Todas as saidas": "Monitor 2 + NDI", "só NDI · 1080p30", "Monitor 3 · palco “Palavra”" */
-export function resumoDaSaida(s: SaidaDoMapa, telas: TelaDoSistema[], nomeDoPalco = ""): string {
+export function resumoDaSaida(s: SaidaDoMapa, telas: TelaDoSistema[], nomeDoPalco = "", saidas: { [id: string]: SaidaDoMapa } = {}, cabine: string | null = null): string {
     const redes = [s.ndi && "NDI", s.blackmagic && "Blackmagic", s.webrtc && "WebRTC", s.rtmp && "RTMP"].filter(Boolean) as string[]
-    const n = numeroDaTela(telas, s)
-    const sumido = monitorDesconectado(s, telas)
+    const n = numeroDaTela(telas, s, saidas, cabine)
+    const sumido = monitorDesconectado(s, telas, saidas, cabine)
     const tam = s.bounds?.width && s.bounds?.height && !temScreen(s) && s.aliancaMonitor ? ` (${s.bounds.width}×${s.bounds.height})` : ""
     const janela = !s.invisible ? (sumido ? (sumido === "salvo" ? "monitor salvo desconectado" : `monitor ${sumido} desconectado`) : n ? `Monitor ${n}${tam}` : "janela") : ""
     const partes = [janela, ...redes].filter(Boolean)
@@ -125,9 +142,9 @@ export function podeMover(id: string, saidas: { [id: string]: SaidaDoMapa & { bo
     const n = ordenarTelas(telas).findIndex((t) => String(t.id) === String(tela.id)) + 1
     if (s.invisible) return { ok: false, motivo: `“${nome}” é só de rede (NDI, WebRTC, RTMP ou Blackmagic): não tem janela para mover.` }
     if (s.boundsLocked) return { ok: false, motivo: `“${nome}” está com a posição travada (cadeado em Tela de saída). Destrave antes de mover.` }
-    if (ocupaATela(s, tela)) return { ok: false, motivo: `“${nome}” já está no Monitor ${n}.` }
+    if (ocupaATela(s, tela, telas, saidas, cabine)) return { ok: false, motivo: `“${nome}” já está no Monitor ${n}.` }
     if (cabine !== null && String(tela.id) === cabine) return { ok: false, motivo: `O Monitor ${n} é a tela da cabine, onde está esta janela: a saída taparia a interface.` }
-    const dona = Object.entries(saidas).find(([oid, o]) => oid !== id && o.enabled !== false && !o.invisible && ocupaATela(o, tela))
+    const dona = Object.entries(saidas).find(([oid, o]) => oid !== id && o.enabled !== false && !o.invisible && ocupaATela(o, tela, telas, saidas, cabine))
     if (dona) return { ok: false, motivo: `O Monitor ${n} já é de “${dona[1].name || "outra saída"}”. Mova aquela saída primeiro.` }
     return { ok: true }
 }

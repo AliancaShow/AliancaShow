@@ -154,3 +154,37 @@ describe("monitor carimbado (aprovo monitor-desconectado)", () => {
         expect(tamanhoProprio({ ...led, bounds: { x: 0, y: 0, width: 1920, height: 320 } }, L)).toBe(false)
     })
 })
+
+// leva G (G9): depois de reiniciar o Windows os numeros mudam (8/dez) e os nomes ficam: o mapa acha pelo nome, como o processo principal
+describe("monitor com numero novo depois de reiniciar (G9)", () => {
+    const C = { id: 45356701, label: "E2241", bounds: { x: 0, y: 0, width: 1920, height: 1080 } }
+    const L = { id: 2080013517, label: "NOVA HD CARD", bounds: { x: 1920, y: 0, width: 1024, height: 768 } }
+    const R = { id: 513407706, label: "T27C310", bounds: { x: 2944, y: 0, width: 1920, height: 1080 } }
+    const DEZ_8 = [C, L, R]
+    const ret = { name: "Retorno", screen: "662987242", aliancaMonitor: { id: "662987242", nome: "T27C310", dx: 0, dy: 0 } }
+    const led = { name: "Painel LED", screen: null, bounds: { x: 3840, y: 0, width: 896, height: 320 }, aliancaMonitor: { id: "2307139946", nome: "NOVA HD CARD", dx: 0, dy: 0 } }
+    const saidas = { ret, led }
+    it("nao diz desconectado: acha o monitor pelo nome", () => {
+        expect(monitorDesconectado(ret, DEZ_8, saidas)).toBeNull()
+        expect(monitorDesconectado(led, DEZ_8, saidas)).toBeNull()
+    })
+    it("o mapa mostra a tela certa ocupada", () => {
+        expect(numeroDaTela(DEZ_8, ret, saidas)).toBe(3)
+        expect(numeroDaTela(DEZ_8, led, saidas)).toBe(2)
+        expect(rotuloDaTela(R, saidas, "ret", DEZ_8)).toEqual({ nome: "Retorno", ocupadaPelaEscolhida: true })
+        expect(rotuloDaTela(L, saidas, "ret", DEZ_8)).toEqual({ nome: "Painel LED", ocupadaPelaEscolhida: false })
+        expect(resumoDaSaida(ret, DEZ_8, "", saidas)).toBe("Monitor 3")
+        expect(resumoDaSaida(led, DEZ_8, "", saidas)).toBe("Monitor 2 (896×320)")
+    })
+    it("podeMover ve a tela ocupada pelo nome", () => {
+        expect(podeMover("ret", saidas, L, DEZ_8, String(C.id))).toEqual({ ok: false, motivo: "O Monitor 2 já é de “Painel LED”. Mova aquela saída primeiro." })
+        expect(podeMover("ret", saidas, R, DEZ_8, String(C.id))).toEqual({ ok: false, motivo: "“Retorno” já está no Monitor 3." })
+    })
+    it("a cabine nunca e achada pelo nome; carimbo de outro monitor existente com o mesmo nome trava", () => {
+        const cab = { name: "Cabine", screen: "3717067799", aliancaMonitor: { id: "3717067799", nome: "E2241", dx: 0, dy: 0 } }
+        expect(monitorDesconectado(cab, DEZ_8, { cab }, String(C.id))).toBe("E2241")
+        expect(numeroDaTela(DEZ_8, cab, { cab }, String(C.id))).toBe(0)
+        const outra = { name: "Outra", screen: "45356701", aliancaMonitor: { id: "45356701", nome: "T27C310", dx: 0, dy: 0 } }
+        expect(monitorDesconectado(ret, DEZ_8, { ret, outra })).toBe("T27C310")
+    })
+})

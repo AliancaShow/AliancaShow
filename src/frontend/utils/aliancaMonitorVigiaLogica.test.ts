@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { gestosDoOperador, precisaEscolherMonitor, registroDaSaida, registrosMudados, textoDoMonitor, trocaDoStoreInteiro } from "./aliancaMonitorVigiaLogica"
+import { gestosDoOperador, precisaEscolherMonitor, registroDaSaida, registrosMudados, renumeracoes, textoDoMonitor, trocaDoStoreInteiro } from "./aliancaMonitorVigiaLogica"
 
 const led = { name: "Painel LED", screen: null, bounds: { x: 1920, y: 0, width: 896, height: 320 }, alwaysOnTop: true }
 const retorno = { name: "Retorno", screen: "3010161637", bounds: { x: 1920, y: 0, width: 1920, height: 1080 } }
@@ -67,5 +67,54 @@ describe("textoDoMonitor", () => {
         expect(textoDoMonitor("desconectado", "Retorno", "T27C310")).toMatchObject({ nivel: "erro", fixo: true })
         expect(textoDoMonitor("voltou", "Retorno", "T27C310")).toMatchObject({ nivel: "info", fixo: false })
         expect(textoDoMonitor("xyz", "Retorno", "T27C310")).toBeNull()
+    })
+})
+
+// leva G (G9): o numero novo do monitor (o Windows troca ao reiniciar) vai para a config; o nome e o resto ficam como estavam
+describe("renumeracoes", () => {
+    const telas = [
+        { id: 45356701, label: "E2241", bounds: { x: 0, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 },
+        { id: 2080013517, label: "NOVA HD CARD", bounds: { x: 1920, y: 0, width: 1024, height: 768 }, scaleFactor: 1.25 },
+        { id: 513407706, label: "T27C310", bounds: { x: 2944, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 }
+    ]
+    const ret = { name: "Retorno", screen: "662987242", bounds: { x: 1920, y: 0, width: 1920, height: 1080 }, aliancaMonitor: { id: "662987242", nome: "T27C310", dx: 0, dy: 0, escala: 1 } }
+    const ledC = { name: "Painel LED", screen: null, bounds: { x: 3904, y: 10, width: 896, height: 320 }, aliancaMonitor: { id: "2307139946", nome: "NOVA HD CARD", dx: 64, dy: 10, escala: 1 } }
+    const cab = { name: "Cabine", screen: "45356701", bounds: { x: 0, y: 0, width: 1920, height: 1080 }, aliancaMonitor: { id: "45356701", nome: "E2241", dx: 0, dy: 0, escala: 1 } }
+
+    it("so muda screen e aliancaMonitor.id; dx, dy, escala e bounds iguais", () => {
+        const r = renumeracoes({ ret, led: ledC, cab }, telas)
+        expect(r).toEqual({
+            ret: { screen: "513407706", aliancaMonitor: { id: "513407706", nome: "T27C310", dx: 0, dy: 0, escala: 1 } },
+            led: { aliancaMonitor: { id: "2080013517", nome: "NOVA HD CARD", dx: 64, dy: 10, escala: 1 } }
+        })
+    })
+
+    it("segunda passada nao muda nada", () => {
+        const r = renumeracoes({ ret, led: ledC, cab }, telas)
+        const depois = { ret: { ...ret, ...r.ret }, led: { ...ledC, ...r.led }, cab }
+        expect(depois.led.bounds).toEqual(ledC.bounds)
+        expect(renumeracoes(depois, telas)).toEqual({})
+    })
+
+    it("sem nome, so de rede, sem carimbo, ambigua ou sem telas: nada", () => {
+        expect(renumeracoes({ s: { ...ret, aliancaMonitor: { ...ret.aliancaMonitor, nome: "" } } }, telas)).toEqual({})
+        expect(renumeracoes({ s: { ...ret, invisible: true } }, telas)).toEqual({})
+        expect(renumeracoes({ s: { ...ret, aliancaMonitor: null }, led }, telas)).toEqual({})
+        const outra = { ...ret, name: "Outra", screen: "45356701", aliancaMonitor: { ...ret.aliancaMonitor, id: "45356701" } }
+        expect(renumeracoes({ ret, outra }, telas)).toEqual({})
+        expect(renumeracoes({ ret }, telas, "513407706")).toEqual({}) // o T27C310 e a cabine: nunca pelo nome
+        expect(renumeracoes({ ret }, [])).toEqual({})
+    })
+
+    it("dois reinicios (X -> Y -> Z): saida so de rede com X fica; duas saidas com X e Y vao para Z", () => {
+        const Z = [telas[0], telas[1], { ...telas[2], id: 999001 }]
+        const telaoY = { ...ret, screen: "513407706", aliancaMonitor: { ...ret.aliancaMonitor, id: "513407706" } }
+        const ndiX = { ...ret, name: "NDI", invisible: true }
+        expect(renumeracoes({ telaoY, ndiX }, Z)).toEqual({ telaoY: { screen: "999001", aliancaMonitor: { ...ret.aliancaMonitor, id: "999001" } } })
+        expect(Object.keys(renumeracoes({ telaoY, palcoX: ret }, Z))).toEqual(["telaoY", "palcoX"])
+    })
+
+    it("o aviso 'renumerado' nao tem texto (o vigia o trata antes de textoDoMonitor)", () => {
+        expect(textoDoMonitor("renumerado", "Retorno", "T27C310")).toBeNull()
     })
 })

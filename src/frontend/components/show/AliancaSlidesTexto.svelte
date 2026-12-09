@@ -1,9 +1,13 @@
 <script lang="ts">
     // Leva F (F2): o modo "So texto" do Mostrar. A letra corrida: cada slide um paragrafo clicavel, com o numero e a cor da parte a esquerda
     // (o nome da parte no 1o slide dela). Clique = no ar, pelo MESMO caminho da grade (aliancaTocarSlide); o slide no ar fica marcado.
+    // Leva G (G4): a lista e o proprio rolador (preenche o .main do Show.svelte, que centraliza na vertical e cortava o topo: "comecava no
+    // Verso 3"). O slide no ar e trazido a vista rolando SO a lista (sem scrollIntoView, que rolava tambem o centro da tela).
+    // Leva G (G3): a letra usa a largura do centro (sem o limite de 980 px) e o tamanho vem do − / + do cabecalho, pela variavel
+    // --letra-texto que o AliancaCentro poe no .corpo (o automatico e pela largura). Numero e nome da parte acompanham.
     import { tick } from "svelte"
     import { actions, outLocked, outputs, outputSlideCache, showsCache } from "../../stores"
-    import { faixasDoArranjo, type ItemDoArranjo, type SlideDaVista } from "../../utils/aliancaMostrarLogica"
+    import { faixasDoArranjo, rolagemPara, type ItemDoArranjo, type SlideDaVista } from "../../utils/aliancaMostrarLogica"
     import { selosDoShow } from "../../utils/aliancaTeclasMostrar"
     import { linhasDoSlide } from "../../utils/aliancaTextoDoSlide"
     import { indicesNoAr, tocarSlide } from "../../utils/aliancaTocarSlide"
@@ -23,7 +27,11 @@
     $: rolarAte(noAr)
     async function rolarAte(_n: Set<number>) {
         await tick()
-        caixa?.querySelector(".par.noar")?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+        const p = caixa?.querySelector(".par.noar") as HTMLElement | null
+        if (!caixa || !p) return
+        const topo = p.getBoundingClientRect().top - caixa.getBoundingClientRect().top + caixa.scrollTop
+        const alvo = rolagemPara(topo, p.offsetHeight, caixa.scrollTop, caixa.clientHeight)
+        if (alvo !== null) caixa.scrollTo({ top: alvo, behavior: "smooth" })
     }
     function clicar(e: MouseEvent, indice: number) {
         if ($outLocked || e.ctrlKey || e.metaKey || e.shiftKey) return
@@ -51,11 +59,14 @@
 
 <style>
     .texto {
+        flex: 1;
+        min-height: 0;
+        align-self: stretch;
+        overflow-y: auto;
         display: flex;
         flex-direction: column;
         gap: 4px;
-        padding: 12px 16px 60px;
-        max-width: 980px;
+        padding: 12px 24px 60px;
     }
     .par {
         display: flex;
@@ -83,7 +94,10 @@
     }
     .lado {
         flex: none;
-        width: 92px;
+        /* o em daqui e o tamanho do numero: a coluna cresce com a letra */
+        font-size: max(11px, calc(var(--letra-texto) * 0.55));
+        min-width: 4.5em;
+        max-width: 6em;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -91,13 +105,12 @@
         padding-top: 4px;
     }
     .num {
-        min-width: 22px;
+        min-width: 1.4em;
         color: var(--luz-mudo);
-        font-size: 13px;
         font-variant-numeric: tabular-nums;
     }
     .parte {
-        font-size: 11px;
+        font-size: max(11px, calc(var(--letra-texto) * 0.45));
         font-weight: 600;
         color: var(--luz-texto-80);
     }
@@ -115,7 +128,9 @@
         font-weight: 700;
     }
     .letra {
-        font-size: 20px;
+        flex: 1;
+        min-width: 0;
+        font-size: var(--letra-texto);
         line-height: 1.4;
         white-space: pre-line;
         overflow-wrap: anywhere;

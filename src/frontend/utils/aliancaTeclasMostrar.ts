@@ -22,7 +22,7 @@ function arranjoDe(showId: string): ItemDoArranjo[] {
     return ((_show(showId).layouts("active").ref()[0] || []) as unknown) as ItemDoArranjo[]
 }
 
-/** os selos das miniaturas do show aberto (Slides.svelte, AliancaSlidesPartes) */
+/** os selos das miniaturas do show aberto (Slides.svelte, AliancaSlidesTexto) */
 export function selosDoShow(showId: string, show: Show | undefined, _layout: unknown, acoes: unknown): { [indice: number]: string[] } {
     if (!show) return {}
     const arranjo = arranjoDe(showId)

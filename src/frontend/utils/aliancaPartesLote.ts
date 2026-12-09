@@ -12,34 +12,78 @@
 //   com "Desfazer este lote" e "Desfazer esta música" (so onde o slide ainda esta como o lote deixou);
 // - analisa lendo o arquivo da musica (sem por no showsCache, que vai inteiro a janela de saida a cada mudanca); so carrega as que vai
 //   mudar, em fatias de 10, salva e tira do cache de novo;
-// - internet: canal proprio (ALIANCA_PARTES_LETRA), uma musica por vez, pausa entre consultas, teto por execucao, so Genius e Ultimate
-//   Guitar; sem internet, tudo vira "Para revisar" com a sugestao pela letra. Pode parar no meio.
+// - internet: canal proprio (ALIANCA_PARTES_LETRA), uma musica por vez, pausa entre consultas, so Genius e Ultimate Guitar; sem internet,
+//   tudo vira "Para revisar" com a sugestao pela letra. Pode parar no meio.
+// - leva G (G1/G8): com a internet, rodadas de 20 consultas que continuam de onde pararam (memoria por maquina no localStorage,
+//   `aliancaShow.partes.consultadas`). O que a internet NAO achou nunca e consultado de novo sozinho (o dono arruma a mao pelo ⋮); falha de
+//   rede/da fonte volta na proxima rodada; 3 falhas seguidas encerram a rodada. "Para revisar" acumula e volta ao reabrir a janela
+//   (`aliancaShow.partes.revisar`, so os rotulos sugeridos). Um backup novo a cada rodada.
 import { get, writable } from "svelte/store"
 import { uid } from "uid"
 import { Main } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
 import { ALIANCA_PARTES_LETRA } from "../../types/aliancaPartesCanal"
-import type { LyricSearchResult } from "../../types/Main"
 import type { Show } from "../../types/Show"
 import { MAIN } from "../../types/IPC/Main"
 import { requestMain, receiveToMain } from "../IPC/main"
 import { activeProject, activeShow, dictionary, groups, projects, shows, showsCache, statusIndicator } from "../stores"
 import { loadShows } from "../components/helpers/setShow"
 import { algoNoAr, noAr } from "./aliancaModo"
-import { analisarTextoDaInternet, backupEhOMeu, decidir, melhorResultado, motivoParaPular, mudancasDe, oQueDesfazer, resumoDoLote, separarParaGravar, type Decisao, type SituacaoDaMusica, type EntradaDoDiario, type EstadoDoSlide, type Mudanca, type MusicaParaPartes, type Secao } from "./aliancaPartesLogica"
+import {
+    analisarTextoDaInternet,
+    anotarNaMemoria,
+    backupEhOMeu,
+    chaveDoBackup,
+    contarFaltam,
+    desistiu,
+    gravarComPrioridade,
+    memoriaDoPulo,
+    MOTIVO_DA_CONSULTA,
+    consultarLetra,
+    decidir,
+    FALHAS_SEGUIDAS,
+    juntarRevisar,
+    lerMemoria,
+    lerRevisar,
+    motivoParaPular,
+    mudancasDe,
+    mudouDesde,
+    oQueDesfazer,
+    proximaRodada,
+    pulaPelaMemoria,
+    resumoDaRodada,
+    resumoDoLote,
+    rodadaCheia,
+    separarParaGravar,
+    type Consulta,
+    type Decisao,
+    type ItemGuardado,
+    type MemoriaDasConsultas,
+    type SituacaoDaMusica,
+    type EntradaDoDiario,
+    type EstadoDoSlide,
+    type Mudanca,
+    type MusicaParaPartes,
+    type Secao
+} from "./aliancaPartesLogica"
 import { CATEGORIA_NOVAS } from "./aliancaSirvoMusicas"
 import { textoDaEstrofe } from "./aliancaTextoDoSlide"
 import { getAccess } from "./profile"
 import { save } from "./save"
 
-export const TETO_INTERNET = 50
+export { RODADA_INTERNET } from "./aliancaPartesLogica"
 export const PAUSA_INTERNET_MS = 2500
 const FATIA = 10
 const CHAVE_DIARIO = "aliancaShow.partes.diario"
+const CHAVE_CONSULTADAS = "aliancaShow.partes.consultadas"
+const CHAVE_REVISAR = "aliancaShow.partes.revisar"
+const MAX_NOMES_NAO_CONSULTADAS = 300
 const LOTES_GUARDADOS = 5
 
 export type EstadoDoItem = "aplicada" | "revisar" | "sem-mudanca" | "pulada" | "aplicada-a-mao" | "pulada-a-mao" | "desfeita" | "erro"
-export type ItemDoLote = { showId: string; nome: string; decisao: Decisao; mudancas: Mudanca[]; estado: EstadoDoItem }
+/** `consulta` = o que a internet deu; `rodada` = a rodada desta sessao (0 = guardado de antes); `mudou` = a musica mudou depois da sugestao
+ *  (o Aplicar fica desligado); `pendente` = guardado de antes, mudancas ainda nao recalculadas (lidas sob demanda) */
+export type ItemDoLote = { showId: string; nome: string; decisao: Decisao; mudancas: Mudanca[]; estado: EstadoDoItem; consulta?: Consulta; rodada?: number; soEsta?: boolean; mudou?: boolean; pendente?: boolean; modificado?: number | null }
 export type EstadoDoLote = {
     aberto: boolean
     fase: "pronto" | "rodando" | "aplicando" | "fim"
@@ -53,18 +97,28 @@ export type EstadoDoLote = {
     resumo: string
     aviso: string
     loteId: string
+    /** leva G: a rodada desta sessao, as consultas da rodada em curso, quantas faltam e os nomes das ainda nao consultadas */
+    rodada: number
+    consultas: number
+    faltam: number
+    naoLidas: number
+    naoConsultadas: string[]
 }
-const INICIAL: EstadoDoLote = { aberto: false, fase: "pronto", ids: null, internet: true, refazer: false, feito: 0, total: 0, atual: "", itens: [], resumo: "", aviso: "", loteId: "" }
+const INICIAL: EstadoDoLote = { aberto: false, fase: "pronto", ids: null, internet: true, refazer: false, feito: 0, total: 0, atual: "", itens: [], resumo: "", aviso: "", loteId: "", rodada: 0, consultas: 0, faltam: 0, naoLidas: 0, naoConsultadas: [] }
 export const lotePartes = writable<EstadoDoLote>({ ...INICIAL })
 
 let parar = false
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const folga = () => new Promise((r) => ((window as any).requestIdleCallback ? (window as any).requestIdleCallback(r, { timeout: 200 }) : setTimeout(r, 0)))
 
-/** abre a janela. `ids` = so estas musicas (o ⋮ do centro); sem ids = todas as musicas da biblioteca */
+/** abre a janela. `ids` = so estas musicas (o ⋮ do centro); sem ids = todas as musicas da biblioteca (e o "Para revisar" guardado volta).
+ *  O loteId da sessao nasce aqui: o diario e o backup valem para a janela inteira (todas as rodadas) */
 export function abrirOrganizarPartes(ids?: string[]) {
     if (get(lotePartes).fase === "rodando" || get(lotePartes).fase === "aplicando") return lotePartes.update((e) => ({ ...e, aberto: true }))
-    lotePartes.set({ ...INICIAL, aberto: true, ids: ids?.length ? ids : null })
+    const loteId = uid(8)
+    const itens = ids?.length ? [] : restaurarRevisar()
+    lotePartes.set({ ...INICIAL, aberto: true, ids: ids?.length ? ids : null, loteId, itens })
+    if (itens.length) completarGuardados(loteId)
 }
 export const fecharOrganizarPartes = () => lotePartes.update((e) => ({ ...e, aberto: false }))
 export const pararLote = () => (parar = true)
@@ -123,15 +177,91 @@ function perguntar<T>(pedido: unknown, prazo = 20000): Promise<T | null> {
     })
 }
 
-async function letraDaInternet(m: MusicaParaPartes): Promise<{ secoes: Secao[]; titulo?: string; artista?: string; bloqueado?: boolean } | null> {
-    const achados = await perguntar<{ resultados: LyricSearchResult[]; bloqueado?: boolean }>({ acao: "buscar", titulo: m.nome.replace(/\(.*?\)/g, "").trim(), artista: m.artista || "" })
-    if (achados?.bloqueado) return { secoes: [], bloqueado: true }
-    const melhor = melhorResultado(m.nome, m.artista || "", Array.isArray(achados?.resultados) ? achados!.resultados : [])
-    if (!melhor) return null
-    const r = await perguntar<{ texto: string; bloqueado?: boolean }>({ acao: "pegar", resultado: melhor })
-    if (r?.bloqueado) return { secoes: [], bloqueado: true }
-    if (!r?.texto) return null
-    return { secoes: analisarTextoDaInternet(r.texto), titulo: melhor.title, artista: melhor.artist }
+/** quem faz a pergunta ao main (a fumaca t31 troca por uma internet simulada; o app usa sempre o canal) */
+export const internetDoLote = { perguntar }
+
+/** "achou" (com rotulos), "sem-rotulos", "nao-achou" (as fontes responderam e nada serviu), "falhou" (rede/fonte) ou "bloqueado" */
+const letraDaInternet = (m: MusicaParaPartes) => consultarLetra(m, (pedido) => internetDoLote.perguntar(pedido))
+
+// ---------------------------------------------------------------- memoria das consultas e "Para revisar" guardado (localStorage)
+
+function lerChave<T>(chave: string, ler: (t: string | null) => T): T {
+    try {
+        return ler(localStorage.getItem(chave))
+    } catch (e) {
+        // sem localStorage: como se estivesse vazio
+        return ler(null)
+    }
+}
+function gravarChave(chave: string, valor: unknown) {
+    try {
+        localStorage.setItem(chave, JSON.stringify(valor))
+    } catch (e) {
+        console.error("[AliancaShow] organizar partes: " + chave + " nao gravou", e)
+    }
+}
+const lerMemoriaLocal = () => lerChave(CHAVE_CONSULTADAS, lerMemoria)
+const lerRevisarLocal = () => lerChave(CHAVE_REVISAR, lerRevisar)
+const modificadoNaLista = (id: string): number | null => (get(shows) as any)[id]?.timestamps?.modified ?? null
+
+/** "Esquecer as consultas": as musicas que a internet nao achou voltam a ser consultadas (o "Para revisar" fica) */
+export function esquecerConsultas() {
+    gravarChave(CHAVE_CONSULTADAS, {})
+}
+export const totalNaMemoria = () => Object.keys(lerMemoriaLocal()).length
+
+// revisao 4: so o necessario (os motivos saem da tabela pela consulta); nada de texto da internet
+const paraGuardar = (i: ItemDoLote): ItemGuardado => ({ showId: i.showId, nome: i.nome, consulta: i.consulta, origem: i.decisao.origem, rotulos: i.decisao.rotulos, modificado: i.modificado ?? null })
+
+/** guarda os "revisar" novos e tira os resolvidos */
+function guardarRevisar(novos: ItemDoLote[], resolvidos: string[]) {
+    gravarChave(CHAVE_REVISAR, juntarRevisar(lerRevisarLocal(), novos.map(paraGuardar), resolvidos))
+}
+
+/** o "Para revisar" guardado volta a lista (sem ler os shows: as mudancas sao recalculadas depois, sob demanda) */
+function restaurarRevisar(): ItemDoLote[] {
+    const leve = get(shows) as any
+    const guardados = lerRevisarLocal()
+    const sumiram = guardados.filter((g) => !leve[g.showId]).map((g) => g.showId)
+    if (sumiram.length) guardarRevisar([], sumiram)
+    return guardados
+        .filter((g) => leve[g.showId])
+        .map((g) => {
+            const mudou = mudouDesde(g, modificadoNaLista(g.showId))
+            const avisos = mudou ? ["mudou desde a sugestão: rode só esta música (⋮ › Organizar partes) ou dispense com Dispensar"] : []
+            const motivos = g.consulta ? [MOTIVO_DA_CONSULTA[g.consulta]].filter(Boolean) : []
+            return { showId: g.showId, nome: g.nome, decisao: { acao: "revisar", origem: g.origem, rotulos: g.rotulos, motivos, avisos }, mudancas: [], estado: "revisar", consulta: g.consulta, rodada: 0, mudou, pendente: !mudou, modificado: g.modificado } as ItemDoLote
+        })
+}
+
+/** recalcula as mudancas de um item guardado lendo o show (sem internet). "sumiu" (fora da biblioteca) e "sem-mudanca" tiram o item;
+ *  "falhou" (leitura que estourou o prazo) NAO tira: fica pendente e e tentado de novo depois (revisao 5) */
+async function completarItem(i: ItemDoLote): Promise<ItemDoLote | "sumiu" | "sem-mudanca" | "falhou"> {
+    if (!(get(shows) as any)[i.showId]) return "sumiu"
+    let show: Show | null = null
+    try {
+        show = await lerShow(i.showId)
+    } catch (err) {
+        // leitura falhou: passageiro
+        return "falhou"
+    }
+    if (!show) return (get(shows) as any)[i.showId] ? "falhou" : "sumiu"
+    const mudancas = mudancasDe(musicaDe(show), i.decisao.rotulos, get(groups) as any, nomeTraduzido)
+    if (!mudancas.length) return "sem-mudanca"
+    return { ...i, mudancas, pendente: false }
+}
+async function completarGuardados(loteId: string) {
+    for (const i of get(lotePartes).itens.filter((x) => x.pendente)) {
+        const e = get(lotePartes)
+        if (!e.aberto || e.loteId !== loteId) return
+        if (e.fase === "rodando" || e.fase === "aplicando") await esperar(500)
+        const r = await completarItem(i)
+        if (r === "falhou") continue
+        const novo = typeof r === "string" ? null : r
+        if (!novo) guardarRevisar([], [i.showId])
+        lotePartes.update((x) => (x.loteId !== loteId ? x : { ...x, itens: novo ? x.itens.map((y) => (y.showId === i.showId && y.pendente ? novo : y)) : x.itens.filter((y) => !(y.showId === i.showId && y.pendente)) }))
+        await folga()
+    }
 }
 
 // ---------------------------------------------------------------- situacao da musica (pular)
@@ -218,10 +348,11 @@ function escrever(porShow: { showId: string; mudancas: { slideId: string; estado
 
 type Gravacao = { showId: string; mudancas: { slideId: string; estado: EstadoDoSlide }[] }
 type Gravou = { gravados: string[]; fora: { id: string; motivo: string }[]; parou: string }
+export const SEM_ESPACO_DESFAZER = "Sem espaço para o Desfazer no armazenamento do app: a música não foi aplicada (nada é gravado sem poder desfazer)."
 
 /** carrega (se preciso), confere de novo cada musica (no ar, aberta...), escreve, salva e tira do cache o que nao estava aberto. Em fatias.
  *  `todas` = lote de todas: se algo entra no telao no meio, para (nada mais e gravado). `antes` = chamado com o que vai ser gravado na fatia */
-async function gravarEmFatias(porShow: Gravacao[], todas: boolean, antes?: (ids: string[]) => void): Promise<Gravou> {
+async function gravarEmFatias(porShow: Gravacao[], todas: boolean, antes?: (ids: string[]) => boolean): Promise<Gravou> {
     const r: Gravou = { gravados: [], fora: [], parou: "" }
     for (let i = 0; i < porShow.length; i += FATIA) {
         if (parar) {
@@ -247,7 +378,11 @@ async function gravarEmFatias(porShow: Gravacao[], todas: boolean, antes?: (ids:
         r.fora.push(...agora.fora)
         const final = fatia.filter((f) => agora.gravar.includes(f.showId))
         if (final.length) {
-            antes?.(final.map((f) => f.showId))
+            // revisao 4: sem a entrada do Desfazer gravada, nada e escrito
+            if (antes && !antes(final.map((f) => f.showId))) {
+                r.parou = SEM_ESPACO_DESFAZER
+                break
+            }
             escrever(final)
             r.gravados.push(...final.map((f) => f.showId))
         }
@@ -281,19 +416,25 @@ function lerDiario(): Lote[] {
         return []
     }
 }
-function gravarDiario(l: Lote[]) {
-    try {
-        localStorage.setItem(CHAVE_DIARIO, JSON.stringify(l.slice(-LOTES_GUARDADOS)))
-    } catch (e) {
-        console.error("[AliancaShow] organizar partes: diario nao gravou", e)
-    }
+/** revisao 4: o diario tem prioridade no localStorage. Sem espaco, libera o "Para revisar" guardado (metade, depois tudo) e tenta de novo.
+ *  false = nao gravou (quem chama nao aplica). A memoria das consultas nao e apagada (sem ela as "nao achou" voltariam) */
+function gravarDiario(l: Lote[]): boolean {
+    const ok = gravarComPrioridade(() => localStorage.setItem(CHAVE_DIARIO, JSON.stringify(l.slice(-LOTES_GUARDADOS))), [
+        () => {
+            const r = lerRevisarLocal()
+            localStorage.setItem(CHAVE_REVISAR, JSON.stringify(r.slice(Math.floor(r.length / 2))))
+        },
+        () => localStorage.removeItem(CHAVE_REVISAR)
+    ])
+    if (!ok) console.error("[AliancaShow] organizar partes: diario nao gravou (sem espaco)")
+    return ok
 }
-function anotar(loteId: string, entradas: EntradaDoDiario[]) {
+function anotar(loteId: string, entradas: EntradaDoDiario[]): boolean {
     const d = lerDiario()
     const l = d.find((x) => x.id === loteId)
     if (l) l.entradas.push(...entradas)
     else d.push({ id: loteId, em: Date.now(), entradas })
-    gravarDiario(d)
+    return gravarDiario(d)
 }
 export const ultimoLote = (): Lote | null => lerDiario().slice(-1)[0] || null
 
@@ -302,6 +443,14 @@ const nomeTraduzido = (n: string) => (get(dictionary) as any)?.groups?.[n] || n
 // ---------------------------------------------------------------- rodar
 
 const PULADA: Omit<Decisao, "motivos"> = { acao: "pular", origem: null, rotulos: {} as Decisao["rotulos"], avisos: [] }
+
+/** pulados agora (em uso, rascunho, so leitura, leitura que falhou): nao vao para a memoria e nao voltam na MESMA sessao da janela
+ *  (senao o "proximas" ficaria preso neles); voltam ao reabrir a janela (revisao 1) */
+const puladasAgora = { loteId: "", ids: new Set<string>() }
+const NAO_DEU_PARA_LER = "não deu para ler"
+/** depois das 20 consultas, quantas musicas a rodada ainda le (sem internet) para o "Faltam": aos poucos, sem segurar o fim da rodada num
+ *  acervo grande (segunda revisao, 4). O que nao foi lido aparece como "ainda não lidas" e e lido nas proximas rodadas */
+export const LEITURA_EXTRA = 60
 
 export async function rodarLote() {
     const e0 = get(lotePartes)
@@ -312,63 +461,176 @@ export async function rodarLote() {
     if (e0.ids?.some((id) => noArAgora.has(id))) return lotePartes.update((e) => ({ ...e, aviso: "Esta música está no ar. Organize as partes depois de tirá-la do telão." }))
 
     parar = false
-    const lista = Object.entries(get(shows) as { [id: string]: any })
-    const candidatos = (e0.ids ? lista.filter(([id]) => e0.ids!.includes(id)) : lista)
-        .filter(([id]) => !todas || !motivoParaPular(situacaoDe(id), todas))
-        .map(([id, s]) => ({ id, nome: String(s?.name || id) }))
+    // leva G: com a internet, no lote de todas, a rodada pula o que a memoria ja tem e faz ate 20 consultas. "Organizar so esta musica"
+    // (o ⋮) ignora a memoria: e o caminho a mao. Sem a internet, tudo pela letra numa vez so, como antes
+    const emRodadas = todas && e0.internet
+    const loteId = e0.loteId || uid(8)
+    if (puladasAgora.loteId !== loteId) {
+        puladasAgora.loteId = loteId
+        puladasAgora.ids = new Set()
+    }
+    let memoria: MemoriaDasConsultas = e0.internet ? lerMemoriaLocal() : {}
+    const leve = get(shows) as { [id: string]: any }
+    const lista = Object.entries(leve)
+    // em uso na hora do clique (aberta, no roteiro, no ar, rascunho...): fora desta rodada, mas contadas nas puladas do resumo
+    // (senao o resumo diria "Não falta nenhuma música" sem elas lidas; segunda revisao, 6)
+    const puladas: { [motivo: string]: number } = {}
+    const base = (e0.ids ? lista.filter(([id]) => e0.ids!.includes(id)) : lista)
+        .filter(([id, s]) => {
+            const motivo = todas ? motivoParaPular(situacaoDe(id), todas) : null
+            const contaComoPulada = motivo && emRodadas && !pulaPelaMemoria(memoria[id], s?.timestamps?.modified ?? null, e0.refazer)
+            if (motivo && (contaComoPulada || !emRodadas)) puladas[motivo] = (puladas[motivo] || 0) + 1
+            return !motivo
+        })
+        .map(([id, s]) => ({ id, nome: String(s?.name || id), modificado: (s?.timestamps?.modified ?? null) as number | null }))
         .sort((a, b) => a.nome.localeCompare(b.nome))
-    const loteId = uid(8)
-    lotePartes.update((e) => ({ ...e, fase: "rodando", feito: 0, total: candidatos.length, itens: [], resumo: "", aviso: "", loteId }))
+    const candidatos = emRodadas ? proximaRodada(base, memoria, e0.refazer, puladasAgora.ids) : base
+    const rodada = (e0.rodada || 0) + 1
+    lotePartes.update((e) => ({ ...e, fase: "rodando", feito: 0, total: candidatos.length, consultas: 0, resumo: "", aviso: "", loteId, rodada, faltam: 0, naoLidas: 0, naoConsultadas: [] }))
 
     let consultas = 0
-    let bloqueada = false
+    let falhasSeguidas = 0
+    let houveBloqueio = false
+    let semResposta = false
+    let geniusFora = false
+    let ugEmPausa = false
+    let lidasSoLer = 0
+    const conta = { naoAchou: 0, falhou: 0, desistiu: 0, jaTinham: 0 }
     const itens: ItemDoLote[] = []
+    const anotar = (id: string, resultado: string, modificado: number | null) => {
+        if (e0.internet) memoria = anotarNaMemoria(memoria, id, resultado, modificado, Date.now())
+    }
+    const pularAgora = (id: string, motivo: string) => {
+        puladas[motivo] = (puladas[motivo] || 0) + 1
+        if (emRodadas) puladasAgora.ids.add(id)
+    }
+    const juntar = () => {
+        const ids = new Set(itens.map((i) => i.showId))
+        return (e: EstadoDoLote) => [...e.itens.filter((i) => !ids.has(i.showId)), ...itens]
+    }
     for (const c of candidatos) {
         if (parar) break
+        // depois das 20 consultas (ou com a internet sem responder) a rodada so LE o resto, sem internet, para saber quantas faltam de
+        // verdade: as que ja tem partes vao para a memoria; as que precisam da internet ficam na fila ("precisa"). Nada vai para a lista
+        const soLer = emRodadas && (rodadaCheia(consultas) || semResposta)
+        if (soLer && (memoria[c.id]?.resultado === "precisa" || memoria[c.id]?.resultado === "falhou")) continue
+        if (soLer && lidasSoLer++ >= LEITURA_EXTRA) break
         lotePartes.update((e) => ({ ...e, atual: c.nome }))
         try {
             const show = await lerShow(c.id)
-            if (show) {
+            if (!show) {
+                // fora da biblioteca: nada; leitura que falhou/estourou o prazo: pulada agora (volta)
+                if (leve[c.id]) pularAgora(c.id, NAO_DEU_PARA_LER)
+            } else {
                 // com o show lido: bloqueada, so leitura, nao-musica (Biblia, agenda, aula...) ficam de fora (revisao M1)
-                const motivo = motivoParaPular(situacaoDe(c.id, show), todas)
-                if (motivo) itens.push({ showId: c.id, nome: c.nome, decisao: { ...PULADA, motivos: [motivo] }, mudancas: [], estado: "pulada" })
-                else {
+                const sit = situacaoDe(c.id, show)
+                const motivo = motivoParaPular(sit, todas)
+                if (motivo) {
+                    if (!soLer) itens.push({ showId: c.id, nome: c.nome, decisao: { ...PULADA, motivos: [motivo] }, mudancas: [], estado: "pulada", rodada })
+                    const permanente = memoriaDoPulo(sit)
+                    if (permanente) anotar(c.id, permanente, c.modificado)
+                    else pularAgora(c.id, motivo)
+                } else {
                     const m = musicaDe(show)
-                    let internet: NonNullable<Parameters<typeof decidir>[1]>["internet"] = undefined
                     const precisa = decidir(m, { refazer: e0.refazer }).acao !== "pular"
-                    if (precisa && e0.internet && !bloqueada && consultas < TETO_INTERNET && m.pais.length) {
-                        if (consultas > 0) await esperar(PAUSA_INTERNET_MS)
-                        consultas++
-                        const achado = await letraDaInternet(m)
-                        if (achado?.bloqueado) bloqueada = true
-                        else internet = achado || undefined
+                    if (!precisa) {
+                        conta.jaTinham++
+                        anotar(c.id, "sem-precisar", c.modificado)
+                    } else if (!m.pais.length) anotar(c.id, "sem-precisar", c.modificado) // sem letra: volta se a musica mudar
+                    if (soLer) {
+                        if (precisa && m.pais.length) anotar(c.id, "precisa", c.modificado)
+                    } else {
+                        let internet: NonNullable<Parameters<typeof decidir>[1]>["internet"] = undefined
+                        let consulta: Consulta = e0.internet ? "nao-consultada" : "desligada"
+                        if (precisa && e0.internet && m.pais.length && !semResposta && !(emRodadas && rodadaCheia(consultas))) {
+                            if (consultas > 0) await esperar(PAUSA_INTERNET_MS)
+                            consultas++
+                            lotePartes.update((e) => ({ ...e, consultas }))
+                            const r = await letraDaInternet(m)
+                            consulta = r.resultado
+                            if (r.fontes?.Genius === "indisponivel") geniusFora = true
+                            // UG recusou (403/429) ou esta na pausa de 10 min: a consulta segue so com o Genius (segunda revisao, 1)
+                            if (r.fontes?.["Ultimate Guitar"] === "indisponivel" || r.fontes?.["Ultimate Guitar"] === "bloqueado") ugEmPausa = true
+                            if (r.resultado === "bloqueado") houveBloqueio = true
+                            // revisao 3/6: so 3 musicas SEGUIDAS sem resposta (rede ou recusa) encerram a rodada; uma falha sozinha nao
+                            if (r.resultado === "falhou" || r.resultado === "bloqueado") {
+                                falhasSeguidas++
+                                if (falhasSeguidas >= FALHAS_SEGUIDAS) semResposta = true
+                            } else falhasSeguidas = 0
+                            if (r.resultado === "nao-achou" || r.resultado === "sem-rotulos") conta.naoAchou++
+                            if ((r.resultado === "achou" || r.resultado === "sem-rotulos") && r.secoes) internet = { secoes: r.secoes, titulo: r.titulo, artista: r.artista }
+                            anotar(c.id, r.resultado, c.modificado)
+                            if (r.resultado === "falhou") {
+                                // revisao 3: falhou TENTATIVAS_MAX rodadas seguidas = sai da fila automatica e fica na lista para o operador
+                                if (emRodadas && desistiu(memoria[c.id])) {
+                                    consulta = "desistiu"
+                                    conta.desistiu++
+                                } else conta.falhou++
+                            }
+                        } else if (precisa && e0.internet && m.pais.length && emRodadas) anotar(c.id, "precisa", c.modificado)
+                        const decisao = decidir(m, { internet, consulta, refazer: e0.refazer, soEsta: !todas })
+                        const mudancas = mudancasDe(m, decisao.rotulos, get(groups) as any, nomeTraduzido)
+                        const estado: EstadoDoItem = decisao.acao === "pular" ? "pulada" : decisao.acao === "sem-mudanca" ? "sem-mudanca" : "revisar"
+                        itens.push({ showId: c.id, nome: c.nome, decisao, mudancas, estado, consulta, rodada, modificado: c.modificado, soEsta: !todas })
                     }
-                    const decisao = decidir(m, { internet, refazer: e0.refazer })
-                    const mudancas = mudancasDe(m, decisao.rotulos, get(groups) as any, nomeTraduzido)
-                    const estado: EstadoDoItem = decisao.acao === "pular" ? "pulada" : decisao.acao === "sem-mudanca" ? "sem-mudanca" : "revisar"
-                    itens.push({ showId: c.id, nome: c.nome, decisao, mudancas, estado })
                 }
             }
         } catch (err) {
             console.error("[AliancaShow] organizar partes:", c.nome, err)
+            pularAgora(c.id, NAO_DEU_PARA_LER)
         }
-        lotePartes.update((e) => ({ ...e, feito: e.feito + 1, itens: [...itens] }))
+        const juntos = juntar()
+        lotePartes.update((e) => ({ ...e, feito: e.feito + 1, itens: juntos(e) }))
         await folga()
     }
+    if (e0.internet) gravarChave(CHAVE_CONSULTADAS, memoria)
+    const faltando = emRodadas ? contarFaltam(base, memoria, e0.refazer, puladasAgora.ids) : { paraConsultar: [], naoLidas: [] }
 
     const avisos: string[] = []
     // a musica do ⋮ que ficou de fora diz por que
     if (!todas) itens.filter((i) => i.estado === "pulada" && i.decisao.motivos.length).forEach((i) => avisos.push(`“${i.nome}”: ${i.decisao.motivos.join(", ")}.`))
-    if (bloqueada) avisos.push("O site da letra recusou as consultas (excesso de pedidos): parei de consultar a internet; as demais ficaram com a sugestão pela letra.")
-    const fechar = (aviso = "") =>
+    if (houveBloqueio) avisos.push(todas ? "Um site recusou consultas (excesso de pedidos): essas músicas voltam na próxima rodada." : "O site recusou a consulta (excesso de pedidos): tente de novo daqui a pouco.")
+    if (semResposta) avisos.push("A internet não está respondendo (3 músicas seguidas sem resposta): parei as consultas desta rodada; tente mais tarde.")
+    if (geniusFora && ugEmPausa) avisos.push("Genius indisponível e Ultimate Guitar em pausa: a internet volta a ser consultada mais tarde.")
+    else if (geniusFora) avisos.push("Genius indisponível: só Ultimate Guitar.")
+    else if (ugEmPausa) avisos.push("Ultimate Guitar em pausa por uns 10 minutos (recusou por excesso de pedidos): só Genius.")
+    const fechar = (aviso = "") => {
+        // "Para revisar" guardado: os novos entram, os resolvidos nesta rodada saem
+        guardarRevisar(
+            itens.filter((i) => i.estado === "revisar"),
+            itens.filter((i) => i.estado !== "revisar").map((i) => i.showId)
+        )
+        const achou = itens.filter((i) => i.consulta === "achou")
+        const resumo = emRodadas
+            ? resumoDaRodada({
+                  rodada,
+                  consultadas: consultas,
+                  achadas: achou.length,
+                  aplicadas: achou.filter((i) => i.estado === "aplicada").length,
+                  paraRevisar: achou.filter((i) => i.estado === "revisar").length,
+                  jaCertas: achou.filter((i) => i.estado === "sem-mudanca").length,
+                  naoAchou: conta.naoAchou,
+                  falhou: conta.falhou,
+                  desistiu: conta.desistiu,
+                  jaTinham: conta.jaTinham,
+                  faltam: faltando.paraConsultar.length,
+                  naoLidas: faltando.naoLidas.length,
+                  puladas
+              })
+            : resumoDoLote(itens.map((i) => i.decisao.acao))
+        const juntos = juntar()
         lotePartes.update((e) => ({
             ...e,
             fase: "fim",
             atual: "",
-            itens: [...itens],
+            itens: juntos(e),
+            faltam: faltando.paraConsultar.length,
+            naoLidas: faltando.naoLidas.length,
+            naoConsultadas: faltando.paraConsultar.slice(0, MAX_NOMES_NAO_CONSULTADAS).map((f) => f.nome),
             aviso: [aviso, ...avisos].filter(Boolean).join(" "),
-            resumo: (parar ? "Parado no meio. " : "") + resumoDoLote(itens.map((i) => i.decisao.acao)) + (e0.internet && consultas >= TETO_INTERNET ? ` (internet: teto de ${TETO_INTERNET} consultas; rode de novo para as demais)` : "")
+            resumo: (parar ? "Parado no meio. " : "") + resumo
         }))
+    }
 
     // parou: nada mais e gravado (revisao M6); as certeiras ficam em "Para revisar"
     if (parar) return fechar("Nada foi gravado: as sugestões ficaram em “Para revisar”.")
@@ -377,14 +639,19 @@ export async function rodarLote() {
     const certeiras = itens.filter((i) => i.decisao.acao === "aplicar" && i.mudancas.length)
     if (!certeiras.length) return fechar()
     if (todas && algoNoAr()) return fechar("Algo entrou no telão durante o lote: nada foi gravado. As sugestões ficaram em “Para revisar”; rode de novo depois do culto.")
-    lotePartes.update((e) => ({ ...e, fase: "aplicando", atual: "backup antes de gravar…" }))
-    const ok = await fazerBackup()
-    if (!ok) return fechar(parar ? "Parado: nada foi gravado." : "O backup não terminou: nada foi aplicado. As sugestões ficaram em “Para revisar”.")
-    backupFeito = loteId
-    lotePartes.update((e) => ({ ...e, atual: "gravando…" }))
+    // revisao 8: backup novo a cada rodada (o mesmo backup automatico de antes); "Desfazer este lote" continua valendo para a sessao
+    const chave = chaveDoBackup(loteId, rodada)
+    if (backupFeito !== chave) {
+        lotePartes.update((e) => ({ ...e, fase: "aplicando", atual: "backup antes de gravar…" }))
+        const ok = await fazerBackup()
+        if (!ok) return fechar(parar ? "Parado: nada foi gravado." : "O backup não terminou: nada foi aplicado. As sugestões ficaram em “Para revisar”.")
+        backupFeito = chave
+    }
+    lotePartes.update((e) => ({ ...e, fase: "aplicando", atual: "gravando…" }))
     const g = await aplicarItens(certeiras, loteId, todas)
     certeiras.forEach((i) => {
         if (g.gravados.includes(i.showId)) i.estado = "aplicada"
+        else i.estado = "revisar"
         const f = g.fora.find((x) => x.id === i.showId)
         if (f) i.decisao = { ...i.decisao, avisos: [...i.decisao.avisos, "não gravada: " + f.motivo] }
     })
@@ -404,21 +671,41 @@ async function aplicarItens(lista: ItemDoLote[], loteId: string, todas: boolean)
 /** "Aplicar" de um item de "Para revisar" (a sugestao como esta) */
 export async function aplicarUm(showId: string) {
     const e = get(lotePartes)
-    const item = e.itens.find((i) => i.showId === showId)
-    if (!item || !item.mudancas.length) return
+    let item = e.itens.find((i) => i.showId === showId)
+    if (!item || item.mudou) return
+    // guardado de antes: recalcula as mudancas agora (sob demanda)
+    if (item.pendente) {
+        const r = await completarItem(item)
+        if (r === "falhou") return lotePartes.update((x) => ({ ...x, aviso: `Não deu para ler “${item!.nome}” agora. Tente de novo.` }))
+        if (typeof r === "string") {
+            guardarRevisar([], [showId])
+            return lotePartes.update((x) => ({ ...x, itens: x.itens.filter((i) => i.showId !== showId), aviso: `“${item!.nome}” não precisa mais de mudança (ou não existe mais).` }))
+        }
+        const novo = r
+        item = novo
+        lotePartes.update((x) => ({ ...x, itens: x.itens.map((i) => (i.showId === showId ? novo : i)) }))
+    }
+    if (!item.mudancas.length) return
     const motivo = motivoParaPular(situacaoDe(showId, get(showsCache)[showId]), false)
     if (motivo) return lotePartes.update((x) => ({ ...x, aviso: `“${item.nome}” não foi gravada: ${motivo}.` }))
     parar = false
-    if (backupFeito !== e.loteId) {
+    // revisao 8: um backup por rodada (o que for aplicado a mao vale pela rodada em curso)
+    const chave = chaveDoBackup(e.loteId, e.rodada)
+    if (backupFeito !== chave) {
         lotePartes.update((x) => ({ ...x, atual: "backup antes de gravar…" }))
         if (!(await fazerBackup())) return lotePartes.update((x) => ({ ...x, atual: "", aviso: "O backup não terminou: nada foi aplicado." }))
-        backupFeito = e.loteId
+        backupFeito = chave
     }
     const g = await aplicarItens([item], e.loteId, false)
-    if (g.gravados.includes(showId)) marcar(showId, "aplicada-a-mao")
-    else lotePartes.update((x) => ({ ...x, atual: "", aviso: `“${item.nome}” não foi gravada: ${g.fora[0]?.motivo || "mudou no meio"}.` }))
+    if (g.gravados.includes(showId)) {
+        marcar(showId, "aplicada-a-mao")
+        guardarRevisar([], [showId])
+    } else lotePartes.update((x) => ({ ...x, atual: "", aviso: g.parou || `“${item.nome}” não foi gravada: ${g.fora[0]?.motivo || "mudou no meio"}.` }))
 }
-export const pularUm = (showId: string) => marcar(showId, "pulada-a-mao")
+export const pularUm = (showId: string) => {
+    marcar(showId, "pulada-a-mao")
+    guardarRevisar([], [showId])
+}
 function marcar(showId: string, estado: EstadoDoItem) {
     lotePartes.update((e) => ({ ...e, atual: "", itens: e.itens.map((i) => (i.showId === showId ? { ...i, estado } : i)) }))
 }

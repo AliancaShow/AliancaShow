@@ -2,8 +2,10 @@
     // Leva F (F4): a janela "Organizar partes das músicas". O operador escolhe (internet sim/nao, refazer as que ja tem partes) e roda;
     // as certeiras (confianca ALTA da internet) sao aplicadas sozinhas, o resto fica em "Para revisar" com o antes/depois e Aplicar / Pular /
     // Abrir. Ao fim: o resumo, "Desfazer este lote" e "Desfazer esta música". A conta e o lote: utils/aliancaPartesLogica, aliancaPartesLote.
-    import { abrirMusica, aplicarUm, desfazer, fecharOrganizarPartes, lotePartes, nomeDoRotulo, pararLote, pularUm, rodarLote, TETO_INTERNET, ultimoLote, type ItemDoLote } from "../../utils/aliancaPartesLote"
-    import { NOMES_PT } from "../../utils/aliancaPartesLogica"
+    // Leva G (G1/G8): com a internet, rodadas de 20 ("Consultar as próximas 20" continua de onde parou); cada música diz o que a internet deu
+    // (pela internet / a internet não achou / não respondeu / não consultada ainda); "Para revisar" acumula e volta ao reabrir.
+    import { abrirMusica, aplicarUm, desfazer, esquecerConsultas, fecharOrganizarPartes, lotePartes, nomeDoRotulo, pararLote, pularUm, rodarLote, RODADA_INTERNET, totalNaMemoria, ultimoLote, type ItemDoLote } from "../../utils/aliancaPartesLote"
+    import { NOMES_PT, seloDaConsulta } from "../../utils/aliancaPartesLogica"
 
     function portal(no: HTMLElement) {
         document.body.appendChild(no)
@@ -28,6 +30,21 @@
         ocupadoItem = ""
     }
     $: houveGravacao = e.itens.some((i) => i.estado === "aplicada" || i.estado === "aplicada-a-mao")
+    // revisao 7: "faltam" conta so as que vao para a internet; as ainda nao lidas (rodada parada no meio) contam a parte
+    $: proximas = e.fase === "fim" && e.internet && !e.ids && (e.faltam > 0 || e.naoLidas > 0)
+    // "Esquecer as consultas": 2 cliques no proprio botao
+    let naMemoria = 0
+    $: if (e.aberto && e.fase === "pronto") naMemoria = totalNaMemoria()
+    let esquecendo = false
+    function esquecer() {
+        if (!esquecendo) {
+            esquecendo = true
+            return
+        }
+        esquecerConsultas()
+        esquecendo = false
+        naMemoria = totalNaMemoria()
+    }
 
     const rotulo = (g: string | null | undefined) => (g ? nomeDoRotulo(g) || NOMES_PT[g as keyof typeof NOMES_PT] || g : "—")
     function antesDepois(i: ItemDoLote): { antes: string; depois: string }[] {
@@ -39,6 +56,8 @@
             if (!m) return
             linhas.push({ antes: m.antes.globalGroup ? rotulo(m.antes.globalGroup) : m.antes.group || "—", depois: rotulo(m.depois.globalGroup) })
         })
+        // guardado de antes, ainda sem as mudancas recalculadas: so o que vai ficar
+        if (!linhas.length && (i.pendente || i.mudou)) Object.values(i.decisao.rotulos).forEach((g) => linhas.push({ antes: "", depois: rotulo(g) }))
         return linhas
     }
     let ocupadoItem = ""
@@ -80,11 +99,12 @@
                     Só é aplicado sozinho o que a internet confirma com certeza; o resto fica para você revisar.
                 </p>
                 <p class="txt mudo">Ficam de fora: os rascunhos do Sirvo, {umaSo ? "e música no ar" : "a música aberta, as do roteiro aberto, o que está no ar"} e as que já têm partes (a não ser que marque abaixo). Antes de gravar, o app faz um backup automático.</p>
-                <label class="op"><input type="checkbox" bind:checked={$lotePartes.internet} /> Consultar a internet (até {TETO_INTERNET} músicas por vez, uma de cada vez)</label>
+                <label class="op"><input type="checkbox" bind:checked={$lotePartes.internet} /> Consultar a internet ({RODADA_INTERNET} músicas por rodada; a próxima continua de onde parou)</label>
                 <label class="op"><input type="checkbox" bind:checked={$lotePartes.refazer} /> Refazer também as que já têm partes</label>
                 {#if e.aviso}<p class="aviso">{e.aviso}</p>{/if}
                 <div class="acoes">
                     {#if anterior && musicasDoAnterior}<button type="button" class="sec" data-acao="desfazer-anterior" disabled={!!ocupadoItem} on:click={desfazerAnterior}>Desfazer o último lote ({dataDe(anterior.em)}, {musicasDoAnterior} {musicasDoAnterior === 1 ? "música" : "músicas"})</button>{/if}
+                    {#if naMemoria && !umaSo}<button type="button" class="sec discreto" class:confirma={esquecendo} data-acao="esquecer-consultas" title="As músicas que a internet não achou voltam a ser consultadas. O “Para revisar” fica." on:click={esquecer} on:blur={() => (esquecendo = false)}>{esquecendo ? "Clique de novo para esquecer" : `Esquecer as consultas (${naMemoria})`}</button>{/if}
                     <span class="esp"></span>
                     <button type="button" class="primario" data-acao="rodar-organizar" disabled={!!ocupadoItem} on:click={rodarLote}>Organizar</button>
                 </div>
@@ -92,13 +112,14 @@
                 {#if ocupado}
                     <div class="prog">
                         <div class="barra"><div class="cheio" style="width: {e.total ? (e.feito / e.total) * 100 : 0}%"></div></div>
-                        <span class="mudo">{e.fase === "aplicando" ? e.atual : `${e.feito} de ${e.total}${e.atual ? " · " + e.atual : ""}`}</span>
+                        <span class="mudo">{e.fase === "aplicando" ? e.atual : e.internet && !e.ids ? `rodada ${e.rodada}: ${e.consultas} de ${RODADA_INTERNET} consultas${e.atual ? " · " + e.atual : ""}` : `${e.feito} de ${e.total}${e.atual ? " · " + e.atual : ""}`}</span>
                         <button type="button" class="sec" data-acao="parar-organizar" on:click={pararLote}>Parar</button>
                     </div>
                 {/if}
                 {#if e.resumo}<p class="resumo" data-acao="resumo-organizar">{e.resumo}</p>{/if}
                 {#if e.aviso}<p class="aviso">{e.aviso}</p>{/if}
                 {#if e.atual && !ocupado}<p class="mudo">{e.atual}</p>{/if}
+            {/if}
 
                 {#if revisar.length}
                     <div class="sub">Para revisar ({revisar.length})</div>
@@ -107,10 +128,11 @@
                             <div class="it">
                                 <div class="cab">
                                     <span class="nome">{i.nome}</span>
-                                    <span class="org">{i.decisao.origem === "internet" ? "pela internet" : "pela letra"}</span>
+                                    <span class="org" data-acao="selo-consulta">{seloDaConsulta(i.consulta, i.decisao.origem, i.soEsta)}</span>
+                                    <span class="rod">{i.rodada ? `rodada ${i.rodada}` : "de antes"}</span>
                                     <span class="esp"></span>
-                                    <button type="button" class="sec" disabled={!!ocupadoItem || ocupado || !i.mudancas.length} on:click={() => aplicar(i.showId)}>Aplicar</button>
-                                    <button type="button" class="sec" disabled={!!ocupadoItem || ocupado} on:click={() => pularUm(i.showId)}>Pular</button>
+                                    <button type="button" class="sec" disabled={!!ocupadoItem || ocupado || i.mudou || (!i.pendente && !i.mudancas.length)} title={i.mudou ? "A música mudou depois da sugestão: rode só esta música" : ""} on:click={() => aplicar(i.showId)}>Aplicar</button>
+                                    <button type="button" class="sec" disabled={!!ocupadoItem || ocupado} title={i.mudou ? "Dispensar: tira da lista sem gravar" : ""} on:click={() => pularUm(i.showId)}>{i.mudou ? "Dispensar" : "Pular"}</button>
                                     <button type="button" class="sec" disabled={ocupado} on:click={() => abrirMusica(i.showId)}>Abrir</button>
                                 </div>
                                 <div class="ad">
@@ -136,13 +158,22 @@
                 {/if}
 
                 {#if e.fase === "fim"}
+                    {#if e.internet && !e.ids && (e.naoConsultadas.length || e.naoLidas)}
+                        <details class="ainda" data-acao="ainda-nao-consultadas">
+                            <summary>Ainda não consultadas na internet ({e.faltam}){#if e.naoLidas} · {e.naoLidas} ainda não lidas{/if}</summary>
+                            <div class="nomes">
+                                {#each e.naoConsultadas as n}<span>{n} <i>não consultada ainda (próxima rodada)</i></span>{/each}
+                                {#if e.faltam > e.naoConsultadas.length}<span class="mudo">e mais {e.faltam - e.naoConsultadas.length}…</span>{/if}
+                            </div>
+                        </details>
+                    {/if}
                     <div class="acoes">
                         {#if houveGravacao}<button type="button" class="sec" data-acao="desfazer-lote" disabled={!!ocupadoItem} on:click={desfazerTudo}>Desfazer este lote</button>{/if}
                         <span class="esp"></span>
+                        {#if proximas}<button type="button" class="sec" data-acao="consultar-proximas" disabled={!!ocupadoItem} on:click={rodarLote}>Consultar as próximas {RODADA_INTERNET}</button>{/if}
                         <button type="button" class="primario" on:click={fecharOrganizarPartes}>Fechar</button>
                     </div>
                 {/if}
-            {/if}
         </div>
     </div>
 {/if}
@@ -305,9 +336,42 @@
         text-overflow: ellipsis;
         white-space: nowrap;
     }
-    .org {
+    .org,
+    .rod {
         font-size: 11px;
         color: var(--luz-mudo);
+    }
+    .rod {
+        padding: 0 6px;
+        border-radius: var(--luz-raio-selo);
+        box-shadow: inset 0 0 0 1px var(--luz-linha);
+    }
+    button.discreto {
+        background: transparent;
+        color: var(--luz-mudo);
+    }
+    button.discreto.confirma {
+        color: var(--luz-texto);
+        box-shadow: inset 0 0 0 1px var(--luz-laranja-borda);
+    }
+    .ainda summary {
+        cursor: pointer;
+        font-size: 12px;
+        color: var(--luz-mudo);
+    }
+    .nomes {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        max-height: 200px;
+        overflow-y: auto;
+        padding: 6px 0 0 12px;
+        font-size: 12px;
+    }
+    .nomes i {
+        color: var(--luz-mudo);
+        font-style: normal;
+        font-size: 11px;
     }
     .ad {
         display: flex;

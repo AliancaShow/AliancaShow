@@ -1,5 +1,5 @@
 // Leva F (F2 e F3): a conta da tela Mostrar, sem Svelte nem stores (para o teste).
-// - F2: o tamanho dos slides (colunas escolhidas pelo operador ou o automatico de sempre) e o modo de ver (Grade, Por partes, So texto),
+// - F2: o tamanho dos slides (colunas escolhidas pelo operador ou o automatico de sempre) e o modo de ver (Grade, So texto),
 //   guardados POR MAQUINA (localStorage). Nunca em `special` (vai inteiro para a janela de saida) nem em `slidesOptions` (salvo e compartilhado).
 // - F3: as teclas novas do Mostrar. Numero + Enter (o numero da miniatura, na ordem do arranjo), Q W E R T Y U I O P = 1a a 10a parte
 //   (parte = slide-pai distinto, pela 1a aparicao no arranjo) e Z = proximo refrao. Por `e.code` (CapsLock, Shift e o ABNT2 nao mudam a
@@ -8,19 +8,19 @@
 
 // ---------------------------------------------------------------- F2: tamanho e modo
 
-export type ModoMostrar = "grade" | "partes" | "texto"
+// Leva G (G5): o "Por partes" saiu. Quem tinha "partes" guardado abre no So texto (lerVista).
+export type ModoMostrar = "grade" | "texto"
 export const MODOS: { id: ModoMostrar; nome: string; dica: string }[] = [
     { id: "grade", nome: "Grade", dica: "Grade: as miniaturas dos slides" },
-    { id: "partes", nome: "Por partes", dica: "Por partes: uma faixa por parte da música, na ordem do arranjo" },
     { id: "texto", nome: "Só texto", dica: "Só texto: a letra corrida, um parágrafo por slide" }
 ]
 export const CHAVE_VISTA = "aliancaShow.mostrar.vista"
 export const COLUNAS_MIN = 3
 export const COLUNAS_MAX = 10
 
-/** `colunas` null = o automatico (`colunasDaGrade` pela largura) */
-export type VistaMostrar = { colunas: number | null; modo: ModoMostrar }
-export const VISTA_PADRAO: VistaMostrar = { colunas: null, modo: "grade" }
+/** `colunas` null = o automatico (`colunasDaGrade` pela largura). Leva G (G3): `letra` = tamanho da letra do So texto, null = automatico */
+export type VistaMostrar = { colunas: number | null; modo: ModoMostrar; letra: number | null }
+export const VISTA_PADRAO: VistaMostrar = { colunas: null, modo: "grade", letra: null }
 
 const limitar = (n: number) => Math.min(COLUNAS_MAX, Math.max(COLUNAS_MIN, Math.round(n)))
 
@@ -28,14 +28,15 @@ export function lerVista(texto: string | null | undefined): VistaMostrar {
     if (!texto) return { ...VISTA_PADRAO }
     try {
         const v = JSON.parse(texto)
-        const modo: ModoMostrar = MODOS.some((m) => m.id === v?.modo) ? v.modo : "grade"
+        const modo: ModoMostrar = v?.modo === "partes" ? "texto" : MODOS.some((m) => m.id === v?.modo) ? v.modo : "grade"
         const colunas = typeof v?.colunas === "number" && isFinite(v.colunas) ? limitar(v.colunas) : null
-        return { colunas, modo }
+        const letra = typeof v?.letra === "number" && isFinite(v.letra) ? limitarLetra(v.letra) : null
+        return { colunas, modo, letra }
     } catch {
         return { ...VISTA_PADRAO }
     }
 }
-export const gravarVista = (v: VistaMostrar): string => JSON.stringify({ colunas: v.colunas, modo: v.modo })
+export const gravarVista = (v: VistaMostrar): string => JSON.stringify({ colunas: v.colunas, modo: v.modo, letra: v.letra })
 
 /** as colunas que a grade usa: a escolha do operador, ou o automatico de sempre */
 export function colunasEfetivas(vista: VistaMostrar, automatico: number): number {
@@ -50,6 +51,37 @@ export function mudarTamanho(vista: VistaMostrar, automatico: number, direcao: "
 export const podeMudar = (vista: VistaMostrar, automatico: number, direcao: "maior" | "menor"): boolean => {
     const atual = limitar(colunasEfetivas(vista, automatico))
     return direcao === "maior" ? atual > COLUNAS_MIN : atual < COLUNAS_MAX
+}
+
+// ---------------------------------------------------------------- G3: o tamanho da letra do "So texto"
+
+// Leva G (G3): no So texto o − / + muda a letra (de 2 em 2 px, de 18 a 48). Automatico = largura do centro / 38, entre 22 e 34 px
+// (~30 px no centro de 1274 px). Na Grade o − / + continua mudando as colunas; cada modo guarda o seu valor.
+export const LETRA_MIN = 18
+export const LETRA_MAX = 48
+export const LETRA_PASSO = 2
+const LETRA_AUTO_MIN = 22
+const LETRA_AUTO_MAX = 34
+const LETRA_AUTO_DIVISOR = 38
+
+function limitarLetra(n: number): number {
+    return Math.min(LETRA_MAX, Math.max(LETRA_MIN, Math.round(n)))
+}
+export function letraAutomatica(largura: number): number {
+    return Math.min(LETRA_AUTO_MAX, Math.max(LETRA_AUTO_MIN, Math.round(largura / LETRA_AUTO_DIVISOR)))
+}
+/** a letra que o So texto usa: a escolha do operador, ou o automatico pela largura */
+export function letraEfetiva(vista: VistaMostrar, largura: number): number {
+    return vista.letra ?? letraAutomatica(largura)
+}
+/** "maior"/"menor" de 2 em 2 px, a partir do automatico na primeira vez; para nas pontas */
+export function mudarLetra(vista: VistaMostrar, largura: number, direcao: "maior" | "menor"): VistaMostrar {
+    const atual = limitarLetra(letraEfetiva(vista, largura))
+    return { ...vista, letra: limitarLetra(atual + (direcao === "maior" ? LETRA_PASSO : -LETRA_PASSO)) }
+}
+export function podeMudarLetra(vista: VistaMostrar, largura: number, direcao: "maior" | "menor"): boolean {
+    const atual = limitarLetra(letraEfetiva(vista, largura))
+    return direcao === "maior" ? atual < LETRA_MAX : atual > LETRA_MIN
 }
 
 // ---------------------------------------------------------------- F3: partes do arranjo
@@ -246,14 +278,14 @@ export function folhaDeAtalhos(ocupadas: Set<string>): LinhaDeAtalho[] {
     return linhas
 }
 
-// ---------------------------------------------------------------- F2: os modos "Por partes" e "So texto"
+// ---------------------------------------------------------------- F2: o modo "So texto"
 
 export type SlideDaVista = SlideDaParte & { color?: string | null }
 export type LinhaDaVista = { indice: number; numero: number; slideId: string; desativado: boolean; pai: boolean }
 export type Faixa = { indice: number; slideId: string; nome: string; cor: string | null; linhas: LinhaDaVista[] }
 
 /**
- * As faixas do modo "Por partes" (e as cores do "So texto"): cada aparicao de um pai no arranjo abre uma faixa com ele e os filhos, na ordem do
+ * As faixas do modo "So texto" (nome e cor da parte a esquerda): cada aparicao de um pai no arranjo abre uma faixa com ele e os filhos, na ordem do
  * arranjo (parte repetida aparece de novo). O nome segue o FreeShow: pais DISTINTOS com o mesmo nome ganham " 1", " 2" (o mesmo pai repetido
  * fica com o mesmo nome). O numero de cada slide e a posicao no arranjo + 1 (filhos e desativados contam), o mesmo da miniatura.
  */
@@ -278,4 +310,20 @@ export function faixasDoArranjo(arranjo: ItemDoArranjo[], slides: { [id: string]
         } else faixas[faixas.length - 1].linhas.push(linha)
     })
     return faixas
+}
+
+// ---------------------------------------------------------------- G4: a lista do "So texto" rola sozinha
+
+export const MARGEM_ROLAGEM = 12
+
+/**
+ * Leva G (G4): o `scrollTop` que traz o paragrafo no ar a vista DENTRO da lista (que e o proprio rolador), ou null se ele ja esta inteiro
+ * na faixa visivel. `topo` = posicao do paragrafo no conteudo da lista; `vistaTopo`/`vistaAltura` = a faixa visivel (scrollTop e clientHeight).
+ * Maior que a faixa: alinha o topo. Nunca negativo.
+ */
+export function rolagemPara(topo: number, altura: number, vistaTopo: number, vistaAltura: number, margem = MARGEM_ROLAGEM): number | null {
+    const fim = topo + altura
+    if (topo >= vistaTopo && fim <= vistaTopo + vistaAltura) return null
+    if (topo < vistaTopo || altura + margem * 2 > vistaAltura) return Math.max(0, topo - margem)
+    return Math.max(0, fim - vistaAltura + margem)
 }

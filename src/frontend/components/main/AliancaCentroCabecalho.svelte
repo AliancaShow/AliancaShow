@@ -19,6 +19,8 @@
     import AliancaNotasShow from "./AliancaNotasShow.svelte"
 
     export let automatico = 6
+    // leva G (G3): a largura do centro, para o automatico da letra do So texto
+    export let largura = 1274
 
     const nomeDe = (item: { id?: string; type?: string; name?: string } | null | undefined, _shows?: unknown): string => {
         if (!item?.id) return ""
@@ -63,7 +65,7 @@
     {#if atual}<span class="depois">depois: {proximo || "—"}</span>{/if}
     {#if aoVivo}<span class="vivo">AO VIVO · a igreja vê este item</span>{/if}
     <span class="vao"></span>
-    {#if showId}<AliancaCentroVista {automatico} />{/if}
+    {#if showId}<AliancaCentroVista {automatico} {largura} />{/if}
     <button type="button" class="ajuda" class:aberto={atalhosAbertos} data-acao="centro-atalhos" data-title="Atalhos desta tela" aria-label="Atalhos desta tela" tabindex="-1" bind:this={botaoAtalhos} on:mousedown|preventDefault on:click={abrirAtalhos}>?</button>
     {#if problemaNaOrigem}<button type="button" class="ponto" data-acao="origem-aviso" data-title="Problema no modelo de alguma saída: ver em ⋮ › Saídas e modelos" aria-label="Problema no modelo de alguma saída" tabindex="-1" on:mousedown|preventDefault on:click={() => (maisAberto = true)}></button>{/if}
     <AliancaCentroMais bind:aberto={maisAberto} on:notas={() => (notasAbertas = true)} on:organizar={() => showId && abrirOrganizarPartes([showId])} />

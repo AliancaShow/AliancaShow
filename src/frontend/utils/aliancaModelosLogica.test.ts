@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { SEM_CATEGORIA, TODOS, categoriaDoNovo, deveColarModelo, categoriasDaLista, modelosDaLista, musicasDaBusca, nomeDaCategoria, nomeLivre, usosDoModelo } from "./aliancaModelosLogica"
+import { SEM_CATEGORIA, TODOS, categoriaDoNovo, copiaDoModelo, nomeDaCopia, deveColarModelo, categoriasDaLista, modelosDaLista, musicasDaBusca, nomeDaCategoria, nomeLivre, usosDoModelo } from "./aliancaModelosLogica"
 
 const categorias = {
     scripture: { name: "category.scripture", default: true },
@@ -85,5 +85,31 @@ describe("apagar modelo: onde ele esta em uso (André 25/nov)", () => {
     })
     it("a aparencia do Visual nao e coluna de modelo", () => {
         expect(usosDoModelo("m1", { visuais: [{ nome: "X", saidas: { a: { aparencia: "m1" } } }] })).toEqual([])
+    })
+})
+
+describe("leva G (G7a): Duplicar modelo", () => {
+    const original = { name: "Bíblia NDI", category: "cat1", isDefault: true, modified: 123, settings: { resolution: { width: 1920, height: 1080 } }, items: [{ type: "text", style: "top:0px;" }] }
+    it("nome '(cópia)', depois '(cópia) 2'", () => {
+        expect(nomeDaCopia("Bíblia NDI", ["Bíblia NDI"])).toBe("Bíblia NDI (cópia)")
+        expect(nomeDaCopia("Bíblia NDI", ["Bíblia NDI", "Bíblia NDI (cópia)"])).toBe("Bíblia NDI (cópia) 2")
+    })
+    it("cópia de cópia não empilha o sufixo", () => {
+        expect(nomeDaCopia("Bíblia NDI (cópia)", ["Bíblia NDI", "Bíblia NDI (cópia)"])).toBe("Bíblia NDI (cópia) 2")
+        expect(nomeDaCopia("Bíblia NDI (cópia) 2", ["Bíblia NDI (cópia)", "Bíblia NDI (cópia) 2"])).toBe("Bíblia NDI (cópia) 3")
+    })
+    it("sem isDefault e sem modified; mesma categoria; items e settings iguais e não compartilhados", () => {
+        const c = copiaDoModelo(original, [original.name])
+        expect(c.name).toBe("Bíblia NDI (cópia)")
+        expect(c.isDefault).toBeUndefined()
+        expect(c.modified).toBeUndefined()
+        expect(c.category).toBe("cat1")
+        expect(c.items).toEqual(original.items)
+        expect(c.settings).toEqual(original.settings)
+        expect(c.items).not.toBe(original.items)
+        expect(c.settings).not.toBe(original.settings)
+        c.items[0].style = "top:9px;"
+        expect(original.items[0].style).toBe("top:0px;")
+        expect(original.isDefault).toBe(true)
     })
 })
