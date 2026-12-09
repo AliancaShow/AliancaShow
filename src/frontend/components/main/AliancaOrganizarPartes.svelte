@@ -4,8 +4,10 @@
     // Abrir. Ao fim: o resumo, "Desfazer este lote" e "Desfazer esta música". A conta e o lote: utils/aliancaPartesLogica, aliancaPartesLote.
     // Leva G (G1/G8): com a internet, rodadas de 20 ("Consultar as próximas 20" continua de onde parou); cada música diz o que a internet deu
     // (pela internet / a internet não achou / não respondeu / não consultada ainda); "Para revisar" acumula e volta ao reabrir.
-    import { abrirMusica, aplicarUm, desfazer, esquecerConsultas, fecharOrganizarPartes, lotePartes, nomeDoRotulo, pararLote, pularUm, rodarLote, RODADA_INTERNET, totalNaMemoria, ultimoLote, type ItemDoLote } from "../../utils/aliancaPartesLote"
+    // Leva H: cada item mostra as partes como ficam ("Verso (4 slides) · Refrão (5)") e os repetidos com caixinha; o botão diz quantos saem.
+    import { abrirMusica, aplicarUm, desfazer, esperaRevisao, esquecerConsultas, fecharOrganizarPartes, lotePartes, marcarRepetido, nomeDoRotulo, pararLote, pularUm, repetidosMarcados, rodarLote, RODADA_INTERNET, temOQueAplicar, totalNaMemoria, ultimoLote, type ItemDoLote } from "../../utils/aliancaPartesLote"
     import { NOMES_PT, seloDaConsulta } from "../../utils/aliancaPartesLogica"
+    import { chaveDoRepetido, type Repetido } from "../../utils/aliancaPartesBlocos"
 
     function portal(no: HTMLElement) {
         document.body.appendChild(no)
@@ -15,7 +17,7 @@
     $: e = $lotePartes
     $: ocupado = e.fase === "rodando" || e.fase === "aplicando"
     $: umaSo = !!e.ids && e.ids.length === 1
-    $: revisar = e.itens.filter((i) => i.estado === "revisar")
+    $: revisar = e.itens.filter(esperaRevisao)
     $: aplicadas = e.itens.filter((i) => i.estado === "aplicada" || i.estado === "aplicada-a-mao")
     // revisao M4: o ultimo lote gravado continua desfazivel depois de fechar e abrir a janela
     let anterior: ReturnType<typeof ultimoLote> = null
@@ -60,6 +62,18 @@
         if (!linhas.length && (i.pendente || i.mudou)) Object.values(i.decisao.rotulos).forEach((g) => linhas.push({ antes: "", depois: rotulo(g) }))
         return linhas
     }
+    const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+    const partesDe = (i: ItemDoLote) => (i.decisao.estrutura?.partes || []).map((p) => `${p.nome} (${plural(p.slides, "slide", "slides")})`).join(" · ")
+    const repetidosDe = (i: ItemDoLote) => i.decisao.estrutura?.repetidos || []
+    function textoDoRepetido(r: Repetido): string {
+        const onde = r.noFim ? ", no fim" : r.depoisDe ? `, depois de ${r.depoisDe}` : ""
+        return `${r.nome} de novo${onde} — ${plural(r.slides, "slide", "slides")} — “${r.linhas.join(" / ")}…”`
+    }
+    function textoDoAplicar(i: ItemDoLote, marcados: number): string {
+        const n = plural(marcados, "repetido", "repetidos")
+        if (i.soRepetidos) return `Tirar ${n}`
+        return marcados ? `Aplicar e tirar ${n}` : "Aplicar"
+    }
     let ocupadoItem = ""
     async function aplicar(id: string) {
         ocupadoItem = id
@@ -94,10 +108,7 @@
             </div>
 
             {#if e.fase === "pronto"}
-                <p class="txt">
-                    Dá nome às partes dos slides (Verso, Refrão, Pré-refrão, Ponte…) pela repetição da própria letra e, se quiser, pela letra com as partes achada na internet (Genius e Ultimate Guitar). Nunca muda o texto, a ordem nem divide slides.
-                    Só é aplicado sozinho o que a internet confirma com certeza; o resto fica para você revisar.
-                </p>
+                <p class="txt">Dá nome às partes dos slides (Verso, Refrão, Pré-refrão, Ponte…) pela repetição da própria letra e, se quiser, pela letra com as partes achada na internet (Genius e Ultimate Guitar). Com a internet, as linhas de uma mesma parte viram um bloco só (um “Refrão” com as linhas dentro). Nunca muda o texto nem a ordem. Só é aplicado sozinho o que a internet confirma com certeza; partes repetidas só saem se você marcar.</p>
                 <p class="txt mudo">Ficam de fora: os rascunhos do Sirvo, {umaSo ? "e música no ar" : "a música aberta, as do roteiro aberto, o que está no ar"} e as que já têm partes (a não ser que marque abaixo). Antes de gravar, o app faz um backup automático.</p>
                 <label class="op"><input type="checkbox" bind:checked={$lotePartes.internet} /> Consultar a internet ({RODADA_INTERNET} músicas por rodada; a próxima continua de onde parou)</label>
                 <label class="op"><input type="checkbox" bind:checked={$lotePartes.refazer} /> Refazer também as que já têm partes</label>
@@ -121,59 +132,77 @@
                 {#if e.atual && !ocupado}<p class="mudo">{e.atual}</p>{/if}
             {/if}
 
-                {#if revisar.length}
-                    <div class="sub">Para revisar ({revisar.length})</div>
-                    <div class="lista" data-acao="lista-revisar">
-                        {#each revisar as i (i.showId)}
-                            <div class="it">
-                                <div class="cab">
-                                    <span class="nome">{i.nome}</span>
-                                    <span class="org" data-acao="selo-consulta">{seloDaConsulta(i.consulta, i.decisao.origem, i.soEsta)}</span>
-                                    <span class="rod">{i.rodada ? `rodada ${i.rodada}` : "de antes"}</span>
-                                    <span class="esp"></span>
-                                    <button type="button" class="sec" disabled={!!ocupadoItem || ocupado || i.mudou || (!i.pendente && !i.mudancas.length)} title={i.mudou ? "A música mudou depois da sugestão: rode só esta música" : ""} on:click={() => aplicar(i.showId)}>Aplicar</button>
-                                    <button type="button" class="sec" disabled={!!ocupadoItem || ocupado} title={i.mudou ? "Dispensar: tira da lista sem gravar" : ""} on:click={() => pularUm(i.showId)}>{i.mudou ? "Dispensar" : "Pular"}</button>
-                                    <button type="button" class="sec" disabled={ocupado} on:click={() => abrirMusica(i.showId)}>Abrir</button>
-                                </div>
+            {#if revisar.length}
+                <div class="sub">Para revisar ({revisar.length})</div>
+                <div class="lista" data-acao="lista-revisar">
+                    {#each revisar as i (i.showId)}
+                        <div class="it">
+                            <div class="cab">
+                                <span class="nome">{i.nome}</span>
+                                <span class="org" data-acao="selo-consulta">{seloDaConsulta(i.consulta, i.decisao.origem, i.soEsta)}</span>
+                                <span class="rod">{i.rodada ? `rodada ${i.rodada}` : "de antes"}</span>
+                                <span class="esp"></span>
+                                <button type="button" class="sec" data-acao="aplicar-item" disabled={!!ocupadoItem || ocupado || i.mudou || (!i.pendente && !temOQueAplicar(i))} title={i.mudou ? "A música mudou depois da sugestão: rode só esta música" : ""} on:click={() => aplicar(i.showId)}>{textoDoAplicar(i, repetidosMarcados(i).length)}</button>
+                                <button type="button" class="sec" data-acao="pular-item" disabled={!!ocupadoItem || ocupado} title={i.mudou ? "Dispensar: tira da lista sem gravar" : i.soRepetidos ? "Os repetidos ficam na música" : ""} on:click={() => pularUm(i.showId)}>{i.mudou ? "Dispensar" : i.soRepetidos ? "Deixar" : "Pular"}</button>
+                                <button type="button" class="sec" disabled={ocupado} on:click={() => abrirMusica(i.showId)}>Abrir</button>
+                            </div>
+                            {#if i.soRepetidos}<div class="mot" data-acao="ja-organizada">Partes já organizadas em blocos. Falta só decidir os repetidos.</div>{/if}
+                            {#if !i.soRepetidos}
                                 <div class="ad">
                                     {#each antesDepois(i) as l}<span class="par"><s>{l.antes}</s> → <b>{l.depois}</b></span>{/each}
                                 </div>
-                                {#if i.decisao.motivos.length || i.decisao.avisos.length}<div class="mot">{[...i.decisao.motivos, ...i.decisao.avisos].join(" · ")}</div>{/if}
-                            </div>
-                        {/each}
-                    </div>
-                {/if}
+                            {/if}
+                            {#if partesDe(i)}<div class="partes" data-acao="partes-item"><span class="mudo">Partes:</span> {partesDe(i)}</div>{/if}
+                            {#if repetidosDe(i).length}
+                                <div class="reps" data-acao="repetidos-item">
+                                    <span class="mudo">Repetidos (saem da música só se marcados; no culto, volte à parte pela letra dela, Q a P, ou Z para o refrão):</span>
+                                    {#each repetidosDe(i) as r (chaveDoRepetido(r))}
+                                        <label class="rep">
+                                            <input type="checkbox" checked={(i.marcados ?? repetidosDe(i).map(chaveDoRepetido)).includes(chaveDoRepetido(r))} disabled={!!ocupadoItem || ocupado || i.mudou} on:change={(ev) => marcarRepetido(i.showId, chaveDoRepetido(r), ev.currentTarget.checked)} />
+                                            <span>{textoDoRepetido(r)} <i>{r.tipo === "referencia" ? "(o mesmo slide chamado de novo: sai só desta posição)" : "(cópia em outros slides: esses slides saem)"}</i></span>
+                                        </label>
+                                    {/each}
+                                </div>
+                            {/if}
+                            {#if i.decisao.motivos.length || i.decisao.avisos.length}<div class="mot">{[...i.decisao.motivos, ...i.decisao.avisos].join(" · ")}</div>{/if}
+                        </div>
+                    {/each}
+                </div>
+            {/if}
 
-                {#if aplicadas.length}
-                    <div class="sub">Organizadas ({aplicadas.length})</div>
-                    <div class="lista curta">
-                        {#each aplicadas as i (i.showId)}
-                            <div class="it linha">
-                                <span class="nome">{i.nome}</span>
-                                <span class="esp"></span>
-                                <button type="button" class="sec" disabled={!!ocupadoItem || ocupado} on:click={() => desfazerUma(i.showId)}>Desfazer esta música</button>
-                            </div>
-                        {/each}
-                    </div>
-                {/if}
+            {#if aplicadas.length}
+                <div class="sub">Organizadas ({aplicadas.length})</div>
+                <div class="lista curta">
+                    {#each aplicadas as i (i.showId)}
+                        <div class="it linha">
+                            <span class="nome">{i.nome}</span>
+                            <span class="esp"></span>
+                            <button type="button" class="sec" disabled={!!ocupadoItem || ocupado} on:click={() => desfazerUma(i.showId)}>Desfazer esta música</button>
+                        </div>
+                    {/each}
+                </div>
+            {/if}
 
-                {#if e.fase === "fim"}
-                    {#if e.internet && !e.ids && (e.naoConsultadas.length || e.naoLidas)}
-                        <details class="ainda" data-acao="ainda-nao-consultadas">
-                            <summary>Ainda não consultadas na internet ({e.faltam}){#if e.naoLidas} · {e.naoLidas} ainda não lidas{/if}</summary>
-                            <div class="nomes">
-                                {#each e.naoConsultadas as n}<span>{n} <i>não consultada ainda (próxima rodada)</i></span>{/each}
-                                {#if e.faltam > e.naoConsultadas.length}<span class="mudo">e mais {e.faltam - e.naoConsultadas.length}…</span>{/if}
-                            </div>
-                        </details>
-                    {/if}
-                    <div class="acoes">
-                        {#if houveGravacao}<button type="button" class="sec" data-acao="desfazer-lote" disabled={!!ocupadoItem} on:click={desfazerTudo}>Desfazer este lote</button>{/if}
-                        <span class="esp"></span>
-                        {#if proximas}<button type="button" class="sec" data-acao="consultar-proximas" disabled={!!ocupadoItem} on:click={rodarLote}>Consultar as próximas {RODADA_INTERNET}</button>{/if}
-                        <button type="button" class="primario" on:click={fecharOrganizarPartes}>Fechar</button>
-                    </div>
+            {#if e.fase === "fim"}
+                {#if e.internet && !e.ids && (e.naoConsultadas.length || e.naoLidas)}
+                    <details class="ainda" data-acao="ainda-nao-consultadas">
+                        <summary
+                            >Ainda não consultadas na internet ({e.faltam}){#if e.naoLidas}
+                                · {e.naoLidas} ainda não lidas{/if}</summary
+                        >
+                        <div class="nomes">
+                            {#each e.naoConsultadas as n}<span>{n} <i>não consultada ainda (próxima rodada)</i></span>{/each}
+                            {#if e.faltam > e.naoConsultadas.length}<span class="mudo">e mais {e.faltam - e.naoConsultadas.length}…</span>{/if}
+                        </div>
+                    </details>
                 {/if}
+                <div class="acoes">
+                    {#if houveGravacao}<button type="button" class="sec" data-acao="desfazer-lote" disabled={!!ocupadoItem} on:click={desfazerTudo}>Desfazer este lote</button>{/if}
+                    <span class="esp"></span>
+                    {#if proximas}<button type="button" class="sec" data-acao="consultar-proximas" disabled={!!ocupadoItem} on:click={rodarLote}>Consultar as próximas {RODADA_INTERNET}</button>{/if}
+                    <button type="button" class="primario" on:click={fecharOrganizarPartes}>Fechar</button>
+                </div>
+            {/if}
         </div>
     </div>
 {/if}
@@ -385,5 +414,24 @@
     .mot {
         font-size: 11.5px;
         color: var(--luz-mudo);
+    }
+    .partes {
+        font-size: 12px;
+    }
+    .reps {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 12px;
+    }
+    .rep {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+    }
+    .rep i {
+        color: var(--luz-mudo);
+        font-style: normal;
+        font-size: 11px;
     }
 </style>
