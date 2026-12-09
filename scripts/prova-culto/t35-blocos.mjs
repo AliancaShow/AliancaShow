@@ -44,9 +44,13 @@ const fimDaRodada = async () => {
 /** slides e leiautes da musica, como estao no cache */
 // sem o ruido do Textbox (autoFontSize), com as chaves em ordem e a cor vazia igual a null (revisao: falha intermitente)
 const foto = (k) =>
-    j.ev(`const s=get(S.showsCache)[${JSON.stringify(IDS[k])}]; if(!s) return "null"
+    j
+        .ev(
+            `const s=get(S.showsCache)[${JSON.stringify(IDS[k])}]; if(!s) return "null"
 const limpo=(v,k)=>{ if(Array.isArray(v)) return v.map(x=>limpo(x)); if(v&&typeof v==="object"){ const o={}; Object.keys(v).sort().forEach(c=>{ if(c==="autoFontSize"||c==="previewAutoFontSize") return; o[c]=limpo(v[c],c) }); return o } return k==="color"&&!v?null:v }
-return JSON.stringify(limpo({slides:s.slides,layouts:s.layouts}))`).then(JSON.parse)
+return JSON.stringify(limpo({slides:s.slides,layouts:s.layouts}))`
+        )
+        .then(JSON.parse)
 /** a ordem achatada (o que as setas percorrem), pelo proprio FreeShow (_show().layouts().ref()) */
 const achatado = (k) => j.ev(`const H=await import(U("components/helpers/shows")); const s=get(S.showsCache)[${JSON.stringify(IDS[k])}]; const ref=H._show(${JSON.stringify(IDS[k])}).layouts("active").ref()[0]||[]; return JSON.stringify(ref.map(r=>r.id+"="+(s.slides[r.id].items[0].lines.map(l=>l.text[0].value).join("/"))))`).then(JSON.parse)
 const entradas = (k) => j.ev(`const s=get(S.showsCache)[${JSON.stringify(IDS[k])}]; return JSON.stringify(s.layouts.L.slides)`).then(JSON.parse)
