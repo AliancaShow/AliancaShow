@@ -33,8 +33,9 @@ const fimDaRodada = async () => {
     }
     return false
 }
-// os titulos que a internet simulada recebeu numa rodada
-const buscasDesde = (n) => j.ev(`return window.__t31.slice(${n}).filter(p=>p.acao==="buscar").map(p=>p.titulo)`)
+// os titulos que a internet simulada recebeu numa rodada. So as musicas T31: o perfil de teste tem musicas reais sem partes (ex.: "ousado
+// amor (ao vivo)") que tambem entram na fila e vao para a internet simulada (que responde "nao achou"); a fumaca nao supoe o acervo so dela
+const buscasDesde = (n) => j.ev(`return window.__t31.slice(${n}).filter(p=>p.acao==="buscar" && /^000 T31 Musica /.test(p.titulo||"")).map(p=>p.titulo)`)
 const totalBuscas = () => j.ev(`return window.__t31.length`)
 const estado = () => j.ev(`const L=await import(U("utils/aliancaPartesLote")); const e=get(L.lotePartes); return JSON.stringify({fase:e.fase, rodada:e.rodada, faltam:e.faltam, resumo:e.resumo, aviso:e.aviso, revisar:e.itens.filter(i=>i.estado==="revisar").map(i=>i.nome)})`).then(JSON.parse)
 const seloDe = (n) => j.ev(`const it=[...document.querySelectorAll('[data-acao="lista-revisar"] .it')].find(x=>x.querySelector(".nome")?.innerText===${JSON.stringify(n)}); return it ? it.querySelector('[data-acao="selo-consulta"]').innerText+" | "+it.querySelector(".rod").innerText : ""`)
