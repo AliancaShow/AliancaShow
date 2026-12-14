@@ -137,6 +137,18 @@ export const DADOS_TRAVADOS = {
 }
 
 export const EXCECOES = {
+    "src/frontend/components/drawer/live/NDIStream.svelte": {
+        motivo: "leva I1 (aprovo André 14/dez): fonte ao vivo da janela: assinatura por token (e.sender no main), desenho sincrono com confirmacao por seq, segura 2 s e limpa, tetos de qps por lugar, captura de janela de programa (fechada/minimizada/reabriu com botao). Roda na janela de saida",
+        sha: "dd44762c67390d07db2f41e5fe9a16885832ec149b38be227be2d934ac9453ac"
+    },
+    "src/frontend/components/main/popups/ChooseCamera.svelte": {
+        motivo: "leva I1 (aprovo André 14/dez): popup do item Camera com tres secoes (webcams, NDI da rede sem as proprias saidas, janelas de programas sem as do app); grava tipo/name/id prefixado (rollback nao abre webcam padrao)",
+        sha: "a06984cda24f4393940f7b26dc42ec27d42a5230bbd9f9caabdf64b139e5bb56"
+    },
+    "src/frontend/components/slide/SlideItems.svelte": {
+        motivo: "leva I1 (aprovo André 14/dez): item camera de tipo ndi/janela desenhado pelo NDIStream com recorte; tipo desconhecido falha alto; icone na miniatura da lista. Roda na janela de saida",
+        sha: "3d885946aa7c17727a0d211a90d0fb6956559a178c693ec10dd6a277d1d1bc37"
+    },
     "src/frontend/components/edit/values/boxes.ts": {
         motivo: "linha-da-cor (aprovado pelo André 27/nov, Aprovo os quatro): a cor do texto saiu da linha da familia e ganhou linha propria com rotulo; nonTextboxTextStyle acha textFit e color pela chave (setBoxInputValue), nao pela posicao. Nenhum valor gravado ou desenho do telao muda",
         sha: "c7076565501af04a06643571b8f1f9e0196a1594d7c713b41c1e1132dcddb4be"
@@ -562,7 +574,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "d8c9f5da45f1928e9cd10243e72b7d15e0acb9e10676113a8581b57dd3ab0918"
+export const SHA_EXCECOES = "9617bde18ca852f4da63ef60cd26c1f23a85e8e513c6b9ebc33de2892b838317"
 export const SHA_NOVOS = "af868e133fb633c35f5ae89cad676aa322f2873e109ec34aa625d85a68ef5b05"
 export const SHA_TRAVADOS = "30b3ae349eeb1a8ab104f0b526d2a36b17766ac1fa14d0d6d96cea3d9551b4ba"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
