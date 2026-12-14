@@ -6,6 +6,8 @@
     import { AudioPlayer } from "../../../audio/audioPlayer"
     import { AudioPlaylist } from "../../../audio/audioPlaylist"
     import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
+    import { caminhosSoltos, soltarNaGavetaDeAudio } from "../../../utils/aliancaSoltarAudio"
+    import { audioAceitaSoltar } from "../../../utils/aliancaSoltarArquivoLogica"
     import { activePlaylist, activePopup, activeRename, audioFolders, audioPlaylists, drawerTabsData, effectsLibrary, labelsDisabled, media, outLocked, selectAllAudio, selected } from "../../../stores"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
     import { translateText } from "../../../utils/language"
@@ -312,6 +314,22 @@
 
         if (active === "inputs") inputsTab = id
     }
+
+    // leva J (4): arquivo do Explorer solto na lista do Áudio. A playlist aberta tem o DropArea dela (que já marcou o drop como tratado):
+    // aqui só fora dela (M5.1). Entradas, metrônomo e efeitos não são lista de músicas: o drop passa reto.
+    $: pastaAberta = !isDefault && !playlist && active ? (rootPath === path ? $audioFolders[active]?.name || "" : splitPath(path).name) || undefined : undefined
+    const aceita = (e: DragEvent) => audioAceitaSoltar({ jaTratado: e.defaultPrevented, playlist: !!playlist, aba: active, soLeitura: false })
+    function arrastandoDoComputador(e: DragEvent) {
+        if (!e.dataTransfer?.types?.includes("Files") || !aceita(e)) return
+        e.preventDefault()
+    }
+    function soltarDoComputador(e: DragEvent) {
+        if (!e.dataTransfer?.files?.length || !aceita(e)) return
+        e.preventDefault()
+        e.stopPropagation()
+        // so-leitura: soltarNaGavetaDeAudio recusa com aviso (nunca calado)
+        void soltarNaGavetaDeAudio(caminhosSoltos(e), pastaAberta)
+    }
 </script>
 
 <svelte:window on:keydown={keydown} />
@@ -331,7 +349,7 @@
     </div>
 {/if}
 
-<div class="scroll" style="flex: 1;overflow-y: auto;" class:full={active === "inputs" || active === "effects_library"} bind:this={scrollElem}>
+<div class="scroll" style="flex: 1;overflow-y: auto;" class:full={active === "inputs" || active === "effects_library"} bind:this={scrollElem} on:dragover={arrastandoDoComputador} on:drop={soltarDoComputador}>
     <div class="grid" style={active !== "inputs" && active !== "effects_library" && (playlist ? playlist.songs.length : searchedFiles.length) ? "" : "height: 100%;"}>
         {#if active === "inputs"}
             {#if inputsTab === "microphones"}

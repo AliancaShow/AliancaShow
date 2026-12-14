@@ -13,6 +13,7 @@
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import NavigationSections from "./NavigationSections.svelte"
+    import { caminhosSoltos, soltarNaGavetaDeAudio } from "../../../utils/aliancaSoltarAudio"
 
     const profile = getAccess("audio")
     $: readOnly = profile.global === "read"
@@ -117,19 +118,35 @@
 
         activeRename.set("category_audio_" + playlistId)
     }
+
+    // leva J (4): o mesmo soltar da lista do Audio (musica vai para Favoritos, pasta vira pasta de audio, o resto recusa com aviso)
+    function arrastando(e: DragEvent) {
+        if (!e.dataTransfer?.types?.includes("Files")) return
+        e.preventDefault()
+    }
+    function soltar(e: DragEvent) {
+        if (!e.dataTransfer?.files?.length) return
+        e.preventDefault()
+        e.stopPropagation()
+        void soltarNaGavetaDeAudio(caminhosSoltos(e))
+    }
 </script>
 
-<NavigationSections {sections} active={activeSubTab} on:rename={updateName}>
-    <div slot="section_3" style="padding: 8px;{playlists ? 'padding-top: 12px;' : ''}">
-        <MaterialButton style="width: 100%;" title="new.playlist" variant="outlined" disabled={readOnly} on:click={createPlaylist} small>
-            <Icon id="add" size={$labelsDisabled ? 0.9 : 1} white={$labelsDisabled} />
-            {#if !$labelsDisabled}<T id="new.playlist" />{/if}
-        </MaterialButton>
-    </div>
-    <div slot="section_4" style="padding: 8px;{foldersList.length ? 'padding-top: 12px;' : ''}">
-        <MaterialButton style="width: 100%;" title="new.system_folder" variant="outlined" disabled={readOnly} on:click={addFolder} small>
-            <Icon id="add" size={$labelsDisabled ? 0.9 : 1} white={$labelsDisabled} />
-            {#if !$labelsDisabled}<T id="new.system_folder" />{/if}
-        </MaterialButton>
-    </div>
-</NavigationSections>
+<!-- leva J (4): arquivo/pasta do Explorer na arvore do Audio. Para aqui (o DropArea "navigation" daria um aviso em ingles e tomaria arquivo
+     sem tipo por pasta); arrasto interno (sem "Files", ex.: audio para a playlist) segue para o DropArea -->
+<div style="display: contents;" on:dragover={arrastando} on:drop={soltar}>
+    <NavigationSections {sections} active={activeSubTab} on:rename={updateName}>
+        <div slot="section_3" style="padding: 8px;{playlists ? 'padding-top: 12px;' : ''}">
+            <MaterialButton style="width: 100%;" title="new.playlist" variant="outlined" disabled={readOnly} on:click={createPlaylist} small>
+                <Icon id="add" size={$labelsDisabled ? 0.9 : 1} white={$labelsDisabled} />
+                {#if !$labelsDisabled}<T id="new.playlist" />{/if}
+            </MaterialButton>
+        </div>
+        <div slot="section_4" style="padding: 8px;{foldersList.length ? 'padding-top: 12px;' : ''}">
+            <MaterialButton style="width: 100%;" title="new.system_folder" variant="outlined" disabled={readOnly} on:click={addFolder} small>
+                <Icon id="add" size={$labelsDisabled ? 0.9 : 1} white={$labelsDisabled} />
+                {#if !$labelsDisabled}<T id="new.system_folder" />{/if}
+            </MaterialButton>
+        </div>
+    </NavigationSections>
+</div>
