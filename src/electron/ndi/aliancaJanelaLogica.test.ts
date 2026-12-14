@@ -51,3 +51,14 @@ describe("ajudantes", () => {
         expect(filtrarJanelas(l, ["window:2:1"])).toEqual([{ fonteId: "window:3:0", name: "Bloco" }])
     })
 })
+
+describe("programa sem icone (B6)", () => {
+    const semIcone = { fonteId: "window:100:0", name: "Janela X", icone: "" }
+    it("regra 1 exige o titulo igual", () => {
+        expect(resolverJanela(semIcone, [{ fonteId: "window:100:0", name: "Janela X", icone: "" }], [])).toEqual({ fonteId: "window:100:0", motivo: "regra1" })
+        expect(resolverJanela(semIcone, [{ fonteId: "window:100:0", name: "Outra coisa", icone: "" }], [])).toEqual({ fonteId: null, motivo: "nao_encontrada" })
+    })
+    it("regra 2 nao vale", () => {
+        expect(resolverJanela(semIcone, [{ fonteId: "window:7:0", name: "Janela X", icone: "" }], [])).toEqual({ fonteId: null, motivo: "nao_encontrada" })
+    })
+})

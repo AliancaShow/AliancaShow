@@ -34,7 +34,9 @@ export function resolverJanela(salvo: JanelaSalva, lista: JanelaListada[], nossa
     const livres = filtrarJanelas(lista, nossas)
     const icone = salvo?.icone || ""
     const mesmoId = livres.find((j) => j.fonteId === salvo?.fonteId)
-    if (mesmoId && mesmoId.icone === icone) return { fonteId: mesmoId.fonteId, motivo: "regra1" }
+    // programa sem icone (B6): o icone vazio nao identifica nada. Regra 1 exige tambem o titulo igual; regra 2 nao vale
+    if (mesmoId && mesmoId.icone === icone && (icone || mesmoId.name === salvo?.name)) return { fonteId: mesmoId.fonteId, motivo: "regra1" }
+    if (!icone) return { fonteId: null, motivo: "nao_encontrada" }
     const iguais = livres.filter((j) => j.name === salvo?.name && j.icone === icone)
     if (iguais.length === 1) return { fonteId: iguais[0].fonteId, motivo: "regra2" }
     return { fonteId: null, motivo: iguais.length > 1 ? "ambigua" : "nao_encontrada" }

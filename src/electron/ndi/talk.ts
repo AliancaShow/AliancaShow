@@ -30,14 +30,14 @@ function vigiar(wc: Electron.WebContents) {
     if (vigiadas.has(wc.id)) return
     vigiadas.add(wc.id)
     const id = wc.id
-    const soltar = () => NdiReceiver.fontes.soltarJanela(id)
+    const soltar = (navegou = false) => NdiReceiver.fontes.soltarJanela(id, navegou)
     wc.once("destroyed", () => {
         vigiadas.delete(id)
         soltar()
     })
-    wc.on("render-process-gone", soltar)
+    wc.on("render-process-gone", () => soltar())
     wc.on("did-start-navigation", (details: any) => {
-        if (details?.isMainFrame && !details?.isSameDocument) soltar()
+        if (details?.isMainFrame && !details?.isSameDocument) soltar(true)
     })
 }
 

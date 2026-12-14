@@ -99,3 +99,63 @@ describe("FontesAoVivo (grandiose falso)", () => {
         f.parar()
     })
 })
+
+describe("revisao I1", () => {
+    function comFinderAtrasado(descobreEm: number) {
+        const t0 = Date.now()
+        const g = falso()
+        const todas = g.fontes
+        ;(g as any).find = async () => ({ sources: () => (Date.now() - t0 >= descobreEm ? todas : []) })
+        return g
+    }
+    it("M4: fundo (end:) da propria saida com o finder recem-nascido: recusado, sem receptor", async () => {
+        const g = comFinderAtrasado(1000)
+        const { f, estados } = montar(g)
+        f.assinar(2, "1-a", "t", { endereco: "10.0.0.2:5961" }, 0)
+        await esperar(1800)
+        expect(g.receives).toBe(0)
+        expect(estados.some((e) => e.estado === "propria")).toBe(true)
+        f.soltar(2, "1-a", "t")
+        f.parar()
+    })
+    it("M4: a gaveta tambem tira as saidas proprias", () => {
+        const { f } = montar(falso())
+        expect(f.semProprias(falso().fontes).map((s) => s.name)).toEqual(["MIDIASALIANCA01 (OBS)"])
+        f.parar()
+    })
+    it("M1: receptor ocioso sai do mapa depois do prazo; reassinar cria outro", async () => {
+        const g = falso()
+        const enviados: any[] = []
+        const f = new FontesAoVivo({
+            carregar: async () => g as unknown as GrandioseNdi,
+            enviar: (_wc, m) => enviados.push(m),
+            avisarPrincipal: () => {},
+            saidaDoWc: () => "s",
+            pc: "X",
+            emissores: () => [],
+            ociosoMs: 1000,
+            log: () => {}
+        })
+        f.assinar(2, "1-a", "t", { tipo: "ndi", nome: "MIDIASALIANCA01 (OBS)" }, 0)
+        await esperar(300)
+        expect(f.receptoresVivos()).toBe(1)
+        f.soltar(2, "1-a", "t")
+        await esperar(2000 + 1000 + 1200) // carencia + ocioso + folga do relogio
+        expect(f.receptoresVivos()).toBe(0)
+        expect(f.contagem.receptoresSoltos).toBe(1)
+        f.assinar(2, "1-a", "t2", { tipo: "ndi", nome: "MIDIASALIANCA01 (OBS)" }, 0)
+        await esperar(300)
+        expect(g.receives).toBe(2)
+        f.soltar(2, "1-a", "t2")
+        f.parar()
+    }, 10_000)
+    it("B1: o motivo de 'negada' e o da propria janela", () => {
+        const { f } = montar(falso())
+        f.assinar(2, "1-a", "a", { tipo: "janela", janela: "A" }, 0)
+        f.assinar(2, "1-a", "b", { tipo: "janela", janela: "B" }, 0)
+        f.estadoLocal(2, "1-a", "a", "negada", "motivo de A")
+        f.estadoLocal(2, "1-a", "b", "negada", "motivo de B")
+        expect(f.estadoDe("janela:A").motivo).toBe("motivo de A")
+        f.parar()
+    })
+})

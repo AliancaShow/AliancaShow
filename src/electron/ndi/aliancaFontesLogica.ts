@@ -16,6 +16,8 @@ export const PROCURANDO_MS = 5000
 export const SEM_IMAGEM_MS = 5000
 export const JANELA_DEVAGAR_MS = 5000
 export const QPS_MINIMO = 5
+/** margem da navegacao (B5): o timeOrigin da pagina nova e o inicio da navegacao, que pode vir um pouco antes do evento no processo principal */
+export const MARGEM_NAVEGACAO_MS = 500
 
 export type FonteAoVivo = { tipo?: string; nome?: string; endereco?: string; janela?: string }
 
@@ -104,7 +106,7 @@ export function estadoDaFonte(p: { agora: number; assinadaEm: number; listada: b
     return p.listada ? "sem_imagem" : "nao_encontrada"
 }
 
-type Token = { wc: number; token: string; chave: string; teto: number; local: Estado | null }
+type Token = { wc: number; token: string; chave: string; teto: number; local: Estado | null; motivo: string }
 type Entrega = { emVoo: Map<number, number>; ultimoEnvio: number; entregas: number[]; prazos: number; desde: number }
 type InfoChave = { assinadaEm: number; soltaEm: number | null; quadros: number[]; ultimoQuadro: number | null }
 
@@ -116,6 +118,8 @@ const cortar = (lista: number[], agora: number, janela: number) => {
 
 export class TabelaDeFontes {
     private paginas = new Map<number, string>()
+    /** depois de uma navegacao do quadro principal, a ordem minima aceita por janela (B5: ASSINAR atrasado da pagina velha nao vira "primeira") */
+    private minimas = new Map<number, number>()
     private tokens = new Map<string, Token>()
     private entregas = new Map<string, Entrega>()
     private chaves = new Map<string, InfoChave>()
@@ -130,6 +134,7 @@ export class TabelaDeFontes {
     private aceitarPagina(wc: number, pagina: string, agora: number): boolean {
         const atual = this.paginas.get(wc)
         if (atual === pagina) return true
+        if (ordemDaPagina(pagina) < (this.minimas.get(wc) ?? -Infinity)) return false
         if (atual !== undefined && ordemDaPagina(pagina) <= ordemDaPagina(atual)) return false
         if (atual !== undefined) this.soltarJanela(wc, agora)
         this.paginas.set(wc, pagina)
@@ -147,7 +152,7 @@ export class TabelaDeFontes {
             this.chaves.set(chave, info)
         } else if (!this.temTokens(chave) && (info.soltaEm === null || agora - info.soltaEm >= CARENCIA_MS)) info.assinadaEm = agora
         info.soltaEm = null
-        this.tokens.set(k, { wc, token, chave, teto: Math.max(0, Number(teto) || 0), local: velho?.chave === chave ? velho.local : null })
+        this.tokens.set(k, { wc, token, chave, teto: Math.max(0, Number(teto) || 0), local: velho?.chave === chave ? velho.local : null, motivo: velho?.chave === chave ? velho.motivo : "" })
         const e = chaveDaEntrega(wc, chave)
         if (!this.entregas.has(e)) this.entregas.set(e, { emVoo: new Map(), ultimoEnvio: -Infinity, entregas: [], prazos: 0, desde: agora })
         return "ok"
@@ -164,8 +169,12 @@ export class TabelaDeFontes {
         return true
     }
 
-    /** a janela fechou, caiu ou navegou (quadro principal): todos os tokens dela saem */
-    soltarJanela(wc: number, agora: number): void {
+    /**
+     * a janela fechou, caiu ou navegou (quadro principal): todos os tokens dela saem. `navegou`: daqui em diante so pagina carregada depois
+     * da navegacao vale (a mensagem atrasada da pagina velha e recusada)
+     */
+    soltarJanela(wc: number, agora: number, navegou = false): void {
+        if (navegou) this.minimas.set(wc, agora - MARGEM_NAVEGACAO_MS)
         const chaves = new Set<string>()
         for (const [k, t] of this.tokens) {
             if (t.wc !== wc) continue
@@ -296,16 +305,27 @@ export class TabelaDeFontes {
     }
 
     /** o estado que a janela conta da captura de janela. Token desconhecido ou pagina velha: ignorado */
-    estadoLocal(wc: number, pagina: string, token: string, estado: Estado): boolean {
+    estadoLocal(wc: number, pagina: string, token: string, estado: Estado, motivo = ""): boolean {
         if (this.paginas.get(wc) !== pagina) return false
         const t = this.tokens.get(chaveDoToken(wc, token))
         if (!t) return false
         t.local = estado
+        t.motivo = motivo
         return true
     }
 
-    locais(chave: string): Estado[] {
-        return [...this.tokens.values()].filter((t) => t.chave === chave && t.local).map((t) => t.local as Estado)
+    /** os estados locais da chave; `soJanelas` (B3): so os tokens dessas janelas (as saidas), para o editor na principal nao acender aviso */
+    locais(chave: string, soJanelas?: number[]): Estado[] {
+        return this.tokensLocais(chave, soJanelas).map((t) => t.local as Estado)
+    }
+
+    /** o motivo (texto do erro) de um token da chave com o estado `estado` (B1: nunca de outra chave) */
+    motivoDe(chave: string, estado: Estado, soJanelas?: number[]): string {
+        return this.tokensLocais(chave, soJanelas).find((t) => t.local === estado && t.motivo)?.motivo || ""
+    }
+
+    private tokensLocais(chave: string, soJanelas?: number[]): Token[] {
+        return [...this.tokens.values()].filter((t) => t.chave === chave && t.local && (!soJanelas || soJanelas.includes(t.wc)))
     }
 
     /** as janelas com estado local `estado` para a chave */

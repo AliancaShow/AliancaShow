@@ -266,3 +266,31 @@ describe("estado local da janela", () => {
         expect(t.janelasComLocal("janela:X", "fechada")).toEqual([LED])
     })
 })
+
+describe("revisao I1", () => {
+    it("B5: ASSINAR atrasado da pagina velha depois da navegacao e recusado", () => {
+        const t = new TabelaDeFontes()
+        t.assinar(LED, "1000-velha", "a", "nome:A", 0, 1500)
+        t.soltarJanela(LED, 5000, true)
+        expect(t.assinar(LED, "1000-velha", "b", "nome:A", 0, 5100)).toBe("pagina_velha")
+        // a pagina nova: timeOrigin pouco antes do evento (margem)
+        expect(t.assinar(LED, "4800-nova", "c", "nome:A", 0, 5200)).toBe("ok")
+    })
+    it("B1: o motivo vem do token da propria chave", () => {
+        const t = new TabelaDeFontes()
+        t.assinar(LED, P1, "a", "janela:A", 0, 0)
+        t.assinar(LED, P1, "b", "janela:B", 0, 0)
+        t.estadoLocal(LED, P1, "a", "negada", "motivo de A")
+        t.estadoLocal(LED, P1, "b", "negada", "motivo de B")
+        expect(t.motivoDe("janela:A", "negada")).toBe("motivo de A")
+    })
+    it("B3: estado local so das janelas pedidas", () => {
+        const t = new TabelaDeFontes()
+        t.assinar(PRINCIPAL, P1, "ed", "janela:A", 10, 0)
+        t.assinar(LED, P1, "led", "janela:A", 0, 0)
+        t.estadoLocal(PRINCIPAL, P1, "ed", "minimizada")
+        t.estadoLocal(LED, P1, "led", "ok")
+        expect(t.locais("janela:A", [LED])).toEqual(["ok"])
+        expect(t.locais("janela:A")).toEqual(["minimizada", "ok"])
+    })
+})

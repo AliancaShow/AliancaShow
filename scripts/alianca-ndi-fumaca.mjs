@@ -6,13 +6,17 @@
 //     do SDK conta 2 conexoes no emissor; a 1a conexao so pelo nome leva ~4-5 s);
 //   - a lenta recebe menos e sem fila (nunca mais de 1 quadro em voo);
 //   - nome inexistente da `nao_encontrada` em ate 6 s;
-//   - emissor morto da `sem_imagem` em ate 6 s; religado, `ok`.
+//   - emissor morto da `sem_imagem` em ate 6 s; religado, `ok`;
+//   - (revisao M1) solto e ocioso: o receptor sai e as conexoes no emissor voltam a 0. Com `--expose-gc` antes do script, forca o GC
+//     se a conexao nao fechar sozinha em 30 s.
 import { spawn } from "node:child_process"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { hostname, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { setFlagsFromString } from "node:v8"
+import { runInNewContext } from "node:vm"
 
 const require = createRequire(import.meta.url)
 const raiz = resolve(fileURLToPath(import.meta.url), "../..")
@@ -85,7 +89,11 @@ fontes = new FontesAoVivo({
     saidaDoWc: (wc) => "saida" + wc,
     pc: hostname(),
     emissores: () => [],
-    log: (...a) => console.log("   [log]", ...a.map(String))
+    log: (...a) => console.log("   [log]", ...a.map(String)),
+    // M1 da revisao: no app sao 60 s; aqui OCIOSO_MS (padrao 5 s) para a fumaca nao demorar
+    ociosoMs: Number(process.env.OCIOSO_MS) || 5000,
+    // o mesmo truque do NdiReceiver.ts (gc sem a flag --expose-gc); FUMACA_SEM_GC=1 mostra o que acontece sem ele
+    coletar: process.env.FUMACA_SEM_GC ? undefined : () => (setFlagsFromString("--expose-gc"), runInNewContext("gc")())
 })
 const esperarEstado = async (chave, estado, desde, prazo) => {
     while (Date.now() - desde < prazo) {
@@ -150,6 +158,22 @@ conferir(fontes.contagem.criadosPorChave[chave] === 1, `religar nao cria recepto
 conferir(conexoes === conexoesDeUm, `conexoes no emissor religado: ${conexoes} (um receptor = ${conexoesDeUm})`)
 
 for (const wc of [2, 3, 4]) fontes.soltar(wc, PAGINA, "u" + wc)
+
+// M1: sem token, depois da carencia e do prazo ocioso, o receptor sai e a conexao fecha (o GC chama NDIlib_recv_destroy)
+const ocioso = Number(process.env.OCIOSO_MS) || 5000
+t0 = Date.now()
+while (fontes.receptoresVivos() > 0 && Date.now() - t0 < 2000 + ocioso + 5000) await esperar(250)
+conferir(fontes.receptoresVivos() === 0, `receptores soltos depois de ${Date.now() - t0} ms sem token (prazo ${ocioso} ms)`)
+t0 = Date.now()
+while (conexoes > 0 && Date.now() - t0 < 30000) await esperar(500)
+console.log(`   conexoes no emissor depois de soltar: ${conexoes} em ${Date.now() - t0} ms`)
+if (conexoes > 0 && typeof globalThis.gc === "function") {
+    globalThis.gc()
+    t0 = Date.now()
+    while (conexoes > 0 && Date.now() - t0 < 10000) await esperar(250)
+    console.log(`   com gc() forcado: ${conexoes} conexoes depois de ${Date.now() - t0} ms`)
+}
+conferir(conexoes === 0, `a conexao do receptor solto fecha (${conexoes})`)
 fontes.parar()
 emissor.kill()
 console.log(falhas.length ? `FUMACA NDI: ${falhas.length} falha(s)` : "FUMACA NDI: ok")

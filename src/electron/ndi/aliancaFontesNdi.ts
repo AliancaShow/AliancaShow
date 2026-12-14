@@ -2,10 +2,12 @@
 // Sem electron aqui: o grandiose, o envio as janelas e o aviso a principal entram por injecao (a fumaca roda isto fora do app,
 // scripts/alianca-ndi-fumaca.mjs). Quem liga ao app: NdiReceiver.ts. A conta pura: aliancaFontesLogica.ts.
 //
-// Receptor NDI: UM por chave, em qualidade cheia, criado uma vez e REUSADO enquanto o app vive. O grandiose deste repo nao tem destroy
-// de receptor (index.d.ts; NDIlib_recv_destroy so roda no GC, grandiose_receive.cc): NAO existe fechamento deterministico. "Parar" =
-// parar de chamar video(). Na queda, continuar chamando video(250): o SDK reconecta sozinho (medido 14/dez: o mesmo receptor volta a
-// receber quando o emissor religa). So se recria quando o receive() nunca resolveu (nao ha objeto para vazar), a cada 5 s com token.
+// Receptor NDI: UM por chave, em qualidade cheia, REUSADO enquanto houver uso. O grandiose deste repo nao tem destroy de receptor
+// (index.d.ts; NDIlib_recv_destroy so roda no GC, grandiose_receive.cc): NAO existe fechamento deterministico. "Parar" = parar de chamar
+// video(). Na queda, continuar chamando video(250): o SDK reconecta sozinho (medido 14/dez: o mesmo receptor volta a receber quando o
+// emissor religa). So se recria quando o receive() nunca resolveu (nao ha objeto para vazar), a cada 5 s com token.
+// Receptor conectado recebe a rede mesmo sem video() (revisao M1): 60 s sem token, a referencia sai do mapa e o GC fecha a conexao.
+// Uma fonte NDI que so manda quadro quando a imagem muda (captura de tela, alguns HX) fica "sem imagem" depois de 5 s parada (B10).
 // A mesma camera usada como fundo (end:) e como item (nome:) abre 2 receptores. Aceito no desenho.
 import { chaveDaFonte, ehChaveDeJanela, ehEstadoLocal, ehFontePropria, estadoDaFonte, filtrarProprias, origemDaChave, TabelaDeFontes, type Estado, type FonteAoVivo } from "./aliancaFontesLogica"
 
@@ -14,6 +16,9 @@ export const ALIANCA_FONTE_ESTADO = "ALIANCA_FONTE_ESTADO"
 const RECRIAR_MS = 5000
 const CRIAR_PRAZO_MS = 10000
 const RELOGIO_ESTADO_MS = 500
+/** o finder novo leva alguns segundos para listar: um fundo (end:) espera ate isto para saber o NOME do endereco (fonte propria?) */
+const FINDER_ASSENTA_MS = 4000
+export const OCIOSO_MS = 60_000
 
 export type QuadroNdi = { type?: string; xres: number; yres: number; data: Uint8Array }
 export type ReceptorNdi = { video: (timeout?: number) => Promise<QuadroNdi> }
@@ -35,11 +40,18 @@ export type DepsFontes = {
     /** o id da SAIDA que mora no webContents `wc` (null = principal ou outra janela) */
     saidaDoWc: (wc: number) => string | null
     pc: string
-    /** os nomes dos emissores NDI ativos deste app */
+    /** os nomes NDI das saidas deste app: as ligadas E as configuradas com NDI (uma desligada pode ser ligada depois) */
     emissores: () => string[]
     grupos?: () => string
     agora?: () => number
     credito?: number
+    /** sem token por este tempo, o receptor e solto (padrao 60 s) */
+    ociosoMs?: number
+    /**
+     * forca o GC depois de soltar um receptor. Medido 14/dez (fumaca NDI): sem GC a conexao no emissor fica aberta (30 s e nada, o
+     * processo parado nao coleta); com gc() fecha em ~250 ms. So roda uma vez por receptor solto (no maximo a cada 60 s por fonte)
+     */
+    coletar?: () => void
     log?: (...a: any[]) => void
 }
 
@@ -52,7 +64,8 @@ export class FontesAoVivo {
     private receptores = new Map<string, Receptor>()
     private lacos = new Set<string>()
     private erros = new Map<string, Estado>()
-    private motivos = new Map<string, string>()
+    private ociosoDesde = new Map<string, number>()
+    private iniciando = new Set<string>()
     private ultimoEstado = new Map<string, string>()
     private finder: FinderNdi | null = null
     private finderPedido: Promise<FinderNdi | null> | null = null
@@ -60,7 +73,7 @@ export class FontesAoVivo {
     private relogio: ReturnType<typeof setInterval> | null = null
     private parado = false
     /** contadores para a fumaca e o diagnostico */
-    readonly contagem = { receptoresCriados: 0, quadrosRecebidos: 0, quadrosEnviados: 0, quadrosTortos: 0, criadosPorChave: {} as Record<string, number> }
+    readonly contagem = { receptoresCriados: 0, receptoresSoltos: 0, quadrosRecebidos: 0, quadrosEnviados: 0, quadrosTortos: 0, criadosPorChave: {} as Record<string, number> }
 
     constructor(private deps: DepsFontes) {
         this.tabela = new TabelaDeFontes({ credito: deps.credito ?? 1 })
@@ -86,20 +99,31 @@ export class FontesAoVivo {
         this.armarRelogio()
         if (ehChaveDeJanela(chave)) return { ok: true }
         // o finder (um so) e quem diz "nao aparece na rede": nasce junto com a primeira assinatura NDI
-        void this.pegarFinder()
-        void this.conferirPropria(chave).then((propria) => {
-            if (propria) return
-            if (!this.lacos.has(chave)) void this.laco(chave)
-        })
+        void this.iniciar(chave)
         return { ok: true }
+    }
+
+    /** o laco so comeca depois de saber se a fonte e uma saida do proprio app (M4: um fundo pelo endereco espera o finder assentar) */
+    private async iniciar(chave: string) {
+        if (this.iniciando.has(chave)) return
+        this.iniciando.add(chave)
+        try {
+            const f = await this.pegarFinder()
+            const o = origemDaChave(chave)
+            if (f && o?.urlAddress) while (!this.nomeDoEndereco(o.urlAddress) && this.agora() - this.finderDesde < FINDER_ASSENTA_MS) await esperar(250)
+        } finally {
+            this.iniciando.delete(chave)
+        }
+        if (this.conferirPropria(chave)) return
+        if (!this.lacos.has(chave) && this.tabela.temTokens(chave)) void this.laco(chave)
     }
 
     soltar(wc: number, pagina: string, token: string) {
         this.tabela.soltar(wc, String(pagina), String(token), this.agora())
     }
 
-    soltarJanela(wc: number) {
-        this.tabela.soltarJanela(wc, this.agora())
+    soltarJanela(wc: number, navegou = false) {
+        this.tabela.soltarJanela(wc, this.agora(), navegou)
     }
 
     confirmar(wc: number, pagina: string, chave: string, seq: number) {
@@ -108,7 +132,7 @@ export class FontesAoVivo {
 
     estadoLocal(wc: number, pagina: string, token: string, estado: unknown, motivo?: string) {
         if (!ehEstadoLocal(estado)) return this.log("[AliancaShow] estado local desconhecido da fonte ao vivo", estado)
-        if (this.tabela.estadoLocal(wc, String(pagina), String(token), estado) && motivo) this.motivos.set(String(token), String(motivo))
+        this.tabela.estadoLocal(wc, String(pagina), String(token), estado, motivo ? String(motivo) : "")
         this.publicarEstados()
     }
 
@@ -124,6 +148,11 @@ export class FontesAoVivo {
             await esperar(500)
         }
         return filtrarProprias(f.sources(), this.deps.pc, this.deps.emissores()).map((s) => ({ name: s.name, endereco: s.urlAddress || "" }))
+    }
+
+    /** a gaveta NDI (RECEIVE_LIST) tambem sem as saidas do proprio app (M4) */
+    semProprias<T extends { name: string }>(fontes: T[]): T[] {
+        return filtrarProprias(fontes, this.deps.pc, this.deps.emissores())
     }
 
     /** o app fecha: todos os lacos param (os receptores ficam para o GC) */
@@ -165,18 +194,22 @@ export class FontesAoVivo {
         return fontes.some((s) => s.name.toLowerCase() === o.name.toLowerCase())
     }
 
-    private async conferirPropria(chave: string): Promise<boolean> {
+    private nomeDoEndereco(endereco: string): string {
+        return this.finder?.sources().find((s) => s.urlAddress === endereco)?.name || ""
+    }
+
+    /** a fonte e uma saida NDI deste app? Recusa ALTA (estado "propria", aviso na cabine) e o laco para. Conferida de novo a cada 500 ms */
+    private conferirPropria(chave: string): boolean {
         const o = origemDaChave(chave)
         if (!o) return false
-        let nome = o.name
-        if (o.urlAddress) {
-            const f = await this.pegarFinder()
-            nome = f?.sources().find((s) => s.urlAddress === o.urlAddress)?.name || ""
-        }
+        const nome = o.urlAddress ? this.nomeDoEndereco(o.urlAddress) : o.name
         const propria = !!nome && ehFontePropria(nome, this.deps.pc, this.deps.emissores())
-        if (propria) this.erros.set(chave, "propria")
-        else if (this.erros.get(chave) === "propria") this.erros.delete(chave)
-        if (propria) this.publicarEstados()
+        const era = this.erros.get(chave) === "propria"
+        if (propria && !era) {
+            this.erros.set(chave, "propria")
+            this.log("[AliancaShow] fonte ao vivo recusada: e uma saida do proprio AliancaShow (" + nome + ")")
+            this.publicarEstados()
+        } else if (!propria && era) this.erros.delete(chave)
         return propria
     }
 
@@ -273,7 +306,42 @@ export class FontesAoVivo {
 
     private armarRelogio() {
         if (this.relogio || this.parado) return
-        this.relogio = setInterval(() => this.publicarEstados(), RELOGIO_ESTADO_MS)
+        this.relogio = setInterval(() => this.tique(), RELOGIO_ESTADO_MS)
+    }
+
+    private tique() {
+        const agora = this.agora()
+        for (const chave of this.tabela.chavesAtivas()) {
+            if (ehChaveDeJanela(chave)) continue
+            // M4/B7: o finder pode ter achado o nome do endereco agora, ou uma saida com NDI foi ligada/configurada depois
+            if (this.iniciando.has(chave)) continue
+            const propria = this.conferirPropria(chave)
+            if (!propria && !this.lacos.has(chave)) void this.laco(chave)
+        }
+        // M1: receptor 60 s sem token sai (o GC fecha a conexao NDI)
+        for (const chave of [...this.receptores.keys()]) {
+            if (this.tabela.temTokens(chave) || this.lacos.has(chave)) {
+                this.ociosoDesde.delete(chave)
+                continue
+            }
+            const desde = this.ociosoDesde.get(chave) ?? agora
+            this.ociosoDesde.set(chave, desde)
+            if (agora - desde < (this.deps.ociosoMs ?? OCIOSO_MS) || this.receptores.get(chave)?.criando) continue
+            this.receptores.delete(chave)
+            this.ociosoDesde.delete(chave)
+            this.contagem.receptoresSoltos++
+            try {
+                this.deps.coletar?.()
+            } catch (err) {
+                this.log("[AliancaShow] NDI: o GC forcado falhou (a conexao do receptor solto so fecha no proximo GC)", err)
+            }
+        }
+        this.publicarEstados()
+    }
+
+    /** quantos receptores NDI o app segura agora (fumaca e diagnostico) */
+    receptoresVivos(): number {
+        return [...this.receptores.values()].filter((r) => r.rx).length
     }
 
     estadoDe(chave: string): MsgEstado {
@@ -284,19 +352,22 @@ export class FontesAoVivo {
         if (!janelas.length) return { chave, estado: "solta", onde: [], devagarEm: [] }
         const devagarEm = saidas(janelas.filter((wc) => this.tabela.devagar(wc, chave, agora)))
         const janela = ehChaveDeJanela(chave)
+        // B3: o estado da janela de programa vem so das SAIDAS que a mostram (o editor na principal nao acende aviso sobre o telao)
+        const janelasDeSaida = janelas.filter((wc) => !!this.deps.saidaDoWc(wc))
+        const soSaidas = janelasDeSaida.length ? janelasDeSaida : undefined
         const estado = estadoDaFonte({
             agora,
             assinadaEm: this.tabela.assinadaEm(chave) ?? agora,
             listada: janela ? true : this.listada(chave),
             ultimoQuadro: this.tabela.ultimoQuadro(chave),
             erro: this.erros.get(chave) || null,
-            local: this.tabela.locais(chave),
+            local: this.tabela.locais(chave, soSaidas),
             janela,
             devagar: devagarEm.length > 0
         })
         const msg: MsgEstado = { chave, estado, onde, devagarEm }
         if (estado === "negada") {
-            const m = [...this.motivos.values()].pop()
+            const m = this.tabela.motivoDe(chave, "negada", soSaidas)
             if (m) msg.motivo = m
         }
         return msg
@@ -316,7 +387,7 @@ export class FontesAoVivo {
                 this.log("[AliancaShow] fonte ao vivo: aviso a principal falhou", err)
             }
         }
-        if (!chaves.size && this.relogio && !this.lacos.size) {
+        if (!chaves.size && this.relogio && !this.lacos.size && !this.receptores.size) {
             clearInterval(this.relogio)
             this.relogio = null
         }
