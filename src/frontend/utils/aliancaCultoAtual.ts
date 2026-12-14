@@ -9,7 +9,11 @@ import { cultoDoProjeto } from "./agendas"
 import { buscaDaBiblioteca, soSemLetraNaBiblioteca, tipoDaBiblioteca } from "./aliancaBibliotecaEstado"
 import { toqueRepetido } from "./aliancaBibliotecaLogica"
 import { categoriaDe, chaveNoMedia, naBiblioteca } from "./aliancaBibliotecaMidiaLogica"
-import { avisoDeAdicionado, blocoDoItem, copiaDoItem, escolherCultoAtual, posicaoNoCulto, tipoNaBiblioteca, type CandidatoAoCultoAtual } from "./aliancaCultoAtualLogica"
+import { avisoDeAdicionado, blocoDoItem, copiaDoItem, escolherCultoAtual, tipoNaBiblioteca, type CandidatoAoCultoAtual } from "./aliancaCultoAtualLogica"
+import { duplicarBiblias } from "./aliancaColarRoteiro"
+import { escolherBloco } from "./aliancaEscolherBloco"
+import { gravarNoDisco } from "./aliancaGravarShow"
+import { inserirNoBloco } from "./aliancaPortaRoteiroLogica"
 import { falhaAlta } from "./aliancaFalha"
 import { dataDoCulto } from "./aliancaPastas"
 import { abaDaPasta, PASTA_RAIZ } from "./aliancaPastasMidiaLogica"
@@ -51,33 +55,56 @@ export function cultoAtualDe(todos = get(projects), pastas = get(folders), estad
 
 let ultimoPedido: { chave: string; em: number } | null = null
 
-/** copia o item `indice` do culto aberto (um culto anterior) para o culto atual, no fim do bloco de mesmo nome */
-export function adicionarNoCultoAtual(indice: number, idMarcado: string): void {
+/**
+ * Copia o item `indice` do culto aberto (um culto anterior) para o culto atual. Leva J (decisão 19): o seletor "Adicionar em qual bloco?" pergunta
+ * o bloco DO CULTO ATUAL; vem marcado o bloco de mesmo nome (se houver exatamente um), senão o que está no ar, senão nenhum. Entra no fim dele.
+ * A passagem da Bíblia é DUPLICADA (show novo, como o colar): apagar uma não apaga a outra. Se não abrir, falha alta e nada entra.
+ */
+export async function adicionarNoCultoAtual(indice: number, idMarcado: string): Promise<void> {
     const aberto = get(activeProject)
     const atual = cultoAtualDe()
     if (!atual) return void newToast("Não há culto hoje: nada foi adicionado")
     if (!aberto || aberto === atual) return void newToast("Este já é o culto atual")
-    const todos = get(projects) as any
-    const origem: any[] = todos[aberto]?.shows || []
+    const origem: any[] = (get(projects) as any)[aberto]?.shows || []
     if (origem[indice]?.id !== idMarcado) return void newToast("O roteiro mudou. Abra o menu de novo.")
     const item = origem[indice]
-    if (item.type === "section") return void newToast("Blocos não são copiados: só os itens")
-    const destino = todos[atual]
-    if (!destino) return void newToast("O culto atual não existe mais")
-    const acesso: any = getAccess("projects")
-    if (acesso?.global === "read" || (destino.parent && acesso?.[destino.parent] === "read")) return void newToast("Nada foi adicionado: o perfil só pode ler o culto atual")
+    if (item.type === "section") return void newToast("Para levar um bloco com os itens: botão direito no bloco → Copiar bloco, e cole no culto atual.")
+    const podeEscrever = (): string | null => {
+        const destino = (get(projects) as any)[atual]
+        if (!destino) return "O culto atual não existe mais"
+        const acesso: any = getAccess("projects")
+        if (acesso?.global === "read" || (destino.parent && acesso?.[destino.parent] === "read")) return "Nada foi adicionado: o perfil só pode ler o culto atual"
+        return null
+    }
+    const recusa = podeEscrever()
+    if (recusa) return void newToast(recusa)
 
     const agora = Date.now()
     const chave = `${aberto}:${indice}:${idMarcado}`
     if (toqueRepetido(ultimoPedido, chave, agora)) return
     ultimoPedido = { chave, em: agora }
 
-    const lista: any[] = destino.shows || []
     const nomeDoBloco = blocoDoItem(origem, indice, ehLinha)
-    const { indice: k, bloco } = posicaoNoCulto(lista, nomeDoBloco, ehLinha)
-    const nova = [...lista]
-    nova.splice(k, 0, copiaDoItem(item))
+    const nome = item.type && item.type !== "show" ? item.name : (get(shows) as any)[item.id]?.name
+    const escolha = await escolherBloco({ subtitulo: `${nome || "Item"} → culto atual`, projetoId: atual, nome: nomeDoBloco })
+    if (!escolha) return
 
+    const copia = copiaDoItem(item)
+    const biblias = await duplicarBiblias([copia])
+    if (!biblias) return
+    const depois = podeEscrever()
+    if (depois) return void newToast(depois)
+    const lista: any[] = (get(projects) as any)[atual]?.shows || []
+    const r = inserirNoBloco(lista, [{ id: copia.id, type: copia.type || "show" }], escolha.destino)
+    if ("recusa" in r) return void newToast(`Nada foi adicionado: ${r.recusa}`)
+    // o item inteiro (anotações, layout…), não só a referência
+    const nova = [...r.lista]
+    nova[r.pos] = copia
+
+    if (biblias.length) {
+        history({ id: "SHOWS", newData: { data: biblias, semLimpar: true }, location: { page: "show" } })
+        for (const b of biblias) gravarNoDisco(b.id)
+    }
     // o ponteiro do que esta no ar no culto atual (que nao esta aberto): o aliancaPonteiros passa a vigiar este projeto fechado tambem, entao o
     // inserir, o Ctrl+Z e o refazer levam o ponteiro juntos (a mesma conta do projeto aberto)
     vigiarProjetoFechado(atual)
@@ -85,7 +112,7 @@ export function adicionarNoCultoAtual(indice: number, idMarcado: string): void {
     // uma entrada de historico, como o soltar: Ctrl+Z desfaz (o toast diz)
     history({ id: "UPDATE", newData: { key: "shows", data: nova }, oldData: { id: atual }, location: { page: "show", id: "project_key" } })
 
-    newToast(avisoDeAdicionado(bloco))
+    newToast(avisoDeAdicionado(r.bloco))
 }
 
 // ---------------------------------------------------------------- Mostrar na biblioteca

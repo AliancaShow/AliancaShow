@@ -110,8 +110,8 @@ export function copiarItens(contextElem: Element | null) {
 
 // ---------------------------------------------------------------- colar
 
-/** duplica as passagens da Bíblia (show novo para este culto). null = alguma não abriu: nada é colado */
-async function duplicarBiblias(refs: any[]): Promise<{ id: string; show: any }[] | null> {
+/** duplica as passagens da Bíblia (show novo para este culto; troca o id nas refs). null = alguma não abriu: nada entra. O E4 também usa. */
+export async function duplicarBiblias(refs: any[]): Promise<{ id: string; show: any }[] | null> {
     const todos: any = get(shows)
     const ids = [...new Set(refs.filter((r) => (r.type || "show") === "show" && todos[r.id]?.category === "scripture").map((r) => r.id as string))]
     if (!ids.length) return []

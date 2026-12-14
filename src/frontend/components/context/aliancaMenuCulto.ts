@@ -67,7 +67,7 @@ export function acaoDoCulto(chamada: Chamada): boolean {
             return true
         }
         if (chamada.id === ITEM_BIBLIOTECA) mostrarNaBiblioteca(r.indice, r.id)
-        else adicionarNoCultoAtual(r.indice, r.id)
+        else void adicionarNoCultoAtual(r.indice, r.id).catch((erro) => falhaAlta("menu-culto", erro))
     } catch (erro) {
         falhaAlta("menu-culto", erro)
     }
