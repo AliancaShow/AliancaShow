@@ -8,6 +8,8 @@
     // - um ouvinte por janela. O quadro chega UMA vez por janela e e desenhado na hora (putImageData sincrono, sem requestAnimationFrame:
     //   NDI-FullScreen e NDI-Alpha sao janelas escondidas) em todos os canvases daquela chave; a confirmacao (seq) vai logo depois.
     // - 2 s sem quadro: o canvas e limpo (fica transparente, aparece o que esta atras). O aviso vai so a cabine, nunca texto no telao.
+    // - troca de slide com a mesma fonte (revisao M6): o ultimo quadro da chave fica 2 s depois do ultimo canvas sair e e desenhado no
+    //   canvas novo na hora; a captura de janela fica 2 s viva sem dono e a resolucao recente (5 s) e reusada: sem buraco no telao.
     import { NDI } from "../../../../types/Channels"
     import { falhaAlta } from "../../../utils/aliancaFalha"
 
@@ -16,7 +18,7 @@
     let ultimoToken = 0
     const novoToken = () => pagina + ":" + ++ultimoToken
 
-    type Alvo = { canvases: Set<HTMLCanvasElement>; ultimo: number; limpo: boolean }
+    type Alvo = { canvases: Set<HTMLCanvasElement>; ultimo: number; limpo: boolean; img: ImageData | null; vazioDesde: number | null }
     const porChave = new Map<string, Alvo>()
     const respostas = new Map<string, (r: any) => void>()
     let escutando = false
@@ -85,6 +87,7 @@
             })
             alvo.ultimo = Date.now()
             alvo.limpo = false
+            alvo.img = img
             if (import.meta.env.DEV) contagem[chave] = (contagem[chave] || 0) + 1
         } catch (err) {
             falhaAlta("fonte-ao-vivo-desenho", err)
@@ -95,31 +98,46 @@
 
     function segurar() {
         const agora = Date.now()
-        porChave.forEach((alvo) => {
+        porChave.forEach((alvo, chave) => {
+            if (alvo.vazioDesde !== null && agora - alvo.vazioDesde >= SEGURA_MS) return porChave.delete(chave)
             if (alvo.limpo || agora - alvo.ultimo < SEGURA_MS) return
             alvo.canvases.forEach((c) => c.getContext("2d")?.clearRect(0, 0, c.width, c.height))
             alvo.limpo = true
+            alvo.img = null
         })
     }
 
     function registrar(chave: string, canvas: HTMLCanvasElement) {
         let alvo = porChave.get(chave)
         if (!alvo) {
-            alvo = { canvases: new Set(), ultimo: Date.now(), limpo: true }
+            alvo = { canvases: new Set(), ultimo: Date.now(), limpo: true, img: null, vazioDesde: null }
             porChave.set(chave, alvo)
         }
+        alvo.vazioDesde = null
         alvo.canvases.add(canvas)
+        // a mesma fonte no slide anterior: o ultimo quadro ja aparece (o proximo chega em ate 1/30 s)
+        if (alvo.img && !alvo.limpo) {
+            canvas.width = alvo.img.width
+            canvas.height = alvo.img.height
+            canvas.getContext("2d")?.putImageData(alvo.img, 0, 0)
+        }
     }
 
     function desregistrar(chave: string, canvas: HTMLCanvasElement | undefined) {
         const alvo = porChave.get(chave)
         if (!alvo || !canvas) return
         alvo.canvases.delete(canvas)
-        if (!alvo.canvases.size) porChave.delete(chave)
+        if (!alvo.canvases.size) alvo.vazioDesde = Date.now()
     }
 
-    function pedirResolucao(token: string, janela: any): Promise<any> {
-        return new Promise((resolve) => {
+    // a resolucao recente (M6): o slide seguinte com a mesma janela nao paga o getSources de novo. So a que achou a janela
+    const resolucoes = new Map<string, { r: any; em: number }>()
+    const RESOLUCAO_MS = 5000
+    function pedirResolucao(token: string, janela: any, reusar = false): Promise<any> {
+        const k = JSON.stringify([janela?.name || "", janela?.fonteId || "", janela?.icone || ""])
+        const recente = resolucoes.get(k)
+        if (reusar && recente && Date.now() - recente.em < RESOLUCAO_MS && streams.has(recente.r.fonteId)) return Promise.resolve({ ...recente.r, token })
+        return new Promise<any>((resolve) => {
             const prazo = setTimeout(() => {
                 respostas.delete(token)
                 resolve({ token, fonteId: null, motivo: "sem_resposta" })
@@ -130,20 +148,26 @@
                 resolve(r)
             })
             mandar("ALIANCA_JANELA_RESOLVER", { pagina, token, janela })
+        }).then((r) => {
+            if (r?.fonteId) resolucoes.set(k, { r, em: Date.now() })
+            else resolucoes.delete(k)
+            return r
         })
     }
 
     // a mesma janela de programa na mesma janela do app divide UM stream (contagem)
-    const streams = new Map<string, { stream: Promise<MediaStream>; n: number }>()
+    const streams = new Map<string, { stream: Promise<MediaStream>; n: number; parar: ReturnType<typeof setTimeout> | null }>()
     function pegarStream(fonteId: string, maxFrameRate: number): Promise<MediaStream> {
         const atual = streams.get(fonteId)
         if (atual) {
             atual.n++
+            if (atual.parar) clearTimeout(atual.parar)
+            atual.parar = null
             return atual.stream
         }
         const constraints: any = { audio: false, video: { mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: fonteId, maxWidth: 1920, maxHeight: 1080, maxFrameRate } } }
         const stream = navigator.mediaDevices.getUserMedia(constraints)
-        streams.set(fonteId, { stream, n: 1 })
+        streams.set(fonteId, { stream, n: 1, parar: null })
         stream.catch(() => streams.delete(fonteId))
         return stream
     }
@@ -151,12 +175,18 @@
         const atual = streams.get(fonteId)
         if (!atual) return
         atual.n--
-        if (atual.n > 0) return
-        streams.delete(fonteId)
-        atual.stream.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {})
+        if (atual.n > 0 || atual.parar) return
+        // M6: 2 s sem dono antes de parar (o slide seguinte com a mesma janela pega o mesmo stream)
+        atual.parar = setTimeout(() => {
+            if (streams.get(fonteId) !== atual || atual.n > 0) return
+            streams.delete(fonteId)
+            atual.stream.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {})
+        }, SEGURA_MS)
     }
     /** um stream que terminou (janela fechada) sai do mapa: a proxima resolucao abre outro */
     function esquecerStream(fonteId: string) {
+        const atual = streams.get(fonteId)
+        if (atual?.parar) clearTimeout(atual.parar)
         streams.delete(fonteId)
     }
 </script>
@@ -179,17 +209,22 @@
     export let fonte: any = null
     /** estilo do item (encaixe, filtro, recorte): o mesmo do Cam */
     export let estilo = ""
+    /** a vista grande de um "show" NDI na principal (Show.svelte, revisao B8): todo quadro, como antes da leva I1 (as miniaturas ficam a 2) */
+    export let vistaGrande = false
 
     const token = novoToken()
     const ehJanela = fonte?.tipo === "janela"
-    const aoVivo = !!fonte || background
+    // B4: fonte sem nome nem endereco quebra alto e nao assina (antes: chave "end:" vazia e item vazio em silencio)
+    const semIdentidade = (!!fonte && !fonte.name) || (!fonte && background && !screen?.id)
+    if (semIdentidade) falhaAlta("fonte-ao-vivo-sem-identidade", "fonte ao vivo sem nome nem endereco: " + JSON.stringify(fonte || screen))
+    const aoVivo = (!!fonte || background) && !semIdentidade
     // o que o processo principal precisa para achar a fonte. Item NDI: so o NOME (o SDK acha o endereco). Fundo: o endereco, como sempre
     const fonteMsg = fonte ? (ehJanela ? { tipo: "janela", janela: fonte.name } : { tipo: "ndi", nome: fonte.name }) : { endereco: screen.id }
     const chave = chaveDe(fonteMsg)
     // teto de qps (desenho 2d): saida = o da fonte (0); retorno "saida atual" (mirror na saida) = 10; principal: miniaturas de fundo
-    // (MediaLoader, projeto) = 2, previa do ar e editor = 10
+    // (MediaLoader, projeto) = 2, previa do ar e editor = 10; vista grande do show NDI = todo quadro (0)
     const naSaida = $currentWindow === "output"
-    const teto = naSaida ? (mirror ? 10 : 0) : background && !mirror && !fonte ? 2 : 10
+    const teto = naSaida ? (mirror ? 10 : 0) : vistaGrande ? 0 : background && !mirror && !fonte ? 2 : 10
 
     let canvas: HTMLCanvasElement | undefined
     let video: HTMLVideoElement | undefined
@@ -200,7 +235,7 @@
         escutar()
         if (!ehJanela && canvas) registrar(chave, canvas)
         mandar("ALIANCA_FONTE_ASSINAR", { pagina, token, fonte: fonteMsg, teto })
-        if (ehJanela) resolver()
+        if (ehJanela) resolver(true)
     })
 
     onDestroy(() => {
@@ -228,10 +263,10 @@
         timerResolver = setTimeout(resolver, ms)
     }
 
-    async function resolver() {
+    async function resolver(reusar = false) {
         timerResolver = null
         if (destruido) return
-        const r = await pedirResolucao(token, { name: fonte?.name, fonteId: fonte?.fonteId, icone: fonte?.icone })
+        const r = await pedirResolucao(token, { name: fonte?.name, fonteId: fonte?.fonteId, icone: fonte?.icone }, reusar)
         if (destruido) return
         if (!r?.fonteId) {
             local(r?.motivo === "nossa" ? "propria" : r?.motivo === "ambigua" ? "ambigua" : "nao_encontrada")
@@ -259,7 +294,8 @@
                 video.srcObject = s
                 await video.play()
             }
-            local(track.muted ? "minimizada" : "ok")
+            local("ok")
+            if (track.muted) aoMutar()
         } catch (err: any) {
             if (destruido) return
             falhaAlta("fonte-ao-vivo-janela " + (fonte?.name || ""), err)
@@ -285,6 +321,8 @@
 
     // fechada: segura a ultima imagem 2 s, limpa, e procura de novo a cada 3 s (volta pelas regras 1-2)
     function aoFechar() {
+        conferindoMudo++
+        escondido = false
         if (fonteId) esquecerStream(fonteId)
         local("fechada")
         if (timerSegura) clearTimeout(timerSegura)
@@ -293,16 +331,26 @@
             agendarResolver(1000)
         }, SEGURA_MS)
     }
-    // minimizada (medido 14/dez: o Electron 37 dispara `mute` ao minimizar e `unmute` ao restaurar): segura 2 s e some, com aviso
+    // minimizada? O `mute` NAO basta (revisao M5, medido 14/dez): o Electron 37 dispara `mute` ao minimizar, mas tambem numa janela
+    // PARADA (Paint sem cursor: mute em ~5 s, 0 quadros por 60 s, o <video> segue com a ultima imagem). Quem decide e a lista do
+    // desktopCapturer: minimizada SAI da lista; parada continua nela (pela regra 1, o mesmo fonteId). Mudo: confere a cada 2 s.
+    let conferindoMudo = 0
     function aoMutar() {
         if (timerSegura) clearTimeout(timerSegura)
-        timerSegura = setTimeout(() => {
-            if (!track?.muted) return
-            escondido = true
-            local("minimizada")
+        const id = fonteId
+        const vez = ++conferindoMudo
+        timerSegura = setTimeout(async () => {
+            if (!track?.muted || destruido || fonteId !== id) return
+            const r = await pedirResolucao(token + ":mudo", { name: fonte?.name, fonteId: id, icone: fonte?.icone })
+            if (vez !== conferindoMudo || !track?.muted || destruido || fonteId !== id) return
+            const listada = r?.fonteId === id
+            escondido = !listada
+            local(listada ? "ok" : "minimizada")
+            aoMutar()
         }, SEGURA_MS)
     }
     function aoDesmutar() {
+        conferindoMudo++
         if (timerSegura) clearTimeout(timerSegura)
         escondido = false
         local("ok")

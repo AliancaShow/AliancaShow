@@ -90,7 +90,7 @@
                         if (!$outLocked) setOutput("background", { id: show.id, type: show.type })
                     }}
                 >
-                    <NdiStream screen={{ id: show.id, name: show.name || "" }} background />
+                    <NdiStream screen={{ id: show.id, name: show.name || "" }} background vistaGrande />
                 </HoverButton>
             {:else if show.type === "folder"}
                 {#key show.id}

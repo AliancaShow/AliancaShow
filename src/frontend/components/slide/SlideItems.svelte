@@ -106,7 +106,7 @@
                 <Icon id={cameraTipo === "ndi" ? "ndi" : "window"} size={3} white />
             </div>
         {:else}
-            {#key item.device.id}
+            {#key item.device.id + "|" + (item.device.fonteId || "") + "|" + (item.device.icone || "")}
                 <div class="mediaContainer" style={cameraCropState.mediaContainerStyle}>
                     <NDIStream fonte={item.device} estilo={cameraStyleString} />
                 </div>
