@@ -24,7 +24,11 @@ const chamada = { id: "alianca_roteiro", menu: {}, contextElem: null, sel: {} } 
 
 beforeEach(() => {
     m.ordem = []
-    for (const [nome, f] of [["editar", m.editar], ["biblia", m.biblia], ["biblioteca", m.biblioteca]] as const) {
+    for (const [nome, f] of [
+        ["editar", m.editar],
+        ["biblia", m.biblia],
+        ["biblioteca", m.biblioteca]
+    ] as const) {
         f.mockReset()
         f.mockImplementation(() => {
             m.ordem.push(nome)
