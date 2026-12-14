@@ -1442,8 +1442,8 @@
             <Icon size={isActiveInOutput ? 1.1 : 1.3} id={isActiveInOutput ? "refresh" : "play"} white={!isActiveInOutput} />
         </MaterialButton>
 
-        <!-- cabine 27/nov: poe a selecao (um capitulo inteiro, uma serie com Shift+clique) no fim do roteiro, sem abrir e sem ir ao ar -->
-        <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Pôr os versículos selecionados no fim do roteiro, um versículo por slide (botão direito no número do capítulo põe o capítulo inteiro; Shift+clique seleciona uma série)" on:click={bibliaNoRoteiro}>
+        <!-- cabine 27/nov: poe a selecao (um capitulo inteiro, uma serie com Shift+clique) no roteiro, sem abrir e sem ir ao ar (leva J: o bloco e escolhido no seletor do roteiro) -->
+        <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Pôr os versículos selecionados no roteiro (você escolhe o bloco), um versículo por slide (botão direito no número do capítulo põe o capítulo inteiro; Shift+clique seleciona uma série)" on:click={bibliaNoRoteiro}>
             <span class="noRoteiro" data-acao="biblia-no-roteiro">＋ roteiro</span>
         </MaterialButton>
 
