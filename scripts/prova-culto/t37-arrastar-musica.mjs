@@ -8,7 +8,8 @@
 //   0  sonda e modo
 //   A  .wav no cabeçalho TRANCADO entra em cabeçalho+1; depois nenhum .cobre/.trigger e o cabeçalho volta a receber clique
 //   B  .jpg com mtime de agora (caminho base64, M1) no cabeçalho trancado entra em cabeçalho+1
-//   C  arquivo passa por cima do roteiro e sai sem soltar: nada preso (M3); D: dois arrastos seguidos, os .trigger aparecem nos dois
+//   C  arquivo passa por cima do roteiro e sai sem soltar: nada preso (M3); C2: drop recusado no espaço vazio (propagação parada): nada preso;
+//      D: dois arrastos seguidos, os .trigger aparecem nos dois
 //   E  arrasto atravessando 3 cabeçalhos: o .cobre está lá em cada passo, e o drop cai no último (M2)
 //   F  Mídia: .wav na categoria aberta entra e aparece na faixa de músicas; mp3+jpg+pdf dá o aviso certo; pasta só de música vira categoria;
 //      música solta em "Tudo" aparece na faixa
@@ -162,6 +163,14 @@ S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0]
         await esperar(600)
         const pr = await presos()
         ok("C arquivo passou por cima e saiu sem soltar: nada preso (M3)", pr.cobre === 0 && pr.trigger === 0, JSON.stringify(pr))
+        // C2: drop RECUSADO no espaço vazio do roteiro (um ouvinte para a propagação antes do DropArea): nada preso mesmo assim
+        await j.ev(`const l=document.querySelector('[data-acao=lista-roteiro]'); window.__t37para=(e)=>{ e.preventDefault(); e.stopPropagation() }; l.addEventListener("drop", window.__t37para, true); return 1`)
+        const vazio = await j.ev(`const l=document.querySelector('[data-acao=lista-roteiro]'); l.scrollTop=l.scrollHeight; await esp(200); const r=l.getBoundingClientRect(); return {x:Math.round(r.x+r.width/2), y:Math.round(r.bottom-6)}`)
+        const antesC2 = (await roteiro()).length
+        await arrastar([F.wav2], [vazio])
+        await j.ev(`document.querySelector('[data-acao=lista-roteiro]').removeEventListener("drop", window.__t37para, true); return 1`)
+        const prC2 = await presos()
+        ok("C2 drop recusado no espaço vazio do roteiro: nada entra e nada fica preso", (await roteiro()).length === antesC2 && prC2.cobre === 0 && prC2.trigger === 0 && prC2.faixaAcesa === 0, JSON.stringify(prC2))
         const vistos = []
         for (let k = 0; k < 2; k++) await arrastar([F.wav2], [await ponto(`document.querySelectorAll('[data-acao=lista-roteiro] button.item')[0]`)], { soltar: false, aCada: async () => vistos.push((await presos()).trigger) })
         ok("D dois arrastos seguidos: os .trigger aparecem nos dois", vistos.length === 2 && vistos.every((n) => n > 0), JSON.stringify(vistos))

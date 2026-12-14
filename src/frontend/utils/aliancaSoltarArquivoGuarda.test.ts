@@ -27,6 +27,13 @@ describe("DropArea desliga `fileOver` (os alvos de soltar nao ficam presos)", ()
         expect(d).toMatch(/setTimeout\(/)
         expect(d).toMatch(/if \(!soltando\) desligarArquivo\(\)/)
     })
+    it("drop RECUSADO (alguem para a propagacao antes do DropArea, ex.: espaco vazio do roteiro): a janela em captura desliga mesmo assim", () => {
+        // em captura, a janela ve o drop ANTES de qualquer stopPropagation da arvore; sem `|capture` o fileOver ficaria preso
+        expect(t).not.toMatch(/<svelte:window[^\n]*on:drop=\{dropNaJanela\}/)
+        const d = corpo(t, "function dropNaJanela(")
+        // nao depende de o drop ter caido nesta area nem de o DropArea ter tratado
+        expect(d).not.toMatch(/target|defaultPrevented|closest/)
+    })
     it("ao sair da area, antes do retorno de `active` (M2)", () => {
         const l = corpo(t, "function leave(")
         expect(l.indexOf("desligarArquivoAoSair(e)")).toBeGreaterThanOrEqual(0)
