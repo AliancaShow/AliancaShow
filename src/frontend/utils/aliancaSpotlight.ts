@@ -17,7 +17,7 @@ import { porShowNoFim, executarComandoNovo } from "./aliancaBiblioteca"
 import { listarBiblioteca, type LinhaDaBiblioteca } from "./aliancaBibliotecaLogica"
 import { prepararEdicaoDoShow } from "./aliancaEditarAcoes"
 import { falhaAlta } from "./aliancaFalha"
-import { caminhosDaBiblioteca } from "./aliancaBibliotecaMidiaLogica"
+import { caminhosDaBiblioteca, tipoNaBiblioteca } from "./aliancaBibliotecaMidiaLogica"
 import { alternarTelaCheia, salvarAgora } from "./aliancaJanela"
 import { acaoDaTecla, assinaturaDoTemp, conferirLivro, filtrarAcoes, lerReferencia, lerSoLivro, MAX_VERSICULOS, MAXIMO_POR_SECAO, rotuloDaReferencia, tocouNaBiblia, versiculosParaAbrir, type AcaoDeTecla, type ReferenciaBiblica, type TelaDoSpotlight, type TipoDeResultado } from "./aliancaSpotlightLogica"
 import { MOTIVO_TRAVADA, tocarShowNoAr } from "./aliancaTocarNoAr"
@@ -79,8 +79,9 @@ function midiaDaBiblioteca(consulta: string): Resultado[] {
         .slice(0, MAXIMO_POR_SECAO.midia)
         .map((c) => {
             const nome = c.split(/[\\/]/).pop() || c
-            const tipo = /\.(mp4|mov|mkv|avi|webm|m4v|mpg|mpeg|wmv|ogv|flv|3gp)$/i.test(c) ? "video" : "image"
-            return { chave: "midia:" + c, tipo: "midia" as const, titulo: nome, detalhe: c.replace(/[\\/][^\\/]*$/, ""), icone: tipo === "video" ? "movie" : "image", id: c, arquivo: { nome, tipo } }
+            // leva J (4): a música importada na Mídia abre como ÁUDIO (prévia de áudio, toca no som; nunca vira "fundo" no telão)
+            const tipo = tipoNaBiblioteca(c)
+            return { chave: "midia:" + c, tipo: "midia" as const, titulo: nome, detalhe: c.replace(/[\\/][^\\/]*$/, ""), icone: tipo === "video" ? "movie" : tipo === "audio" ? "music" : "image", id: c, arquivo: { nome, tipo } }
         })
 }
 
