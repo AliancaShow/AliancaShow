@@ -60,7 +60,7 @@ export class FontesAoVivo {
     private relogio: ReturnType<typeof setInterval> | null = null
     private parado = false
     /** contadores para a fumaca e o diagnostico */
-    readonly contagem = { receptoresCriados: 0, quadrosRecebidos: 0, quadrosEnviados: 0, quadrosTortos: 0 }
+    readonly contagem = { receptoresCriados: 0, quadrosRecebidos: 0, quadrosEnviados: 0, quadrosTortos: 0, criadosPorChave: {} as Record<string, number> }
 
     constructor(private deps: DepsFontes) {
         this.tabela = new TabelaDeFontes({ credito: deps.credito ?? 1 })
@@ -85,6 +85,8 @@ export class FontesAoVivo {
         if (r !== "ok") return { ok: false, motivo: r }
         this.armarRelogio()
         if (ehChaveDeJanela(chave)) return { ok: true }
+        // o finder (um so) e quem diz "nao aparece na rede": nasce junto com a primeira assinatura NDI
+        void this.pegarFinder()
         void this.conferirPropria(chave).then((propria) => {
             if (propria) return
             if (!this.lacos.has(chave)) void this.laco(chave)
@@ -206,6 +208,7 @@ export class FontesAoVivo {
                     const rx = await Promise.race([Promise.resolve(g.receive({ source: origem, colorFormat: g.COLOR_FORMAT_RGBX_RGBA, allowVideoFields: false })), new Promise<never>((_, rej) => (prazo = setTimeout(() => rej(new Error("o receive() do NDI nao respondeu em 10 s")), CRIAR_PRAZO_MS)))])
                     alvo.rx = rx
                     this.contagem.receptoresCriados++
+                    this.contagem.criadosPorChave[chave] = (this.contagem.criadosPorChave[chave] || 0) + 1
                 } finally {
                     if (prazo) clearTimeout(prazo)
                 }
