@@ -29,7 +29,8 @@ export type GrandioseNdi = {
     COLOR_FORMAT_RGBX_RGBA: number
 }
 
-export type MsgEstado = { chave: string; estado: Estado | "solta"; onde: string[]; devagarEm: string[]; motivo?: string }
+/** `candidato` (estado "reabriu", G1): a janela reaberta que o operador pode mandar ao telao com um clique */
+export type MsgEstado = { chave: string; estado: Estado | "solta"; onde: string[]; devagarEm: string[]; motivo?: string; candidato?: { fonteId: string; icone: string } }
 
 export type DepsFontes = {
     carregar: () => Promise<GrandioseNdi | null>
@@ -56,6 +57,16 @@ export type DepsFontes = {
 }
 
 type Receptor = { rx: ReceptorNdi | null; criando: boolean; ultimaTentativa: number; tentativas: number }
+
+/** o candidato do "reabriu" chega como texto (o motivo do estado local): {fonteId, icone} em JSON */
+export function candidatoDe(texto: string): { fonteId: string; icone: string } | null {
+    try {
+        const c = JSON.parse(texto)
+        return typeof c?.fonteId === "string" && c.fonteId ? { fonteId: c.fonteId, icone: typeof c.icone === "string" ? c.icone : "" } : null
+    } catch {
+        return null
+    }
+}
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -369,6 +380,11 @@ export class FontesAoVivo {
         if (estado === "negada") {
             const m = this.tabela.motivoDe(chave, "negada", soSaidas)
             if (m) msg.motivo = m
+        }
+        if (estado === "reabriu") {
+            const c = candidatoDe(this.tabela.motivoDe(chave, "reabriu", soSaidas))
+            if (c) msg.candidato = c
+            else this.log("[AliancaShow] janela reabriu sem candidato valido", chave)
         }
         return msg
     }

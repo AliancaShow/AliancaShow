@@ -69,6 +69,9 @@
                 <span class="ponto" aria-hidden="true" />
                 <span class="texto" data-acao="aviso-texto">{aviso.texto}{#if aviso.vezes > 1}<span class="vezes">{` (${aviso.vezes}×)`}</span>{/if}</span>
             </button>
+            {#if aviso.acao}
+                <button type="button" class="acao" title={aviso.acao.rotulo} data-acao="aviso-acao" on:mousedown|preventDefault on:click={() => aviso?.acao?.fazer()}>{aviso.acao.rotulo}</button>
+            {/if}
             {#if atual.outros > 0}<span class="mais" title="mais avisos abertos: veja em Últimos avisos">+{atual.outros}</span>{/if}
             {#if aviso.nivel !== "info" && !aviso.fixo}
                 <button type="button" class="fechar" aria-label="Dispensar este aviso" title="Dispensar este aviso" data-acao="aviso-dispensar" on:mousedown|preventDefault on:click={() => aviso && dispensarAviso(aviso.id)}>×</button>
@@ -187,6 +190,11 @@
     button:focus-visible {
         outline: 2px solid var(--luz-anel);
         outline-offset: 1px;
+    }
+    .acao {
+        padding: 0 10px;
+        font-weight: 700;
+        box-shadow: inset 0 0 0 1px currentColor;
     }
     .fechar {
         width: 22px;

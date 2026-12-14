@@ -159,3 +159,13 @@ describe("falha interna na linha de avisos", () => {
         expect(falhasNovas(null as any, vistas)).toEqual([])
     })
 })
+
+describe("acao na linha (G1)", () => {
+    it("a acao entra com o aviso e sai quando a mesma chave chega sem acao", () => {
+        const fazer = () => {}
+        let l = acrescentar([], { chave: "fonte:janela:X", texto: "reabriu", nivel: "erro", fixo: true, acao: { rotulo: "Mostrar no telão", fazer } }, 1, 0)
+        expect(l[0].acao?.rotulo).toBe("Mostrar no telão")
+        l = acrescentar(l, { chave: "fonte:janela:X", texto: "fechada", nivel: "erro", fixo: true, soma: false }, 2, 1)
+        expect(l[0].acao).toBeUndefined()
+    })
+})

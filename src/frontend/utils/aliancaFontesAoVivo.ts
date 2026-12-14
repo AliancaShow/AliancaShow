@@ -3,10 +3,10 @@
 // Ligado uma vez por AliancaAvisos.svelte (so a janela principal). Nunca escreve no telao: o item so fica vazio la.
 import { get } from "svelte/store"
 import { NDI } from "../../types/Channels"
-import { outputs } from "../stores"
+import { outputs, saved, showsCache } from "../stores"
 import { avisar, resolverAviso } from "./aliancaAvisos"
 import { falhaAlta } from "./aliancaFalha"
-import { acaoDoEstado, type EstadoFonte, type MsgEstadoFonte } from "./aliancaFontesAoVivoLogica"
+import { acaoDoEstado, trocarJanelaNosShows, type Candidato, type EstadoFonte, type MsgEstadoFonte } from "./aliancaFontesAoVivoLogica"
 
 const ESCUTA = "alianca-fontes-ao-vivo"
 let ligado = false
@@ -31,8 +31,11 @@ export function ligarFontesAoVivo(): () => void {
             const a = acaoDoEstado(ultimo.get(m.chave), m, nomeDaSaida)
             if (m.estado === "solta") ultimo.delete(m.chave)
             else ultimo.set(m.chave, m.estado)
-            if (a.tipo === "avisar") avisar(a.texto, "erro", a.chave, { fixo: true, soma: false })
-            else if (a.tipo === "voltou") avisar(a.texto, "info", a.chave, { soma: false })
+            if (a.tipo === "avisar") {
+                const p = a.pergunta
+                const acao = p ? { rotulo: "Mostrar no telão", fazer: () => mostrarJanelaReaberta(p.titulo, p.candidato) } : undefined
+                avisar(a.texto, "erro", a.chave, { fixo: true, soma: false, acao })
+            } else if (a.tipo === "voltou") avisar(a.texto, "info", a.chave, { soma: false })
             else resolverAviso(a.chave)
         },
         ESCUTA
@@ -41,4 +44,23 @@ export function ligarFontesAoVivo(): () => void {
         api.removeListener?.(NDI, ESCUTA)
         ligado = false
     }
+}
+
+/**
+ * G1 (decisao do Andre, 14/dez): a janela reaberta so vai ao telao pelo clique do operador. Grava o fonteId novo nos itens; o item remonta
+ * (a chave do {#key} no SlideItems inclui o fonteId) e a regra 1 liga a janela. Nada mudou (o show saiu do cache?): falha alta.
+ */
+function mostrarJanelaReaberta(titulo: string, candidato: Candidato) {
+    let mudados: string[] = []
+    showsCache.update((a) => {
+        mudados = trocarJanelaNosShows(a as any, titulo, candidato)
+        const agora = Date.now()
+        mudados.forEach((id) => {
+            const show: any = a[id]
+            if (show) show.timestamps = { ...(show.timestamps || {}), modified: agora }
+        })
+        return a
+    })
+    if (!mudados.length) return falhaAlta("fonte-ao-vivo-reabriu-sem-item", `nenhum item com a janela "${titulo}" para apontar a reaberta`)
+    saved.set(false)
 }

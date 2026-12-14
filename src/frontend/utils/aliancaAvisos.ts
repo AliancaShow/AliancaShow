@@ -4,7 +4,7 @@
 // So a janela principal monta a linha; a janela de saida nunca importa este arquivo. Importa SO svelte/store e a logica: aliancaToque e a
 // midia sumida o usam sem arrastar language/stores (e os testes deles nao carregam o app inteiro).
 import { get, writable } from "svelte/store"
-import { acrescentar, alturaSalvaDaLista, CHAVE_ALTURA_LISTA, chaveDaFalha, falhasNovas, noHistorico, textoDaFalha, textoDaMensagem, tirarChave, tirarId, vencer, type Aviso, type Nivel } from "./aliancaAvisosLogica"
+import { acrescentar, alturaSalvaDaLista, CHAVE_ALTURA_LISTA, chaveDaFalha, falhasNovas, noHistorico, textoDaFalha, textoDaMensagem, tirarChave, tirarId, vencer, type AcaoDoAvisoNaLinha, type Aviso, type Nivel } from "./aliancaAvisosLogica"
 import { falhas } from "./aliancaFalha"
 
 export const avisos = writable<Aviso[]>([])
@@ -54,14 +54,14 @@ function armarRelogio() {
  * poe (ou atualiza) um aviso. `chave` identifica o assunto: a mesma chave substitui, `resolverAviso(chave)` tira.
  * `fixo`: sem x enquanto o assunto dura (saida fora do ar). `soma: false`: troca de estado da mesma chave sem contar outra vez
  */
-export function avisar(texto: string, nivel: Nivel, chave: string = texto, opcoes: { fixo?: boolean; soma?: boolean; unicoNoHistorico?: boolean } = {}): void {
+export function avisar(texto: string, nivel: Nivel, chave: string = texto, opcoes: { fixo?: boolean; soma?: boolean; unicoNoHistorico?: boolean; acao?: AcaoDoAvisoNaLinha } = {}): void {
     const id = proximoId++
     const agora = Date.now()
     const { unicoNoHistorico, ...fila } = opcoes
     avisos.update((l) => acrescentar(l, { chave, texto, nivel, ...fila }, id, agora))
     const entrou = get(avisos).find((a) => a.chave === chave)
     // no historico cada entrada tem id PROPRIO (a chave do {#each}): a mesma chave muda de texto (caiu -> voltou) e as duas linhas ficam
-    if (entrou) historicoDeAvisos.update((h) => noHistorico(h, { ...entrou, id }, !!unicoNoHistorico))
+    if (entrou) historicoDeAvisos.update((h) => noHistorico(h, { ...entrou, id, acao: undefined }, !!unicoNoHistorico))
     if (nivel === "info") armarRelogio()
 }
 

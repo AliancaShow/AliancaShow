@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { FontesAoVivo, type GrandioseNdi } from "./aliancaFontesNdi"
+import { candidatoDe, FontesAoVivo, type GrandioseNdi } from "./aliancaFontesNdi"
 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -101,6 +101,17 @@ describe("FontesAoVivo (grandiose falso)", () => {
 })
 
 describe("revisao I1", () => {
+    it("G1: 'reabriu' leva o candidato a principal", () => {
+        const estados: any[] = []
+        const f = new FontesAoVivo({ carregar: async () => null, enviar: () => {}, avisarPrincipal: (m) => estados.push(m), saidaDoWc: () => "s", pc: "X", emissores: () => [], log: () => {} })
+        f.assinar(2, "1-a", "a", { tipo: "janela", janela: "Bloco de notas" }, 0)
+        f.estadoLocal(2, "1-a", "a", "reabriu", JSON.stringify({ fonteId: "window:555:0", icone: "sha" }))
+        const m = f.estadoDe("janela:Bloco de notas")
+        expect(m.estado).toBe("reabriu")
+        expect(m.candidato).toEqual({ fonteId: "window:555:0", icone: "sha" })
+        expect(candidatoDe("lixo")).toBeNull()
+        f.parar()
+    })
     function comFinderAtrasado(descobreEm: number) {
         const t0 = Date.now()
         const g = falso()

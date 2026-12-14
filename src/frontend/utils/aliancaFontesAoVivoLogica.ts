@@ -3,11 +3,13 @@
 // O processo principal manda so a MUDANCA de estado (canal NDI, ALIANCA_FONTE_ESTADO). `onde` = ids das SAIDAS que mostram a fonte:
 // so a janela principal mostrando (miniatura, editor) nao acende aviso; o alarme e do telao.
 
-export type EstadoFonte = "procurando" | "ok" | "nao_encontrada" | "sem_imagem" | "devagar" | "fechada" | "minimizada" | "ambigua" | "propria" | "sem_ndi" | "negada" | "formato" | "solta"
+export type EstadoFonte = "procurando" | "ok" | "nao_encontrada" | "sem_imagem" | "devagar" | "fechada" | "reabriu" | "minimizada" | "ambigua" | "propria" | "sem_ndi" | "negada" | "formato" | "solta"
 
-export type MsgEstadoFonte = { chave: string; estado: EstadoFonte; onde: string[]; devagarEm?: string[]; motivo?: string }
+export type Candidato = { fonteId: string; icone: string }
+export type MsgEstadoFonte = { chave: string; estado: EstadoFonte; onde: string[]; devagarEm?: string[]; motivo?: string; candidato?: Candidato }
 
-export type AcaoDoAviso = { tipo: "avisar"; texto: string; chave: string } | { tipo: "voltou"; texto: string; chave: string } | { tipo: "resolver"; chave: string }
+/** `pergunta` (G1): a janela reabriu; o aviso leva o botao que manda ESTA janela (o candidato) ao telao */
+export type AcaoDoAviso = { tipo: "avisar"; texto: string; chave: string; pergunta?: { titulo: string; candidato: Candidato } } | { tipo: "voltou"; texto: string; chave: string } | { tipo: "resolver"; chave: string }
 
 const BONS: EstadoFonte[] = ["ok", "procurando", "solta"]
 
@@ -37,6 +39,7 @@ export function textoDoEstado(chave: string, estado: EstadoFonte, nomes: { onde:
 
     if (tipo === "janela") {
         const j = `«${valor}»`
+        if (estado === "reabriu") return `Janela '${valor}' reabriu — mostrar no telão?`
         if (estado === "fechada") return `A janela ${j} foi fechada. Abra o programa de novo.`
         if (estado === "minimizada") return `A janela ${j} está minimizada.`
         if (estado === "ambigua") return `Há duas janelas ${j} abertas. Feche uma ou escolha de novo.`
@@ -81,5 +84,28 @@ export function acaoDoEstado(anterior: EstadoFonte | undefined, msg: MsgEstadoFo
     const ruimAntes = anterior !== undefined && !BONS.includes(anterior)
     if (msg.estado === "solta" || !onde.length) return { tipo: "resolver", chave }
     if (BONS.includes(msg.estado)) return ruimAntes && msg.estado === "ok" ? { tipo: "voltou", texto: textoDeVolta(msg.chave), chave } : { tipo: "resolver", chave }
-    return { tipo: "avisar", texto: textoDoEstado(msg.chave, msg.estado, { onde, devagar: (msg.devagarEm || []).map(nomeDaSaida) }, msg.motivo || ""), chave }
+    const texto = textoDoEstado(msg.chave, msg.estado, { onde, devagar: (msg.devagarEm || []).map(nomeDaSaida) }, msg.motivo || "")
+    if (msg.estado === "reabriu" && msg.candidato?.fonteId && msg.chave.startsWith("janela:")) return { tipo: "avisar", texto, chave, pergunta: { titulo: msg.chave.slice("janela:".length), candidato: msg.candidato } }
+    return { tipo: "avisar", texto, chave }
+}
+
+/**
+ * G1: o operador clicou "mostrar no telao". Os itens de janela com esse titulo (e o mesmo icone do candidato) passam a apontar a janela
+ * reaberta. Muda `shows` no lugar; devolve os ids dos shows mudados. A regra 1 (mesmo hwnd e icone) liga a janela quando o item remonta.
+ */
+export function trocarJanelaNosShows(shows: Record<string, any>, titulo: string, candidato: Candidato): string[] {
+    const mudados: string[] = []
+    for (const [id, show] of Object.entries(shows || {})) {
+        let mudou = false
+        for (const slide of Object.values<any>(show?.slides || {})) {
+            for (const item of slide?.items || []) {
+                const d = item?.type === "camera" ? item.device : null
+                if (d?.tipo !== "janela" || d.name !== titulo || (d.icone || "") !== candidato.icone || d.fonteId === candidato.fonteId) continue
+                d.fonteId = candidato.fonteId
+                mudou = true
+            }
+        }
+        if (mudou) mudados.push(id)
+    }
+    return mudados
 }

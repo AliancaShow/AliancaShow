@@ -4,7 +4,7 @@
 //   - a lista do popup tem a janela, com icone, e nao tem as nossas;
 //   - resolve pela regra 1; captura (getUserMedia) numa janela escondida;
 //   - minimizar: `mute` no track e a janela some da lista; restaurar: `unmute`;
-//   - fechar: `ended` em ate 1 s e `nao_encontrada`; reabrir: volta pela regra 2 (hwnd novo, mesmo titulo e icone).
+//   - fechar: `ended` em ate 1 s e `nao_encontrada`; reabrir (hwnd novo, mesmo titulo e icone): `reabriu` com o candidato, sem ligar (G1).
 const { app, BrowserWindow, ipcMain } = require("electron")
 const { execSync, spawn } = require("child_process")
 const fs = require("fs")
@@ -107,11 +107,11 @@ async function main() {
     abrirNotepad()
     t0 = Date.now()
     r = { fonteId: null }
-    while (!r.fonteId && Date.now() - t0 < 10000) {
+    while (r.motivo !== "reabriu" && Date.now() - t0 < 10000) {
         await esperar(500)
         r = await resolverJanelaSalva(salvo)
     }
-    conferir(!!r.fonteId && r.fonteId !== salvo.fonteId && r.motivo === "regra2", `reaberta: volta pela regra 2 com hwnd novo (${r.fonteId}, ${r.motivo})`)
+    conferir(!r.fonteId && r.motivo === "reabriu" && !!r.candidato?.fonteId && r.candidato.fonteId !== salvo.fonteId, `reaberta (hwnd novo): NAO volta sozinha, vem como candidata (G1) (${r.candidato?.fonteId}, ${r.motivo})`)
     fecharNotepad()
     fim()
 }

@@ -64,7 +64,7 @@ const fonteAoVivo = {
     ALIANCA_JANELA_RESOLVER: async (_wc: Electron.WebContents, d: { token: string; janela: any }) => {
         try {
             const r = await resolverJanelaSalva(d?.janela || {})
-            return { token: d?.token, fonteId: r.fonteId, motivo: r.motivo }
+            return { token: d?.token, fonteId: r.fonteId, motivo: r.motivo, candidato: r.candidato }
         } catch (err) {
             console.error("[AliancaShow] resolver janela falhou", err)
             return { token: d?.token, fonteId: null, motivo: "erro" }

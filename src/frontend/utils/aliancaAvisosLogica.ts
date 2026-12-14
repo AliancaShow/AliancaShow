@@ -7,9 +7,11 @@
 
 export type Nivel = "info" | "aviso" | "erro"
 /** `fixo`: o assunto ainda esta acontecendo (a saida esta FORA DO AR): a linha nao tem x e `tirarId` recusa; so `tirarChave` (resolveu) tira */
-export type Aviso = { id: number; chave: string; texto: string; nivel: Nivel; em: number; vezes: number; fixo?: boolean }
+/** `acao`: um botao na linha (G1: "mostrar no telao"). Some quando a mesma chave chega sem acao */
+export type AcaoDoAvisoNaLinha = { rotulo: string; fazer: () => void }
+export type Aviso = { id: number; chave: string; texto: string; nivel: Nivel; em: number; vezes: number; fixo?: boolean; acao?: AcaoDoAvisoNaLinha }
 /** o que entra na fila. `soma: false` = a mesma chave muda de estado (caiu -> voltou) sem contar mais uma vez */
-export type NovoAviso = { chave: string; texto: string; nivel: Nivel; fixo?: boolean; soma?: boolean }
+export type NovoAviso = { chave: string; texto: string; nivel: Nivel; fixo?: boolean; soma?: boolean; acao?: AcaoDoAvisoNaLinha }
 
 export const INFO_MS = 5000
 export const HISTORICO_MAX = 30
@@ -65,10 +67,11 @@ export function acrescentar(lista: Aviso[], novo: NovoAviso, id: number, agora: 
     const resolvidos = RESOLVE.filter((r) => r.quando === novo.chave).map((r) => r.se)
     const base = lista.filter((a) => !resolvidos.includes(a.chave))
     const i = base.findIndex((a) => a.chave === novo.chave)
-    const fixo = novo.fixo ? { fixo: true } : {}
+    const fixo = { ...(novo.fixo ? { fixo: true } : {}), ...(novo.acao ? { acao: novo.acao } : {}) }
     if (i < 0) return [...base, { id, chave: novo.chave, texto: novo.texto, nivel: novo.nivel, em: agora, vezes: 1, ...fixo }]
     const antigo: Aviso = { ...base[i] }
     delete antigo.fixo
+    delete antigo.acao
     const vezes = novo.soma === false ? antigo.vezes : antigo.vezes + 1
     return [...base.slice(0, i), ...base.slice(i + 1), { ...antigo, texto: novo.texto, nivel: novo.nivel, em: agora, vezes, ...fixo }]
 }

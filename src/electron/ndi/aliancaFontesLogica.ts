@@ -80,10 +80,10 @@ export function filtrarProprias<T extends { name: string }>(fontes: T[], pc: str
     return fontes.filter((f) => !ehFontePropria(f.name, pc, emissores))
 }
 
-export type Estado = "procurando" | "ok" | "nao_encontrada" | "sem_imagem" | "devagar" | "fechada" | "minimizada" | "ambigua" | "propria" | "sem_ndi" | "negada" | "formato"
+export type Estado = "procurando" | "ok" | "nao_encontrada" | "sem_imagem" | "devagar" | "fechada" | "reabriu" | "minimizada" | "ambigua" | "propria" | "sem_ndi" | "negada" | "formato"
 
 /** estados que a janela de saida conta da captura de janela (ALIANCA_FONTE_ESTADO_LOCAL), do pior para o melhor */
-export const ESTADOS_LOCAIS: Estado[] = ["negada", "propria", "fechada", "minimizada", "ambigua", "nao_encontrada", "procurando", "ok"]
+export const ESTADOS_LOCAIS: Estado[] = ["negada", "propria", "fechada", "reabriu", "minimizada", "ambigua", "nao_encontrada", "procurando", "ok"]
 
 export function ehEstadoLocal(e: unknown): e is Estado {
     return typeof e === "string" && (ESTADOS_LOCAIS as string[]).includes(e)

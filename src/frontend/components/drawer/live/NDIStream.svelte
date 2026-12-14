@@ -269,7 +269,9 @@
         const r = await pedirResolucao(token, { name: fonte?.name, fonteId: fonte?.fonteId, icone: fonte?.icone }, reusar)
         if (destruido) return
         if (!r?.fonteId) {
-            local(r?.motivo === "nossa" ? "propria" : r?.motivo === "ambigua" ? "ambigua" : "nao_encontrada")
+            // G1: a janela reaberta (hwnd novo) NAO vai ao ar sozinha; a cabine mostra o botao e o clique grava o fonteId novo no item
+            if (r?.motivo === "reabriu") local("reabriu", JSON.stringify(r.candidato || null))
+            else local(r?.motivo === "nossa" ? "propria" : r?.motivo === "ambigua" ? "ambigua" : "nao_encontrada")
             return agendarResolver()
         }
         ligar(r.fonteId)
@@ -319,7 +321,7 @@
         fonteId = null
     }
 
-    // fechada: segura a ultima imagem 2 s, limpa, e procura de novo a cada 3 s (volta pelas regras 1-2)
+    // fechada: segura a ultima imagem 2 s, limpa, e procura de novo a cada 3 s (so a MESMA janela volta sozinha; a reaberta pede o clique)
     function aoFechar() {
         conferindoMudo++
         escondido = false

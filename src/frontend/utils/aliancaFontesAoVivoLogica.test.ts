@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { acaoDoEstado, chaveDoAviso, nomeAmigavel, textoDeVolta, textoDoEstado } from "./aliancaFontesAoVivoLogica"
+import { acaoDoEstado, chaveDoAviso, nomeAmigavel, textoDeVolta, textoDoEstado, trocarJanelaNosShows } from "./aliancaFontesAoVivoLogica"
 
 const nomes: Record<string, string> = { led: "Painel LED", fs: "NDI-FullScreen" }
 const nomeDaSaida = (id: string) => nomes[id] || id
@@ -50,5 +50,40 @@ describe("acaoDoEstado", () => {
         expect(acaoDoEstado("sem_imagem", { chave: OBS, estado: "ok", onde: ["led"] }, nomeDaSaida)).toEqual({ tipo: "voltou", chave: "fonte:" + OBS, texto: "Câmera OBS em MIDIASALIANCA01 voltou." })
         expect(acaoDoEstado("procurando", { chave: OBS, estado: "ok", onde: ["led"] }, nomeDaSaida).tipo).toBe("resolver")
         expect(acaoDoEstado("sem_imagem", { chave: OBS, estado: "solta", onde: [] }, nomeDaSaida).tipo).toBe("resolver")
+    })
+})
+
+describe("G1: janela reaberta pede confirmacao", () => {
+    const j = "janela:Bloco de notas"
+    const c = { fonteId: "window:555:0", icone: "sha" }
+    it("aviso com pergunta e o candidato", () => {
+        const a = acaoDoEstado("fechada", { chave: j, estado: "reabriu", onde: ["led"], candidato: c }, nomeDaSaida)
+        expect(a).toEqual({ tipo: "avisar", texto: "Janela 'Bloco de notas' reabriu — mostrar no telão?", chave: chaveDoAviso(j), pergunta: { titulo: "Bloco de notas", candidato: c } })
+    })
+    it("sem candidato: aviso sem botao", () => {
+        const a = acaoDoEstado(undefined, { chave: j, estado: "reabriu", onde: ["led"] }, nomeDaSaida)
+        expect(a.tipo === "avisar" && a.pergunta).toBeUndefined()
+    })
+    it("trocarJanelaNosShows: so itens de janela com o mesmo titulo e icone", () => {
+        const shows: any = {
+            a: {
+                slides: {
+                    s1: {
+                        items: [
+                            { type: "camera", device: { tipo: "janela", name: "Bloco de notas", fonteId: "window:100:0", icone: "sha" } },
+                            { type: "camera", device: { tipo: "janela", name: "Bloco de notas", fonteId: "window:100:0", icone: "outro" } },
+                            { type: "camera", device: { tipo: "ndi", name: "Bloco de notas" } },
+                            { type: "text", device: { tipo: "janela", name: "Bloco de notas" } }
+                        ]
+                    }
+                }
+            },
+            b: { slides: { s1: { items: [{ type: "camera", device: { tipo: "janela", name: "Outra", fonteId: "window:1:0", icone: "sha" } }] } } }
+        }
+        expect(trocarJanelaNosShows(shows, "Bloco de notas", c)).toEqual(["a"])
+        const itens = shows.a.slides.s1.items
+        expect(itens[0].device.fonteId).toBe("window:555:0")
+        expect(itens[1].device.fonteId).toBe("window:100:0")
+        expect(trocarJanelaNosShows(shows, "Bloco de notas", c)).toEqual([])
     })
 })

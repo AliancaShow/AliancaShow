@@ -8,7 +8,12 @@
 
 export type JanelaListada = { fonteId: string; name: string; icone: string }
 export type JanelaSalva = { fonteId?: string; name?: string; icone?: string }
-export type Resolucao = { fonteId: string | null; motivo: "regra1" | "regra2" | "nao_encontrada" | "ambigua" | "nossa" }
+/**
+ * `reabriu` (G1, decisao do Andre 14/dez): a janela salva fechou e outra com o mesmo titulo e icone abriu (hwnd novo). NAO vai ao ar
+ * sozinha: `fonteId` fica null e `candidato` diz qual e; so o clique do operador na cabine troca o fonteId salvo no item.
+ * So a MESMA janela (mesmo hwnd: restaurada de minimizada, regra 1) volta sozinha.
+ */
+export type Resolucao = { fonteId: string | null; motivo: "regra1" | "reabriu" | "nao_encontrada" | "ambigua" | "nossa"; candidato?: { fonteId: string; icone: string } }
 
 /** o hwnd do id do desktopCapturer ("window:<hwnd>:<n>"). As nossas janelas voltam de getMediaSourceId com outro final (":1"), entao compara o hwnd */
 export function hwndDoId(id: string | undefined): string {
@@ -38,6 +43,6 @@ export function resolverJanela(salvo: JanelaSalva, lista: JanelaListada[], nossa
     if (mesmoId && mesmoId.icone === icone && (icone || mesmoId.name === salvo?.name)) return { fonteId: mesmoId.fonteId, motivo: "regra1" }
     if (!icone) return { fonteId: null, motivo: "nao_encontrada" }
     const iguais = livres.filter((j) => j.name === salvo?.name && j.icone === icone)
-    if (iguais.length === 1) return { fonteId: iguais[0].fonteId, motivo: "regra2" }
+    if (iguais.length === 1) return { fonteId: null, motivo: "reabriu", candidato: { fonteId: iguais[0].fonteId, icone: iguais[0].icone } }
     return { fonteId: null, motivo: iguais.length > 1 ? "ambigua" : "nao_encontrada" }
 }

@@ -14,7 +14,8 @@ describe("resolverJanela", () => {
     })
     it("regra 2: o programa foi reaberto (id novo, titulo e icone iguais)", () => {
         const r = resolverJanela(salvo, [{ fonteId: "window:555:0", name: "Bloco de notas", icone: "sha-np" }], [])
-        expect(r).toEqual({ fonteId: "window:555:0", motivo: "regra2" })
+        // G1: a reaberta NAO volta sozinha; vem como candidata para o operador confirmar
+        expect(r).toEqual({ fonteId: null, motivo: "reabriu", candidato: { fonteId: "window:555:0", icone: salvo.icone } })
     })
     it("dois titulos iguais: ambigua", () => {
         const l = [
