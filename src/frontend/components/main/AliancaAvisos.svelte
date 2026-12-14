@@ -11,7 +11,12 @@
     import { alturaDaListaDeAvisos, avisos, dispensarAviso, gravarAlturaDaLista, historicoDeAvisos } from "../../utils/aliancaAvisos"
     import { alturaDaLista, arrastarLista, principal } from "../../utils/aliancaAvisosLogica"
     import { falhaAlta } from "../../utils/aliancaFalha"
+    import { ligarFontesAoVivo } from "../../utils/aliancaFontesAoVivo"
+    import { onMount } from "svelte"
     import AliancaDivisoria from "./AliancaDivisoria.svelte"
+
+    // leva I1: a camera da rede / janela de programa que cai no telao vira aviso aqui
+    onMount(ligarFontesAoVivo)
 
     $: atual = principal($avisos)
     $: aviso = atual.aviso
