@@ -137,6 +137,12 @@ export function idLivreDaCategoria(nome: string, mediaTags: TagsDeMidia, apagada
 
 const VIDEO_OU_IMAGEM = /\.(mp4|mov|mkv|avi|webm|m4v|mpg|mpeg|wmv|ogv|flv|3gp|ts|mts|m2ts|jpg|jpeg|png|gif|webp|bmp|svg|tif|tiff|jfif|avif|heic)$/i
 export const ehVideoOuImagem = (c: string) => VIDEO_OU_IMAGEM.test(c)
+// leva J (4, "não consigo arrastar música"): a biblioteca já mostra áudio (a faixa de músicas da categoria, F7); a porta de entrada passa a aceitar.
+// MIDI (.mid) fica de fora: não é música para tocar no culto. A migração de pastas do disco (planejarPasta) continua só vídeo/imagem.
+const AUDIO_DA_BIBLIOTECA = /\.(mp3|wav|ogg|aac|m4a|flac|wma|opus|aiff|aif|weba)$/i
+export const ehAudioDaBiblioteca = (c: string) => AUDIO_DA_BIBLIOTECA.test(c)
+/** o que entra na biblioteca de Mídia por importar/soltar: vídeo, imagem ou música */
+export const ehDaBiblioteca = (c: string) => ehVideoOuImagem(c) || ehAudioDaBiblioteca(c)
 
 export type PlanoDeMigracao = {
     /** etiquetas a criar ou atualizar (id -> etiqueta inteira) */
