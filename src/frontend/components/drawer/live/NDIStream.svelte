@@ -99,7 +99,10 @@
     function segurar() {
         const agora = Date.now()
         porChave.forEach((alvo, chave) => {
-            if (alvo.vazioDesde !== null && agora - alvo.vazioDesde >= SEGURA_MS) return porChave.delete(chave)
+            if (alvo.vazioDesde !== null && agora - alvo.vazioDesde >= SEGURA_MS) {
+                porChave.delete(chave)
+                return
+            }
             if (alvo.limpo || agora - alvo.ultimo < SEGURA_MS) return
             alvo.canvases.forEach((c) => c.getContext("2d")?.clearRect(0, 0, c.width, c.height))
             alvo.limpo = true
