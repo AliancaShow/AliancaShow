@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { _bookSearch } from "json-bible/lib/search"
 import { destaqueInicial, interpretarBusca, lerTrecho, linhaDaFaixa, montarChaves, mostrarOpcoes, podeUsarOEnter, separarBusca, sugerirLivros, textoAoEscolher, type Busca } from "./aliancaBibliaLivrosLogica"
@@ -280,5 +282,26 @@ describe("leva J: o porquê (a json-bible troca Jo por Jó) e o caminho que fica
                 expect(_bookSearch(biblia, `${l.name} 1`).book).toBe(l.number)
             }
         }
+    })
+})
+
+describe("leva J: guarda do fonte (o campo não é reescrito enquanto se digita)", () => {
+    const fonte = readFileSync(join(__dirname, "../components/drawer/bible/Scripture.svelte"), "utf8")
+    it("sem o autocompletar da json-bible, sem a trava de 1,5 s, sem o rótulo da referência múltipla no campo", () => {
+        expect(fonte).not.toMatch(/freezeInput/)
+        expect(fonte).not.toMatch(/searchValue\s*=\s*result\.autocompleted/)
+        expect(fonte).not.toMatch(/searchValue\s*=\s*multiReference\.referenceLabel/)
+        expect(fonte).not.toMatch(/\.autocompleted/)
+    })
+    it("o Enter da busca passa pela guarda antes do roteiro e do ar, e continua chamando bibliaNoRoteiro", () => {
+        const ramo = fonte.slice(fonte.indexOf('if (e.target?.closest(".search")) {'))
+        expect(ramo.indexOf("recusaDoEnter()")).toBeGreaterThan(-1)
+        expect(ramo.indexOf("recusaDoEnter()")).toBeLessThan(ramo.indexOf("tocarDaGaveta()"))
+        expect(ramo.indexOf("recusaDoEnter()")).toBeLessThan(ramo.indexOf("bibliaNoRoteiro()"))
+    })
+    it("os botões da faixa não tiram o foco do campo; teclas da faixa em captura", () => {
+        expect(fonte).toMatch(/class="opcao"[^>]*on:mousedown\|preventDefault/)
+        expect(fonte).toMatch(/addEventListener\("keydown", teclaDaFaixa, true\)/)
+        expect(fonte).toMatch(/addEventListener\("compositionstart", composicao, true\)/)
     })
 })
