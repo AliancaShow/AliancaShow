@@ -22,11 +22,13 @@ const conferir = (ok, texto) => {
 const ps = (cmd) => execSync(`powershell -NoProfile -Command "${cmd}"`)
 const mostrarJanela = (hwnd, modo) => ps(`Add-Type -Name W -Namespace U -MemberDefinition '[DllImport(\\\"user32.dll\\\")] public static extern bool ShowWindow(System.IntPtr h,int c);'; [U.W]::ShowWindow([System.IntPtr]${hwnd},${modo})`)
 
-const ARQUIVO = "alianca-fumaca-janela-i1.txt"
+// nome novo a cada rodada e fechamento educado (WM_CLOSE): o Bloco de Notas do Windows 11 restaura as abas de um processo morto a forca e
+// reabria o arquivo como "* nome" (titulo diferente: a regra do reabriu, com razao, nao aceitava). Medido 14/dez
+const ARQUIVO = `alianca-fumaca-janela-i1-${Date.now()}.txt`
 const arq = path.join(tmp, ARQUIVO)
 fs.writeFileSync(arq, "fumaca da leva I1\r\n")
 const abrirNotepad = () => spawn("notepad.exe", [arq], { detached: true, stdio: "ignore" })
-const fecharNotepad = () => ps(`Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*alianca-fumaca-janela-i1*' } | Stop-Process -Force`)
+const fecharNotepad = () => ps(`Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*${ARQUIVO}*' } | ForEach-Object { [void]$_.CloseMainWindow() }`)
 
 const html = `<html><body style="margin:0;background:#000"><video id=v muted style="width:400px;height:300px"></video><script>
 const { ipcRenderer } = require("electron")

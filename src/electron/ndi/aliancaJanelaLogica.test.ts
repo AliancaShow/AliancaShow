@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { ehNossa, filtrarJanelas, hwndDoId, resolverJanela } from "./aliancaJanelaLogica"
+import { ehNossa, filtrarJanelas, guardarPorUmTempo, hwndDoId, resolverJanela } from "./aliancaJanelaLogica"
 
 const salvo = { fonteId: "window:100:0", name: "Bloco de notas", icone: "sha-np" }
 
 describe("resolverJanela", () => {
     it("regra 1: o mesmo id com o mesmo icone, mesmo com o titulo mudado (aba do navegador)", () => {
-        const r = resolverJanela(salvo, [{ fonteId: "window:100:0", name: "Outra aba", icone: "sha-np" }], [])
+        const r = resolverJanela(salvo, [{ fonteId: "window:100:0", name: "Outra aba", icone: "sha-np" }], [], new Set(["window:100:0"]))
         expect(r).toEqual({ fonteId: "window:100:0", motivo: "regra1" })
     })
     it("hwnd reaproveitado por outro programa (icone diferente): recusa", () => {
@@ -61,5 +61,51 @@ describe("programa sem icone (B6)", () => {
     })
     it("regra 2 nao vale", () => {
         expect(resolverJanela(semIcone, [{ fonteId: "window:7:0", name: "Janela X", icone: "" }], [])).toEqual({ fonteId: null, motivo: "nao_encontrada" })
+    })
+})
+
+describe("revisao B: MEDIO-1 hwnd herdado", () => {
+    const s = { fonteId: "window:200000:0", name: "Avisos.txt - Bloco de notas", icone: "sha" }
+    const l = [{ fonteId: "window:200000:0", name: "senhas.txt - Bloco de notas", icone: "sha" }]
+    it("mesmo hwnd e icone, titulo diferente, hwnd nunca confirmado: reabriu (pede clique)", () => {
+        expect(resolverJanela(s, l, [])).toEqual({ fonteId: null, motivo: "reabriu", candidato: { fonteId: "window:200000:0", icone: "sha" } })
+    })
+    it("o mesmo, com o hwnd confirmado nesta execucao: regra 1 (troca de aba continua no ar)", () => {
+        expect(resolverJanela(s, l, [], new Set(["window:200000:0"]))).toEqual({ fonteId: "window:200000:0", motivo: "regra1" })
+    })
+    it("titulo igual nao precisa de confirmacao", () => {
+        expect(resolverJanela(s, [{ ...l[0], name: s.name }], [])).toEqual({ fonteId: "window:200000:0", motivo: "regra1" })
+    })
+})
+
+describe("guardarPorUmTempo (MEDIO-2)", () => {
+    it("divide a chamada em voo e o resultado por ms", async () => {
+        let t = 0
+        let n = 0
+        const f = guardarPorUmTempo(
+            async () => ++n,
+            1500,
+            () => t
+        )
+        const [a, b] = await Promise.all([f(), f()])
+        expect([a, b, n]).toEqual([1, 1, 1])
+        t = 1400
+        expect(await f()).toBe(1)
+        t = 1600
+        expect(await f()).toBe(2)
+    })
+    it("erro nao fica guardado", async () => {
+        let n = 0
+        const f = guardarPorUmTempo(
+            async () => {
+                n++
+                throw new Error("x")
+            },
+            1500,
+            () => 0
+        )
+        await expect(f()).rejects.toThrow()
+        await expect(f()).rejects.toThrow()
+        expect(n).toBe(2)
     })
 })

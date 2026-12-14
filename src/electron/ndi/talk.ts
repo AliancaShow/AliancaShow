@@ -1,7 +1,7 @@
 import { NDI } from "../../types/Channels"
 import type { Message } from "../../types/Socket"
 import { CaptureHelper } from "../capture/CaptureHelper"
-import { listarJanelas, resolverJanelaSalva } from "./aliancaFontesJanela"
+import { confirmarJanela, listarJanelas, resolverJanelaSalva } from "./aliancaFontesJanela"
 import { NdiReceiver } from "./NdiReceiver"
 
 export async function receiveNDI(e: Electron.IpcMainEvent, msg: Message) {
@@ -69,6 +69,10 @@ const fonteAoVivo = {
             console.error("[AliancaShow] resolver janela falhou", err)
             return { token: d?.token, fonteId: null, motivo: "erro" }
         }
+    },
+    ALIANCA_JANELA_CONFIRMAR: (_wc: Electron.WebContents, d: { fonteId: string }) => {
+        confirmarJanela(String(d?.fonteId || ""))
+        return undefined
     },
     ALIANCA_FONTES_LISTA: async () => {
         const [ndi, janelas] = await Promise.all([

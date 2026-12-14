@@ -170,3 +170,33 @@ describe("revisao I1", () => {
         f.parar()
     })
 })
+
+describe("revisao B", () => {
+    const montarComGc = (g: any) => {
+        let gcs = 0
+        const f = new FontesAoVivo({ carregar: async () => g as GrandioseNdi, enviar: () => {}, avisarPrincipal: () => {}, saidaDoWc: () => "s", pc: "X", emissores: () => [], ociosoMs: 500, coletar: () => gcs++, log: () => {} })
+        return { f, gcs: () => gcs }
+    }
+    it("MEDIO-3: 3 fontes soltas juntas = UM gc", async () => {
+        const { f, gcs } = montarComGc(falso())
+        for (const n of ["A", "B", "C"]) f.assinar(2, "1-a", n, { tipo: "ndi", nome: "MIDIASALIANCA01 (" + n + ")" }, 0)
+        await esperar(300)
+        for (const n of ["A", "B", "C"]) f.soltar(2, "1-a", n)
+        await esperar(2000 + 500 + 1200)
+        expect(f.contagem.receptoresSoltos).toBe(3)
+        expect(gcs()).toBe(1)
+        f.parar()
+    }, 10_000)
+    it("MEDIO-3: registro sem receptor (receive falhou, rx null) sai sem gc", async () => {
+        const g: any = falso()
+        g.receive = () => Promise.reject(new Error("receive falhou"))
+        const { f, gcs } = montarComGc(g)
+        f.assinar(2, "1-a", "t", { tipo: "ndi", nome: "MIDIASALIANCA01 (OBS)" }, 0)
+        await esperar(300)
+        f.soltar(2, "1-a", "t")
+        await esperar(2000 + 500 + 1200)
+        expect(f.contagem.receptoresSoltos).toBe(1)
+        expect(gcs()).toBe(0)
+        f.parar()
+    }, 10_000)
+})

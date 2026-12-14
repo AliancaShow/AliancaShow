@@ -84,7 +84,7 @@ export class FontesAoVivo {
     private relogio: ReturnType<typeof setInterval> | null = null
     private parado = false
     /** contadores para a fumaca e o diagnostico */
-    readonly contagem = { receptoresCriados: 0, receptoresSoltos: 0, quadrosRecebidos: 0, quadrosEnviados: 0, quadrosTortos: 0, criadosPorChave: {} as Record<string, number> }
+    readonly contagem = { receptoresCriados: 0, receptoresSoltos: 0, coletas: 0, quadrosRecebidos: 0, quadrosEnviados: 0, quadrosTortos: 0, criadosPorChave: {} as Record<string, number> }
 
     constructor(private deps: DepsFontes) {
         this.tabela = new TabelaDeFontes({ credito: deps.credito ?? 1 })
@@ -329,7 +329,9 @@ export class FontesAoVivo {
             const propria = this.conferirPropria(chave)
             if (!propria && !this.lacos.has(chave)) void this.laco(chave)
         }
-        // M1: receptor 60 s sem token sai (o GC fecha a conexao NDI)
+        // M1: receptor 60 s sem token sai (o GC fecha a conexao NDI). UM GC por tique, e so se saiu um receptor de verdade (MEDIO-3:
+        // medido ~60 ms por gc() com 125 MB de heap; 3 fontes soltas juntas davam 3 GCs seguidos)
+        let soltouReceptor = false
         for (const chave of [...this.receptores.keys()]) {
             if (this.tabela.temTokens(chave) || this.lacos.has(chave)) {
                 this.ociosoDesde.delete(chave)
@@ -338,9 +340,13 @@ export class FontesAoVivo {
             const desde = this.ociosoDesde.get(chave) ?? agora
             this.ociosoDesde.set(chave, desde)
             if (agora - desde < (this.deps.ociosoMs ?? OCIOSO_MS) || this.receptores.get(chave)?.criando) continue
+            soltouReceptor = soltouReceptor || !!this.receptores.get(chave)?.rx
             this.receptores.delete(chave)
             this.ociosoDesde.delete(chave)
             this.contagem.receptoresSoltos++
+        }
+        if (soltouReceptor) {
+            this.contagem.coletas++
             try {
                 this.deps.coletar?.()
             } catch (err) {

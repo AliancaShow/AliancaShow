@@ -1,6 +1,8 @@
 // Leva I1, fumaca 5c.2: o laco da "fonte ao vivo" (src/electron/ndi/aliancaFontesNdi.ts) contra um emissor NDI local, fora do app.
 // Roda no node do Electron (o grandiose e compilado para ele):
 //   set ELECTRON_RUN_AS_NODE=1 && node_modules\electron\dist\electron.exe scripts\alianca-ndi-fumaca.mjs
+//   ou no processo principal do Electron de verdade (sem ELECTRON_RUN_AS_NODE): node_modules\electron\dist\electron.exe scripts\alianca-ndi-fumaca.mjs
+//   (medido 14/dez nos dois: conexao do receptor solto fecha em <= 500 ms; cada gc() forcado ~2,5 ms com o heap pequeno da fumaca)
 // Nao abre janela, nao toca em dados do app. 3 janelas falsas (2 rapidas, 1 lenta). Confere:
 //   - 1 receptor e as conexoes no emissor constantes o tempo todo, mesmo depois de soltar e reassinar (medido 14/dez: UM receptor
 //     do SDK conta 2 conexoes no emissor; a 1a conexao so pelo nome leva ~4-5 s);
@@ -17,6 +19,8 @@ import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { setFlagsFromString } from "node:v8"
 import { runInNewContext } from "node:vm"
+
+const gcMs = []
 
 const require = createRequire(import.meta.url)
 const raiz = resolve(fileURLToPath(import.meta.url), "../..")
@@ -93,7 +97,14 @@ fontes = new FontesAoVivo({
     // M1 da revisao: no app sao 60 s; aqui OCIOSO_MS (padrao 5 s) para a fumaca nao demorar
     ociosoMs: Number(process.env.OCIOSO_MS) || 5000,
     // o mesmo truque do NdiReceiver.ts (gc sem a flag --expose-gc); FUMACA_SEM_GC=1 mostra o que acontece sem ele
-    coletar: process.env.FUMACA_SEM_GC ? undefined : () => (setFlagsFromString("--expose-gc"), runInNewContext("gc")())
+    coletar: process.env.FUMACA_SEM_GC
+        ? undefined
+        : () => {
+              setFlagsFromString("--expose-gc")
+              const t = performance.now()
+              runInNewContext("gc")()
+              gcMs.push(Math.round((performance.now() - t) * 10) / 10)
+          }
 })
 const esperarEstado = async (chave, estado, desde, prazo) => {
     while (Date.now() - desde < prazo) {
@@ -161,6 +172,7 @@ for (const wc of [2, 3, 4]) fontes.soltar(wc, PAGINA, "u" + wc)
 
 // M1: sem token, depois da carencia e do prazo ocioso, o receptor sai e a conexao fecha (o GC chama NDIlib_recv_destroy)
 const ocioso = Number(process.env.OCIOSO_MS) || 5000
+console.log(`   rodando em: ${process.versions.electron ? "Electron " + process.versions.electron + (process.env.ELECTRON_RUN_AS_NODE ? " (ELECTRON_RUN_AS_NODE)" : " (processo principal)") : "Node " + process.version}`)
 t0 = Date.now()
 while (fontes.receptoresVivos() > 0 && Date.now() - t0 < 2000 + ocioso + 5000) await esperar(250)
 conferir(fontes.receptoresVivos() === 0, `receptores soltos depois de ${Date.now() - t0} ms sem token (prazo ${ocioso} ms)`)
@@ -173,6 +185,7 @@ if (conexoes > 0 && typeof globalThis.gc === "function") {
     while (conexoes > 0 && Date.now() - t0 < 10000) await esperar(250)
     console.log(`   com gc() forcado: ${conexoes} conexoes depois de ${Date.now() - t0} ms`)
 }
+console.log(`   gc() forcados: ${gcMs.length} (${gcMs.join(", ")} ms); coletas contadas: ${fontes.contagem.coletas}`)
 conferir(conexoes === 0, `a conexao do receptor solto fecha (${conexoes})`)
 fontes.parar()
 emissor.kill()

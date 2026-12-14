@@ -5,7 +5,7 @@
 // O icone (sha1 do PNG do appIcon) protege contra hwnd reaproveitado e contra outro programa com o mesmo titulo.
 import { createHash } from "crypto"
 import { BrowserWindow, desktopCapturer } from "electron"
-import { filtrarJanelas, resolverJanela, type JanelaListada, type JanelaSalva, type Resolucao } from "./aliancaJanelaLogica"
+import { filtrarJanelas, guardarPorUmTempo, resolverJanela, type JanelaListada, type JanelaSalva, type Resolucao } from "./aliancaJanelaLogica"
 
 export type JanelaDoPopup = JanelaListada & { iconeUrl: string; miniatura: string }
 
@@ -46,8 +46,23 @@ export async function listarJanelas(): Promise<JanelaDoPopup[]> {
     return filtrarJanelas(lista, nossas())
 }
 
-/** acha a janela gravada no item (regras 1-2 estritas; senao nao_encontrada/ambigua/nossa) */
+/**
+ * a lista para resolver, UMA para todos os pedidos de 1,5 s (MEDIO-2 da revisao B: medido 58-118 ms por getSources, o laco do processo
+ * principal parado ate ~65 ms; varias saidas conferindo a mesma janela parada dividem a chamada)
+ */
+const listaParaResolver = guardarPorUmTempo(async () => (await fontes(false)).map((s) => ({ fonteId: s.id, name: s.name, icone: sha1(s.appIcon && !s.appIcon.isEmpty() ? s.appIcon.toPNG() : Buffer.alloc(0)) })), 1500)
+
+/** hwnds vistos como a janela salva nesta execucao (titulo igual) ou confirmados pelo operador: so eles mudam de titulo sem pedir clique */
+const confirmadas = new Set<string>()
+
+/** o operador clicou "mostrar no telao" (G1): esta janela vale, mesmo com o titulo diferente do salvo */
+export function confirmarJanela(fonteId: string) {
+    if (typeof fonteId === "string" && fonteId.startsWith("window:")) confirmadas.add(fonteId)
+}
+
+/** acha a janela gravada no item (regra 1 estrita; senao reabriu/nao_encontrada/ambigua/nossa) */
 export async function resolverJanelaSalva(salvo: JanelaSalva): Promise<Resolucao> {
-    const lista = (await fontes(false)).map((s) => ({ fonteId: s.id, name: s.name, icone: sha1(s.appIcon && !s.appIcon.isEmpty() ? s.appIcon.toPNG() : Buffer.alloc(0)) }))
-    return resolverJanela(salvo, lista, nossas())
+    const r = resolverJanela(salvo, await listaParaResolver(), nossas(), confirmadas)
+    if (r.motivo === "regra1" && r.fonteId) confirmadas.add(r.fonteId)
+    return r
 }
