@@ -3,7 +3,8 @@
     // (a altura da gaveta fechada não muda: o código depende do `<= 40`). `✓ N · Pôr em <culto> ▾ · Juntar N fotos · Limpar`.
     import { activeProject, activePage, editingProjectTemplate, projects, shows } from "../../stores"
     import { tela } from "../../utils/aliancaTela"
-    import { desmarcar, ausentes, juntarFotos, limparMarcacoes, motivoSemCulto, nomeDoCultoAberto, porNoCulto } from "../../utils/aliancaGaveta"
+    import { desmarcar, ausentes, juntarFotos, limparMarcacoes, motivoSemCulto, nomeDoCultoAberto } from "../../utils/aliancaGaveta"
+    import { porMarcadosNoBloco } from "../../utils/aliancaMarcadosNoBloco"
     import { listaAberta, marcados } from "../../utils/aliancaGavetaEstado"
     import { chaveDe, contagem } from "../../utils/aliancaGavetaLogica"
     import { getReferenceText } from "./bible/scripture"
@@ -21,7 +22,6 @@
     $: nomeDoCulto = aberto.nome
     $: idsNoCulto = new Set(($activeProject ? $projects[$activeProject]?.shows || [] : []).map((s) => s.id))
 
-    let menuAberto = false
     let sumidos = new Set<string>()
 
     // ao abrir a lista, confere o que não existe mais (show apagado, arquivo ausente)
@@ -45,9 +45,9 @@
 
     const rotuloDoTipo = { show: "show", media: "mídia", audio: "áudio", scripture: "Bíblia" }
 
-    async function pôr(onde: "depois" | "fim") {
-        menuAberto = false
-        const r = await porNoCulto(onde)
+    // leva J (André 14/dez): um botão só, "Pôr no culto…", que pergunta o bloco (antes: "depois do selecionado" / "no fim do culto")
+    async function pôr() {
+        const r = await porMarcadosNoBloco()
         if (r.motivo) return
         if (!$marcados.length) listaAberta.set(false)
     }
@@ -55,24 +55,12 @@
 
 {#if visivel}
     <div class="marcacoes" role="group" aria-label="Itens marcados para o culto">
-        <button class="n" tabindex="-1" title="Ver os itens marcados" aria-expanded={$listaAberta} on:click|stopPropagation={() => ((menuAberto = false), listaAberta.update((a) => !a))}>
+        <button class="n" tabindex="-1" title="Ver os itens marcados" aria-expanded={$listaAberta} on:click|stopPropagation={() => listaAberta.update((a) => !a)}>
             ✓ {cont.total}
         </button>
 
         {#if !noEditor}
-            <div class="split">
-                <button class="por" tabindex="-1" disabled={!!motivo} title={motivo || `Põe os ${cont.total} marcados depois do item selecionado no culto`} on:click|stopPropagation={() => pôr("depois")}>
-                    Pôr em <b>{nomeDoCulto || "—"}</b>
-                </button>
-                <button class="caret" tabindex="-1" disabled={!!motivo} title="Onde entra" aria-label="Onde entra" aria-expanded={menuAberto} on:click|stopPropagation={() => (menuAberto = !menuAberto)}>▾</button>
-                {#if menuAberto}
-                    <div class="menu">
-                        <button tabindex="-1" on:click|stopPropagation={() => pôr("depois")}>Depois do item selecionado</button>
-                        <button tabindex="-1" on:click|stopPropagation={() => pôr("fim")}>No fim do culto</button>
-                    </div>
-                {/if}
-            </div>
-
+            <button class="por" tabindex="-1" disabled={!!motivo} data-acao="marcados-por-no-bloco" title={motivo || `Pergunta o bloco de ${nomeDoCulto || "culto"} e põe os ${cont.total} marcados no fim dele`} on:click|stopPropagation={() => pôr()}> Pôr no culto… </button>
             {#if cont.fotos >= 2}
                 <button class="juntar" tabindex="-1" title="Cria uma apresentação com as fotos (você passa uma a uma) e põe no culto" on:click|stopPropagation={() => juntarFotos()}>Juntar {cont.fotos} fotos</button>
             {/if}
@@ -138,47 +126,9 @@
         filter: brightness(1.1);
     }
 
-    .split {
-        position: relative;
-        display: flex;
-        gap: 1px;
-    }
     .por {
         max-width: 240px;
         overflow: hidden;
-        border-start-end-radius: 0;
-        border-end-end-radius: 0;
-    }
-    .por b {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 150px;
-    }
-    .caret {
-        padding: 0 7px;
-        border-start-start-radius: 0;
-        border-end-start-radius: 0;
-    }
-    .menu {
-        position: absolute;
-        inset-inline-start: 0;
-        bottom: calc(100% + 6px);
-        z-index: 30;
-        display: flex;
-        flex-direction: column;
-        min-width: 100%;
-        padding: 4px;
-        border-radius: 6px;
-        background: var(--primary-darker);
-        box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
-    }
-    .menu button {
-        padding: 8px 12px;
-        background: transparent;
-        justify-content: flex-start;
-    }
-    .menu button:hover {
-        background: rgb(255 255 255 / 0.1);
     }
 
     .lista {
