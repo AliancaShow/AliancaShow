@@ -715,8 +715,16 @@
     function teclaDaFaixa(e: KeyboardEvent) {
         const campo = campoDaBusca()
         if (!campo || e.target !== campo) return
-        if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return
+        if (e.isComposing || e.keyCode === 229) return
         const opcoes = opcoesVisiveis
+        // revisao G2: Enter com QUALQUER modificador (Ctrl, Shift, Alt) e destaque noutro livro que nao o que o campo abre: escolhe o destacado
+        // e nao manda nada. Antes o Ctrl+Enter mandava ao ar o livro do campo (João) com Jó destacado na faixa.
+        if (e.key === "Enter" && opcoes.length && destaque >= 0 && (busca.tipo !== "livro" || busca.escolhido?.numero !== opcoes[destaque].numero)) {
+            parar(e)
+            escolher(opcoes[destaque])
+            return
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey) return
         if ((e.key === "ArrowDown" || e.key === "ArrowUp") && opcoes.length) {
             parar(e)
             const n = opcoes.length
@@ -755,16 +763,22 @@
 
     /** o Enter / Ctrl+Enter da busca so manda o que o campo diz, ja aberto (senao a selecao ANTERIOR ia ao roteiro ou ao ar). Devolve o motivo da recusa */
     function recusaDoEnter(): string | null {
-        const veredito = podeUsarOEnter(busca, activeReference)
+        const veredito = podeUsarOEnter(busca, activeReference, { abrindo: abrindo > 0, bibliaCarregando: !books?.length })
         if (!veredito.pode) {
             if (veredito.reabrir) referenceSearch(busca)
             return veredito.motivo
         }
-        // o versiculo pedido existe no capitulo aberto? (a biblioteca nao recusa: cairia num slide vazio)
-        if (busca.tipo === "livro" && busca.alvo && !busca.alvo.multiplo && busca.alvo.trechos[0]?.numeros.length && verses?.length) {
-            const tem = (v: number) => verses!.some((x: any) => Number(x.number) === v || (x.endNumber && v > Number(x.number) && v <= Number(x.endNumber)))
-            const falta = busca.alvo.trechos[0].numeros.find((v) => !tem(v))
-            if (falta) return `${busca.alvo.mostrar} ${busca.alvo.trechos[0].capitulo} não tem o versículo ${falta}. Nada foi enviado.`
+        if (busca.tipo === "livro" && busca.alvo && !busca.alvo.multiplo && busca.alvo.trechos.length) {
+            // revisao G1 (rede para Biblia de API, que nao traz os capitulos): a json-bible abre o capitulo 1 com o numero pedido quando o capitulo nao existe
+            const pedido = busca.alvo.trechos[0].capitulo
+            const carregado = currentBibleData?.chapterData?.data?.number
+            if (carregado !== undefined && carregado !== null && Number(carregado) !== pedido) return `${busca.alvo.mostrar} não tem o capítulo ${pedido} nesta Bíblia. Nada foi enviado.`
+            // o versiculo pedido existe no capitulo aberto? (a biblioteca nao recusa: cairia num slide vazio)
+            if (busca.alvo.trechos[0].numeros.length && verses?.length) {
+                const tem = (v: number) => verses!.some((x: any) => Number(x.number) === v || (x.endNumber && v > Number(x.number) && v <= Number(x.endNumber)))
+                const falta = busca.alvo.trechos[0].numeros.find((v) => !tem(v))
+                if (falta) return `${busca.alvo.mostrar} ${pedido} não tem o versículo ${falta}. Nada foi enviado.`
+            }
         }
         return null
     }
@@ -772,9 +786,18 @@
     let selectAllTimeout: NodeJS.Timeout | null = null
 
     let currentSearchId = 0
+    /** o referenceSearch em curso (0 = nenhum): o Enter diz "Ainda abrindo" so quando e verdade */
+    let abrindo = 0
     async function referenceSearch(b: Busca) {
         const searchId = ++currentSearchId
-
+        abrindo = searchId
+        try {
+            await abrirDaBusca(b, searchId)
+        } finally {
+            if (abrindo === searchId) abrindo = 0
+        }
+    }
+    async function abrirDaBusca(b: Busca, searchId: number) {
         if (selectAllTimeout) clearTimeout(selectAllTimeout)
         if (b.tipo !== "livro" || !b.alvo || !currentBibleData?.bibleData) return
         const alvo = b.alvo
@@ -796,7 +819,8 @@
 
         let newVerses: (number | string)[][] | undefined = undefined
         if (result.verses.length) {
-            newVerses = !bookChanged && !chapterChanged && splittedVerses ? [splittedVerses.filter((a) => result.verses.includes(a.number)).map((a) => a.id)] : [result.verses]
+            // revisao M1: Biblia importada (Beblia, OpenSong) traz o numero do versiculo em texto
+            newVerses = !bookChanged && !chapterChanged && splittedVerses ? [splittedVerses.filter((a) => result.verses.includes(Number(a.number))).map((a) => a.id)] : [result.verses]
         }
 
         let success = true
@@ -810,6 +834,13 @@
         }
 
         if (searchId !== currentSearchId || !success) return
+
+        // revisao G1: capitulo que a Biblia nao tem (API) abre o 1 com o numero pedido: a faixa diz, e o Enter recusa (recusaDoEnter)
+        const carregado = currentBibleData?.chapterData?.data?.number
+        if (result.chapter && carregado !== undefined && carregado !== null && Number(carregado) !== result.chapter) {
+            avisoDoEnter = `${alvo.mostrar} não tem o capítulo ${result.chapter} nesta Bíblia. Nada será enviado.`
+            return
+        }
 
         if (result.chapter && !newVerses) {
             selectAllTimeout = setTimeout(selectAllVerses)
@@ -1018,6 +1049,8 @@
                 if (recusa) {
                     e.preventDefault()
                     avisoDoEnter = recusa
+                    // revisao B4: a faixa fechada no Esc volta, para o "escolha ao lado" ter o que escolher
+                    fechadaPara = null
                     return
                 }
                 const enterSwapped = $scriptureSettings.enterSwapped
@@ -1027,11 +1060,15 @@
                     tocarDaGaveta()
                     ;(document.activeElement as any)?.blur()
                 } else {
-                    // AliancaShow (cabine 30/nov): o Enter da busca poe no FIM do roteiro, sem abrir (o createScriptureShow punha logo depois do item aberto, no Louvor)
-                    bibliaNoRoteiro()
-
-                    const searchElem = document.activeElement
-                    setTimeout(() => (searchElem ? (searchElem as any).focus() : null))
+                    // AliancaShow (cabine 30/nov): o Enter da busca poe no roteiro, sem abrir (o createScriptureShow punha logo depois do item aberto, no Louvor)
+                    // revisao M4: o foco so volta ao campo se nada mais o pegou (o seletor de bloco do roteiro, um aviso)
+                    const searchElem = document.activeElement as HTMLElement | null
+                    const devolverFoco = () => {
+                        const agora = document.activeElement
+                        if (searchElem && (!agora || agora === document.body || agora === searchElem)) searchElem.focus()
+                    }
+                    bibliaNoRoteiro().finally(devolverFoco)
+                    setTimeout(devolverFoco)
                 }
                 return
             }
@@ -1442,8 +1479,8 @@
             <Icon size={isActiveInOutput ? 1.1 : 1.3} id={isActiveInOutput ? "refresh" : "play"} white={!isActiveInOutput} />
         </MaterialButton>
 
-        <!-- cabine 27/nov: poe a selecao (um capitulo inteiro, uma serie com Shift+clique) no roteiro, sem abrir e sem ir ao ar (leva J: o bloco e escolhido no seletor do roteiro) -->
-        <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Pôr os versículos selecionados no roteiro (você escolhe o bloco), um versículo por slide (botão direito no número do capítulo põe o capítulo inteiro; Shift+clique seleciona uma série)" on:click={bibliaNoRoteiro}>
+        <!-- cabine 27/nov: poe a selecao (um capitulo inteiro, uma serie com Shift+clique) no roteiro, sem abrir e sem ir ao ar -->
+        <MaterialButton disabled={!activeReference?.verses?.[0]?.length} title="Pôr os versículos selecionados no roteiro, um versículo por slide (botão direito no número do capítulo põe o capítulo inteiro; Shift+clique seleciona uma série)" on:click={bibliaNoRoteiro}>
             <span class="noRoteiro" data-acao="biblia-no-roteiro">＋ roteiro</span>
         </MaterialButton>
 
@@ -1498,6 +1535,7 @@
         text-overflow: ellipsis;
     }
     .faixaLivros .linhaDaBusca.alerta {
+        max-width: 85%;
         color: var(--luz-laranja);
     }
     .faixaLivros .opcoes {
