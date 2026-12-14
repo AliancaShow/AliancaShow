@@ -29,7 +29,7 @@ describe("leva J: caminhos que escolhem ou movem a janela de uma saida", () => {
         ])
         expect(ler("src/frontend/components/main/janelas/JanelaMonitor.svelte")).toMatch(/recusa = recusaDaCabine\(saida, \{ monitorId: m\.id \}/)
         expect(ler("src/frontend/components/settings/AliancaMapaTelas.svelte")).toMatch(/TEXTO_CABINE_DESCONHECIDA/)
-        expect(ler("src/frontend/components/settings/Screens.svelte")).toMatch(/recusado = \(recusar && recusar\(e\.detail\)\) \|\| ""/)
+        expect(ler("src/frontend/components/settings/Screens.svelte")).toMatch(/recusado = \(recusar && \(await recusar\(e\.detail\)\)\) \|\| ""/)
     })
 
     it("'Valores manuais' (change_output_values) abre so destes; a JanelaMonitor poe a recusa no popupData", () => {
@@ -59,7 +59,33 @@ describe("leva J: caminhos que escolhem ou movem a janela de uma saida", () => {
 
     it("abrir o popup nunca grava screen = cabine (o 'acha pelo retangulo' consulta a recusa)", () => {
         expect(ler("src/frontend/components/main/janelas/JanelaMonitor.svelte")).toMatch(/if \(m && !recusaDaCabine\(saida, \{ monitorId: m\.id \}, monitores, cabineId\)\) outputs\.update/)
-        expect(ler("src/frontend/components/settings/Screens.svelte")).toMatch(/if \(match\?\.id && !recusar\?\.\(match\)\)/)
+        expect(ler("src/frontend/components/settings/Screens.svelte")).toMatch(/if \(recusar && \(await recusar\(match\)\)\) return/)
+    })
+
+    it("revisao B5: quem GRAVA `.screen` de uma saida no store (lista fechada)", () => {
+        expect(quemTem(/\.screen\s*=[^=]/)).toEqual([
+            "src/frontend/components/main/janelas/JanelaMonitor.svelte", // escolher() e o 'acha pelo retangulo': recusaDaCabine antes
+            "src/frontend/components/settings/AliancaMapaTelas.svelte", // aplicar(): podeMover antes; Desfazer: recusaDaCabine (B4)
+            "src/frontend/components/settings/Screens.svelte", // prop recusar (changeOutputScreen e casarPeloRetangulo)
+            "src/frontend/components/show/ppt/ScreenCapture.svelte", // out.slide.screen: a janela do PowerPoint no slide, nao o monitor
+            "src/frontend/utils/aliancaMonitorVigia.ts", // renumerar: G9, o numero novo do MESMO monitor (nunca a cabine: renumeracoes exclui)
+            "src/frontend/utils/receivers.ts" // MOVE do processo principal (Alinhar: alinharNaCabine antes)
+        ])
+    })
+
+    it("revisao B5: quem chama setBounds numa janela de saida no processo principal (lista fechada)", () => {
+        const pasta = join(RAIZ, "src", "electron", "output")
+        const quem = arquivos(pasta)
+            .map((p) => relative(RAIZ, p).replace(/\\/g, "/"))
+            .filter((f) => /setBounds\(/.test(ler(f)))
+            .sort()
+        expect(quem).toEqual([
+            "src/electron/output/helpers/OutputBounds.ts", // updateBounds (UPDATE_BOUNDS: o gesto ja recusou) e alignWithScreens (alinharNaCabine)
+            "src/electron/output/helpers/OutputIdentify.ts" // a janelinha do numero do monitor (Identificar), nao a saida
+        ])
+        // o arrasto recusado volta pelo `posicionar` (OutputBounds), nunca setBounds direto em aliancaMonitorSaida
+        expect(ler("src/electron/output/aliancaMonitorSaida.ts")).not.toMatch(/setBounds\(/)
+        expect(ler("src/electron/output/aliancaMonitorSaida.ts")).not.toMatch(/\.flashFrame\(/) // revisao G1
     })
 
     it("a cabine vem do processo principal: ninguem calcula pela window.screenX", () => {
@@ -84,9 +110,16 @@ describe("leva J: capturas de tela (a cabine como fonte vira espelho)", () => {
             "src/frontend/utils/aliancaCaptura.ts" // previas das saidas (janela da saida, pelo id)
         ])
     })
-    it("a gaveta de Telas recusa a cabine (tocar, Mostrar agora e arrasto)", () => {
+    it("a gaveta de Telas recusa a cabine com aviso (clique, ▶ e Mostrar agora) e nao a captura ao vivo (revisao M4, B11)", () => {
         const t = ler("src/frontend/components/drawer/live/Screens.svelte")
         expect(t).toMatch(/if \(screen\.cabine\) return avisar\(TEXTO_CABINE/)
-        expect(t).toMatch(/on:dragstart\|capture/)
+        const cabine = t.slice(t.indexOf("{#if screen.cabine}"), t.indexOf("{:else}"))
+        // o ▶ ligado (o "Mostrar agora" clica nele): nunca `desligado: true`, que calava a recusa
+        expect(cabine).not.toMatch(/desligado/)
+        expect(cabine).toMatch(/on:click=\{\(\) => tocar\(screen\)\}/)
+        // cartao parado: sem <Capture> (sem stream) e sem SelectElem (sem arrasto)
+        expect(cabine).not.toMatch(/<Capture|SelectElem|draggable/)
+        // a cabine lida de novo no clique (revisao B3)
+        expect(t).toMatch(/await recusaAgora\(screen\)/)
     })
 })

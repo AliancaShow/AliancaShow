@@ -19,8 +19,9 @@
 
     export let activateOutput = false
     // AliancaShow leva J (TELAS): quem desenha o Avancado (JanelaMonitor) passa a recusa da cabine; ela vale ANTES de gravar, no clique e no
-    // "acha pelo retangulo" ao abrir (abrir nunca grava screen = cabine). Devolve o texto da recusa, ou null.
-    export let recusar: ((tela: any) => string | null) | null = null
+    // "acha pelo retangulo" ao abrir (abrir nunca grava screen = cabine). Devolve o texto da recusa, ou null; pode ser assincrona (revisao B3:
+    // quem chama le a cabine de novo a cada pergunta).
+    export let recusar: ((tela: any) => string | null | Promise<string | null>) | null = null
     let recusado = ""
 
     let options: any[] = []
@@ -37,12 +38,19 @@
     // find matching screen
     $: if (!currentScreen.screen && screens.length) {
         let match = screens.find((screen) => JSON.stringify(screen.bounds) === JSON.stringify(currentScreen.bounds))
-        if (match?.id && !recusar?.(match)) {
-            outputs.update((a: any) => {
-                a[screenId!].screen = match.id.toString()
-                return a
-            })
-        }
+        if (match?.id) casarPeloRetangulo(screenId!, match, JSON.stringify(currentScreen.bounds))
+    }
+    // AliancaShow leva J: a recusa (talvez assincrona) antes de gravar; cada saida+retangulo pergunta uma vez so
+    let casado = ""
+    async function casarPeloRetangulo(id: string, match: any, bounds: string) {
+        const chave = id + ":" + bounds
+        if (casado === chave) return
+        casado = chave
+        if (recusar && (await recusar(match))) return
+        outputs.update((a: any) => {
+            if (a[id] && !a[id].screen && JSON.stringify(a[id].bounds) === bounds) a[id].screen = match.id.toString()
+            return a
+        })
     }
 
     let minPosX: number | null = null
@@ -114,9 +122,9 @@
         return aX - bX
     }
 
-    function changeOutputScreen(e: any) {
+    async function changeOutputScreen(e: any) {
         if (!currentScreen || !screenId) return
-        recusado = (recusar && recusar(e.detail)) || ""
+        recusado = (recusar && (await recusar(e.detail))) || ""
         if (recusado) return
 
         let alreadySelected = $outputs[screenId]?.screen === e.detail.id.toString()

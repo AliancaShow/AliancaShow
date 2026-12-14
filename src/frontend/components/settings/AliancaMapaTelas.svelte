@@ -8,7 +8,7 @@
     import { requestMain } from "../../IPC/main"
     import { currentOutputSettings, outputDisplay, outputs, stageShows } from "../../stores"
     import { pedirCabine } from "../../utils/aliancaCabine"
-    import { estadoDaSaida, ordenarTelas, podeMover, resumoDaSaida, rotuloDaTela, tamanhoProprio, TEXTO_CABINE_DESCONHECIDA, type TelaDoSistema } from "../../utils/aliancaSaidasLogica"
+    import { estadoDaSaida, ordenarTelas, podeMover, recusaDaCabine, resumoDaSaida, rotuloDaTela, tamanhoProprio, TEXTO_CABINE_DESCONHECIDA, type TelaDoSistema } from "../../utils/aliancaSaidasLogica"
     import { send } from "../../utils/request"
     import { clone, keysToID, sortByName, sortObject } from "../helpers/array"
 
@@ -109,9 +109,20 @@
         if ($outputs[id]?.enabled) setTimeout(() => send(OUTPUT, ["UPDATE_BOUNDS"], { id, ...$outputs[id] }), 100)
     }
 
-    function desfazerMover() {
+    // leva J (revisao B4): o "Desfazer" tambem passa pela recusa da cabine (o lugar anterior pode ser o monitor onde a principal esta agora)
+    async function desfazerMover() {
         if (!desfazer) return
         const { saidaId, bounds, screen, aliancaMonitor } = desfazer
+        const ts = await lerTelas()
+        if (cabineId === null) return recusar(TEXTO_CABINE_DESCONHECIDA)
+        const s: any = $outputs[saidaId] || {}
+        const alvo = screen ? { monitorId: screen } : bounds && bounds.width > 0 && bounds.height > 0 ? { bounds } : null
+        const motivo = alvo ? recusaDaCabine(s, alvo, ts, cabineId, { mapa: true }) : null
+        if (motivo) {
+            desfazer = null
+            limpar(tDesfazer)
+            return recusar(motivo)
+        }
         aplicar(saidaId, bounds, screen, aliancaMonitor)
         desfazer = null
         limpar(tDesfazer)
