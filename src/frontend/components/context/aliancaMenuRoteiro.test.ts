@@ -1,19 +1,27 @@
 // Leva J: "Novo bloco" em qualquer ponto do roteiro (cabeçalho do Sirvo, item, rodapé, espaço vazio)
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const m = vi.hoisted(() => ({ history: vi.fn(), toast: vi.fn(), mover: vi.fn(), colar: vi.fn(), copiarBloco: vi.fn() }))
+const m = vi.hoisted(() => ({ history: vi.fn(), toast: vi.fn(), mover: vi.fn(), colar: vi.fn(), copiarBloco: vi.fn(), porNoBloco: vi.fn(), biblia: vi.fn(() => false), motivo: vi.fn<() => string | null>(() => null), opcoes: vi.fn() }))
 vi.mock("../../stores", async () => {
     const { writable } = await import("svelte/store")
-    return { activeProject: writable("p1"), projects: writable({}), editingProjectTemplate: writable(false) }
+    return { activeProject: writable("p1"), projects: writable({}), editingProjectTemplate: writable(false), overlays: writable({ ov1: { name: "Logo" } }) }
 })
 vi.mock("../helpers/history", () => ({ history: m.history }))
 vi.mock("../../utils/common", () => ({ newToast: m.toast }))
 vi.mock("../../utils/aliancaFalha", () => ({ falhaAlta: vi.fn() }))
 vi.mock("../../utils/aliancaSirvoConduzir", () => ({ moverBlocoNoSirvo: m.mover }))
+vi.mock("../../utils/aliancaPortaRoteiro", () => ({ porNoBloco: m.porNoBloco }))
+vi.mock("../../utils/aliancaBibliaNoCulto", () => ({ bibliaNoBloco: m.biblia }))
+vi.mock("../../utils/aliancaGaveta", () => ({ motivoSemCulto: m.motivo }))
+vi.mock("../../utils/aliancaEscolherBloco", () => ({
+    opcoesDoCulto: m.opcoes,
+    destinoDaOpcao: (o: any) => (o.cabecalhoId ? { cabecalhoId: o.cabecalhoId } : { semBlocos: true })
+}))
+vi.mock("../helpers/media", () => ({ getExtension: (p: string) => p.slice(p.lastIndexOf(".") + 1), getMediaType: (e: string) => (e === "mp4" ? "video" : "image") }))
 vi.mock("../../utils/aliancaColarRoteiro", () => ({ colarPeloMenu: m.colar, copiarBloco: m.copiarBloco, copiarItens: vi.fn(), temBlocoCopiado: () => true, temItensCopiados: () => false }))
 
 import { activeProject, projects } from "../../stores"
-import { acaoDoRoteiro } from "./aliancaMenuRoteiro"
+import { acaoDoRoteiro, criarItensDoRoteiro } from "./aliancaMenuRoteiro"
 import { DO_ROTEIRO, NOVOS } from "./aliancaMenusBibliotecaLayouts"
 
 const sec = (id: string) => ({ id, type: "section", name: id })
@@ -83,5 +91,59 @@ describe("Novo bloco (leva J)", () => {
                 k
             ).toEqual([])
         for (const k of Object.keys(NOVOS).filter((k) => k.startsWith("project_leitura"))) expect(NOVOS[k], k).not.toContain("alianca_novo_bloco")
+    })
+})
+
+describe("Adicionar ao roteiro → bloco (leva J, fatia 2)", () => {
+    const itens = criarItensDoRoteiro(() => null)
+    const OPCOES = [
+        { nome: "Louvor", rotulo: "Louvor", cabecalhoId: "sirvo_a" },
+        { nome: "Palavra", rotulo: "Palavra · no ar", cabecalhoId: "sirvo_b", noAr: true }
+    ]
+    const elem = (classe: string, attrs: Record<string, string> = {}) => ({ classList: ["context", classe], getAttribute: (n: string) => attrs[n] ?? null, closest: (q: string) => (q.includes("data-") ? { getAttribute: (n: string) => attrs[n] ?? null } : null) }) as any
+    beforeEach(() => {
+        m.porNoBloco.mockReset()
+        m.biblia.mockReset().mockReturnValue(false)
+        m.motivo.mockReset().mockReturnValue(null)
+        m.opcoes.mockReset().mockReturnValue(OPCOES)
+    })
+    it("o submenu lista os blocos do culto aberto (um rótulo por vaga)", () => {
+        expect(itens.alianca_roteiro.items).toEqual(["alianca_bloco_0", "alianca_bloco_1"])
+        expect(itens.alianca_bloco_1.label).toBe("Palavra · no ar")
+    })
+    it("sem culto: sem submenu, e o clique diz o motivo", () => {
+        m.motivo.mockReturnValue("abra um culto primeiro")
+        expect(itens.alianca_roteiro.items).toBeUndefined()
+        expect(acaoDoRoteiro({ id: "alianca_roteiro", contextElem: elem("#show_drawer") })).toBe(true)
+        expect(m.toast).toHaveBeenLastCalledWith("Não entrou no roteiro: abra um culto primeiro")
+    })
+    it("música da biblioteca: entra no fim do bloco da vaga", () => {
+        void itens.alianca_roteiro.items
+        acaoDoRoteiro({ id: "alianca_bloco_1", contextElem: elem("#show_drawer", { "data-show": "s1", "data-menu-titulo": "Grande é o Senhor" }) })
+        expect(m.porNoBloco).toHaveBeenCalledWith([{ id: "s1", type: "show", name: "Grande é o Senhor" }], { cabecalhoId: "sirvo_b" })
+    })
+    it("mídia, áudio e overlay: pela seleção", () => {
+        void itens.alianca_roteiro.items
+        acaoDoRoteiro({ id: "alianca_bloco_0", contextElem: elem("#media_card"), sel: { id: "media", data: [{ path: "C:/v.mp4", name: "v" }] } })
+        expect(m.porNoBloco).toHaveBeenLastCalledWith([{ id: "C:/v.mp4", name: "v", type: "video" }], { cabecalhoId: "sirvo_a" })
+        acaoDoRoteiro({ id: "alianca_bloco_0", contextElem: elem("#audio_button"), sel: { id: "audio", data: [{ path: "C:/a.mp3", name: "a" }] } })
+        expect(m.porNoBloco).toHaveBeenLastCalledWith([{ id: "C:/a.mp3", name: "a", type: "audio" }], { cabecalhoId: "sirvo_a" })
+        acaoDoRoteiro({ id: "alianca_bloco_0", contextElem: elem("#overlay_card"), sel: { id: "overlay", data: ["ov1"] } })
+        expect(m.porNoBloco).toHaveBeenLastCalledWith([{ id: "ov1", name: "Logo", type: "overlay" }], { cabecalhoId: "sirvo_a" })
+    })
+    it("Bíblia: vai para bibliaNoBloco com o destino", () => {
+        void itens.alianca_roteiro.items
+        m.biblia.mockReturnValue(true)
+        const el = elem("#scripture_verse")
+        acaoDoRoteiro({ id: "alianca_bloco_1", contextElem: el })
+        expect(m.biblia).toHaveBeenCalledWith(el, { cabecalhoId: "sirvo_b" })
+        expect(m.porNoBloco).not.toHaveBeenCalled()
+    })
+    it("vaga que não existe mais: avisa, não põe", () => {
+        m.opcoes.mockReturnValue([OPCOES[0]])
+        void itens.alianca_roteiro.items
+        acaoDoRoteiro({ id: "alianca_bloco_1", contextElem: elem("#show_drawer", { "data-show": "s1" }) })
+        expect(m.porNoBloco).not.toHaveBeenCalled()
+        expect(m.toast).toHaveBeenLastCalledWith("O roteiro mudou. Abra o menu de novo.")
     })
 })

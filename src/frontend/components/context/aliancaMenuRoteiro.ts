@@ -4,7 +4,7 @@
 // (aliancaMenuCulto.ts, que o TOPO já espalha no Object.assign) e o clique é tratado na cadeia `acaoDoMenuAlianca` (aliancaMenusItens.ts),
 // ANTES de `acaoDaBiblioteca`. A conta mora em utils/aliancaRoteiroBlocosLogica.ts.
 import { get } from "svelte/store"
-import { activeProject, editingProjectTemplate, projects } from "../../stores"
+import { activeProject, editingProjectTemplate, overlays, projects } from "../../stores"
 import { newToast } from "../../utils/common"
 import { falhaAlta } from "../../utils/aliancaFalha"
 import { itemContinuaLa, motivoDaTrava } from "../../utils/aliancaMenusBibliotecaLogica"
@@ -12,6 +12,12 @@ import { posicaoDoNovoBloco } from "../../utils/aliancaRoteiroBlocosLogica"
 import { history } from "../helpers/history"
 import { moverBlocoNoSirvo } from "../../utils/aliancaSirvoConduzir"
 import { colarPeloMenu, copiarBloco, copiarItens, temBlocoCopiado, temItensCopiados } from "../../utils/aliancaColarRoteiro"
+import { destinoDaOpcao, opcoesDoCulto } from "../../utils/aliancaEscolherBloco"
+import { motivoSemCulto } from "../../utils/aliancaGaveta"
+import { bibliaNoBloco } from "../../utils/aliancaBibliaNoCulto"
+import { porNoBloco, type RefDoRoteiro } from "../../utils/aliancaPortaRoteiro"
+import type { OpcaoBloco } from "../../utils/aliancaRoteiroBlocosLogica"
+import { getExtension, getMediaType } from "../helpers/media"
 import { papelDoItem, PREFIXO_SIRVO } from "../../utils/aliancaSirvoProjeto"
 import type { ContextMenuItem } from "./contextMenus"
 
@@ -26,12 +32,39 @@ export const ITEM_COLAR_BLOCO = "alianca_colar_bloco"
 export const ITEM_COLAR_AQUI = "alianca_colar_aqui"
 export const ITEM_COLAR_FIM = "alianca_colar_fim"
 const ESCONDE = "display: none;"
+/** leva J, fatia 2: "Adicionar ao roteiro" vira submenu com os blocos do culto aberto (as vagas alianca_bloco_0..59) */
+export const ITEM_ROTEIRO = "alianca_roteiro"
+export const VAGAS_DE_BLOCO = 60
+const PREFIXO_VAGA = "alianca_bloco_"
+/** as linhas do submenu como estavam quando ele abriu (o clique numa vaga lê daqui; a porta confere se o bloco ainda existe) */
+let opcoesDoSubmenu: OpcaoBloco[] = []
 
 const marca = (el: Element | null, nome: string) => (el as any)?.closest?.(`[${nome}]`)?.getAttribute?.(nome) ?? null
 
 /** os itens novos do botão direito do roteiro (registrados pelo TOPO através de `criarItensDoCulto`) */
 export function criarItensDoRoteiro(_alvo: () => Element | null): { [id: string]: ContextMenuItem } {
+    const vagas: { [id: string]: ContextMenuItem } = {}
+    for (let i = 0; i < VAGAS_DE_BLOCO; i++)
+        vagas[PREFIXO_VAGA + i] = {
+            translate: false,
+            get label() {
+                return opcoesDoSubmenu[i]?.rotulo || ""
+            }
+        }
     return {
+        ...vagas,
+        // substitui o "＋ Adicionar ao roteiro" do TOPO (o último Object.assign ganha): sem culto, item simples que diz o motivo
+        [ITEM_ROTEIRO]: {
+            label: "Adicionar ao roteiro",
+            icon: "add",
+            iconColor: "#93f190",
+            translate: false,
+            get items() {
+                if (motivoSemCulto()) return undefined as any
+                opcoesDoSubmenu = opcoesDoCulto(get(activeProject)).slice(0, VAGAS_DE_BLOCO)
+                return opcoesDoSubmenu.map((_o, i) => PREFIXO_VAGA + i)
+            }
+        },
         [ITEM_SIRVO_SUBIR]: { label: "Subir no roteiro", icon: "up", iconColor: "#93f190", translate: false },
         [ITEM_SIRVO_DESCER]: { label: "Descer no roteiro", icon: "down", iconColor: "#93f190", translate: false },
         [ITEM_COPIAR_BLOCO]: { label: "Copiar bloco", icon: "copy", iconColor: "#97c7ff", translate: false },
@@ -105,14 +138,62 @@ function moverNoSirvo(contextElem: Element | null, sentido: "subir" | "descer") 
     moverBlocoNoSirvo(item.id.slice(PREFIXO_SIRVO.length), sentido)
 }
 
-type Chamada = { id: string; contextElem: HTMLElement | null }
+type Sel = { id?: string | null; data: any[] } | null
+type Chamada = { id: string; contextElem: HTMLElement | null; sel?: Sel }
+
+const classeDoMenu = (el: Element | null): string => [...(el?.classList || [])].find((c) => c.startsWith("#")) || ""
+
+/** o item da biblioteca do botão direito, como refs do roteiro (a mesma leitura do antigo "＋ Adicionar ao roteiro" do TOPO) */
+function refsDaBiblioteca(classe: string, contextElem: Element | null, sel: Sel): RefDoRoteiro[] | null {
+    if (classe === "#show_drawer") {
+        const id = marca(contextElem, "data-show")
+        if (!id) {
+            falhaAlta("menu-roteiro", "a linha de show nao tem data-show")
+            return null
+        }
+        return [{ id, type: "show", name: (contextElem as any)?.closest?.("[data-menu-titulo]")?.getAttribute?.("data-menu-titulo") || "" }]
+    }
+    const dados = (sel?.data || []).filter((d) => d !== null && d !== undefined)
+    if (!dados.length) {
+        newToast("A seleção mudou. Abra o menu de novo.")
+        return null
+    }
+    const refs: RefDoRoteiro[] = []
+    for (const d of dados) {
+        if (classe === "#media_card") refs.push({ id: d.path || "", name: d.name, type: getMediaType(getExtension(d.path || "")) })
+        else if (classe.startsWith("#audio_button")) refs.push({ id: d.path || "", name: d.name, type: "audio" })
+        else if (classe.startsWith("#overlay_card")) refs.push({ id: d, name: (get(overlays) as any)[d]?.name || "", type: "overlay" })
+        else {
+            falhaAlta("menu-roteiro", `${classe}: sem destino para Adicionar ao roteiro`)
+            return null
+        }
+    }
+    return refs
+}
+
+/** uma vaga do submenu "Adicionar ao roteiro → bloco" */
+function adicionarNoBloco(i: number, chamada: Chamada) {
+    const o = opcoesDoSubmenu[i]
+    if (!o) return void newToast("O roteiro mudou. Abra o menu de novo.")
+    const destino = destinoDaOpcao(o)
+    if (bibliaNoBloco(chamada.contextElem, destino)) return
+    const refs = refsDaBiblioteca(classeDoMenu(chamada.contextElem), chamada.contextElem, chamada.sel || null)
+    if (refs) porNoBloco(refs, destino)
+}
 const DESTE_MENU = [ITEM_NOVO_BLOCO, ITEM_SIRVO_SUBIR, ITEM_SIRVO_DESCER, ITEM_COPIAR_BLOCO, ITEM_COPIAR, ITEM_COLAR_BLOCO, ITEM_COLAR_AQUI, ITEM_COLAR_FIM]
 
 /** true = o clique era de um item daqui e foi tratado */
 export function acaoDoRoteiro(chamada: Chamada): boolean {
-    if (!DESTE_MENU.includes(chamada.id)) return false
+    const vaga = chamada.id.startsWith(PREFIXO_VAGA) ? Number(chamada.id.slice(PREFIXO_VAGA.length)) : NaN
+    if (chamada.id === ITEM_ROTEIRO && !chamada.contextElem?.closest?.('[class*="#scripture"]')) {
+        // só chega aqui sem submenu (sem culto): diz o motivo
+        newToast(`Não entrou no roteiro: ${motivoSemCulto() || "abra o menu de novo"}`)
+        return true
+    }
+    if (!DESTE_MENU.includes(chamada.id) && !Number.isInteger(vaga)) return false
     try {
-        if (chamada.id === ITEM_COPIAR_BLOCO) copiarBloco(chamada.contextElem)
+        if (Number.isInteger(vaga)) adicionarNoBloco(vaga, chamada)
+        else if (chamada.id === ITEM_COPIAR_BLOCO) copiarBloco(chamada.contextElem)
         else if (chamada.id === ITEM_COPIAR) copiarItens(chamada.contextElem)
         else if (chamada.id === ITEM_COLAR_BLOCO) colarPeloMenu(chamada.contextElem, "bloco")
         else if (chamada.id === ITEM_COLAR_AQUI) colarPeloMenu(chamada.contextElem, "aqui")
