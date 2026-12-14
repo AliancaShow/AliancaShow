@@ -1,6 +1,7 @@
-// Leva J (culto 13/dez): "Jo" virava "Jó" dentro do campo e "João" nao se digitava. Contra o Show de dev (CDP), perfil de prova.
-// Teclas REAIS letra a letra (Input.dispatchKeyEvent), tecla morta por composicao (Input.imeSetComposition), cliques REAIS (localizar + clicarEm).
-//   node scripts/prova-culto/t36-biblia-busca.mjs
+// Leva J (culto 13/dez): "Jo" virava "Jó" dentro do campo e "João" nao se digitava. Contra o Show de dev (CDP), perfil de prova (FS_PERFIL_DIR).
+// Teclas REAIS letra a letra (Input.dispatchKeyEvent), composicao de tecla morta (Input.imeSetComposition), cliques REAIS (localizar + clicarEm).
+// Roda os dois sentidos do enterSwapped (Enter = roteiro / Ctrl+Enter = ar, e o contrario).
+//   node scripts/prova-culto/t38-biblia-busca.mjs
 import { abrir, clicarEm, esperar, localizar, tecla } from "./lib.mjs"
 
 const falhas = []
@@ -18,8 +19,12 @@ const livroAberto = () => j.ev(`return String(get(S.activeScripture)?.reference?
 const referencia = () => j.ev(`const r=get(S.activeScripture)?.reference; return r ? [r.book, (r.chapters||[]).join(","), (r.verses?.[0]||[]).join(",")].join("|") : ""`)
 const noAr = () => j.ev(`return Object.values(get(S.outputs)).filter(o=>!o.stageOutput).some(o=>!!o.out?.slide)`)
 const itensDoRoteiro = () => j.ev(`return get(S.projects)[get(S.activeProject)]?.shows?.length ?? -1`)
-const alturaDasColunas = () => j.ev(`return document.querySelector("[data-regiao=biblioteca] .main.scripture")?.getBoundingClientRect().top ?? -1`)
-const limpar = () => j.ev(`S.outLocked.set(false); S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a}); await esp(400); return 1`)
+const ultimoDoRoteiro = () =>
+    j.ev(`const p=get(S.projects)[get(S.activeProject)]; const u=p?.shows?.[p.shows.length-1]; const sh=u?get(S.showsCache)[u.id]:null; const d=sh?.reference?.data||{}
+return JSON.stringify({nome:u?.name||sh?.name||"", livro:d.book, cap:d.chapter ?? d.chapters, vers:d.verses})`)
+const topoDasColunas = () => j.ev(`return document.querySelector("[data-regiao=biblioteca] .main.scripture")?.getBoundingClientRect().top ?? -1`)
+const limparSaidas = () => j.ev(`S.outLocked.set(false); S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a}); await esp(400); return 1`)
+const trocarSentido = (v) => j.ev(`S.scriptureSettings.update(s=>({...s,enterSwapped:${v}})); await esp(200); return 1`)
 
 async function abrirBiblia() {
     await j.ev(`let e=document.querySelector('[data-acao=arvore]'); while(e){ if(e.scrollTop) e.scrollTop=0; e=e.parentElement } await esp(200); return 1`)
@@ -31,7 +36,7 @@ async function abrirBiblia() {
 async function focarCampo() {
     const c = await localizar(j, `document.querySelector("input.drawer_search")`)
     if (c.ok) await clicarEm(j, c.x, c.y)
-    await j.ev(`const c=document.querySelector("input.drawer_search"); c.select(); return 1`)
+    await j.ev(`const c=document.querySelector("input.drawer_search"); c.focus(); c.select(); return 1`)
     await tecla(j, "Backspace")
     await esperar(300)
 }
@@ -41,14 +46,29 @@ async function digitar(texto, pausa = 120) {
         await esperar(pausa)
     }
 }
+async function esperarAte(cond, ms = 5000) {
+    for (let t = 0; t < ms / 250; t++) {
+        if (await cond()) return true
+        await esperar(250)
+    }
+    return false
+}
+
+// o roteiro precisa de um culto aberto no perfil de prova: sem ele o bibliaNoRoteiro recusa de qualquer jeito e "nada entrou" nao provaria nada
+const culto = await j.ev(`if(get(S.editingProjectTemplate)) S.editingProjectTemplate.set("")
+let id=get(S.activeProject); const ps=get(S.projects)
+if(!id || !ps[id]) { id=Object.keys(ps).find(k=>!!ps[k]); if(id) S.activeProject.set(id) }
+await esp(300); return id ? JSON.stringify({id, shows:(ps[id]?.shows||[]).map(s=>({...s}))}) : null`)
+ok("o perfil de prova tem um culto aberto (controle do roteiro)", !!culto, "sem projeto no perfil: crie um culto no perfil de prova")
+const roteiroInicial = culto ? JSON.parse(culto) : null
+const sentidoInicial = await j.ev(`return !!get(S.scriptureSettings).enterSwapped`)
 
 try {
     await j.ev(`MODO("culto"); await esp(600); return 1`)
-    await limpar()
+    await limparSaidas()
     await abrirBiblia()
-    await focarCampo()
 
-    // A: letra a letra, devagar (300 ms) e rapido (30 ms): o campo fica com o que se digitou
+    // A: letra a letra, devagar e rapido: o campo fica com o que se digitou
     for (const pausa of [300, 30]) {
         await focarCampo()
         await digitar("Jo", pausa)
@@ -61,16 +81,22 @@ try {
         ok(`A (${pausa} ms) João (43) aberto`, (await livroAberto()) === "43", await livroAberto())
     }
 
-    // B: tecla morta (ABNT2 "~" + "a") por composicao: o campo chega em "João"
+    // B: composicao (tecla morta). Durante a composicao a faixa NAO acompanha o texto provisorio ("Joã" tiraria o Jó da lista);
+    // sem o tratamento de compositionstart/compositionend ela mudaria. Depois do commit ela volta a acompanhar.
     await focarCampo()
     await digitar("Jo")
-    await j.enviar("Input.imeSetComposition", { text: "~", selectionStart: 1, selectionEnd: 1 }).catch(() => {})
-    await esperar(200)
-    ok("B durante a composicao a faixa nao diz 'Nenhum livro'", !/Nenhum livro/.test((await linha()) || ""), await linha())
+    await esperar(400)
+    const antes = JSON.stringify(await opcoes())
+    await j.enviar("Input.imeSetComposition", { text: "ã", selectionStart: 1, selectionEnd: 1 })
+    await esperar(500)
+    ok("B composicao: o campo ja tem o texto provisorio", (await campo()) === "Joã", await campo())
+    ok("B composicao: a faixa fica como estava (nao recalcula no meio)", JSON.stringify(await opcoes()) === antes, `${antes} -> ${JSON.stringify(await opcoes())}`)
     await j.enviar("Input.insertText", { text: "ã" })
+    await esperar(500)
+    ok("B depois do commit a faixa acompanha (Jó saiu da lista de 'Joã')", !(await opcoes()).includes("Jó"), JSON.stringify(await opcoes()))
     await digitar("o")
-    await esperar(1000)
-    ok("B composicao: campo === João", (await campo()) === "João", await campo())
+    await esperar(800)
+    ok("B campo === João", (await campo()) === "João", await campo())
 
     // C: "jo 3 16": a linha diz o que abre, e abre
     await focarCampo()
@@ -100,25 +126,6 @@ try {
     ok("E clique: campo 'Mateus 5'", (await campo()) === "Mateus 5", await campo())
     ok("E o foco ficou no campo", await j.ev(`return document.activeElement?.classList.contains("drawer_search")`))
 
-    // F: ambiguo + Enter / Ctrl+Enter: nada no roteiro, nada no ar, aviso na faixa
-    await limpar()
-    for (const [t, mods] of [
-        ["ma 5", {}],
-        ["ma 5", { ctrl: true }],
-        ["ja 3", {}],
-        ["ma", {}]
-    ]) {
-        await focarCampo()
-        await digitar(t)
-        await esperar(800)
-        const antes = await itensDoRoteiro()
-        await tecla(j, "Enter", mods)
-        await esperar(1200)
-        ok(`F "${t}" ${mods.ctrl ? "Ctrl+" : ""}Enter: aviso na faixa`, await alerta(), await linha())
-        ok(`F "${t}" ${mods.ctrl ? "Ctrl+" : ""}Enter: roteiro igual`, (await itensDoRoteiro()) === antes, `${antes} -> ${await itensDoRoteiro()}`)
-        ok(`F "${t}" ${mods.ctrl ? "Ctrl+" : ""}Enter: nada no ar`, !(await noAr()))
-    }
-
     // G: Esc fecha a faixa e o foco fica
     await focarCampo()
     await digitar("jo")
@@ -132,25 +139,82 @@ try {
     await focarCampo()
     await digitar("jo")
     await esperar(300)
-    const topo1 = await alturaDasColunas()
+    const topo1 = await topoDasColunas()
     await focarCampo()
     await digitar("joão 3 16")
     await esperar(800)
-    ok("H as colunas nao mudam de lugar", topo1 === (await alturaDasColunas()), `${topo1} / ${await alturaDasColunas()}`)
+    ok("H as colunas nao mudam de lugar", topo1 === (await topoDasColunas()), `${topo1} / ${await topoDasColunas()}`)
 
-    // I: resolvido e aberto: o Enter nao e recusado (sem aviso na faixa)
-    await focarCampo()
-    await digitar("jo 3 16")
-    await esperar(1500)
-    await tecla(j, "Enter")
-    await esperar(800)
-    ok("I 'jo 3 16' + Enter: sem recusa na faixa", !(await alerta()), await linha())
+    for (const trocado of [false, true]) {
+        await trocarSentido(trocado)
+        const s = trocado ? "[trocado]" : "[normal]"
+        const teclaDoRoteiro = trocado ? { ctrl: true } : {}
+        const teclaDoAr = trocado ? {} : { ctrl: true }
+
+        // F: nada vai: ambiguo, nenhum livro, capitulo e versiculo que nao existem (G1/M3), outro livro destacado (G2). Nas duas teclas.
+        const casos = [
+            ["ma 5", null],
+            ["ja 3", null],
+            ["ma", null],
+            ["jo 33 16", null],
+            ["jo 3:99", null],
+            ["jo 3:16;3:99", null],
+            ["jo 3 16", "ArrowDown"]
+        ]
+        for (const [t, antesDoEnter] of casos)
+            for (const [nomeTecla, mods] of [
+                ["roteiro", teclaDoRoteiro],
+                ["ar", teclaDoAr]
+            ]) {
+                await limparSaidas()
+                await focarCampo()
+                await digitar(t)
+                await esperar(1500)
+                if (antesDoEnter) {
+                    await tecla(j, antesDoEnter)
+                    await esperar(200)
+                }
+                const n0 = await itensDoRoteiro()
+                await tecla(j, "Enter", mods)
+                await esperar(1500)
+                const rotulo = `F ${s} "${t}"${antesDoEnter ? " + ↓ (Jó)" : ""} + ${mods.ctrl ? "Ctrl+" : ""}Enter (${nomeTecla})`
+                ok(`${rotulo}: roteiro igual`, (await itensDoRoteiro()) === n0, `${n0} -> ${await itensDoRoteiro()}`)
+                ok(`${rotulo}: nada no ar`, !(await noAr()))
+                if (antesDoEnter) ok(`${rotulo}: escolheu o destacado (campo "Jó 3 16")`, (await campo()) === "Jó 3 16", await campo())
+                else ok(`${rotulo}: aviso na faixa`, await alerta(), await linha())
+            }
+
+        // I: resolvido e aberto: a tecla do roteiro poe JOÃO 3:16 no roteiro; a tecla do ar manda João 3:16 ao ar
+        await limparSaidas()
+        await focarCampo()
+        await digitar("jo 3 16")
+        await esperar(1500)
+        const n0 = await itensDoRoteiro()
+        await tecla(j, "Enter", teclaDoRoteiro)
+        const entrou = await esperarAte(async () => (await itensDoRoteiro()) === n0 + 1, 8000)
+        ok(`I ${s} "jo 3 16" + ${teclaDoRoteiro.ctrl ? "Ctrl+" : ""}Enter: entrou um item no roteiro`, entrou, `${n0} -> ${await itensDoRoteiro()}`)
+        const ultimo = JSON.parse(await ultimoDoRoteiro())
+        const ehJoao316 = (Number(ultimo.livro) === 43 && String(ultimo.cap) === "3" && JSON.stringify(ultimo.vers).includes("16")) || /João 3:16/.test(ultimo.nome)
+        ok(`I ${s} o item novo e João 3:16`, entrou && ehJoao316, JSON.stringify(ultimo))
+        ok(`I ${s} roteiro: nada no ar`, !(await noAr()))
+
+        await limparSaidas()
+        await focarCampo()
+        await digitar("jo 3 16")
+        await esperar(1500)
+        await tecla(j, "Enter", teclaDoAr)
+        const foi = await esperarAte(noAr, 4000)
+        ok(`I ${s} "jo 3 16" + ${teclaDoAr.ctrl ? "Ctrl+" : ""}Enter: no ar`, foi)
+        ok(`I ${s} no ar: a seleção mandada é João 3:16`, (await referencia()) === "43|3|16", await referencia())
+    }
 } catch (e) {
     ok("sem excecao", false, String(e?.stack || e))
 } finally {
-    await limpar().catch(() => {})
-    await j.ev(`document.querySelector("input.drawer_search") && (S.buscaDaBiblioteca?.set?.(""), 1); return 1`).catch(() => {})
+    await limparSaidas().catch(() => {})
+    await trocarSentido(sentidoInicial).catch(() => {})
+    // o roteiro do culto de prova volta como estava (os shows criados ficam na biblioteca do perfil de prova)
+    if (roteiroInicial) await j.ev(`const r=${JSON.stringify(roteiroInicial)}; S.projects.update(a=>{ if(a[r.id]) a[r.id].shows=r.shows; return a }); return 1`).catch(() => {})
     await j.enviar("Emulation.clearDeviceMetricsOverride", {}).catch(() => {})
-    console.log(falhas.length ? `\nT36: ${falhas.length} FALHA(S): ${falhas.join(" | ")}` : "\nT36: tudo ok")
+    console.log(falhas.length ? `\nT38: ${falhas.length} FALHA(S): ${falhas.join(" | ")}` : "\nT38: tudo ok")
     process.exit(falhas.length ? 1 : 0)
 }
