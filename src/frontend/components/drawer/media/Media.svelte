@@ -293,7 +293,8 @@
         e.preventDefault()
         e.stopPropagation()
         const caminhos = soltos.map((f) => (window as any).api.showFilePath(f)).filter(Boolean)
-        importarSoltos(caminhos, pastaId)
+        // leva J (revisão M3): o que veio sem lugar no disco (navegador, anexo) é avisado, nunca calado
+        importarSoltos(caminhos, pastaId, soltos.length - caminhos.length)
     }
 
     let hasAudio = { count: 0, exists: false }

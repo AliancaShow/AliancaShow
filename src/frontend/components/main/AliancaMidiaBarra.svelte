@@ -8,7 +8,8 @@
     import { ToMain } from "../../../types/IPC/ToMain"
     import { destroyMain, receiveToMain, sendMain } from "../../IPC/main"
     import { drawerTabsData } from "../../stores"
-    import { importarCaminhos } from "../../utils/aliancaBibliotecaMidia"
+    import { importarContando } from "../../utils/aliancaBibliotecaMidia"
+    import { avisoDoImportar } from "../../utils/aliancaSoltarArquivoLogica"
     import { criarPasta } from "../../utils/aliancaPastasMidia"
     import { abaDaPasta, idDaAba } from "../../utils/aliancaPastasMidiaLogica"
     import { newToast } from "../../utils/common"
@@ -51,8 +52,9 @@
     }
     const ouvinte = receiveToMain(ToMain.OPEN_FILE2, (data) => {
         if (data.channel !== "ALIANCA_BIB" || data.id !== PICK_ID || !data.files?.length) return
-        const n = importarCaminhos(data.files, destino)
-        newToast(n ? `${n} ${n === 1 ? "mídia importada" : "mídias importadas"} (os arquivos ficam onde estão)` : "nenhum vídeo ou imagem escolhido")
+        // leva J (revisão B10): o importar conta música à parte (o diálogo continua filtrando vídeo e imagem; com "*.*" a música entra)
+        const n = importarContando(data.files, destino)
+        newToast(n.audios + n.midias ? avisoDoImportar({ ...n, tentou: true }) : "Nada importado: escolha vídeo, imagem ou música")
     })
     onDestroy(() => destroyMain(ouvinte))
 

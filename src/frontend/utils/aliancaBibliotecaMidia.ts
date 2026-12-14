@@ -34,7 +34,7 @@ export function importarCaminhos(caminhos: string[], categoria: string | null): 
 }
 
 /** leva J (4): vídeo, imagem e MÚSICA entram; devolve quantas de cada (para o aviso dizer "músicas" e "mídias") */
-function importarContando(caminhos: string[], categoria: string | null): { audios: number; midias: number } {
+export function importarContando(caminhos: string[], categoria: string | null): { audios: number; midias: number } {
     const m = get(media)
     const indice = indiceDoMedia(m)
     const unicos = Array.from(new Set(caminhos.filter((c) => c && ehDaBiblioteca(c)).map((c) => chaveNoMedia(m, c, indice))))
@@ -147,7 +147,7 @@ export async function existe(caminho: string): Promise<boolean> {
 export const esquecerExistencia = () => existeCache.clear()
 
 /** solta do Explorer: arquivo vai para `categoria` (ou raiz); PASTA vira categoria nova com o nome dela (decisão do André) */
-export async function importarSoltos(caminhos: string[], categoria: string | null): Promise<void> {
+export async function importarSoltos(caminhos: string[], categoria: string | null, semCaminho = 0): Promise<void> {
     const arquivos: string[] = []
     const n = { audios: 0, midias: 0 }
     const somar = (r: { audios: number; midias: number }) => ((n.audios += r.audios), (n.midias += r.midias))
@@ -177,7 +177,7 @@ export async function importarSoltos(caminhos: string[], categoria: string | nul
         somar(importarContando(lista, id))
     }
     somar(importarContando(arquivos, categoria))
-    const aviso = avisoDoImportar({ ...n, tentou: arquivos.length > 0 })
+    const aviso = avisoDoImportar({ ...n, tentou: arquivos.length > 0, semCaminho })
     if (aviso) newToast(aviso)
 }
 
