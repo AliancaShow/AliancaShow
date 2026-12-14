@@ -72,3 +72,14 @@ export function resolverJanela(salvo: JanelaSalva, lista: JanelaListada[], nossa
     if (iguais.length === 1) return { fonteId: null, motivo: "reabriu", candidato: { fonteId: iguais[0].fonteId, icone: iguais[0].icone } }
     return { fonteId: null, motivo: iguais.length > 1 ? "ambigua" : "nao_encontrada" }
 }
+
+/**
+ * Leva J (14/dez), TELAS: a lista de Midia > Entradas > Telas e Janelas (getScreens). Telas: levam o `display_id` e a marca `cabine` (a tela do
+ * AliancaShow: no telao ela mostraria a si mesma sem fim; a gaveta recusa). Janelas: SEM as nossas (antes o FreeShow acrescentava a principal e
+ * as saidas: um clique punha o AliancaShow dentro dele mesmo).
+ */
+export type FonteDaGaveta = { name: string; id: string; display_id?: string; cabine?: boolean }
+export function fontesDaGaveta(tipo: "window" | "screen", fontes: { id: string; name: string; display_id?: string }[], nossas: string[], cabine: string | null): FonteDaGaveta[] {
+    if (tipo === "screen") return fontes.map((f) => ({ name: f.name, id: f.id, display_id: String(f.display_id ?? ""), cabine: cabine !== null && f.display_id !== undefined && f.display_id !== "" && String(f.display_id) === String(cabine) }))
+    return fontes.filter((f) => !ehNossa(f.id, nossas) && !DEVTOOLS.test(f.name)).map((f) => ({ name: f.name, id: f.id }))
+}

@@ -1,9 +1,8 @@
-import type { BrowserWindow, DesktopCapturerSource } from "electron"
 import { app, desktopCapturer, dialog, screen, shell, systemPreferences } from "electron"
 import fs from "fs"
 import os from "os"
 import path from "path"
-import { getMainWindow, isProd, mainWindow, maximizeMain, setGlobalMenu } from ".."
+import { getMainWindow, isProd, maximizeMain, setGlobalMenu } from ".."
 import type { MainResponses } from "../../types/IPC/Main"
 import { Main } from "../../types/IPC/Main"
 import { ToMain } from "../../types/IPC/ToMain"
@@ -24,7 +23,9 @@ import { importShow } from "../data/import"
 import { save } from "../data/save"
 import { _store, appDataPath, config, createStores, getStore, getStoreValue, setStoreValue } from "../data/store"
 import { captureSlide, doesMediaExist, getThumbnail, getThumbnailFolderPath, pdfToImage, saveImage } from "../data/thumbnails"
-import { OutputHelper } from "../output/OutputHelper"
+import { cabineAtual } from "../output/aliancaMonitorSaida"
+import { fontesDaGaveta, type FonteDaGaveta } from "../ndi/aliancaJanelaLogica"
+import { nossasJanelas } from "../ndi/aliancaFontesJanela"
 import { libreConvert } from "../output/ppt/libreConverter"
 import { getPresentationApplications, presentationControl, startSlideshow } from "../output/ppt/presentation"
 import { closeServers, startServers, updateServerData } from "../servers"
@@ -459,38 +460,17 @@ function getPermission(id: "camera" | "microphone" | "screen") {
     else systemPreferences.askForMediaAccess(id)
 }
 
-function getScreens(type: "window" | "screen" = "screen"): Promise<{ name: string; id: string }[]> {
+// AliancaShow leva J (TELAS): telas com a marca da cabine (a gaveta recusa) e janelas SEM as nossas (aliancaJanelaLogica.fontesDaGaveta)
+function getScreens(type: "window" | "screen" = "screen"): Promise<FonteDaGaveta[]> {
     return new Promise((resolve) => {
         desktopCapturer
             .getSources({ types: [type] })
-            .then((sources) => {
-                let screens: { name: string; id: string }[] = []
-                sources.map((source) => screens.push({ name: source.name, id: source.id }))
-                if (type === "window") screens = addFreeShowWindows(screens, sources)
-
-                resolve(screens)
-            })
+            .then((sources) => resolve(fontesDaGaveta(type, sources, type === "window" ? nossasJanelas() : [], type === "screen" ? cabineAtual() : null)))
             .catch((err) => {
                 console.error("Could not get screens:", err)
                 resolve([])
             })
     })
-
-    function addFreeShowWindows(screens: { name: string; id: string }[], sources: DesktopCapturerSource[]) {
-        const windows: BrowserWindow[] = []
-        OutputHelper.getAllOutputs().forEach((output) => {
-            if (output.window) windows.push(output.window)
-        })
-        ;[mainWindow!, ...windows].forEach((window) => {
-            const mediaId = window?.getMediaSourceId()
-            const windowsAlreadyExists = sources.find((a) => a.id === mediaId)
-            if (windowsAlreadyExists) return
-
-            screens.push({ name: window?.getTitle(), id: mediaId })
-        })
-
-        return screens
-    }
 }
 
 // RECORDER

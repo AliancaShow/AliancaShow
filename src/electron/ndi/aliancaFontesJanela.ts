@@ -9,7 +9,8 @@ import { filtrarJanelas, guardarPorUmTempo, resolverJanela, type JanelaListada, 
 
 export type JanelaDoPopup = JanelaListada & { iconeUrl: string; miniatura: string }
 
-function nossas(): string[] {
+/** os ids de captura das janelas do proprio AliancaShow (tambem a gaveta de Janelas, leva J) */
+export function nossasJanelas(): string[] {
     return BrowserWindow.getAllWindows()
         .filter((w) => !w.isDestroyed())
         .map((w) => {
@@ -43,7 +44,7 @@ export async function listarJanelas(): Promise<JanelaDoPopup[]> {
             miniatura: s.thumbnail && !s.thumbnail.isEmpty() ? s.thumbnail.toDataURL() : ""
         }
     })
-    return filtrarJanelas(lista, nossas())
+    return filtrarJanelas(lista, nossasJanelas())
 }
 
 /**
@@ -62,7 +63,7 @@ export function confirmarJanela(fonteId: string) {
 
 /** acha a janela gravada no item (regra 1 estrita; senao reabriu/nao_encontrada/ambigua/nossa) */
 export async function resolverJanelaSalva(salvo: JanelaSalva): Promise<Resolucao> {
-    const r = resolverJanela(salvo, await listaParaResolver(), nossas(), confirmadas)
+    const r = resolverJanela(salvo, await listaParaResolver(), nossasJanelas(), confirmadas)
     if (r.motivo === "regra1" && r.fonteId) confirmadas.add(r.fonteId)
     return r
 }
