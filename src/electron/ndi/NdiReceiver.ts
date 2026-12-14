@@ -38,7 +38,10 @@ export class NdiReceiver {
         saidaDoWc: (wc) => OutputHelper.getAllOutputs().find((o) => o.window && !o.window.isDestroyed() && o.window.webContents.id === wc)?.id || null,
         pc: hostname(),
         emissores: () => Object.values(NdiSender.NDI).map((n) => n.name),
-        grupos: () => NdiReceiver.grupos
+        grupos: () => NdiReceiver.grupos,
+        // credito 2 (medido 14/dez, perfil de teste, 1080p a 26 qps, LED + NDI-FullScreen escondidas + principal): com 1 as saidas
+        // desenhavam 15-18 qps; com 2, 25,6 (o qps da fonte). Ver desenho 2d.
+        credito: 2
     })
 
     /** a gaveta NDI (RECEIVE_LIST). A chamada nova resolve a anterior com a lista que ja tinha (antes ela ficava pendurada para sempre) */

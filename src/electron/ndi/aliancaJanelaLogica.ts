@@ -21,9 +21,12 @@ export function ehNossa(fonteId: string | undefined, nossas: string[]): boolean 
     return !!h && nossas.some((n) => hwndDoId(n) === h)
 }
 
-/** a lista para o popup: sem as nossas e sem titulo vazio */
+/** o DevTools do Electron (aberto em dev) nao esta em BrowserWindow.getAllWindows(): sai pelo titulo */
+const DEVTOOLS = /^Developer Tools - /
+
+/** a lista para o popup: sem as nossas (nem o DevTools) e sem titulo vazio */
 export function filtrarJanelas<T extends { fonteId: string; name: string }>(lista: T[], nossas: string[]): T[] {
-    return lista.filter((j) => !!String(j.name || "").trim() && !ehNossa(j.fonteId, nossas))
+    return lista.filter((j) => !!String(j.name || "").trim() && !DEVTOOLS.test(j.name) && !ehNossa(j.fonteId, nossas))
 }
 
 export function resolverJanela(salvo: JanelaSalva, lista: JanelaListada[], nossas: string[]): Resolucao {

@@ -45,7 +45,8 @@ describe("ajudantes", () => {
         const l = [
             { fonteId: "window:1:0", name: "  " },
             { fonteId: "window:2:0", name: "AliancaShow" },
-            { fonteId: "window:3:0", name: "Bloco" }
+            { fonteId: "window:3:0", name: "Bloco" },
+            { fonteId: "window:4:0", name: "Developer Tools - http://localhost:3000/" }
         ]
         expect(filtrarJanelas(l, ["window:2:1"])).toEqual([{ fonteId: "window:3:0", name: "Bloco" }])
     })
