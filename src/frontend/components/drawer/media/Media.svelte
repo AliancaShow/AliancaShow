@@ -293,7 +293,8 @@
         e.preventDefault()
         e.stopPropagation()
         const caminhos = soltos.map((f) => (window as any).api.showFilePath(f)).filter(Boolean)
-        importarSoltos(caminhos, pastaId)
+        // leva J (revisão M3): o que veio sem lugar no disco (navegador, anexo) é avisado, nunca calado
+        importarSoltos(caminhos, pastaId, soltos.length - caminhos.length)
     }
 
     let hasAudio = { count: 0, exists: false }
@@ -465,8 +466,7 @@
             if (semData.length) pedirVarios(semData).then(() => filterFiles())
             const dataDe = (a: FileFolder) => a.stats?.birthtimeMs || infos[a.path]?.criado || 0
             localFilteredFiles = localFilteredFiles.sort((a, b) => (a.isFolder || b.isFolder ? 1 : compararPorData(dataDe(a), dataDe(b), sortType === "created")))
-        }
-        else if (sortType === "modified") localFilteredFiles = localFilteredFiles.sort((a, b) => (a.isFolder || b.isFolder ? 1 : b.stats.mtimeMs - a.stats.mtimeMs))
+        } else if (sortType === "modified") localFilteredFiles = localFilteredFiles.sort((a, b) => (a.isFolder || b.isFolder ? 1 : b.stats.mtimeMs - a.stats.mtimeMs))
 
         // append folders
         if (activeView === "all" && !filtroDeTipos.length) {
@@ -512,7 +512,8 @@
         searchFilterActive = false
     }
 
-    $: audiosVisiveis = ehPastaView && (!filtroDeTipos.length || filtroDeTipos.includes("audio")) ? audiosDaPasta.filter((a) => searchValue.length < 2 || filter(a.name).includes(filter(searchValue))) : []
+    // leva J (4): a música solta em "Tudo" entra na raiz; a faixa de músicas aparece lá também (senão ela some da vista)
+    $: audiosVisiveis = (ehPastaView || ehTodos) && (!filtroDeTipos.length || filtroDeTipos.includes("audio")) ? audiosDaPasta.filter((a) => searchValue.length < 2 || filter(a.name).includes(filter(searchValue))) : []
 
     $: fileCount = mediaFilesOnly.length
     const shortcuts = {

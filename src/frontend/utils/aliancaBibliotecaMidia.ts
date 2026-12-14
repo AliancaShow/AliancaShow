@@ -13,7 +13,8 @@ import { newToast } from "./common"
 import { falhaAlta } from "./aliancaFalha"
 import { aceitarCaminhosNaFoto, aceitarNaFoto } from "./aliancaConfigRascunho"
 import { capturar } from "./aliancaPastasMidiaLogica"
-import { BIB, caminhosDaBiblioteca, chaveNoMedia, ehVideoOuImagem, chavesDoMesmoArquivo, idLivreDaCategoria, indiceDoMedia, naBiblioteca, noArNormalizado, normalizar, pastasPendentes, planejarPasta, registrarApagada, resumoDaLixeira, tagsAoImportar, tagsAoTirar, usosDaMidia, type CategoriasApagadas, type PlanoDeMigracao } from "./aliancaBibliotecaMidiaLogica"
+import { avisoDaPastaVazia, avisoDoImportar } from "./aliancaSoltarArquivoLogica"
+import { BIB, caminhosDaBiblioteca, chaveNoMedia, ehAudioDaBiblioteca, ehDaBiblioteca, ehVideoOuImagem, chavesDoMesmoArquivo, idLivreDaCategoria, indiceDoMedia, naBiblioteca, noArNormalizado, normalizar, pastasPendentes, planejarPasta, registrarApagada, resumoDaLixeira, tagsAoImportar, tagsAoTirar, usosDaMidia, type CategoriasApagadas, type PlanoDeMigracao } from "./aliancaBibliotecaMidiaLogica"
 
 export { BIB }
 
@@ -28,15 +29,22 @@ function registrar(caminhos: string[], novas: { [caminho: string]: string[] }) {
 
 /** importa (registra, nunca copia) para a categoria, ou para a raiz (null). Devolve quantas entraram */
 export function importarCaminhos(caminhos: string[], categoria: string | null): number {
+    const r = importarContando(caminhos, categoria)
+    return r.audios + r.midias
+}
+
+/** leva J (4): vídeo, imagem e MÚSICA entram; devolve quantas de cada (para o aviso dizer "músicas" e "mídias") */
+export function importarContando(caminhos: string[], categoria: string | null): { audios: number; midias: number } {
     const m = get(media)
     const indice = indiceDoMedia(m)
-    const unicos = Array.from(new Set(caminhos.filter((c) => c && ehVideoOuImagem(c)).map((c) => chaveNoMedia(m, c, indice))))
-    if (!unicos.length) return 0
+    const unicos = Array.from(new Set(caminhos.filter((c) => c && ehDaBiblioteca(c)).map((c) => chaveNoMedia(m, c, indice))))
+    if (!unicos.length) return { audios: 0, midias: 0 }
     const t = get(mediaTags)
     const novas: { [c: string]: string[] } = {}
     for (const c of unicos) novas[c] = tagsAoImportar(m[c]?.tags, t, categoria)
     registrar(unicos, novas)
-    return unicos.length
+    const audios = unicos.filter(ehAudioDaBiblioteca).length
+    return { audios, midias: unicos.length - audios }
 }
 
 const NO_MOSTRAR = "No Mostrar a biblioteca não muda. Faça isso no Editar."
@@ -117,12 +125,12 @@ export function apagarCategoria(id: string): boolean {
 
 // ---------------------------------------------------------------- leitura do disco (falha ALTA: nada de categoria vazia calada)
 
-/** vídeos e imagens de uma pasta, com as subpastas (achatadas). Lança se o disco não respondeu */
-export async function arquivosDaPasta(caminho: string): Promise<string[]> {
+/** vídeos e imagens de uma pasta (e músicas, com `comAudio`: a pasta solta do Explorer), com as subpastas (achatadas). Lança se o disco não respondeu */
+export async function arquivosDaPasta(caminho: string, comAudio = false): Promise<string[]> {
     const data = await requestMain(Main.READ_FOLDER, { path: [caminho], depth: 30 })
     if (!data) throw new Error(`a pasta não respondeu (OneDrive offline? rede?): ${caminho}`)
     return Object.values(data)
-        .filter((a: any) => !a.isFolder && ehVideoOuImagem(a.path))
+        .filter((a: any) => !a.isFolder && (comAudio ? ehDaBiblioteca(a.path) : ehVideoOuImagem(a.path)))
         .map((a: any) => a.path)
 }
 
@@ -139,9 +147,10 @@ export async function existe(caminho: string): Promise<boolean> {
 export const esquecerExistencia = () => existeCache.clear()
 
 /** solta do Explorer: arquivo vai para `categoria` (ou raiz); PASTA vira categoria nova com o nome dela (decisão do André) */
-export async function importarSoltos(caminhos: string[], categoria: string | null): Promise<void> {
+export async function importarSoltos(caminhos: string[], categoria: string | null, semCaminho = 0): Promise<void> {
     const arquivos: string[] = []
-    let n = 0
+    const n = { audios: 0, midias: 0 }
+    const somar = (r: { audios: number; midias: number }) => ((n.audios += r.audios), (n.midias += r.midias))
     for (const c of caminhos) {
         const info = await requestMain(Main.FILE_INFO, c)
         if (!info) {
@@ -155,21 +164,21 @@ export async function importarSoltos(caminhos: string[], categoria: string | nul
         const nome = c.split(/[\\/]/).filter(Boolean).pop() || "Pasta"
         let lista: string[]
         try {
-            lista = await arquivosDaPasta(c)
+            lista = await arquivosDaPasta(c, true)
         } catch (e) {
             falhaAlta("biblioteca-midia", e)
             continue
         }
         if (!lista.length) {
-            newToast(`a pasta "${nome}" não tem vídeo nem imagem`)
+            newToast(avisoDaPastaVazia(nome))
             continue
         }
         const id = criarCategoria(nome)
-        n += importarCaminhos(lista, id)
+        somar(importarContando(lista, id))
     }
-    n += importarCaminhos(arquivos, categoria)
-    if (n) newToast(`${n} ${n === 1 ? "mídia importada" : "mídias importadas"} (os arquivos ficam onde estão)`)
-    else if (arquivos.length) newToast("nenhum vídeo ou imagem no que foi solto")
+    somar(importarContando(arquivos, categoria))
+    const aviso = avisoDoImportar({ ...n, tentou: arquivos.length > 0, semCaminho })
+    if (aviso) newToast(aviso)
 }
 
 /** a categoria (pelo nome, sem diferenciar maiúsculas) ou uma nova "frente, para no fim" (padrão de pasta solta) */

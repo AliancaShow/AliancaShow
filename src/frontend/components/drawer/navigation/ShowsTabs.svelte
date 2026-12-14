@@ -1,6 +1,9 @@
 <script lang="ts">
     import type { TrimmedShow } from "../../../../types/Show"
-    import { activeProfile, categories, drawerTabsData, shows } from "../../../stores"
+    import { activeProfile, categories, drawerTabsData, selected, shows } from "../../../stores"
+    import { naoEMostrar } from "../../../utils/aliancaTela"
+    import { avisoDaCategoria, CATEGORIA_NO_MOSTRAR, categoriaDoAlvo } from "../../../utils/aliancaSoltarArquivoLogica"
+    import { newToast } from "../../../utils/common"
     import { hasNewerUpdate } from "../../../utils/common"
     import { getAccess } from "../../../utils/profile"
     import { keysToID, sortObject } from "../../helpers/array"
@@ -57,10 +60,35 @@
             return a
         })
     }
+
+    // leva J (4, M4): soltar uma música (da biblioteca ou do roteiro) numa categoria TROCA a categoria dela (FreeShow, dropActions `navigation`).
+    // Fica, mas nunca calada: aviso com o nome da categoria e o Ctrl+Z. No Mostrar recusa (a biblioteca nao muda no Mostrar). Corre antes do
+    // DropArea da arvore (que esta por fora): este embrulho e o primeiro a ver o drop.
+    function soltarNaCategoria(e: DragEvent) {
+        const arrasto = $selected
+        if ((arrasto?.id !== "show" && arrasto?.id !== "show_drawer") || e.dataTransfer?.files?.length) return
+        const item = e.target instanceof Element ? e.target.closest(".selectElem")?.getAttribute("data-item") : null
+        const alvo = categoriaDoAlvo(item, $categories)
+        if (!alvo) return
+        const todas = (arrasto.data || []).filter((a: any) => a?.id && $shows[a.id])
+        if (!todas.length) return
+        // revisão B2: a que já estava nesta categoria não "foi movida"
+        const musicas = todas.filter((a: any) => ($shows[a.id].category ?? null) !== alvo.id).length
+        if (!naoEMostrar()) {
+            e.preventDefault()
+            e.stopPropagation()
+            newToast(CATEGORIA_NO_MOSTRAR)
+            return
+        }
+        // o DropArea grava logo depois (mesmo evento): o aviso sai em seguida
+        if (musicas) setTimeout(() => newToast(avisoDaCategoria(musicas, alvo.nome)))
+    }
 </script>
 
-<NavigationSections {sections} active={activeSubTab} extra={["all", "unlabeled"]} padrao="all" on:rename={updateName}>
-    <div slot="section_0">
-        <AliancaLinhaAdd rotulo="categoria" titulo="Nova categoria" desligada={readOnly} on:click={newCategory} />
-    </div>
-</NavigationSections>
+<div style="display: contents;" on:drop={soltarNaCategoria}>
+    <NavigationSections {sections} active={activeSubTab} extra={["all", "unlabeled"]} padrao="all" on:rename={updateName}>
+        <div slot="section_0">
+            <AliancaLinhaAdd rotulo="categoria" titulo="Nova categoria" desligada={readOnly} on:click={newCategory} />
+        </div>
+    </NavigationSections>
+</div>

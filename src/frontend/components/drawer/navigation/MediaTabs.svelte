@@ -65,7 +65,8 @@
         const caminhos = arquivos.map((f) => (window as any).api.showFilePath(f)).filter(Boolean)
         const aba = (e.target instanceof Element ? (e.target.closest("[data-aba]") as HTMLElement | null) : null)?.dataset.aba || ""
         const categoria = aba === PASTA_SIRVO ? null : idDaAba(aba)
-        importarSoltos(caminhos, categoria)
+        // leva J (revisão M3): o que veio sem lugar no disco (navegador, anexo) é avisado, nunca calado
+        importarSoltos(caminhos, categoria, arquivos.length - caminhos.length)
     }
 </script>
 

@@ -1,5 +1,9 @@
 <script lang="ts">
+    import { onDestroy } from "svelte"
     import { selected } from "../../stores"
+    import { naoEMostrar } from "../../utils/aliancaTela"
+    import { CATEGORIA_NO_MOSTRAR } from "../../utils/aliancaSoltarArquivoLogica"
+    import { newToast } from "../../utils/common"
     import { mediaExtensions } from "../../values/extensions"
     import { type DropAreas, ondrop, validateDrop } from "../helpers/drop"
     import { deselect } from "../helpers/select"
@@ -24,7 +28,9 @@
         }, hoverTimeout)
     }
 
-    function leave() {
+    function leave(e?: DragEvent) {
+        // leva J (4, M2): o arquivo do Explorer saiu da area. Antes do retorno abaixo: no arrasto de fora o `active` e o do `$selected` velho
+        desligarArquivoAoSair(e)
         if (!active || !selectChildren) return
 
         count = Math.max(0, count - 1)
@@ -33,7 +39,64 @@
         }, 10)
     }
 
+    // leva J (4, defeito do ao vivo): `fileOver` (os alvos de soltar do roteiro e da playlist: `.trigger` do SelectElem, `.cobre` e a faixa do
+    // AliancaSolteNoBloco) ligava no dragover de arquivo e so desligava num drop INTERNO. Basta um arquivo passar por cima (a caminho da Midia) ou
+    // ser solto aqui para o `.cobre` (z-index 5) ficar por cima do bloco no ar e dos cabecalhos trancados, engolindo o clique, e para os `.trigger`
+    // nao voltarem no 2o arrasto. Agora desliga: depois do `ondrop` (M1: o `ondrop` le o alvo no DOM; desligar antes tira o alvo da arvore e o item
+    // cai no fim do culto), no drop em QUALQUER lugar da janela (em captura: Midia e outros param a propagacao; adiado para nao tirar o alvo
+    // antes deste drop) e quando o arquivo sai da area.
+    let soltando = false
+    let ultimoDragover = 0
+    let saidaPendente: ReturnType<typeof setTimeout> | null = null
+    function desligarArquivo() {
+        if (saidaPendente) clearTimeout(saidaPendente)
+        saidaPendente = null
+        fileOver = false
+    }
+    function desligarArquivoAoSair(e?: DragEvent) {
+        if (!fileOver) return
+        const raiz = e?.currentTarget as HTMLElement | null
+        const para = e?.relatedTarget as Node | null
+        // ainda dentro da area (de um filho para outro): nada muda
+        if (para && raiz?.contains(para)) return
+        // saiu para fora da area: desliga ja
+        if (para) return desligarArquivo()
+        // sem `relatedTarget` (saiu da janela, Esc, ou o Chromium nao informou): so desliga se nenhum dragover chegar logo depois
+        const saiu = Date.now()
+        if (saidaPendente) clearTimeout(saidaPendente)
+        saidaPendente = setTimeout(() => {
+            saidaPendente = null
+            if (ultimoDragover <= saiu && !soltando) fileOver = false
+        }, 400)
+    }
+    // revisão B9: nenhum temporizador sobra depois que a área sai da tela
+    let adiado: ReturnType<typeof setTimeout> | null = null
+    onDestroy(() => {
+        if (saidaPendente) clearTimeout(saidaPendente)
+        if (adiado) clearTimeout(adiado)
+    })
+    function dropNaJanela() {
+        if (!fileOver) return
+        // depois deste drop inteiro (o desta area le o alvo antes); o `soltando` cobre o caminho "arquivo da web", que espera o base64
+        if (adiado) clearTimeout(adiado)
+        adiado = setTimeout(() => {
+            adiado = null
+            if (!soltando) desligarArquivo()
+        }, 0)
+    }
+
     async function dropEvent(e: any) {
+        soltando = true
+        try {
+            await soltar(e)
+        } finally {
+            soltando = false
+            desligarArquivo()
+            hover = false
+        }
+    }
+
+    async function soltar(e: any) {
         const files = getFiles(e)
         if (files.length) {
             const webMediaFiles = files.filter((file) => isWebMediaFile(file))
@@ -192,6 +255,13 @@
     }
 
     function onTouchEnd(e: TouchEvent) {
+        // leva J (revisão B3): o soltar por toque não passa pelo `drop` do ShowsTabs; a mesma regra do Mostrar vale aqui (mudar a categoria de
+        // uma música é recusado no Mostrar)
+        if (hover && active && id === "navigation" && ($selected.id === "show" || $selected.id === "show_drawer") && !naoEMostrar()) {
+            hover = false
+            newToast(CATEGORIA_NO_MOSTRAR)
+            return
+        }
         if (hover && active) {
             // simulate a drop event
             ondrop(e, id)
@@ -200,13 +270,14 @@
     }
 </script>
 
-<svelte:window on:click={() => (hover = false)} on:dragend={endDrag} on:dragstart={() => (hover = active)} />
+<svelte:window on:click={() => (hover = false)} on:dragend={endDrag} on:dragstart={() => (hover = active)} on:drop|capture={dropNaJanela} />
 
 <div
     class="droparea"
     class:hover
     on:drop|preventDefault={dropEvent}
     on:dragover|preventDefault={(e) => {
+        ultimoDragover = Date.now()
         if (file && e.dataTransfer?.items[0]?.kind === "file") fileOver = true
     }}
     on:dragenter={enter}
