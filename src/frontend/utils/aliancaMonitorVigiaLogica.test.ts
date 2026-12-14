@@ -118,3 +118,27 @@ describe("renumeracoes", () => {
         expect(textoDoMonitor("renumerado", "Retorno", "T27C310")).toBeNull()
     })
 })
+
+describe("leva J: textos da cabine e do monitor so", () => {
+    it("cada estado novo do processo principal tem texto (senao viraria falha alta 'monitor-aviso-torto')", () => {
+        const estados = ["desconectado-um-monitor", "na-cabine-forcada", "na-cabine-partida", "na-cabine-principal", "na-cabine-ligada", "na-cabine-voltou", "na-cabine-fim", "arrasto-recusado", "alinhar-recusado"]
+        for (const e of estados) expect(textoDoMonitor(e, "Telão", "EPSON"), e).not.toBeNull()
+    })
+    it("principal no telao: fixo, diz que o telao continua no ar e ensina Win+Shift+seta", () => {
+        const t = textoDoMonitor("na-cabine-principal", "Telão", "EPSON")!
+        expect(t).toMatchObject({ nivel: "aviso", fixo: true })
+        expect(t.texto).toMatch(/telão continua no ar/)
+        expect(t.texto).toMatch(/Win\+Shift\+seta/)
+    })
+    it("forcada: vermelho fixo; partida: aviso fixo; volta: some sozinho", () => {
+        expect(textoDoMonitor("na-cabine-forcada", "Telão", "")).toMatchObject({ nivel: "erro", fixo: true })
+        expect(textoDoMonitor("na-cabine-partida", "Telão", "")).toMatchObject({ nivel: "aviso", fixo: true })
+        expect(textoDoMonitor("na-cabine-voltou", "Telão", "")).toMatchObject({ nivel: "info", fixo: false })
+    })
+    it("um monitor so (Win+P Duplicar): diz Win+P Estender e que Forcar nao resolve", () => {
+        const t = textoDoMonitor("desconectado-um-monitor", "Telão", "EPSON")!
+        expect(t).toMatchObject({ nivel: "erro", fixo: true })
+        expect(t.texto).toMatch(/Win\+P › Estender/)
+        expect(t.texto).toMatch(/Forçar saída não resolve/)
+    })
+})

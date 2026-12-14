@@ -12,7 +12,7 @@ import { carimboDoMonitorInteiro, monitorDaJanela, type Monitor } from "../../el
 import { requestMain } from "../IPC/main"
 import { loaded, outputs } from "../stores"
 import { avisar, resolverAviso } from "./aliancaAvisos"
-import { telaDaCabine } from "./aliancaSaidasLogica"
+import { pedirCabine } from "./aliancaCabine"
 import { falhaAlta } from "./aliancaFalha"
 import { gestosDoOperador, precisaEscolherMonitor, registroDaSaida, registrosMudados, renumeracoes, textoDoMonitor, trocaDoStoreInteiro, type SaidaVista } from "./aliancaMonitorVigiaLogica"
 
@@ -20,6 +20,7 @@ const ESCUTA = "alianca-monitor-saida"
 const ESPERA_MS = 600
 const chave = (id: string) => "monitor-saida:" + id
 const chaveSemMonitor = (id: string) => "monitor-escolher:" + id
+const chaveCabine = (id: string) => "monitor-cabine:" + id
 
 function foto(s: { [id: string]: any }): { [id: string]: SaidaVista } {
     const r: { [id: string]: SaidaVista } = {}
@@ -41,13 +42,20 @@ export function ligarMonitoresDasSaidas(): () => void {
     // G9: saida apagada sai das contas do processo principal (a regra do nome unico olha os carimbos das outras saidas)
     const apagadas = (a: { [id: string]: SaidaVista } | null, s: { [id: string]: SaidaVista }) => {
         const ids = Object.keys(a || {}).filter((id) => !s[id])
-        if (ids.length) api.send(ALIANCA_MONITOR_REGISTRO, ids.map((outputId) => ({ outputId, enabled: false })))
+        if (ids.length)
+            api.send(
+                ALIANCA_MONITOR_REGISTRO,
+                ids.map((outputId) => ({ outputId, enabled: false }))
+            )
     }
 
     // 5. numero novo do monitor (o Windows troca ao reiniciar): para todas as saidas, com as telas lidas na hora (nao o numero do aviso)
     async function renumerar() {
-        const telas = ((await requestMain(Main.GET_DISPLAYS)) || []) as unknown as Monitor[]
-        const r = renumeracoes(get(outputs) as { [id: string]: SaidaVista }, telas, telaDaCabine(telas as any, { x: window.screenX + window.outerWidth / 2, y: window.screenY + window.outerHeight / 2 }))
+        // leva J: telas e cabine do processo principal (uma fonte so). Sem cabine, nao renumera agora (a falha alta ja foi dada)
+        const c = await pedirCabine()
+        if (!c || c.cabine === null) return
+        const telas = c.telas as unknown as Monitor[]
+        const r = renumeracoes(get(outputs) as { [id: string]: SaidaVista }, telas, c.cabine)
         if (!Object.keys(r).length) return
         console.info("[AliancaShow] monitor achado pelo nome, numero novo gravado:", JSON.stringify(r))
         outputs.update((a: any) => {
@@ -65,11 +73,17 @@ export function ligarMonitoresDasSaidas(): () => void {
         ALIANCA_MONITOR_AVISO,
         (a: AvisoMonitor) => {
             if (a?.estado === "renumerado") return void renumerar() // sem texto ao operador; antes de textoDoMonitor (que daria falha alta)
+            // leva J: a saida no ar no monitor da cabine tem chave propria (nao se mistura com DESCONECTADO); "fim" so apaga o aviso
+            if (typeof a?.estado === "string" && a.estado.startsWith("na-cabine")) {
+                resolverAviso(chaveCabine(a.outputId))
+                if (a.estado === "na-cabine-fim") return
+            }
             const nome = get(outputs)[a?.outputId]?.name || a?.nome || "Saída"
             const t = textoDoMonitor(a?.estado, nome, a?.monitor)
             if (!t) return falhaAlta("monitor-aviso-torto", JSON.stringify(a))
             if (a.estado === "voltou") resolverAviso(chave(a.outputId))
-            avisar(t.texto, t.nivel, a.estado === "voltou" ? chave(a.outputId) + ":voltou" : chave(a.outputId), { fixo: t.fixo, soma: false })
+            const k = a.estado === "voltou" ? chave(a.outputId) + ":voltou" : a.estado.startsWith("na-cabine") ? (a.estado === "na-cabine-voltou" ? chaveCabine(a.outputId) + ":voltou" : chaveCabine(a.outputId)) : a.estado === "arrasto-recusado" || a.estado === "alinhar-recusado" ? chave(a.outputId) + ":" + a.estado : chave(a.outputId)
+            avisar(t.texto, t.nivel, k, { fixo: t.fixo, soma: false })
         },
         ESCUTA
     )
@@ -100,6 +114,13 @@ export function ligarMonitoresDasSaidas(): () => void {
                     }
                 }
                 if (JSON.stringify(s.aliancaMonitor || null) === JSON.stringify(c)) return
+                // leva J (M1): o gesto ja recusou a cabine ANTES de gravar; um carimbo que cai nela e escrita automatica sem recusa = defeito
+                // (alto, e o carimbo nao e gravado). Saida so de rede ja saiu acima.
+                const cab = await pedirCabine()
+                if (cab?.cabine && String(c.id) === String(cab.cabine) && s.alwaysOnTop !== false) {
+                    falhaAlta("cabine-escrita-automatica", `carimbo da saída "${s.name || id}" cairia no monitor da cabine (${c.nome || c.id}); não gravado`)
+                    return
+                }
                 outputs.update((a: any) => {
                     if (a[id]) a[id].aliancaMonitor = c
                     return a

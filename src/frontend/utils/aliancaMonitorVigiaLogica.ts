@@ -81,6 +81,24 @@ export function textoDoMonitor(estado: string, saida: string, monitor: string): 
             return { texto: `${saida}: a escala do Windows no monitor ${monitor} mudou desde que a saída foi posta lá. Confira o tamanho.`, nivel: "aviso", fixo: false }
         case "sem-monitor":
             return { texto: `${saida}: escolha o monitor desta saída em Configurações › Saídas (ela ainda está em coordenadas soltas e pode cair no monitor errado se o Windows trocar a ordem).`, nivel: "aviso", fixo: false }
+        // leva J (TELAS)
+        case "desconectado-um-monitor":
+            return { texto: `${saida}: monitor ${monitor} desconectado, e o Windows está mostrando um monitor só (Duplicar, ou só um ligado). Use Win+P › Estender: Forçar saída não resolve. A saída volta sozinha quando o monitor dela aparecer.`, nivel: "erro", fixo: true }
+        case "na-cabine-principal":
+        case "na-cabine-ligada":
+            return { texto: `A janela do AliançaShow está no monitor do telão “${saida}”${monitor ? ` (${monitor})` : ""}; o telão continua no ar. Arraste esta janela de volta para a cabine (ou Win+Shift+seta).`, nivel: "aviso", fixo: true }
+        case "na-cabine-partida":
+            return { texto: `“${saida}” abriu no monitor onde está o AliançaShow${monitor ? ` (${monitor})` : ""}, como estava salvo, e está no ar. Se não for de propósito, leve o AliançaShow para a cabine (Win+Shift+seta) ou escolha outra tela para a saída em Configurações › Telas e saídas.`, nivel: "aviso", fixo: true }
+        case "na-cabine-forcada":
+            return { texto: `“${saida}” foi FORÇADA no monitor do AliançaShow${monitor ? ` (${monitor})` : ""} e está tapando os controles. Para tirar: desligue a saída ou escolha outra tela; Win+Shift+seta leva o AliançaShow para outro monitor.`, nivel: "erro", fixo: true }
+        case "na-cabine-voltou":
+            return { texto: `${saida}: o AliançaShow saiu do monitor dela.`, nivel: "info", fixo: false }
+        case "na-cabine-fim":
+            return { texto: `${saida}: desligada; não está mais no monitor do AliançaShow.`, nivel: "info", fixo: false }
+        case "arrasto-recusado":
+            return { texto: `${saida}: o monitor ${monitor || "da cabine"} é onde está o AliançaShow. A janela da saída voltou para onde estava.`, nivel: "aviso", fixo: false }
+        case "alinhar-recusado":
+            return { texto: `${saida}: "Alinhar com a tela" escolheria o monitor ${monitor || "da cabine"}, onde está o AliançaShow. A saída ficou onde estava; escolha a tela dela em Configurações › Telas e saídas.`, nivel: "aviso", fixo: false }
         case "fora-das-telas":
             return { texto: `${saida}: a janela não está em nenhum monitor. Escolha a tela em Configurações › Saídas.`, nivel: "aviso", fixo: false }
     }

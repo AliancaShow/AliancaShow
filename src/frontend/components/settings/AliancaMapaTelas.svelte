@@ -7,15 +7,20 @@
     import { Main } from "../../../types/IPC/Main"
     import { requestMain } from "../../IPC/main"
     import { currentOutputSettings, outputDisplay, outputs, stageShows } from "../../stores"
-    import { estadoDaSaida, ordenarTelas, podeMover, resumoDaSaida, rotuloDaTela, tamanhoProprio, telaDaCabine, type TelaDoSistema } from "../../utils/aliancaSaidasLogica"
+    import { pedirCabine } from "../../utils/aliancaCabine"
+    import { estadoDaSaida, ordenarTelas, podeMover, resumoDaSaida, rotuloDaTela, tamanhoProprio, TEXTO_CABINE_DESCONHECIDA, type TelaDoSistema } from "../../utils/aliancaSaidasLogica"
     import { send } from "../../utils/request"
     import { clone, keysToID, sortByName, sortObject } from "../helpers/array"
 
     let telas: TelaDoSistema[] = []
+    let cabineId: string | null = null
     async function lerTelas(): Promise<TelaDoSistema[]> {
         // gancho so de DEV para a fumaca (t13): telas falsas no lugar das reais, para provar o mover sem um segundo monitor; sai do build de producao
         const falsas = import.meta.env.DEV ? (globalThis as any).__telasDoSistemaFalsas : undefined
-        telas = ordenarTelas((falsas || (await requestMain(Main.GET_DISPLAYS)) || []) as TelaDoSistema[])
+        // leva J: a cabine vem do processo principal (uma fonte so); sem resposta = nao sei = os gestos sao recusados (falha alta ja dada)
+        const r = await pedirCabine()
+        cabineId = r ? r.cabine : null
+        telas = ordenarTelas((falsas || r?.telas || (await requestMain(Main.GET_DISPLAYS)) || []) as TelaDoSistema[])
         return telas
     }
     onMount(lerTelas)
@@ -28,7 +33,7 @@
     $: maior = Math.max(1, ...telas.map((t) => t.bounds.width))
     const tamanho = (t: TelaDoSistema) => ({ w: Math.round((t.bounds.width / maior) * BASE), h: Math.round((t.bounds.height / maior) * BASE) })
 
-    const cabine = (ts: TelaDoSistema[]) => telaDaCabine(ts, typeof window !== "undefined" ? { x: window.screenX + window.outerWidth / 2, y: window.screenY + window.outerHeight / 2 } : null)
+    const cabine = (_ts: TelaDoSistema[]) => cabineId
 
     // cabine 6 ("aprovo monitor-desconectado"): saida de tamanho proprio (o LED 896x320) vai para o CANTO da tela, mantendo o tamanho
     type Pedido = { tela: TelaDoSistema; numero: number; saidaId: string; nome: string; tamanho: string }
@@ -54,6 +59,7 @@
         const ts = await lerTelas() // o mapa nao fica velho: le as telas de novo no clique
         const tela = ts.find((x) => String(x.id) === String(t.id))
         if (!tela) return recusar("Essa tela não está mais ligada.")
+        if (cabineId === null) return recusar(TEXTO_CABINE_DESCONHECIDA)
         const v = podeMover(escolhida, $outputs as any, tela, ts, cabine(ts))
         if (!v.ok) return recusar(v.motivo)
         const numero = ts.findIndex((x) => String(x.id) === String(tela.id)) + 1
@@ -76,6 +82,7 @@
         const { saidaId, tela: alvo } = pedido
         const ts = await lerTelas()
         const tela = ts.find((x) => String(x.id) === String(alvo.id))
+        if (cabineId === null) return recusar(TEXTO_CABINE_DESCONHECIDA)
         const v = tela ? podeMover(saidaId, $outputs as any, tela, ts, cabine(ts)) : ({ ok: false, motivo: "Essa tela não está mais ligada." } as const)
         if (!tela || !v.ok) return recusar(v.ok ? "" : v.motivo)
         const antes = $outputs[saidaId]

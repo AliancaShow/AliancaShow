@@ -18,6 +18,10 @@
     import Tip from "../main/Tip.svelte"
 
     export let activateOutput = false
+    // AliancaShow leva J (TELAS): quem desenha o Avancado (JanelaMonitor) passa a recusa da cabine; ela vale ANTES de gravar, no clique e no
+    // "acha pelo retangulo" ao abrir (abrir nunca grava screen = cabine). Devolve o texto da recusa, ou null.
+    export let recusar: ((tela: any) => string | null) | null = null
+    let recusado = ""
 
     let options: any[] = []
     $: options = sortByName(keysToID($outputs))
@@ -33,7 +37,7 @@
     // find matching screen
     $: if (!currentScreen.screen && screens.length) {
         let match = screens.find((screen) => JSON.stringify(screen.bounds) === JSON.stringify(currentScreen.bounds))
-        if (match?.id) {
+        if (match?.id && !recusar?.(match)) {
             outputs.update((a: any) => {
                 a[screenId!].screen = match.id.toString()
                 return a
@@ -112,6 +116,8 @@
 
     function changeOutputScreen(e: any) {
         if (!currentScreen || !screenId) return
+        recusado = (recusar && recusar(e.detail)) || ""
+        if (recusado) return
 
         let alreadySelected = $outputs[screenId]?.screen === e.detail.id.toString()
 
@@ -253,6 +259,10 @@
         <MaterialButton class="popup-options {showMore ? 'active' : ''}" icon="options" iconSize={1.3} title={showMore ? "actions.close" : "create_show.more_options"} on:click={() => (showMore = !showMore)} white />
     {/if}
 
+    {#if recusado}
+        <p class="alianca-recusa" data-acao="avancado-recusa">{recusado}</p>
+    {/if}
+
     {#key currentScreen.boundsLocked}
         <Tip value="settings.{currentScreen.boundsLocked ? 'output_locked' : 'select_display'}" bottom={20} />
     {/key}
@@ -328,6 +338,10 @@
 {/if}
 
 <style>
+    .alianca-recusa {
+        color: var(--luz-laranja);
+        margin: 0 0 10px;
+    }
     .content {
         width: 100%;
         display: flex;

@@ -1,7 +1,8 @@
 <script lang="ts">
     import { OUTPUT } from "../../../../types/Channels"
     import type { Output } from "../../../../types/Output"
-    import { activePopup, currentOutputSettings, outputs, special } from "../../../stores"
+    import { activePopup, currentOutputSettings, outputs, popupData, special } from "../../../stores"
+    import { falhaAlta } from "../../../utils/aliancaFalha"
     import { send } from "../../../utils/request"
     import HRule from "../../input/HRule.svelte"
     import InputRow from "../../input/InputRow.svelte"
@@ -35,8 +36,29 @@
         getCurrentOutput(currentOutput.id)
     }
 
+    // AliancaShow leva J (TELAS): saida com janela nao vai para o monitor da cabine por aqui; a recusa (aliancaSaidasLogica.recusaDaCabine) vem
+    // da JanelaMonitor pelo popupData, ANTES de gravar. Sem ela: recusa alta (nunca passa calado). Saida so de rede (NDI) nem consulta.
+    let recusa = ""
     function updateBounds(type: string | object, value?: number) {
         const bounds = typeof type === "object" ? type : { [type]: value }
+        recusa = ""
+        if (currentOutput && !currentOutput.invisible) {
+            const recusar = $popupData?.recusarCabine
+            const b: any = { ...(currentOutput.bounds || {}), ...bounds }
+            const novos = { x: Number(b.x) || 0, y: Number(b.y) || 0, width: Number(b.width) || 0, height: Number(b.height) || 0 }
+            if (typeof recusar !== "function") {
+                recusa = "Abra os valores manuais pela janela “Em qual monitor fica…” da saída: daqui não dá para conferir o monitor da cabine."
+                falhaAlta("valores-sem-recusa", "Valores manuais aberto sem a recusa da cabine; nada gravado")
+                getCurrentOutput(currentOutput.id)
+                return
+            }
+            const motivo = recusar(currentOutput, novos)
+            if (motivo) {
+                recusa = motivo
+                getCurrentOutput(currentOutput.id)
+                return
+            }
+        }
         updateOutput("bounds", { ...currentOutput?.bounds, ...bounds })
         updateOutput("screen", null)
         setTimeout(() => send(OUTPUT, ["UPDATE_BOUNDS"], currentOutput), 10)
@@ -105,6 +127,10 @@
     {/if}
 </div>
 
+{#if recusa}
+    <p class="alianca-recusa" data-acao="valores-recusa">{recusa}</p>
+{/if}
+
 {#if !currentOutput?.invisible}
     <HRule title="settings.position" />
 
@@ -139,3 +165,10 @@
         <p><T id="context.force_outputs" /></p>
     </Button>
 {/if} -->
+
+<style>
+    .alianca-recusa {
+        color: var(--luz-laranja);
+        margin: 6px 0;
+    }
+</style>
