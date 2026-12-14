@@ -1,7 +1,7 @@
 // Leva J: "Novo bloco" em qualquer ponto do roteiro (cabeçalho do Sirvo, item, rodapé, espaço vazio)
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const m = vi.hoisted(() => ({ history: vi.fn(), toast: vi.fn() }))
+const m = vi.hoisted(() => ({ history: vi.fn(), toast: vi.fn(), mover: vi.fn() }))
 vi.mock("../../stores", async () => {
     const { writable } = await import("svelte/store")
     return { activeProject: writable("p1"), projects: writable({}), editingProjectTemplate: writable(false) }
@@ -9,6 +9,7 @@ vi.mock("../../stores", async () => {
 vi.mock("../helpers/history", () => ({ history: m.history }))
 vi.mock("../../utils/common", () => ({ newToast: m.toast }))
 vi.mock("../../utils/aliancaFalha", () => ({ falhaAlta: vi.fn() }))
+vi.mock("../../utils/aliancaSirvoConduzir", () => ({ moverBlocoNoSirvo: m.mover }))
 
 import { activeProject, projects } from "../../stores"
 import { acaoDoRoteiro } from "./aliancaMenuRoteiro"
@@ -55,9 +56,16 @@ describe("Novo bloco (leva J)", () => {
         expect(m.history).not.toHaveBeenCalled()
         expect(m.toast.mock.calls[0][0]).toMatch(/travado/)
     })
+    it("Subir/Descer no roteiro: pede ao Sirvo com o id do bloco", () => {
+        expect(acaoDoRoteiro({ id: "alianca_sirvo_descer", contextElem: alvo(2, "sirvo_b") })).toBe(true)
+        expect(m.mover).toHaveBeenCalledWith("b", "descer")
+    })
     it("os layouts: todo item e cabeçalho editável do roteiro têm Novo bloco; o do Sirvo, o rodapé e o vazio só ele", () => {
         for (const k of Object.keys(NOVOS).filter((k) => k.startsWith("project_") && !k.startsWith("project_leitura") && !k.endsWith("_outro") && !k.endsWith("_biblioteca"))) expect(NOVOS[k], k).toContain("alianca_novo_bloco")
-        for (const k of DO_ROTEIRO) expect(NOVOS[k]).toEqual(["alianca_novo_bloco"])
+        expect(NOVOS.project_section_sirvo).toEqual(["alianca_sirvo_subir", "alianca_sirvo_descer", "SEPARATOR", "alianca_novo_bloco"])
+        expect(NOVOS.project_section_rodape).toEqual(["alianca_novo_bloco"])
+        expect(NOVOS.project_roteiro).toEqual(["alianca_novo_bloco"])
+        expect(DO_ROTEIRO).toEqual(["project_section_sirvo", "project_section_rodape", "project_roteiro"])
         for (const k of Object.keys(NOVOS).filter((k) => k.startsWith("project_leitura"))) expect(NOVOS[k], k).not.toContain("alianca_novo_bloco")
     })
 })

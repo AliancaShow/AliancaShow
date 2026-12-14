@@ -8,7 +8,11 @@
 import { get, writable } from "svelte/store"
 import { newToast } from "./common"
 import { pedirAoSirvo, porQueNaoConduz, sirvoRoteiro, type FuncaoDeEscrita, type RespostaPedido } from "./aliancaSirvo"
-import { cultoZeraDesfazer, DESFAZER_MS, novaDuracao, planoDesfazer, planoEncerrar, resultadoDesfazer, resultadoEncerrar, type BlocoConduzir, type Encerrado, type RoteiroConduzir } from "./aliancaSirvoConduzirLogica"
+import { cultoZeraDesfazer, DESFAZER_MS, novaDuracao, planoArrastarBloco, planoDesfazer, planoEncerrar, planoMoverBloco, resultadoDesfazer, resultadoEncerrar, textoDoMovido, type BlocoConduzir, type ContextoMover, type Encerrado, type PlanoMover, type RoteiroConduzir } from "./aliancaSirvoConduzirLogica"
+import { activeProject, projects } from "../stores"
+import { sirvoMontagem } from "./aliancaSirvoMontar"
+import { ordemDoSirvoNoProjeto } from "./aliancaRoteiroBlocosLogica"
+import { falhaAlta } from "./aliancaFalha"
 
 /** o último bloco que ESTE Show encerrou: o "Desfazer" vive 30 s, mesmo se o operador trocar de projeto e voltar */
 export const ultimoEncerrado = writable<Encerrado | null>(null)
@@ -94,4 +98,73 @@ export async function conduzirCulto(funcao: "show_iniciar" | "show_encerrar" | "
     const res = await pedir(funcao, { p_event: r.event_id })
     if (res.ok && cultoZeraDesfazer(funcao)) ultimoEncerrado.set(null)
     return res.ok
+}
+
+// ----- leva J (roteiro, André 14/dez): mover um bloco do Sirvo (botão direito, arrasto do cabeçalho e o painel Conduzir) -----
+// A regra é a de aliancaSirvoConduzirLogica (planoMoverBloco / planoArrastarBloco). O "pedindo ao Sirvo…" dura até a ordem que o Show
+// pediu aparecer no roteiro (AliancaRoteiro chama `conferirPedidoMover` a cada mudança da lista); se em 3 s não aparecer, aviso alto.
+export const ESPERA_DA_ORDEM_MS = 3000
+
+/** o pedido de mover que ainda espera a ordem nova chegar ao projeto */
+export const pedidoMover = writable<{ blocoId: string; ordem: string[]; vez: number } | null>(null)
+let vez = 0
+
+/** o bloco que está sendo arrastado pelo cabeçalho (o roteiro desenha os alvos e barra o resto) */
+export const arrastandoBloco = writable<string | null>(null)
+
+function contextoMover(): ContextoMover {
+    const aberto = get(activeProject)
+    const projeto: any = aberto ? (get(projects) as any)[aberto] : null
+    return {
+        r: roteiroAgora(),
+        visivel: ordemDoSirvoNoProjeto(projeto?.shows || []),
+        pendencia: get(sirvoMontagem),
+        eventoDoProjeto: projeto?.sirvo?.eventId || null,
+        motivo: porQueNaoConduz(),
+        pedindo: !!get(pedidoMover)
+    }
+}
+
+/** a ordem visível chegou à que foi pedida? então o "pedindo ao Sirvo…" acaba */
+export function conferirPedidoMover(visivel: string[]) {
+    const p = get(pedidoMover)
+    if (p && visivel.join("\n") === p.ordem.join("\n")) pedidoMover.set(null)
+}
+
+async function executarMover(plano: PlanoMover): Promise<boolean> {
+    if ("nada" in plano) return false
+    if ("recusa" in plano) {
+        newToast(plano.recusa)
+        return false
+    }
+    const antes = roteiroAgora()?.blocos.map((b) => b.id) || []
+    const minha = ++vez
+    pedidoMover.set({ blocoId: plano.args.p_bloco, ordem: plano.ordem, vez: minha })
+    const res = await pedirAoSirvo("show_mover_bloco", plano.args)
+    if (!res.ok) {
+        if (get(pedidoMover)?.vez === minha) pedidoMover.set(null)
+        newToast(res.mensagem || "O Sirvo não aceitou.")
+        return false
+    }
+    newToast(textoDoMovido(plano.titulo, antes, plano.ordem, plano.args.p_bloco))
+    // a ordem pode já ter chegado (a montagem roda logo depois do roteiro); senão espera até 3 s
+    const aberto = get(activeProject)
+    conferirPedidoMover(ordemDoSirvoNoProjeto(((aberto && (get(projects) as any)[aberto]?.shows) || []) as any[]))
+    setTimeout(() => {
+        if (get(pedidoMover)?.vez !== minha) return
+        pedidoMover.set(null)
+        falhaAlta("sirvo-mover", `a ordem nova do Sirvo nao chegou ao roteiro em ${ESPERA_DA_ORDEM_MS} ms`)
+        newToast("O Sirvo aceitou, mas a ordem nova não chegou ao roteiro. Confira a faixa acima.")
+    }, ESPERA_DA_ORDEM_MS)
+    return true
+}
+
+/** "Subir no roteiro" / "Descer no roteiro" (botão direito e painel Conduzir) */
+export function moverBlocoNoSirvo(blocoId: string, sentido: "subir" | "descer"): Promise<boolean> {
+    return executarMover(planoMoverBloco(contextoMover(), blocoId, sentido))
+}
+
+/** soltar o cabeçalho arrastado antes/depois de outro cabeçalho do Sirvo */
+export function arrastarBlocoNoSirvo(blocoId: string, alvoId: string, lado: "antes" | "depois"): Promise<boolean> {
+    return executarMover(planoArrastarBloco(contextoMover(), blocoId, alvoId, lado))
 }

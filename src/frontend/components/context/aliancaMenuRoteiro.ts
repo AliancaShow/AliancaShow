@@ -10,15 +10,23 @@ import { falhaAlta } from "../../utils/aliancaFalha"
 import { itemContinuaLa, motivoDaTrava } from "../../utils/aliancaMenusBibliotecaLogica"
 import { posicaoDoNovoBloco } from "../../utils/aliancaRoteiroBlocosLogica"
 import { history } from "../helpers/history"
+import { moverBlocoNoSirvo } from "../../utils/aliancaSirvoConduzir"
+import { papelDoItem, PREFIXO_SIRVO } from "../../utils/aliancaSirvoProjeto"
 import type { ContextMenuItem } from "./contextMenus"
 
 export const ITEM_NOVO_BLOCO = "alianca_novo_bloco"
+/** leva J, fatia 3: mover o bloco do Sirvo (pede ao Sirvo; a ordem nova chega pelo roteiro) */
+export const ITEM_SIRVO_SUBIR = "alianca_sirvo_subir"
+export const ITEM_SIRVO_DESCER = "alianca_sirvo_descer"
 
 const marca = (el: Element | null, nome: string) => (el as any)?.closest?.(`[${nome}]`)?.getAttribute?.(nome) ?? null
 
 /** os itens novos do botão direito do roteiro (registrados pelo TOPO através de `criarItensDoCulto`) */
 export function criarItensDoRoteiro(_alvo: () => Element | null): { [id: string]: ContextMenuItem } {
-    return {}
+    return {
+        [ITEM_SIRVO_SUBIR]: { label: "Subir no roteiro", icon: "up", iconColor: "#93f190", translate: false },
+        [ITEM_SIRVO_DESCER]: { label: "Descer no roteiro", icon: "down", iconColor: "#93f190", translate: false }
+    }
 }
 
 /**
@@ -48,13 +56,26 @@ export function novoBloco(contextElem: Element | null) {
     history({ id: "UPDATE", newData: { key: "shows", index: pos }, oldData: { id: projetoId }, location: { page: "show", id: "section" } })
 }
 
+/** "Subir/Descer no roteiro" no cabeçalho do Sirvo: confere que o menu ainda aponta para o mesmo cabeçalho e pede ao Sirvo */
+function moverNoSirvo(contextElem: Element | null, sentido: "subir" | "descer") {
+    const projetoId = get(activeProject)
+    const lista: any[] = (projetoId && get(projects)[projetoId]?.shows) || []
+    const { indice, mudou } = lugarDoMenu(contextElem, lista)
+    if (mudou) return void newToast("O roteiro mudou. Abra o menu de novo.")
+    const item = indice === null ? null : lista[indice]
+    if (!item || papelDoItem(item) !== "cabecalho") return void falhaAlta("menu-roteiro", "Subir/Descer no roteiro fora de um cabecalho do Sirvo")
+    moverBlocoNoSirvo(item.id.slice(PREFIXO_SIRVO.length), sentido)
+}
+
 type Chamada = { id: string; contextElem: HTMLElement | null }
 
 /** true = o clique era de um item daqui e foi tratado */
 export function acaoDoRoteiro(chamada: Chamada): boolean {
-    if (chamada.id !== ITEM_NOVO_BLOCO) return false
+    if (chamada.id !== ITEM_NOVO_BLOCO && chamada.id !== ITEM_SIRVO_SUBIR && chamada.id !== ITEM_SIRVO_DESCER) return false
     try {
-        novoBloco(chamada.contextElem)
+        if (chamada.id === ITEM_SIRVO_SUBIR) moverNoSirvo(chamada.contextElem, "subir")
+        else if (chamada.id === ITEM_SIRVO_DESCER) moverNoSirvo(chamada.contextElem, "descer")
+        else novoBloco(chamada.contextElem)
     } catch (erro) {
         falhaAlta("menu-roteiro", erro)
     }

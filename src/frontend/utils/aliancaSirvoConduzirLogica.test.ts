@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { carencia, cultoZeraDesfazer, DESFAZER_MS, desfazerVisivel, donoDosControles, estourou, INERTE_MS, novaDuracao, planoDesfazer, planoEncerrar, restanteDoBloco, resultadoDesfazer, resultadoEncerrar, segundosDoDesfazer, type RoteiroConduzir } from "./aliancaSirvoConduzirLogica"
+import { carencia, cultoZeraDesfazer, ESPERANDO_ORDEM, planoArrastarBloco, planoMoverBloco, textoDoMovido, type ContextoMover, DESFAZER_MS, desfazerVisivel, donoDosControles, estourou, INERTE_MS, novaDuracao, planoDesfazer, planoEncerrar, restanteDoBloco, resultadoDesfazer, resultadoEncerrar, segundosDoDesfazer, type RoteiroConduzir } from "./aliancaSirvoConduzirLogica"
 
 const louvor = { id: "b1", titulo: "Louvor", fim_previsto: "2026-11-29T10:10:00Z", concluido_em: null as string | null }
 const palavra = { id: "b2", titulo: "Palavra", fim_previsto: "2026-11-29T10:50:00Z", concluido_em: null as string | null }
@@ -122,5 +122,63 @@ describe("donoDosControles (um so Encerrar, um so Desfazer)", () => {
     })
     it("linha viva de outro bloco: a faixa encerra o do ar, o Desfazer fica na linha viva", () => {
         expect(donoDosControles(["b9"], "b1")).toEqual({ faixaEncerra: true, faixaDesfaz: false })
+    })
+})
+
+// ----- leva J (roteiro): mover bloco do Sirvo -----
+
+describe("mover bloco do Sirvo (leva J)", () => {
+    const b = (id: string, extra: object = {}) => ({ id, titulo: id.toUpperCase(), ...extra })
+    const r4 = (extra: Partial<RoteiroConduzir> = {}): RoteiroConduzir => ({ event_id: "ev", blocos: [b("a"), b("b"), b("c"), b("d")], bloco_no_ar: null, iniciado_em: null, encerrado_em: null, ...extra })
+    const ctx = (extra: Partial<ContextoMover> = {}): ContextoMover => {
+        const r = extra.r === undefined ? r4() : extra.r
+        return { r, visivel: r ? r.blocos.map((x) => x.id) : [], pendencia: null, eventoDoProjeto: "ev", motivo: "", ...extra }
+    }
+
+    it("descer: depois do seguinte; subir: depois do que vinha dois antes (ou primeiro)", () => {
+        expect(planoMoverBloco(ctx(), "b", "descer")).toMatchObject({ args: { p_bloco: "b", p_depois_de: "c" }, ordem: ["a", "c", "b", "d"] })
+        expect(planoMoverBloco(ctx(), "c", "subir")).toMatchObject({ args: { p_bloco: "c", p_depois_de: "a" } })
+        expect(planoMoverBloco(ctx(), "b", "subir")).toMatchObject({ args: { p_bloco: "b", p_depois_de: null } })
+    })
+    it("pontas", () => {
+        expect(planoMoverBloco(ctx(), "a", "subir")).toEqual({ recusa: "Já é o primeiro bloco." })
+        expect(planoMoverBloco(ctx(), "d", "descer")).toEqual({ recusa: "Já é o último bloco." })
+    })
+    it("a ordem das recusas: motivo, culto, bloco, pendência, ordem chegando, no ar, passou", () => {
+        expect(planoMoverBloco(ctx({ motivo: "Sem chave do Sirvo." }), "b", "descer")).toEqual({ recusa: "Sem chave do Sirvo." })
+        expect(planoMoverBloco(ctx({ eventoDoProjeto: "outro" }), "b", "descer")).toEqual({ recusa: "Este culto não é o que o Show está seguindo no Sirvo." })
+        expect(planoMoverBloco(ctx(), "zz", "descer")).toEqual({ recusa: "Este bloco não está mais no roteiro do Sirvo." })
+        expect(planoMoverBloco(ctx({ pendencia: { eventId: "ev", pendente: "no_ar", materialPendente: false } }), "b", "descer")).toEqual({ recusa: "Aplique a ordem do Sirvo primeiro (faixa acima)." })
+        expect((planoMoverBloco(ctx({ pendencia: { eventId: "ev", pendente: "muitos_sumiram", materialPendente: false } }), "b", "descer") as any).recusa).toMatch(/sumiram/)
+        // só o material pendente não barra; pendência de outro culto também não
+        expect(planoMoverBloco(ctx({ pendencia: { eventId: "ev", pendente: "no_ar", materialPendente: true } }), "b", "descer")).toHaveProperty("args")
+        expect(planoMoverBloco(ctx({ pendencia: { eventId: "x", pendente: "no_ar", materialPendente: false } }), "b", "descer")).toHaveProperty("args")
+        expect(planoMoverBloco(ctx({ visivel: ["b", "a", "c", "d"] }), "b", "descer")).toEqual({ recusa: ESPERANDO_ORDEM })
+        expect(planoMoverBloco(ctx({ pedindo: true }), "b", "descer")).toEqual({ recusa: ESPERANDO_ORDEM })
+        const vivo = r4({ bloco_no_ar: "b", iniciado_em: "x" })
+        expect(planoMoverBloco(ctx({ r: vivo }), "b", "descer")).toEqual({ recusa: "O bloco no ar não sai do lugar." })
+        const passou = r4({ blocos: [b("a", { concluido_em: "t" }), b("b"), b("c"), b("d")] })
+        expect(planoMoverBloco(ctx({ r: passou }), "a", "descer")).toEqual({ recusa: "Bloco que já passou não muda de lugar." })
+    })
+    it("nada vai para antes do que já passou nem do bloco no ar", () => {
+        const vivo = r4({ bloco_no_ar: "b", iniciado_em: "x", blocos: [b("a", { concluido_em: "t" }), b("b"), b("c"), b("d")] })
+        expect(planoMoverBloco(ctx({ r: vivo }), "c", "subir")).toEqual({ recusa: "Nada vai para antes do que já passou nem do bloco no ar." })
+        expect(planoMoverBloco(ctx({ r: vivo }), "c", "descer")).toMatchObject({ args: { p_bloco: "c", p_depois_de: "d" } })
+        // culto encerrado: o "no ar" antigo não trava
+        expect(planoMoverBloco(ctx({ r: { ...vivo, blocos: [b("a"), b("b"), b("c"), b("d")], encerrado_em: "y" } }), "c", "subir")).toHaveProperty("args")
+    })
+    it("arrastar: antes/depois do alvo; o mesmo lugar não pede nada", () => {
+        expect(planoArrastarBloco(ctx(), "d", "a", "antes")).toMatchObject({ args: { p_bloco: "d", p_depois_de: null }, ordem: ["d", "a", "b", "c"] })
+        expect(planoArrastarBloco(ctx(), "a", "c", "depois")).toMatchObject({ args: { p_bloco: "a", p_depois_de: "c" } })
+        expect(planoArrastarBloco(ctx(), "b", "c", "antes")).toEqual({ nada: true })
+        expect(planoArrastarBloco(ctx(), "b", "a", "depois")).toEqual({ nada: true })
+        expect(planoArrastarBloco(ctx(), "b", "b", "antes")).toEqual({ nada: true })
+        expect(planoArrastarBloco(ctx(), "b", "zz", "antes")).toEqual({ recusa: "Solte em cima de outro bloco do Sirvo." })
+        const vivo = r4({ bloco_no_ar: "a", iniciado_em: "x" })
+        expect(planoArrastarBloco(ctx({ r: vivo }), "c", "a", "antes")).toEqual({ recusa: "Nada vai para antes do que já passou nem do bloco no ar." })
+    })
+    it("o aviso do ok diz se subiu ou desceu", () => {
+        expect(textoDoMovido("Louvor", ["a", "b"], ["b", "a"], "a")).toBe("“Louvor” desceu no roteiro")
+        expect(textoDoMovido("Louvor", ["a", "b"], ["b", "a"], "b")).toBe("“Louvor” subiu no roteiro")
     })
 })

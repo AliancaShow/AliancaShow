@@ -29,11 +29,14 @@ describe("menus da biblioteca e do roteiro (fatia 6)", () => {
         const daCategoria = readFileSync(join(__dirname, "aliancaMenuCategoria.ts"), "utf8")
         // leva E: os itens do culto anterior moram em aliancaMenuCulto.ts (registrados pelo aliancaMenusBiblioteca.ts)
         const doCulto = readFileSync(join(__dirname, "aliancaMenuCulto.ts"), "utf8")
+        // leva J: os itens dos blocos do roteiro moram em aliancaMenuRoteiro.ts (espalhados por criarItensDoCulto)
+        const doRoteiro = readFileSync(join(__dirname, "aliancaMenuRoteiro.ts"), "utf8")
+        expect(doCulto).toContain("...criarItensDoRoteiro(alvo)")
         expect(registrados).toContain("criarItensDoCulto(() => ultimoAlvo)")
         for (const [layout, itens] of Object.entries(NOVOS))
             for (const i of itens) {
                 if (i === "SEPARATOR" || i.startsWith("GROUP_")) continue
-                const existe = !!contextMenuItems[i] || (itensDaFatia.includes(i) && registrados.includes(`${i}:`)) || (i.startsWith("alianca_cat_") && daCategoria.includes(`${i}:`)) || (i.startsWith("alianca_culto_") && doCulto.includes(`"${i}"`)) || i === "alianca_editar" || i === "alianca_mover" || i === "alianca_fim" || i === "alianca_camada"
+                const existe = !!contextMenuItems[i] || (itensDaFatia.includes(i) && registrados.includes(`${i}:`)) || (i.startsWith("alianca_cat_") && daCategoria.includes(`${i}:`)) || (i.startsWith("alianca_culto_") && doCulto.includes(`"${i}"`)) || (i.startsWith("alianca_sirvo_") && doRoteiro.includes(`"${i}"`)) || i === "alianca_editar" || i === "alianca_mover" || i === "alianca_fim" || i === "alianca_camada"
                 expect(existe, `${layout}: ${i}`).toBe(true)
             }
     })

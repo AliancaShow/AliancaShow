@@ -17,7 +17,7 @@
     // Texto do Sirvo só por interpolação {…}, nunca {@html}.
     import { newToast } from "../../utils/common"
     import { pedirAoSirvo, porQueNaoConduz, sirvo, sirvoRoteiro, type FuncaoDeEscrita } from "../../utils/aliancaSirvo"
-    import { ajustarDuracao } from "../../utils/aliancaSirvoConduzir"
+    import { ajustarDuracao, moverBlocoNoSirvo } from "../../utils/aliancaSirvoConduzir"
     import SirvoSegurar from "./SirvoSegurar.svelte"
 
     export let blocoId: string
@@ -56,14 +56,15 @@
         ajustarDuracao(blocoId, bloco.duracao_min, delta)
     }
 
+    // leva J: subir/descer usam a MESMA regra do botão direito e do arrasto no roteiro (aliancaSirvoConduzirLogica.planoMoverBloco).
+    // Mudança: com uma ordem alheia esperando "Aplicar" (ou a ordem pedida ainda chegando) o painel recusa com o motivo, em vez de pedir.
     function subir() {
         if (!r || !podeSubir || motivo) return
-        // fica depois do que vinha dois antes (ou vira o primeiro)
-        pedir("show_mover_bloco", { p_bloco: blocoId, p_depois_de: i >= 2 ? r.blocos[i - 2].id : null })
+        moverBlocoNoSirvo(blocoId, "subir")
     }
     function descer() {
         if (!r || !podeDescer || motivo) return
-        pedir("show_mover_bloco", { p_bloco: blocoId, p_depois_de: r.blocos[i + 1].id })
+        moverBlocoNoSirvo(blocoId, "descer")
     }
 
     function abrirEditar() {

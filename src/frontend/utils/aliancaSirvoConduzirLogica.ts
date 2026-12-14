@@ -97,3 +97,95 @@ export const cultoZeraDesfazer = (funcao: "show_iniciar" | "show_encerrar" | "sh
 export function donoDosControles(vivosNaTela: readonly string[], blocoNoAr: string | null): { faixaEncerra: boolean; faixaDesfaz: boolean } {
     return { faixaEncerra: !!blocoNoAr && !vivosNaTela.includes(blocoNoAr), faixaDesfaz: vivosNaTela.length === 0 }
 }
+
+// ----- leva J (roteiro, André 14/dez): mover um bloco do Sirvo pelo botão direito, pelo arrasto ou pelo painel Conduzir -----
+// Uma regra só para os três. O Show pede, o Sirvo decide; nada muda no projeto antes da ordem nova chegar.
+
+/** a pendência da montagem do projeto aberto (a mesma regra de aliancaSirvoMontar: só a ordem ALHEIA conta, o material não) */
+export type PendenciaConduzir = { eventId: string | null; pendente: "roteiro_vazio" | "muitos_sumiram" | "no_ar" | null; materialPendente: boolean }
+
+export type ContextoMover = {
+    r: RoteiroConduzir | null
+    /** a ordem dos cabeçalhos do Sirvo como está NO PROJETO (sem lápides) */
+    visivel: string[]
+    pendencia: PendenciaConduzir | null
+    /** o culto do Sirvo ao qual o projeto aberto está ligado */
+    eventoDoProjeto: string | null
+    /** porQueNaoConduz() */
+    motivo: string
+    /** um pedido de mover deste Show ainda esperando a ordem nova chegar */
+    pedindo?: boolean
+}
+
+export type PlanoMover = { args: { p_bloco: string; p_depois_de: string | null }; ordem: string[]; titulo: string } | { recusa: string } | { nada: true }
+
+export const ESPERANDO_ORDEM = "Esperando a ordem nova do Sirvo chegar…"
+
+/** o texto da recusa por pendência, pelo motivo (o mesmo assunto da faixa) */
+export function textoDaPendenciaMover(motivo: PendenciaConduzir["pendente"]): string {
+    if (motivo === "roteiro_vazio") return "O roteiro do Sirvo veio vazio. Confira a faixa acima antes de mexer na ordem."
+    if (motivo === "muitos_sumiram") return "Muitos blocos sumiram no Sirvo. Confira a faixa acima antes de mexer na ordem."
+    return "Aplique a ordem do Sirvo primeiro (faixa acima)."
+}
+
+const noArDe = (r: RoteiroConduzir, id: string) => r.bloco_no_ar === id && !!r.iniciado_em && !r.encerrado_em
+/** bloco que trava o que vem antes dele: o que já passou e o que está no ar */
+const fixo = (r: RoteiroConduzir, b: BlocoConduzir) => !!b.concluido_em || noArDe(r, b.id)
+
+/** a conferência comum (antes de olhar a posição nova): a recusa, ou o índice do bloco no roteiro */
+function conferirMover(c: ContextoMover, blocoId: string): { recusa: string } | { i: number; r: RoteiroConduzir } {
+    if (c.motivo) return { recusa: c.motivo }
+    const r = c.r
+    if (!r || !c.eventoDoProjeto || r.event_id !== c.eventoDoProjeto) return { recusa: "Este culto não é o que o Show está seguindo no Sirvo." }
+    const i = r.blocos.findIndex((b) => b.id === blocoId)
+    if (i < 0) return { recusa: "Este bloco não está mais no roteiro do Sirvo." }
+    const p = c.pendencia
+    if (p && p.eventId === r.event_id && p.pendente && !p.materialPendente) return { recusa: textoDaPendenciaMover(p.pendente) }
+    if (c.pedindo || c.visivel.join("\n") !== r.blocos.map((b) => b.id).join("\n")) return { recusa: ESPERANDO_ORDEM }
+    const b = r.blocos[i]
+    if (noArDe(r, b.id)) return { recusa: "O bloco no ar não sai do lugar." }
+    if (b.concluido_em) return { recusa: "Bloco que já passou não muda de lugar." }
+    return { i, r }
+}
+
+/** a ordem nova vale? nada que já passou (nem o bloco no ar) pode ficar DEPOIS do bloco movido */
+function planoDaOrdem(r: RoteiroConduzir, blocoId: string, ordem: string[]): PlanoMover {
+    const atual = r.blocos.map((b) => b.id)
+    if (ordem.join("\n") === atual.join("\n")) return { nada: true }
+    const k = ordem.indexOf(blocoId)
+    const porId = new Map(r.blocos.map((b) => [b.id, b]))
+    if (ordem.slice(k + 1).some((id) => fixo(r, porId.get(id)!))) return { recusa: "Nada vai para antes do que já passou nem do bloco no ar." }
+    return { args: { p_bloco: blocoId, p_depois_de: k > 0 ? ordem[k - 1] : null }, ordem, titulo: porId.get(blocoId)!.titulo }
+}
+
+/** "Subir no roteiro" / "Descer no roteiro" (botão direito e painel Conduzir) */
+export function planoMoverBloco(c: ContextoMover, blocoId: string, sentido: "subir" | "descer"): PlanoMover {
+    const ok = conferirMover(c, blocoId)
+    if ("recusa" in ok) return ok
+    const { i, r } = ok
+    const ids = r.blocos.map((b) => b.id)
+    if (sentido === "subir" && i === 0) return { recusa: "Já é o primeiro bloco." }
+    if (sentido === "descer" && i === ids.length - 1) return { recusa: "Já é o último bloco." }
+    const j = sentido === "subir" ? i - 1 : i + 1
+    const ordem = [...ids]
+    ;[ordem[i], ordem[j]] = [ordem[j], ordem[i]]
+    return planoDaOrdem(r, blocoId, ordem)
+}
+
+/** arrastar o cabeçalho do Sirvo e soltar antes/depois de outro cabeçalho do Sirvo */
+export function planoArrastarBloco(c: ContextoMover, blocoId: string, alvoId: string, lado: "antes" | "depois"): PlanoMover {
+    if (blocoId === alvoId) return { nada: true }
+    const ok = conferirMover(c, blocoId)
+    if ("recusa" in ok) return ok
+    const { r } = ok
+    const ordem = r.blocos.map((b) => b.id).filter((id) => id !== blocoId)
+    const a = ordem.indexOf(alvoId)
+    if (a < 0) return { recusa: "Solte em cima de outro bloco do Sirvo." }
+    ordem.splice(lado === "antes" ? a : a + 1, 0, blocoId)
+    return planoDaOrdem(r, blocoId, ordem)
+}
+
+/** o aviso do ok: `"Louvor" desceu no roteiro` */
+export function textoDoMovido(titulo: string, antes: string[], depois: string[], blocoId: string): string {
+    return `“${titulo}” ${depois.indexOf(blocoId) < antes.indexOf(blocoId) ? "subiu" : "desceu"} no roteiro`
+}

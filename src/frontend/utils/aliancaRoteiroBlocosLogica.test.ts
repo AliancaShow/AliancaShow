@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ProjectShowRef } from "../../types/Projects"
-import { ehBloco, ehSecao, foraDoRoteiro, posicaoDoNovoBloco } from "./aliancaRoteiroBlocosLogica"
+import { ehBloco, ehSecao, foraDoRoteiro, ordemDoSirvoNoProjeto, posicaoDoNovoBloco } from "./aliancaRoteiroBlocosLogica"
 
 const sec = (id: string): ProjectShowRef => ({ id, type: "section", name: id }) as any
 const cab = (b: string) => sec("sirvo_" + b)
@@ -71,4 +71,10 @@ describe("posicaoDoNovoBloco", () => {
     })
     it("posição inválida: como sem posição", () => expect(posicaoDoNovoBloco(l, 99)).toBe(8))
     it("lista vazia: 0", () => expect(posicaoDoNovoBloco([])).toBe(0))
+})
+
+describe("ordemDoSirvoNoProjeto", () => {
+    it("só os cabeçalhos do Sirvo, na ordem do projeto", () => {
+        expect(ordemDoSirvoNoProjeto([it_("a"), cab("b"), sec("op"), lap("c"), cab("a"), fim()])).toEqual(["b", "a"])
+    })
 })

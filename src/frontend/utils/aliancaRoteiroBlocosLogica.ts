@@ -6,7 +6,7 @@
 //   bloco  = seção que não é o rodapé "Fora do roteiro" nem lápide "(removido no Sirvo)".
 import type { ProjectShowRef } from "../../types/Projects"
 import { ehAvisoDeMusica } from "./aliancaRoteiroAvisos"
-import { papelDoItem } from "./aliancaSirvoProjeto"
+import { papelDoItem, PREFIXO_SIRVO } from "./aliancaSirvoProjeto"
 
 type Item = ProjectShowRef | null | undefined
 
@@ -83,3 +83,6 @@ export function posicaoDoNovoBloco(lista: Item[], indice?: number | null): numbe
     }
     return fimDaSecao(lista, s)
 }
+
+/** a ordem dos blocos do Sirvo como está NO PROJETO (os cabeçalhos; lápide e rodapé não contam): o id do bloco no Sirvo */
+export const ordemDoSirvoNoProjeto = (lista: Item[]): string[] => lista.filter((i) => papelDoItem(i as ProjectShowRef) === "cabecalho").map((i) => i!.id.slice(PREFIXO_SIRVO.length))

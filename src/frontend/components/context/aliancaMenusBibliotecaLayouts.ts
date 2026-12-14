@@ -84,8 +84,8 @@ export const NOVOS: Layout = {
     project_effect: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
     // roteiro: blocos
     project_section: ["alianca_titulo", "alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    // leva J: o cabeçalho do Sirvo não se mexe à mão (a ordem é do Sirvo); o rodapé e o espaço vazio só criam bloco
-    project_section_sirvo: ["alianca_novo_bloco"],
+    // leva J: o cabeçalho do Sirvo só se move pedindo ao Sirvo (Subir/Descer no roteiro); o rodapé e o espaço vazio só criam bloco
+    project_section_sirvo: ["alianca_sirvo_subir", "alianca_sirvo_descer", "SEPARATOR", "alianca_novo_bloco"],
     project_section_rodape: ["alianca_novo_bloco"],
     project_roteiro: ["alianca_novo_bloco"]
 }
