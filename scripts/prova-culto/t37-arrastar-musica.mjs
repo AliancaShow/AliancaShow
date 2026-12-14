@@ -15,7 +15,10 @@
 //      música solta em "Tudo" aparece na faixa
 //   G  Áudio: .wav em "Tudo" vira Favorito e a lista passa para Favoritos; .jpg recusa com aviso; pasta repetida avisa; playlist aberta: a música
 //      entra na playlist e NÃO vira Favorito; nada preso na playlist
-//   H  música (selected show_drawer) solta numa categoria da árvore: no Editar troca e avisa; no Mostrar recusa e avisa
+//   H  música (selected show_drawer) solta numa categoria da árvore: no Editar troca e avisa; no Mostrar recusa e avisa; o Ctrl+Z desfaz;
+//      na mesma categoria não avisa
+//   (revisão M4) B prova o base64 (id "data:"); C3 o ramo de 400 ms sem relatedTarget; C4 o .cobre entre dois dragOver; G: Favoritos já aberto
+//   atualiza e a linha da playlist na árvore recebe a música
 import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { abrir, clicarEm, esperar, localizar, perfilDaProva } from "./lib.mjs"
@@ -62,6 +65,7 @@ const criar = (nome, conteudo, antigo = true) => {
 F.wav = criar("t37 louvor.wav", wav())
 F.wav2 = criar("t37 hino.wav", wav())
 F.mp3 = criar("t37 musica.mp3", wav())
+F.wav3 = criar("t37 terceira.wav", wav())
 F.jpg = criar("t37 foto.jpg", Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]))
 F.jpgAgora = criar("t37 agora.jpg", Buffer.from([0xff, 0xd8, 0xff, 0xe0, 5, 6, 7, 8]), false)
 F.pdf = criar("t37 doc.pdf", Buffer.from("%PDF-1.4"))
@@ -150,10 +154,13 @@ S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0]
 
     // ---------- B base64 (mtime agora)
     {
-        await arrastar([F.jpgAgora], [await ponto(cab(2))])
-        const r = await roteiro()
+        // revisão M4.1: o mtime é renovado AGORA (o DropArea só toma por "da web" o que mudou há menos de 5 s) e o id tem de ser base64
+        const pB = await ponto(cab(2))
+        utimesSync(F.jpgAgora, new Date(), new Date())
+        await arrastar([F.jpgAgora], [pB])
+        const r = await j.ev(`return get(S.projects).f3.shows.map(s=>({id:String(s.id).slice(0,30),type:s.type||"show"}))`)
         const i = r.findIndex((s) => s.id === "t37c")
-        ok("B .jpg recém-modificado (caminho base64) entra logo abaixo do cabeçalho, não no fim (M1)", r[i + 1] && r[i + 1].type === "image", JSON.stringify(r.slice(i)))
+        ok("B .jpg recém-modificado vai pelo caminho base64 e entra logo abaixo do cabeçalho, não no fim (M1)", r[i + 1]?.type === "image" && String(r[i + 1]?.id).startsWith("data:"), JSON.stringify(r.slice(i)))
     }
 
     // ---------- C passar por cima e sair; D dois arrastos seguidos
@@ -171,6 +178,18 @@ S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0]
         await j.ev(`document.querySelector('[data-acao=lista-roteiro]').removeEventListener("drop", window.__t37para, true); return 1`)
         const prC2 = await presos()
         ok("C2 drop recusado no espaço vazio do roteiro: nada entra e nada fica preso", (await roteiro()).length === antesC2 && prC2.cobre === 0 && prC2.trigger === 0 && prC2.faixaAcesa === 0, JSON.stringify(prC2))
+        // C3 (revisão M4.2): cancelar o arrasto parado em cima de um cabeçalho (Esc / sair da janela: sem relatedTarget): o ramo de 400 ms desliga
+        await arrastar([F.wav2], [await ponto(cab(0))], { soltar: false })
+        await esperar(600)
+        const prC3 = await presos()
+        ok("C3 arrasto cancelado em cima do cabeçalho (sem relatedTarget): nada preso depois de 400 ms", prC3.cobre === 0 && prC3.trigger === 0 && prC3.faixaAcesa === 0, JSON.stringify(prC3))
+        // C4: dois dragOver no mesmo cabeçalho com 200 ms entre eles e drop: o .cobre não some no meio
+        const c4 = []
+        const pC4 = await ponto(cab(1))
+        await arrastar([F.wav2], [pC4, pC4], { aCada: async () => (await esperar(200), c4.push((await presos()).cobre)) })
+        const rC4 = await roteiro()
+        const iC4 = rC4.findIndex((s) => s.id === "t37b")
+        ok("C4 o .cobre fica entre dois dragOver e o drop cai no bloco", c4.length === 2 && c4.every((n) => n > 0) && norm(rC4[iC4 + 1]?.id) === norm(F.wav2), JSON.stringify({ c4, depois: rC4.slice(iC4, iC4 + 2) }))
         const vistos = []
         for (let k = 0; k < 2; k++) await arrastar([F.wav2], [await ponto(`document.querySelectorAll('[data-acao=lista-roteiro] button.item')[0]`)], { soltar: false, aCada: async () => vistos.push((await presos()).trigger) })
         ok("D dois arrastos seguidos: os .trigger aparecem nos dois", vistos.length === 2 && vistos.every((n) => n > 0), JSON.stringify(vistos))
@@ -190,7 +209,8 @@ S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0]
     // ---------- F Mídia
     {
         await j.ev(`const id="t37cat"; S.mediaTags.update(t=>({...t,[id]:{name:"T37 Midia",color:"",aliancaPasta:{fim:"parar",camada:"frente"}}})); S.activeDrawerTab.set("media"); S.drawerTabsData.update(a=>{a.media={...(a.media||{}),activeSubTab:"pasta:t37cat"};return a}); await esp(1500); return 1`)
-        const grade = `document.querySelector('.scroll .grid')?.parentElement`
+        // revisão B12: o conteúdo da gaveta (nunca o primeiro .scroll da página)
+        const grade = `document.querySelector('.painelBib .conteudo .scroll')`
         await arrastar([F.wav], [await ponto(grade)])
         const m = await j.ev(`const m=get(S.media); const k=Object.keys(m).find(c=>c.split(String.fromCharCode(92)).join("/").toLowerCase()===${JSON.stringify(norm(F.wav))}); await esp(500); return {tags:k?m[k].tags:null, faixa:[...document.querySelectorAll('[data-audios-da-pasta] p')].map(p=>p.innerText)}`)
         ok("F .wav solto na categoria entra na biblioteca e na categoria", !!m.tags && m.tags.includes("alianca:bib") && m.tags.includes("t37cat"), JSON.stringify(m))
@@ -221,10 +241,14 @@ S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0]
     // ---------- G Áudio
     {
         await j.ev(`S.activeDrawerTab.set("audio"); S.drawerTabsData.update(a=>{a.audio={...(a.audio||{}),enabled:true,activeSubTab:"all"};return a}); await esp(1200); return 1`)
-        const lista = `document.querySelector('.scroll')`
+        const lista = `document.querySelector('.painelBib .conteudo .scroll')`
         await arrastar([F.wav], [await ponto(lista)])
         const g = await j.ev(`const m=get(S.media); const k=Object.keys(m).find(c=>c.split(String.fromCharCode(92)).join("/").toLowerCase()===${JSON.stringify(norm(F.wav))}); return {fav:!!(k&&m[k].favourite&&m[k].audio), aba:get(S.drawerTabsData).audio.activeSubTab}`)
         ok("G .wav no Áudio vira Favorito e a lista passa para Favoritos", g.fav && g.aba === "favourites", JSON.stringify(g))
+        // revisão M1: com Favoritos JÁ aberto, a música solta aparece na lista na hora
+        await arrastar([F.wav3], [await ponto(lista)])
+        const nafav = await j.ev(`await esp(600); return document.querySelector('.painelBib .conteudo .scroll')?.innerText || ""`)
+        ok("G com Favoritos aberto a música solta aparece na lista", /t37 terceira/.test(nafav), nafav.slice(0, 200))
         await arrastar([F.jpg], [await ponto(lista)])
         ok(
             "G .jpg no Áudio recusa com aviso",
@@ -238,8 +262,21 @@ S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0]
                 (await avisos()).some((t) => /Esta pasta já está no Áudio/.test(t))
             )
         }
-        await j.ev(`S.audioPlaylists.update(a=>({...a,t37pl:{name:"T37",songs:[]}})); S.drawerTabsData.update(a=>{a.audio.activeSubTab="t37pl";return a}); await esp(1200); return 1`)
-        await arrastar([F.wav2], [await ponto(`document.querySelector('.scroll .droparea')`)])
+        await j.ev(`S.audioPlaylists.update(a=>({...a,t37pl:{name:"T37",songs:[]}})); await esp(800); return 1`)
+        // revisão B1: música solta na LINHA da playlist na árvore entra nela (e não vira Favorito)
+        const linhaPl = `[...document.querySelectorAll('.selectElem')].find(e=>e.getAttribute("data-item")==='"t37pl"')`
+        const pPl = await ponto(linhaPl)
+        if (pPl) {
+            await arrastar([F.mp3], [pPl])
+            const songsArv = await j.ev(`return get(S.audioPlaylists).t37pl.songs`)
+            ok(
+                "G música solta na linha da playlist (árvore) entra nela",
+                songsArv.some((c) => norm(c) === norm(F.mp3)),
+                JSON.stringify(songsArv)
+            )
+        } else ok("G a linha da playlist T37 aparece na árvore do Áudio", false)
+        await j.ev(`S.drawerTabsData.update(a=>{a.audio.activeSubTab="t37pl";return a}); await esp(1200); return 1`)
+        await arrastar([F.wav2], [await ponto(`document.querySelector('.painelBib .conteudo .scroll .droparea')`)])
         const pl = await j.ev(`const m=get(S.media); const k=Object.keys(m).find(c=>c.split(String.fromCharCode(92)).join("/").toLowerCase()===${JSON.stringify(norm(F.wav2))}); return {songs:get(S.audioPlaylists).t37pl.songs, fav:!!(k&&m[k].favourite&&m[k].audio), trigger:document.querySelectorAll('.trigger').length}`)
         ok(
             "G playlist aberta: a música entra na playlist",
@@ -263,6 +300,13 @@ const dt=new DataTransfer(); const b=alvo.querySelector("button")||alvo; b.dispa
         await j.ev(`T.trocarTela("edit","segmentado"); await esp(900); return 1`)
         const noEditar = await soltarNaCat()
         ok("H no Editar troca a categoria e avisa com Ctrl+Z", noEditar === "t37sc" && (await avisos()).some((t) => /Música movida para a categoria "T37 Cat" · Ctrl\+Z desfaz/.test(t)), String(noEditar))
+        // revisão M4.3: o Ctrl+Z que o aviso promete desfaz MESMO (o mesmo undo do atalho)
+        const desfeito = await j.ev(`const H=await import(U("components/helpers/history")); H.undo(); await esp(1200); return get(S.shows)[${JSON.stringify(showId)}].category ?? null`)
+        ok("H o Ctrl+Z volta a categoria de antes", desfeito === (await j.ev(`return window.__t37.catAntes ?? null`)), String(desfeito))
+        // revisão B2: soltar na categoria em que a música já está não avisa "movida"
+        await j.ev(`S.shows.update(s=>{ s[${JSON.stringify(showId)}].category="t37sc"; return s}); const A=await import(U("utils/aliancaAvisos")); A.historicoDeAvisos.set([]); return 1`)
+        await soltarNaCat()
+        ok("H na mesma categoria: sem aviso de 'movida'", !(await avisos()).some((t) => /Música movida/.test(t)))
         await j.ev(`S.shows.update(s=>{ s[${JSON.stringify(showId)}].category=window.__t37.catAntes; return s}); return 1`)
     }
 } catch (e) {
