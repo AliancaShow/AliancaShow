@@ -13,8 +13,7 @@ import { newToast } from "./common"
 import { translateText } from "./language"
 import { PREFIXO_RASCUNHO, CATEGORIA_NOVAS } from "./aliancaSirvoMusicas"
 import type { MusicaDoCatalogo } from "./aliancaLista"
-import { posicaoDeEntradaNoCulto } from "./aliancaGavetaLogica"
-import { posicaoNoBloco } from "./aliancaTiradosLogica"
+import { porNoBloco, type DestinoDoRoteiro } from "./aliancaPortaRoteiro"
 import { linhasPorSlideDoModo, prepararLetraColada, type AcordeNaLinha, type ModoDeDivisao, type OpcoesDoPreparo } from "./aliancaLetra"
 import { categoriasDeMusica } from "./aliancaSemLetraLogica"
 import { gravarNoDisco } from "./aliancaGravarShow"
@@ -93,11 +92,19 @@ export function showVazio(nome: string, cantor: string): Show {
 
 /**
  * Confirma a lista: cria os vazios (uma entrada `SHOWS` do histórico, SEM `replace`: o Ctrl+Z apaga de verdade)
- * e põe tudo no culto (outra entrada, de projeto). Não abre nenhum show. Devolve o resumo.
+ * e põe tudo no FIM DO BLOCO escolhido (outra entrada, de projeto; leva J, pela porta única). Não abre nenhum show. Devolve o resumo,
+ * ou null quando o bloco não vale mais (conferido ANTES de criar: nada é criado e a janela fica aberta).
  */
-export function confirmarVarias(itens: ItemConfirmado[], onde: "fim" | "depois"): { colocadas: number; criadas: number; foraDoCulto: boolean } {
+export function confirmarVarias(itens: ItemConfirmado[], destino: DestinoDoRoteiro | null): { colocadas: number; criadas: number; foraDoCulto: boolean } | null {
     const projeto = projetoAberto()
     const projetoDoUsuario = projeto && !!get(projects)[projeto.id]
+    if (projeto && projetoDoUsuario) {
+        if (!destino) {
+            newToast("Escolha um bloco")
+            return null
+        }
+        if (porNoBloco([], destino, { soConfere: true }).motivo) return null
+    }
     const aCriar: { id: string; show: Show }[] = []
     const ids: string[] = []
     for (const it of itens) {
@@ -119,19 +126,16 @@ export function confirmarVarias(itens: ItemConfirmado[], onde: "fim" | "depois")
         return { colocadas: 0, criadas: aCriar.length, foraDoCulto: true }
     }
 
-    // revisao 27/nov (03#19): o indice do item aberto so vale se ele aponta para ESTE culto (o item aberto pode ser de outro projeto ou da
-    // biblioteca): confere o id na posicao; senao, entra no fim
-    const aberto = get(activeShow)
-    const indiceAqui = aberto?.index !== undefined && projeto.shows[aberto.index]?.id === aberto.id ? aberto.index : undefined
-    // 30/nov (André): "no fim" entra no MESMO lugar do "+ roteiro": antes do rodape "Fora do roteiro" do Sirvo (antes entrava depois dele)
-    const pos = posicaoDeEntradaNoCulto(onde, projeto.shows.length, indiceAqui, posicaoNoBloco(projeto.shows, null))
-    const novos: ProjectShowRef[] = ids.map((id) => ({ id, type: "show" }) as ProjectShowRef)
-    const lista = [...projeto.shows.slice(0, pos), ...novos, ...projeto.shows.slice(pos)]
-
     // o que está no ar e o item aberto apontam por POSIÇÃO: aliancaPonteiros.ts leva os ponteiros junto (por id)
-    history({ id: "UPDATE", newData: { key: "shows", data: lista }, oldData: { id: projeto.id }, location: { page: "show", id: "project_key" } })
-    newToast(`${novos.length} ${novos.length === 1 ? "música entrou" : "músicas entraram"}${aCriar.length ? ` · ${aCriar.length} sem letra, esperando` : ""}`)
-    return { colocadas: novos.length, criadas: aCriar.length, foraDoCulto: false }
+    const r = porNoBloco(
+        ids.map((id) => ({ id, type: "show", name: get(shows)[id]?.name || "" })),
+        destino!,
+        { semAvisoDeEntrada: true }
+    )
+    if (!r.entrou) return { colocadas: 0, criadas: aCriar.length, foraDoCulto: false }
+    const onde = r.bloco ? ` em “${r.bloco}”` : ""
+    newToast(`${r.entrou} ${r.entrou === 1 ? "música entrou" : "músicas entraram"}${onde}${aCriar.length ? ` · ${aCriar.length} sem letra, esperando` : ""}`)
+    return { colocadas: r.entrou, criadas: aCriar.length, foraDoCulto: false }
 }
 
 // ---------------------------------------------------------------- colar letra

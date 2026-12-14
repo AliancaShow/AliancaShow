@@ -2,10 +2,13 @@
     // AliançaShow (Preparar F4): colar a lista de músicas da banda visitante. Casa com a biblioteca, pergunta quando
     // há parecidas, cria "sem letra" o que não existe e põe tudo no culto sem abrir nenhuma.
     import { onDestroy } from "svelte"
-    import { activePopup, activeProject, activeShow, categories, editingProjectTemplate, projects, shows } from "../../../stores"
+    import { activePopup, activeProject, categories, editingProjectTemplate, projects, shows } from "../../../stores"
     import { casarComBiblioteca, lerLista, type Casamento } from "../../../utils/aliancaLista"
     import { catalogoDaBiblioteca, confirmarVarias, nomeDaCategoria, projetoAberto, rascunhoVarias, type ItemConfirmado } from "../../../utils/aliancaVarias"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import AliancaListaDeBlocos from "../AliancaListaDeBlocos.svelte"
+    import { destinoDaOpcao, opcoesDoCulto } from "../../../utils/aliancaEscolherBloco"
+    import { preSelecao } from "../../../utils/aliancaRoteiroBlocosLogica"
 
     let texto = $rascunhoVarias
     let campo: HTMLTextAreaElement
@@ -59,11 +62,17 @@
     $: daBiblioteca = marcadas.filter((a) => a.selo === "biblioteca" || a.selo === "no_culto")
     $: foraDoCulto = !projeto
 
-    // onde entram
-    let onde: "fim" | "depois" = "fim"
-    $: abertoNoProjeto = typeof $activeShow?.index === "number" && projeto ? projeto.shows[$activeShow.index] : null
-    $: nomeDoAberto = abertoNoProjeto ? $shows[abertoNoProjeto.id]?.name || (abertoNoProjeto as any).name || abertoNoProjeto.id : ""
-    $: if (!abertoNoProjeto && onde === "depois") onde = "fim"
+    // onde entram (leva J, André 14/dez): no FIM do bloco escolhido. Sem bloco marcado o botão fica apagado; culto sem blocos = uma linha, já marcada.
+    // A lista só ouve as teclas com o foco DENTRO dela (teclado="foco"): a caixa de texto continua digitando normal.
+    const lerBlocos = (id: string | null, ..._deps: unknown[]) => (id ? opcoesDoCulto(id) : [])
+    $: blocos = lerBlocos(projeto?.id || null, $projects)
+    let blocoMarcado: number | null = null
+    let blocosDe = ""
+    $: if (projeto && blocosDe !== projeto.id) {
+        blocosDe = projeto.id
+        blocoMarcado = preSelecao(blocos)
+    }
+    $: if (blocoMarcado !== null && !blocos[blocoMarcado]) blocoMarcado = null
 
     const rotuloDaMusica = (id: string) => {
         const s = $shows[id]
@@ -77,7 +86,9 @@
         if (!marcadas.length || pendentes) return
         const lista: ItemConfirmado[] = foraDoCulto ? novas.map((a) => ({ nome: a.nome, cantor: a.cantor })) : marcadas.map((a) => (a.showId && a.selo !== "nova" ? { nome: a.nome, cantor: a.cantor, showId: a.showId } : { nome: a.nome, cantor: a.cantor }))
         if (!lista.length) return
-        confirmarVarias(lista, onde)
+        const destino = !foraDoCulto && blocoMarcado !== null && blocos[blocoMarcado] ? destinoDaOpcao(blocos[blocoMarcado]) : null
+        // o bloco não vale mais (o roteiro mudou): nada foi criado e a janela fica aberta para escolher de novo
+        if (!confirmarVarias(lista, destino)) return
         texto = ""
         marcas = {}
         escolhas = {}
@@ -92,7 +103,7 @@
     }
 
     $: botao = foraDoCulto ? `Criar ${novas.length} na biblioteca` : `Pôr ${marcadas.length} no culto`
-    $: podeConfirmar = (foraDoCulto ? novas.length : marcadas.length) > 0 && !pendentes
+    $: podeConfirmar = (foraDoCulto ? novas.length > 0 : marcadas.length > 0 && blocoMarcado !== null) && !pendentes
 
     onDestroy(() => {
         // nada: o texto já está guardado em `rascunhoVarias`
@@ -149,10 +160,9 @@
         {/if}
 
         {#if projeto}
-            <div class="onde">
-                <span class="titulo">Onde entram</span>
-                <label><input type="radio" bind:group={onde} value="fim" /> No fim do culto</label>
-                <label class:apagado={!abertoNoProjeto}><input type="radio" bind:group={onde} value="depois" disabled={!abertoNoProjeto} /> Depois de "{nomeDoAberto || "(nenhum item aberto)"}"</label>
+            <div class="onde" data-acao="varias-blocos">
+                <span class="titulo">Em qual bloco? (entram no fim dele)</span>
+                <AliancaListaDeBlocos opcoes={blocos} bind:marcada={blocoMarcado} teclado="foco" />
             </div>
         {:else}
             <p class="dica">Não há culto aberto (ou é um modelo): as músicas novas só entram na biblioteca.</p>
@@ -286,16 +296,6 @@
         display: flex;
         flex-direction: column;
         gap: 4px;
-    }
-    .onde label {
-        font-weight: normal;
-        opacity: 1;
-        display: flex;
-        gap: 6px;
-        align-items: center;
-    }
-    .apagado {
-        opacity: 0.5;
     }
     .rodape {
         display: flex;
