@@ -18,6 +18,7 @@ import { gestosDoOperador, precisaEscolherMonitor, registroDaSaida, registrosMud
 
 const ESCUTA = "alianca-monitor-saida"
 const ESPERA_MS = 600
+const PRAZO_NA_CARGA_MS = 6000
 const chave = (id: string) => "monitor-saida:" + id
 const chaveSemMonitor = (id: string) => "monitor-escolher:" + id
 const chaveCabine = (id: string) => "monitor-cabine:" + id
@@ -52,7 +53,12 @@ export function ligarMonitoresDasSaidas(): () => void {
     // 5. numero novo do monitor (o Windows troca ao reiniciar): para todas as saidas, com as telas lidas na hora (nao o numero do aviso)
     async function renumerar() {
         // leva J: telas e cabine do processo principal (uma fonte so). Sem cabine, nao renumera agora (a falha alta ja foi dada)
-        const c = await pedirCabine()
+        // revisao B8: na partida o processo principal pode demorar (criando saidas e NDI): prazo maior, e uma nova tentativa
+        let c = await pedirCabine(PRAZO_NA_CARGA_MS)
+        if (!c || c.cabine === null) {
+            await new Promise((r) => setTimeout(r, 3000))
+            c = await pedirCabine(PRAZO_NA_CARGA_MS)
+        }
         if (!c || c.cabine === null) return
         const telas = c.telas as unknown as Monitor[]
         const r = renumeracoes(get(outputs) as { [id: string]: SaidaVista }, telas, c.cabine)
@@ -115,8 +121,9 @@ export function ligarMonitoresDasSaidas(): () => void {
                 }
                 if (JSON.stringify(s.aliancaMonitor || null) === JSON.stringify(c)) return
                 // leva J (M1): o gesto ja recusou a cabine ANTES de gravar; um carimbo que cai nela e escrita automatica sem recusa = defeito
-                // (alto, e o carimbo nao e gravado). Saida so de rede ja saiu acima.
-                const cab = await pedirCabine()
+                // (alto, e o carimbo nao e gravado). Saida so de rede ja saiu acima. Revisao M2: o carimbo usa a MESMA regra da recusa
+                // (monitorDaJanela = monitorDosBounds: o centro), entao um valor aceito pela recusa nunca cai aqui. Janela que nao fica por cima: M3.
+                const cab = await pedirCabine(PRAZO_NA_CARGA_MS)
                 if (cab?.cabine && String(c.id) === String(cab.cabine) && s.alwaysOnTop !== false) {
                     falhaAlta("cabine-escrita-automatica", `carimbo da saída "${s.name || id}" cairia no monitor da cabine (${c.nome || c.id}); não gravado`)
                     return

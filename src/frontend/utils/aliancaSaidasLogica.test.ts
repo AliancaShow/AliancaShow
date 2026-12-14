@@ -1,7 +1,7 @@
 // Configuracoes > Telas e saidas (C4): mapa das telas e lista "Todas as saidas". Parte pura.
 import { describe, expect, it } from "vitest"
 import { estadoDaSaida, monitorDesconectado, numeroDaTela, ocupaATela, ordenarTelas, podeMover, resumoDaSaida, resumoDeRede, rotuloDaTela, tamanhoProprio, recusaDaCabine, TEXTO_CABINE_DESCONHECIDA } from "./aliancaSaidasLogica"
-import { monitorDaCabine } from "../../electron/output/aliancaMonitorLogica"
+import { monitorDaCabine, monitorDaJanela } from "../../electron/output/aliancaMonitorLogica"
 
 const T = (id: number, x: number, internal = false) => ({ id, internal, bounds: { x, y: 0, width: 1920, height: 1080 } })
 const telas = [T(30, 3840), T(10, 0, true), T(20, 1920)]
@@ -217,6 +217,18 @@ describe("leva J: recusaDaCabine (o gesto que escolhe/move a saida)", () => {
     })
     it("um monitor so (notebook, Win+P Duplicar): texto proprio", () => {
         expect(recusaDaCabine(tel, { monitorId: 10 }, [T(10, 0, true)], "10")).toMatch(/Só há um monitor.*Win\+P/)
+    })
+    it("revisao M3: janela que nao fica por cima: so o mapa recusa (f70b32a)", () => {
+        const retorno = { name: "Retorno", alwaysOnTop: false }
+        expect(recusaDaCabine(retorno, { monitorId: 10 }, ts, "10")).toBeNull()
+        expect(recusaDaCabine(retorno, { bounds: { x: 0, y: 0, width: 640, height: 360 } }, ts, "10")).toBeNull()
+        expect(recusaDaCabine(retorno, { monitorId: 10 }, ts, "10", { mapa: true })).toMatch(/cabine/)
+        expect(podeMover("r", { r: retorno } as any, ts[0], ts, "10").ok).toBe(false)
+    })
+    it("revisao M2: x = 1900 e aceito pela recusa e carimbado no projetor (mesma regra)", () => {
+        const b = { x: 1900, y: 0, width: 1920, height: 1080 }
+        expect(recusaDaCabine(tel, { bounds: b }, ts, "10")).toBeNull()
+        expect(monitorDaJanela(b, ts as any)!.id).toBe("20")
     })
     it("podeMover usa a mesma recusa", () => {
         expect((podeMover("tel", { tel } as any, ts[0], ts, "10") as any).motivo).toBe(recusaDaCabine(tel, { monitorId: 10 }, ts, "10"))

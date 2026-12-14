@@ -6,6 +6,8 @@ export type SaidaDoMapa = {
     name?: string
     screen?: string | null
     invisible?: boolean
+    /** false = a janela nao fica por cima (retorno/palco de proposito num canto da cabine) */
+    alwaysOnTop?: boolean
     stageOutput?: string
     ndi?: boolean
     blackmagic?: boolean
@@ -122,9 +124,12 @@ export const TEXTO_CABINE_DESCONHECIDA = "Não deu para saber agora qual monitor
  * leva J (TELAS): a recusa do GESTO que escolhe ou move uma saida para a cabine (mapa, Escolher tela, Avancado, Valores manuais). A regra e a de
  * aliancaMonitorLogica.estaNaCabine: monitor escolhido pelo id; bounds soltos pelo centro. `cabine` undefined/null = nao sei = recusa.
  * Saida so de rede (invisible) nunca e recusada (bounds 0,0 do NDI caem na cabine e nao tapam nada).
+ * Revisao M3 (decisao do coordenador, a confirmar com o André): a janela que NAO fica por cima (alwaysOnTop false) segue f70b32a: so o MAPA a
+ * recusa (`mapa: true`); Escolher tela, Avancado e Valores manuais aceitam a cabine para ela, e o processo principal nao avisa.
  */
-export function recusaDaCabine(s: SaidaDoMapa, alvo: AlvoDaSaida, telas: TelaDoSistema[], cabine: string | null | undefined): string | null {
+export function recusaDaCabine(s: SaidaDoMapa, alvo: AlvoDaSaida, telas: TelaDoSistema[], cabine: string | null | undefined, como: { mapa?: boolean } = {}): string | null {
     if (s.invisible) return null
+    if (s.alwaysOnTop === false && !como.mapa) return null
     if (cabine === undefined || cabine === null) return TEXTO_CABINE_DESCONHECIDA
     if (!estaNaCabine(alvo, telas, cabine)) return null
     const nome = s.name || "Esta saída"
@@ -144,7 +149,7 @@ export function podeMover(id: string, saidas: { [id: string]: SaidaDoMapa & { bo
     if (s.invisible) return { ok: false, motivo: `“${nome}” é só de rede (NDI, WebRTC, RTMP ou Blackmagic): não tem janela para mover.` }
     if (s.boundsLocked) return { ok: false, motivo: `“${nome}” está com a posição travada (cadeado em Tela de saída). Destrave antes de mover.` }
     if (ocupaATela(s, tela, telas, saidas, cabine)) return { ok: false, motivo: `“${nome}” já está no Monitor ${n}.` }
-    const naCabine = cabine !== null ? recusaDaCabine(s, { monitorId: tela.id }, telas, cabine) : null
+    const naCabine = cabine !== null ? recusaDaCabine(s, { monitorId: tela.id }, telas, cabine, { mapa: true }) : null
     if (naCabine) return { ok: false, motivo: naCabine }
     const dona = Object.entries(saidas).find(([oid, o]) => oid !== id && o.enabled !== false && !o.invisible && ocupaATela(o, tela, telas, saidas, cabine))
     if (dona) return { ok: false, motivo: `O Monitor ${n} já é de “${dona[1].name || "outra saída"}”. Mova aquela saída primeiro.` }
