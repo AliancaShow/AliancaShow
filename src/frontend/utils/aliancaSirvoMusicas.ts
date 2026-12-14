@@ -169,7 +169,8 @@ export type OpcoesFamilia = {
  * - Saiu do Sirvo: sai só item COM a marca; se estiver em uso (ponteiro), fica.
  *   Marcada de OUTRO bloco (o operador trouxe para cá) fica, como item dele.
  * - Tipo mudou (aviso ↔ show): troca o objeto no mesmo lugar (em uso, espera).
- * - Ordem: as marcadas deste bloco trocam entre si nas posições que já ocupam.
+ * - Ordem (leva J, André 14/dez: "a ordem das músicas no bloco é do Show"): a marcada que fica NÃO
+ *   muda de lugar; o Sirvo só põe e tira. Na família nova (só o cabeçalho) entram na ordem do Sirvo.
  * - Entrou: depois da última marcada; sem nenhuma, logo depois do cabeçalho.
  *   Linha já satisfeita por um item marcado fora da família não entra.
  * - Item do operador nunca se move.
@@ -200,7 +201,7 @@ export function musicasNaFamilia(itens: ProjectShowRef[], musicas: MusicaDoSirvo
     // a posição de cada marcada que fica, na ordem da lista
     const slots = lista.map((item, i) => (fica.has(item) ? i : -1)).filter((i) => i >= 0)
     const porMarca = new Map<string, ProjectShowRef>()
-    for (const i of slots) porMarca.set(marcaDe(lista[i])!, lista[i])
+    for (const i of slots) if (!porMarca.has(marcaDe(lista[i])!)) porMarca.set(marcaDe(lista[i])!, lista[i])
 
     // o objeto certo para cada música (reaproveita o que bate; troca o que mudou de tipo)
     const objetos = desejados.map((d) => {
@@ -211,10 +212,17 @@ export function musicasNaFamilia(itens: ProjectShowRef[], musicas: MusicaDoSirvo
         return r.item
     })
 
-    // ordem: os primeiros ocupam as posições que já eram de música; o resto entra depois da última
+    // ordem: cada marcada fica na SUA posição (com o objeto ajustado da mesma linha); as novas entram depois da última
+    const objetoDe = new Map(desejados.map((d, k) => [d.rmId, objetos[k]]))
     const nova = [...lista]
-    slots.forEach((pos, k) => (nova[pos] = objetos[k]))
-    const resto = objetos.slice(slots.length)
+    const postos = new Set<string>()
+    for (const pos of slots) {
+        const m = marcaDe(lista[pos])!
+        if (postos.has(m)) continue // marca repetida: a segunda fica como está (tirarMarcasRepetidas cuida)
+        postos.add(m)
+        nova[pos] = objetoDe.get(m) || lista[pos]
+    }
+    const resto = desejados.filter((d) => !postos.has(d.rmId)).map((d) => objetoDe.get(d.rmId)!)
     if (resto.length) {
         const depoisDe = slots.length ? slots[slots.length - 1] : 0
         nova.splice(depoisDe + 1, 0, ...resto)
@@ -225,7 +233,7 @@ export function musicasNaFamilia(itens: ProjectShowRef[], musicas: MusicaDoSirvo
 }
 
 /**
- * A sequência de marcas da família difere da lista do Sirvo? (para a faixa
+ * As marcas da família diferem das do Sirvo, sem olhar a ordem? (para a faixa
  * dizer "músicas do X mudaram"). O que o operador levou para fora da família
  * (`foraDaFamilia`), o que ele trouxe de outro bloco (`deOutroBloco`) e o que
  * ele tirou do projeto (`dispensadas`) não contam: ficam onde estão.
@@ -238,7 +246,9 @@ export function musicasDiferem(itens: ProjectShowRef[], musicas: MusicaDoSirvo[]
     const querem = musicasDoBloco(musicas)
         .map((m) => m.id)
         .filter((id) => !fora.has(id))
-    return atuais.join("\n") !== querem.join("\n")
+    // leva J: a ORDEM é do Show; só conta o que entra ou sai (multiconjunto)
+    const ordenar = (l: string[]) => [...l].sort().join("\n")
+    return ordenar(atuais) !== ordenar(querem)
 }
 
 /** linha do Sirvo → bloco que a lista (e a própria linha), para a conta do projeto */

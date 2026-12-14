@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ProjectShowRef } from "../../types/Projects"
 import { acaoDoRascunho, hashDaLetra, idDoAviso, idDoRascunho, ligacoesVivas, perguntasEEsta, rascunhoDaLetra, slidesDaLetra, CATEGORIA_NOVAS, type ContextoMusicas, type MusicaDoSirvo } from "./aliancaSirvoMusicas"
-import { papelDoItem, reconciliar, resumirPendencia, textoDaPendencia, type BlocoParaProjeto } from "./aliancaSirvoProjeto"
+import { papelDoItem, reconciliar, resumirPendencia, type BlocoParaProjeto } from "./aliancaSirvoProjeto"
 
 const bloco = (id: string, musicas: MusicaDoSirvo[] = []): BlocoParaProjeto => ({ id, titulo: id.toUpperCase(), tipo: "louvor", cor: "#3366ff", duracao_min: 15, musicas })
 const mus = (id: string, show_id: string | null, ordem: number, nome = show_id || id): MusicaDoSirvo => ({ id, show_id, nome, ordem })
@@ -53,14 +53,34 @@ describe("músicas do Sirvo no projeto", () => {
         expect(desenho(r.itens)).toEqual(["[louvor]", "♪oceanos", "♪terra", "video_do_operador", "[fim]"])
     })
 
-    it("ordem: as marcadas trocam entre si nas posições que já ocupam", () => {
+    // leva J (André 14/dez): a ordem das músicas no bloco é do Show; o Sirvo só põe e tira
+    it("ordem: o Sirvo trocar a ordem não mexe nas marcadas (a MESMA lista)", () => {
         const base = passar([], [bloco("louvor", [mus("r1", "oceanos", 0), mus("r2", "terra", 1)])]).itens
         base.splice(2, 0, { id: "fala", type: "section", name: "fala" })
         expect(desenho(base)).toEqual(["[louvor]", "♪oceanos", "fala", "♪terra", "[fim]"])
         const r = passar(base, [bloco("louvor", [mus("r2", "terra", 0), mus("r1", "oceanos", 1)])])
-        expect(desenho(r.itens)).toEqual(["[louvor]", "♪terra", "fala", "♪oceanos", "[fim]"])
-        // os MESMOS objetos (os ponteiros seguem o objeto)
-        expect(r.itens[1]).toBe(base[3])
+        expect(r.itens).toBe(base)
+        expect(r.mudouEstrutura).toBe(false)
+    })
+
+    it("ordem: o operador inverteu; a passada mantém e a nova entra depois da última", () => {
+        const um = [bloco("louvor", [mus("r1", "oceanos", 0), mus("r2", "terra", 1)])]
+        const base = passar([], um).itens
+        ;[base[1], base[2]] = [base[2], base[1]]
+        expect(desenho(passar(base, um).itens)).toEqual(["[louvor]", "♪terra", "♪oceanos", "[fim]"])
+        const comNova = passar(base, [bloco("louvor", [mus("r3", "sangue", 0), mus("r1", "oceanos", 1), mus("r2", "terra", 2)])])
+        expect(desenho(comNova.itens)).toEqual(["[louvor]", "♪terra", "♪oceanos", "♪sangue", "[fim]"])
+        // e a faixa não acusa ordem
+        expect(resumirPendencia(base, [bloco("louvor", [mus("r2", "terra", 0), mus("r1", "oceanos", 1)])]).musicas).toBeUndefined()
+    })
+
+    it("ordem: item do operador no meio fica; família nova entra na ordem do Sirvo", () => {
+        const um = [bloco("louvor", [mus("r1", "oceanos", 0), mus("r2", "terra", 1)])]
+        const base = passar([], um).itens
+        base.splice(3, 0, { id: "video", type: "video" } as any)
+        const r = passar(base, [bloco("louvor", [mus("r1", "oceanos", 0), mus("r2", "terra", 1), mus("r3", "sangue", 2)])])
+        expect(desenho(r.itens)).toEqual(["[louvor]", "♪oceanos", "♪terra", "♪sangue", "video", "[fim]"])
+        expect(desenho(passar([], [bloco("louvor", [mus("r2", "terra", 0), mus("r1", "oceanos", 1)])]).itens)).toEqual(["[louvor]", "♪terra", "♪oceanos", "[fim]"])
     })
 
     it("sair: só sai o item com a marca; o mesmo show solto (do Remote) fica", () => {
@@ -200,10 +220,11 @@ describe("músicas do Sirvo no projeto", () => {
             base.push(base.splice(1, 1)[0]) // oceanos para a cauda
             expect(desenho(base)).toEqual(["[louvor]", "♪terra", "♪sangue", "[fim]", "♪oceanos"])
             const invertido = [bloco("louvor", [mus("r3", "sangue", 0), mus("r2", "terra", 1), mus("r1", "oceanos", 2)])]
-            expect(desenho(passar(base, invertido).itens)).toEqual(["[louvor]", "♪sangue", "♪terra", "[fim]", "♪oceanos"])
-            // e a faixa não acusa o que o operador levou para fora
+            // leva J: nem a ordem do Sirvo vale mais; nada se move
+            expect(desenho(passar(base, invertido).itens)).toEqual(["[louvor]", "♪terra", "♪sangue", "[fim]", "♪oceanos"])
+            // e a faixa não acusa o que o operador levou para fora, nem a ordem
             expect(resumirPendencia(base, blocos).musicas).toBeUndefined()
-            expect(resumirPendencia(base, invertido).musicas).toEqual(["LOUVOR"])
+            expect(resumirPendencia(base, invertido).musicas).toBeUndefined()
         })
     })
 
@@ -227,16 +248,16 @@ describe("músicas do Sirvo no projeto", () => {
         expect(fim.pendente).toBe(false)
         expect(desenho(fim.itens)).toEqual(["[louvor]", "♪oceanos", "♪terra", "♪sangue", "[palavra]", "[fim]"])
 
-        // tirar a música no ar não tira; trocar a ordem antes dela espera
+        // leva J: o Sirvo trocar a ordem antes da música no ar não mexe em nada nem fica pendente
         const trocaAntes = [bloco("louvor", [mus("r2", "terra", 0), mus("r1", "oceanos", 1)]), bloco("palavra")]
-        const espera = passar(base, trocaAntes, { protegido: true, ativos: [2] })
-        expect(espera.pendente).toBe(true)
-        expect(espera.motivo).toBe("no_ar")
-        expect(espera.itens).toBe(base)
-        expect(textoDaPendencia(resumirPendencia(base, trocaAntes))).toBe("músicas de LOUVOR mudaram")
-        // Aplicar
-        const aplicado = passar(base, trocaAntes, { protegido: true, ativos: [2], forcar: true })
-        expect(desenho(aplicado.itens)).toEqual(["[louvor]", "♪terra", "♪oceanos", "[palavra]", "[fim]"])
+        const nada = passar(base, trocaAntes, { protegido: true, ativos: [2] })
+        expect(nada.pendente).toBe(false)
+        expect(nada.itens).toBe(base)
+        expect(resumirPendencia(base, trocaAntes).musicas).toBeUndefined()
+        // música nova ANTES da que está no ar no Sirvo: entra depois da última, sem pendência
+        const m0 = passar(base, [bloco("louvor", [mus("r0", "sangue", 0), mus("r1", "oceanos", 1), mus("r2", "terra", 2)]), bloco("palavra")], { protegido: true, ativos: [1] })
+        expect(m0.pendente).toBe(false)
+        expect(desenho(m0.itens)).toEqual(["[louvor]", "♪oceanos", "♪terra", "♪sangue", "[palavra]", "[fim]"])
     })
 
     it("sem contexto de músicas a conta é a de antes (nada de música entra)", () => {
@@ -403,8 +424,8 @@ describe("o operador tirou a música do projeto (dispensadas)", () => {
         const r = passar(itens, blocos, { dispensadas: new Set(["r1"]) })
         expect(r.itens).toBe(itens)
         expect(r).toMatchObject({ mudouEstrutura: false, mudouCampos: false })
-        // sem a dispensa ela voltaria
-        expect(desenho(passar(itens, blocos).itens)).toEqual(["[louvor]", "♪oceanos", "♪terra", "[palavra]", "[fim]"])
+        // sem a dispensa ela voltaria (leva J: depois da última que ficou)
+        expect(desenho(passar(itens, blocos).itens)).toEqual(["[louvor]", "♪terra", "♪oceanos", "[palavra]", "[fim]"])
     })
 
     it("não conta como 'músicas mudaram' na faixa", () => {
