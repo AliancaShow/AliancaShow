@@ -14,7 +14,8 @@ export const CONTEXTOS_DO_CULTO_ANTERIOR = ["show", "media", "audio", "player", 
 const NA_BIBLIOTECA = ["show", "media"]
 /** os layouts do culto anterior a partir do menu de sempre de cada item (`project_<contexto>`; sem menu proprio, o de mover e tirar) */
 function layoutsDoCultoAnterior(novos: Layout): Layout {
-    const l: Layout = { project_leitura_outro: [BIB, ADD], project_leitura_biblioteca: [BIB] }
+    // leva J: o item de culto só leitura também copia
+    const l: Layout = { project_leitura_outro: ["alianca_copiar", "SEPARATOR", BIB, ADD], project_leitura_biblioteca: ["alianca_copiar", "SEPARATOR", BIB] }
     for (const c of CONTEXTOS_DO_CULTO_ANTERIOR) {
         const base = novos[`project_${c}`] || ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_tirar"]
         const bib = NA_BIBLIOTECA.includes(c)
@@ -28,7 +29,7 @@ export const DO_CULTO_ANTERIOR = Object.keys(layoutsDoCultoAnterior({}))
 
 /** layouts que o FreeShow nao tinha (a linha de show usava o menu `default`, com a busca rapida): nascem aqui */
 /** leva J (roteiro): o cabeçalho do Sirvo, o rodapé "Fora do roteiro" e o espaço vazio do roteiro ganham menu próprio (o FreeShow não os tinha) */
-export const DO_ROTEIRO = ["project_section_sirvo", "project_section_rodape", "project_roteiro"]
+export const DO_ROTEIRO = ["project_section_sirvo", "project_section_rodape", "project_roteiro", "project_leitura_section", "project_leitura"]
 export const CRIADOS = ["show_drawer", "project_effect", "stream_card", "alianca_categoria", "alianca_categoria_mostrar", ...DO_CULTO_ANTERIOR, ...DO_ROTEIRO]
 export const SO_O_LUGAR = "SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
 const SEM_MARCA = "a lista nova nao mostra essa marca"
@@ -67,27 +68,30 @@ export const NOVOS: Layout = {
     category_media_button: ["GROUP_rename_only", "delete_remove", "SEPARATOR", "type_default", "type_background", "type_foreground", "SEPARATOR", "system_open"],
     // cabine-5: a arvore da Biblia nao tem mais Colecoes (decisao do Andre, 19/nov)
     category_scripture: ["newScripture"],
-    // roteiro: itens (leva J: "Novo bloco" em qualquer ponto do roteiro, logo depois do bloco do item)
-    project_show: ["alianca_editar", "alianca_agora_item", "SEPARATOR", "alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_show_placeholder: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_show_placeholder_template: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_media: ["alianca_agora_item", "play_no_audio", "play_no_filters", "SEPARATOR", "alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_audio: ["alianca_agora_item", "SEPARATOR", "alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_player: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_overlay: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_pdf: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_ppt: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_screen: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_camera: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_ndi: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_folder: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
-    project_effect: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    // roteiro: itens (leva J: copiar/colar e "Novo bloco" em qualquer ponto do roteiro, logo depois do bloco do item)
+    project_show: ["alianca_editar", "alianca_agora_item", "SEPARATOR", "alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_show_placeholder: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_show_placeholder_template: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_media: ["alianca_agora_item", "play_no_audio", "play_no_filters", "SEPARATOR", "alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_audio: ["alianca_agora_item", "SEPARATOR", "alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_player: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_overlay: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_pdf: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_ppt: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_screen: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_camera: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_ndi: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_folder: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_effect: ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar", "alianca_colar_aqui", "alianca_colar_bloco", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
     // roteiro: blocos
-    project_section: ["alianca_titulo", "alianca_subir", "alianca_descer", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
+    project_section: ["alianca_titulo", "alianca_subir", "alianca_descer", "SEPARATOR", "alianca_copiar_bloco", "alianca_colar_bloco", "alianca_colar_aqui", "SEPARATOR", "alianca_novo_bloco", "SEPARATOR", "alianca_tirar"],
     // leva J: o cabeçalho do Sirvo só se move pedindo ao Sirvo (Subir/Descer no roteiro); o rodapé e o espaço vazio só criam bloco
-    project_section_sirvo: ["alianca_sirvo_subir", "alianca_sirvo_descer", "SEPARATOR", "alianca_novo_bloco"],
-    project_section_rodape: ["alianca_novo_bloco"],
-    project_roteiro: ["alianca_novo_bloco"]
+    project_section_sirvo: ["alianca_sirvo_subir", "alianca_sirvo_descer", "SEPARATOR", "alianca_copiar_bloco", "alianca_colar_bloco", "alianca_colar_aqui", "SEPARATOR", "alianca_novo_bloco"],
+    project_section_rodape: ["alianca_colar_fim", "SEPARATOR", "alianca_novo_bloco"],
+    project_roteiro: ["alianca_colar_fim", "SEPARATOR", "alianca_novo_bloco"],
+    // leva J (fatia 4): culto só leitura copia (copiar não escreve nada)
+    project_leitura_section: ["alianca_copiar_bloco"],
+    project_leitura: ["alianca_copiar"]
 }
 Object.assign(NOVOS, layoutsDoCultoAnterior(NOVOS))
 

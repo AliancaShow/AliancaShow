@@ -11,6 +11,7 @@ import { itemContinuaLa, motivoDaTrava } from "../../utils/aliancaMenusBibliotec
 import { posicaoDoNovoBloco } from "../../utils/aliancaRoteiroBlocosLogica"
 import { history } from "../helpers/history"
 import { moverBlocoNoSirvo } from "../../utils/aliancaSirvoConduzir"
+import { colarPeloMenu, copiarBloco, copiarItens, temBlocoCopiado, temItensCopiados } from "../../utils/aliancaColarRoteiro"
 import { papelDoItem, PREFIXO_SIRVO } from "../../utils/aliancaSirvoProjeto"
 import type { ContextMenuItem } from "./contextMenus"
 
@@ -18,6 +19,13 @@ export const ITEM_NOVO_BLOCO = "alianca_novo_bloco"
 /** leva J, fatia 3: mover o bloco do Sirvo (pede ao Sirvo; a ordem nova chega pelo roteiro) */
 export const ITEM_SIRVO_SUBIR = "alianca_sirvo_subir"
 export const ITEM_SIRVO_DESCER = "alianca_sirvo_descer"
+/** leva J, fatia 4: copiar e colar blocos e itens (aliancaColarRoteiro.ts) */
+export const ITEM_COPIAR_BLOCO = "alianca_copiar_bloco"
+export const ITEM_COPIAR = "alianca_copiar"
+export const ITEM_COLAR_BLOCO = "alianca_colar_bloco"
+export const ITEM_COLAR_AQUI = "alianca_colar_aqui"
+export const ITEM_COLAR_FIM = "alianca_colar_fim"
+const ESCONDE = "display: none;"
 
 const marca = (el: Element | null, nome: string) => (el as any)?.closest?.(`[${nome}]`)?.getAttribute?.(nome) ?? null
 
@@ -25,7 +33,37 @@ const marca = (el: Element | null, nome: string) => (el as any)?.closest?.(`[${n
 export function criarItensDoRoteiro(_alvo: () => Element | null): { [id: string]: ContextMenuItem } {
     return {
         [ITEM_SIRVO_SUBIR]: { label: "Subir no roteiro", icon: "up", iconColor: "#93f190", translate: false },
-        [ITEM_SIRVO_DESCER]: { label: "Descer no roteiro", icon: "down", iconColor: "#93f190", translate: false }
+        [ITEM_SIRVO_DESCER]: { label: "Descer no roteiro", icon: "down", iconColor: "#93f190", translate: false },
+        [ITEM_COPIAR_BLOCO]: { label: "Copiar bloco", icon: "copy", iconColor: "#97c7ff", translate: false },
+        [ITEM_COPIAR]: { label: "Copiar", icon: "copy", iconColor: "#97c7ff", translate: false },
+        // os de colar só aparecem quando o que está copiado serve: bloco → "depois deste bloco" / "no fim"; itens → "aqui"
+        [ITEM_COLAR_BLOCO]: {
+            label: "Colar depois deste bloco",
+            icon: "paste",
+            iconColor: "#97c7ff",
+            translate: false,
+            get style() {
+                return temBlocoCopiado() ? "" : ESCONDE
+            }
+        },
+        [ITEM_COLAR_FIM]: {
+            label: "Colar bloco no fim do roteiro",
+            icon: "paste",
+            iconColor: "#97c7ff",
+            translate: false,
+            get style() {
+                return temBlocoCopiado() ? "" : ESCONDE
+            }
+        },
+        [ITEM_COLAR_AQUI]: {
+            label: "Colar aqui",
+            icon: "paste",
+            iconColor: "#97c7ff",
+            translate: false,
+            get style() {
+                return temItensCopiados() ? "" : ESCONDE
+            }
+        }
     }
 }
 
@@ -68,12 +106,18 @@ function moverNoSirvo(contextElem: Element | null, sentido: "subir" | "descer") 
 }
 
 type Chamada = { id: string; contextElem: HTMLElement | null }
+const DESTE_MENU = [ITEM_NOVO_BLOCO, ITEM_SIRVO_SUBIR, ITEM_SIRVO_DESCER, ITEM_COPIAR_BLOCO, ITEM_COPIAR, ITEM_COLAR_BLOCO, ITEM_COLAR_AQUI, ITEM_COLAR_FIM]
 
 /** true = o clique era de um item daqui e foi tratado */
 export function acaoDoRoteiro(chamada: Chamada): boolean {
-    if (chamada.id !== ITEM_NOVO_BLOCO && chamada.id !== ITEM_SIRVO_SUBIR && chamada.id !== ITEM_SIRVO_DESCER) return false
+    if (!DESTE_MENU.includes(chamada.id)) return false
     try {
-        if (chamada.id === ITEM_SIRVO_SUBIR) moverNoSirvo(chamada.contextElem, "subir")
+        if (chamada.id === ITEM_COPIAR_BLOCO) copiarBloco(chamada.contextElem)
+        else if (chamada.id === ITEM_COPIAR) copiarItens(chamada.contextElem)
+        else if (chamada.id === ITEM_COLAR_BLOCO) colarPeloMenu(chamada.contextElem, "bloco")
+        else if (chamada.id === ITEM_COLAR_AQUI) colarPeloMenu(chamada.contextElem, "aqui")
+        else if (chamada.id === ITEM_COLAR_FIM) colarPeloMenu(chamada.contextElem, "fim")
+        else if (chamada.id === ITEM_SIRVO_SUBIR) moverNoSirvo(chamada.contextElem, "subir")
         else if (chamada.id === ITEM_SIRVO_DESCER) moverNoSirvo(chamada.contextElem, "descer")
         else novoBloco(chamada.contextElem)
     } catch (erro) {

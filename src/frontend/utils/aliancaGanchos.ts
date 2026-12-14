@@ -15,6 +15,7 @@ import type { marcarConferidoSeFicar } from "./aliancaConferir"
 import type { chaveDeMusica } from "./aliancaLista"
 import type { cancelarEdicao, cortarAoMeio, cortarNoCursor, guardarRetrato, juntarSelecao } from "./aliancaTesoura"
 import type { cargaDoDropNoCulto, juntarFotos, marcadoDoArrasto } from "./aliancaGaveta"
+import type { colarNoRoteiro } from "./aliancaColarRoteiro"
 import type { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
 import type { ajusteProprio, alvosDoMenu, moverArrastados } from "./aliancaPastasMidia"
 import type { aplicarNosStores } from "./aliancaPastasMidiaEstado"
@@ -59,6 +60,8 @@ export type Ganchos = {
     cortarAoMeio: typeof cortarAoMeio
     juntarSelecao: typeof juntarSelecao
     chaveDeMusica: typeof chaveDeMusica
+    // leva J: Ctrl+V e Ctrl+D no roteiro (clipboard.ts)
+    colarNoRoteiro: typeof colarNoRoteiro
 }
 export type NomeDoGancho = keyof Ganchos
 

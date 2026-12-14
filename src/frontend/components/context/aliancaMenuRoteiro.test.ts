@@ -1,7 +1,7 @@
 // Leva J: "Novo bloco" em qualquer ponto do roteiro (cabeçalho do Sirvo, item, rodapé, espaço vazio)
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const m = vi.hoisted(() => ({ history: vi.fn(), toast: vi.fn(), mover: vi.fn() }))
+const m = vi.hoisted(() => ({ history: vi.fn(), toast: vi.fn(), mover: vi.fn(), colar: vi.fn(), copiarBloco: vi.fn() }))
 vi.mock("../../stores", async () => {
     const { writable } = await import("svelte/store")
     return { activeProject: writable("p1"), projects: writable({}), editingProjectTemplate: writable(false) }
@@ -10,6 +10,7 @@ vi.mock("../helpers/history", () => ({ history: m.history }))
 vi.mock("../../utils/common", () => ({ newToast: m.toast }))
 vi.mock("../../utils/aliancaFalha", () => ({ falhaAlta: vi.fn() }))
 vi.mock("../../utils/aliancaSirvoConduzir", () => ({ moverBlocoNoSirvo: m.mover }))
+vi.mock("../../utils/aliancaColarRoteiro", () => ({ colarPeloMenu: m.colar, copiarBloco: m.copiarBloco, copiarItens: vi.fn(), temBlocoCopiado: () => true, temItensCopiados: () => false }))
 
 import { activeProject, projects } from "../../stores"
 import { acaoDoRoteiro } from "./aliancaMenuRoteiro"
@@ -60,12 +61,27 @@ describe("Novo bloco (leva J)", () => {
         expect(acaoDoRoteiro({ id: "alianca_sirvo_descer", contextElem: alvo(2, "sirvo_b") })).toBe(true)
         expect(m.mover).toHaveBeenCalledWith("b", "descer")
     })
+    it("copiar e colar vão para aliancaColarRoteiro com o lugar do menu", () => {
+        const el = alvo(1, "x")
+        acaoDoRoteiro({ id: "alianca_copiar_bloco", contextElem: el })
+        expect(m.copiarBloco).toHaveBeenCalledWith(el)
+        acaoDoRoteiro({ id: "alianca_colar_fim", contextElem: el })
+        expect(m.colar).toHaveBeenCalledWith(el, "fim")
+    })
     it("os layouts: todo item e cabeçalho editável do roteiro têm Novo bloco; o do Sirvo, o rodapé e o vazio só ele", () => {
         for (const k of Object.keys(NOVOS).filter((k) => k.startsWith("project_") && !k.startsWith("project_leitura") && !k.endsWith("_outro") && !k.endsWith("_biblioteca"))) expect(NOVOS[k], k).toContain("alianca_novo_bloco")
-        expect(NOVOS.project_section_sirvo).toEqual(["alianca_sirvo_subir", "alianca_sirvo_descer", "SEPARATOR", "alianca_novo_bloco"])
-        expect(NOVOS.project_section_rodape).toEqual(["alianca_novo_bloco"])
-        expect(NOVOS.project_roteiro).toEqual(["alianca_novo_bloco"])
-        expect(DO_ROTEIRO).toEqual(["project_section_sirvo", "project_section_rodape", "project_roteiro"])
+        expect(NOVOS.project_section_sirvo).toEqual(["alianca_sirvo_subir", "alianca_sirvo_descer", "SEPARATOR", "alianca_copiar_bloco", "alianca_colar_bloco", "alianca_colar_aqui", "SEPARATOR", "alianca_novo_bloco"])
+        expect(NOVOS.project_section_rodape).toEqual(["alianca_colar_fim", "SEPARATOR", "alianca_novo_bloco"])
+        expect(NOVOS.project_roteiro).toEqual(["alianca_colar_fim", "SEPARATOR", "alianca_novo_bloco"])
+        expect(NOVOS.project_leitura_section).toEqual(["alianca_copiar_bloco"])
+        expect(NOVOS.project_leitura).toEqual(["alianca_copiar"])
+        expect(DO_ROTEIRO).toEqual(["project_section_sirvo", "project_section_rodape", "project_roteiro", "project_leitura_section", "project_leitura"])
+        // só leitura nunca cola nem cria
+        for (const k of Object.keys(NOVOS).filter((k) => k.startsWith("project_leitura")))
+            expect(
+                NOVOS[k].filter((i) => i.startsWith("alianca_colar")),
+                k
+            ).toEqual([])
         for (const k of Object.keys(NOVOS).filter((k) => k.startsWith("project_leitura"))) expect(NOVOS[k], k).not.toContain("alianca_novo_bloco")
     })
 })

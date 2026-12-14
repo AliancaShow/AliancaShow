@@ -628,19 +628,9 @@ const pasteActions = {
         })
     },
     // project items
-    show: (data: any) => {
-        const isTemplate = !!get(editingProjectTemplate)
-        const projectId = isTemplate ? get(editingProjectTemplate) : get(activeProject)
-        if (!projectId || !data?.length) return
-
-        const store = isTemplate ? projectTemplates : projects
-        store.update((a) => {
-            if (!a[projectId]?.shows) return a
-            a[projectId].shows.push(...data)
-            a[projectId].modified = Date.now()
-            return a
-        })
-    },
+    // AliancaShow (leva J): colar no roteiro entra no bloco (depois do bloco da selecao ou no fim dele), com historico, sem Sirvo, e a passagem
+    // da Biblia vira show novo. Antes ia para o fim do projeto (depois do "Fora do roteiro"), sem Ctrl+Z
+    show: (data: any) => gancho("colarNoRoteiro", () => newToast("Colar no roteiro só na janela principal."))(data, "colar"),
     stage_item: (data: any) => {
         const stageId = get(activeStage).id
         if (!stageId || !data?.length) return
@@ -1113,36 +1103,8 @@ const duplicateActions = {
 
         history({ id: "UPDATE", newData: { data: event }, location: { page: "drawer", id: "event" } })
     },
-    show: (data: any) => {
-        const isTemplate = !!get(editingProjectTemplate)
-        const projectId = isTemplate ? get(editingProjectTemplate) : get(activeProject)
-        if (!projectId) return
-
-        data = data.map((a) => {
-            const newShowRef = clone(a)
-            delete newShowRef.index
-            if (!newShowRef.type) newShowRef.type = "show"
-            if (newShowRef.type === "show") delete newShowRef.name
-            return newShowRef
-        })
-
-        if (isTemplate) {
-            projectTemplates.update((a) => {
-                if (!a[projectId]?.shows) return a
-                a[projectId].shows.push(...data)
-                a[projectId].modified = Date.now()
-                return a
-            })
-            return
-        }
-
-        projects.update((a) => {
-            if (!a[projectId]?.shows) return a
-            a[projectId].shows.push(...data)
-            a[projectId].modified = Date.now()
-            return a
-        })
-    },
+    // AliancaShow (leva J): Ctrl+D no roteiro passa pelo mesmo colar (fim do bloco da selecao, com historico, sem Sirvo)
+    show: (data: any) => gancho("colarNoRoteiro", () => newToast("Colar no roteiro só na janela principal."))(data, "duplicar"),
     show_drawer: (data: any) => duplicateShows(data),
     stage: (data: any) => {
         const stageId = data[0].id

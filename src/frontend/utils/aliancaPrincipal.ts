@@ -25,6 +25,7 @@ import { cancelarEdicao, cortarAoMeio, cortarNoCursor, guardarRetrato, juntarSel
 // efeito de topo (TOPO_FORA_DO_FECHO): os itens de Editar nos mapas de contextMenus.ts (antes o ContextMenu.svelte importava; C6)
 import "../components/context/aliancaMenusEditar"
 import { cargaDoDropNoCulto, juntarFotos, marcadoDoArrasto } from "./aliancaGaveta"
+import { colarNoRoteiro } from "./aliancaColarRoteiro"
 import { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
 import { ajusteProprio, alvosDoMenu, moverArrastados } from "./aliancaPastasMidia"
 import { aplicarNosStores } from "./aliancaPastasMidiaEstado"
@@ -69,7 +70,9 @@ export function registrarGanchosDaPrincipal(): void {
         cancelarEdicao,
         cortarAoMeio,
         juntarSelecao,
-        chaveDeMusica
+        chaveDeMusica,
+        // leva J: Ctrl+V e Ctrl+D no roteiro
+        colarNoRoteiro
     }
     registrarGanchos(todos)
 }

@@ -92,7 +92,8 @@
     $: cultoAtual = lerAtual($projects, $folders, $sirvo, minuto)
     // revisao: aberto e atual entram como argumentos (o Svelte so redesenha a linha quando o que a expressao LE muda)
     const sufixo = (tipo: string | undefined, aberto: string | null, atual: string | null) => sufixoDoMenu({ contexto: contextoDe(tipo), aberto, atual, contextos: CONTEXTOS_DO_CULTO_ANTERIOR })
-    const classeDoMenu = (tipo: string | undefined, suf: string, soLeitura: boolean) => (soLeitura ? (suf ? `context #project_leitura${suf}` : "") : `context #project_${contextoDe(tipo)}${suf}`)
+    // leva J (fatia 4): o item de culto só leitura sem sufixo também tem menu (Copiar)
+    const classeDoMenu = (tipo: string | undefined, suf: string, soLeitura: boolean) => (soLeitura ? `context #project_leitura${suf}` : `context #project_${contextoDe(tipo)}${suf}`)
 
     // ----- itens tirados (André 30/nov: "tirar de verdade") -----
     // O item ja saiu do projeto na hora (Delete, Ctrl+X, Remover). No lugar dele fica, por PRAZO_TIRADO_MS (5 s), a linha
@@ -172,7 +173,8 @@
     }
     /** a classe de menu do cabeçalho: o do Sirvo e o rodapé têm menu próprio; no culto só leitura, nenhum */
     function menuDoCabecalho(item: ProjectShowRef, soLeitura: boolean): string {
-        if (soLeitura) return ""
+        // leva J (fatia 4): no só leitura o cabeçalho só copia (o rodapé não tem o que copiar)
+        if (soLeitura) return !$editingProjectTemplate && papelDoItem(item) === "rodape" ? "" : "context #project_leitura_section"
         const papel = $editingProjectTemplate ? null : papelDoItem(item)
         if (papel === "rodape") return "context #project_section_rodape"
         if (papel === "cabecalho" && cabecalhoTrancado(projeto, item)) return "context #project_section_sirvo"
@@ -313,7 +315,7 @@
                             {#if idSirvo && idSirvo === roteiroVivo}
                                 <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver}>
                                     <!-- leva J (B6): o bloco no ar tem o menu do cabeçalho do Sirvo (nunca o do espaço vazio) -->
-                                    <div class="vivoAlvo {projetoSoLeitura ? 'nocontext' : 'context #project_section_sirvo'} {ladoDoAlvo(idSirvo, alvoDoArrasto)}" data-indice={cab.index} data-id={cab.item.id} data-bloco-sirvo={idSirvo} data-menu-titulo={nomeBloco(b) || "Bloco"}>
+                                    <div class="vivoAlvo {projetoSoLeitura ? 'context #project_leitura_section' : 'context #project_section_sirvo'} {ladoDoAlvo(idSirvo, alvoDoArrasto)}" data-indice={cab.index} data-id={cab.item.id} data-bloco-sirvo={idSirvo} data-menu-titulo={nomeBloco(b) || "Bloco"}>
                                         <AliancaBlocoVivo blocoId={idSirvo} nome={nomeBloco(b)} />
                                     </div>
                                 </AliancaSolteNoBloco>
@@ -358,7 +360,7 @@
                             {#if av}
                                 {@const travaAviso = !!(projeto?.sectionsLocked || cabecalhoTrancado(projeto, l.item))}
                                 <SelectElem id="show" data={{ ...l.item, index: l.index }} {fileOver} borders="edges" trigger="column" draggable={!travaAviso} selectable={!travaAviso}>
-                                    <button class="item aviso {projetoSoLeitura ? '' : 'context #project_section'}" data-indice={l.index} data-id={l.item.id} data-menu-titulo={av.nome} data-title={av.dica} data-acao={av.tipo === "rascunho" ? "roteiro-rascunho" : null} tabindex="-1" on:click={(e) => (av.tipo === "rascunho" ? abrirRascunho(l.item) : abrir(l.item, l.index, e))}>
+                                    <button class="item aviso {projetoSoLeitura ? 'context #project_leitura_section' : 'context #project_section'}" data-indice={l.index} data-id={l.item.id} data-menu-titulo={av.nome} data-title={av.dica} data-acao={av.tipo === "rascunho" ? "roteiro-rascunho" : null} tabindex="-1" on:click={(e) => (av.tipo === "rascunho" ? abrirRascunho(l.item) : abrir(l.item, l.index, e))}>
                                         <span class="tipo marca {av.tipo}">{av.marca}</span>
                                         <span class="nome">{av.nome}</span>
                                     </button>

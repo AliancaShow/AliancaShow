@@ -36,7 +36,7 @@ describe("menus da biblioteca e do roteiro (fatia 6)", () => {
         for (const [layout, itens] of Object.entries(NOVOS))
             for (const i of itens) {
                 if (i === "SEPARATOR" || i.startsWith("GROUP_")) continue
-                const existe = !!contextMenuItems[i] || (itensDaFatia.includes(i) && registrados.includes(`${i}:`)) || (i.startsWith("alianca_cat_") && daCategoria.includes(`${i}:`)) || (i.startsWith("alianca_culto_") && doCulto.includes(`"${i}"`)) || (i.startsWith("alianca_sirvo_") && doRoteiro.includes(`"${i}"`)) || i === "alianca_editar" || i === "alianca_mover" || i === "alianca_fim" || i === "alianca_camada"
+                const existe = !!contextMenuItems[i] || (itensDaFatia.includes(i) && registrados.includes(`${i}:`)) || (i.startsWith("alianca_cat_") && daCategoria.includes(`${i}:`)) || (i.startsWith("alianca_culto_") && doCulto.includes(`"${i}"`)) || ((i.startsWith("alianca_sirvo_") || i.startsWith("alianca_copiar") || i.startsWith("alianca_colar_")) && doRoteiro.includes(`"${i}"`)) || i === "alianca_editar" || i === "alianca_mover" || i === "alianca_fim" || i === "alianca_camada"
                 expect(existe, `${layout}: ${i}`).toBe(true)
             }
     })
@@ -170,8 +170,8 @@ describe("leva E (E4): o menu do item de um culto anterior", () => {
         expect(NOVOS.project_audio_outro).toEqual([...NOVOS.project_audio, "SEPARATOR", "alianca_culto_adicionar"])
         expect(NOVOS.project_media_biblioteca).toEqual([...NOVOS.project_media, "SEPARATOR", "alianca_culto_biblioteca"])
         expect(NOVOS.project_audio_biblioteca).toBeUndefined()
-        expect(NOVOS.project_leitura_outro).toEqual(["alianca_culto_biblioteca", "alianca_culto_adicionar"])
-        expect(NOVOS.project_leitura_biblioteca).toEqual(["alianca_culto_biblioteca"])
+        expect(NOVOS.project_leitura_outro).toEqual(["alianca_copiar", "SEPARATOR", "alianca_culto_biblioteca", "alianca_culto_adicionar"])
+        expect(NOVOS.project_leitura_biblioteca).toEqual(["alianca_copiar", "SEPARATOR", "alianca_culto_biblioteca"])
         for (const k of DO_CULTO_ANTERIOR) expect(NOVOS[k], k).toBeTruthy()
     })
 })
