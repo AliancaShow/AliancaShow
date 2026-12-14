@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { acharMonitor, alvoDoDestino, carimboDoMonitorInteiro, decidirExibicao, destinoDaSaida, estaNaCabine, monitorDaCabine, monitorDaJanela, monitorDosBounds, nomeValido, planoDoReavaliar, type Monitor } from "./aliancaMonitorLogica"
+import { acharMonitor, alvoDoDestino, carimboDoMonitorInteiro, decidirExibicao, destinoDaSaida, estaNaCabine, monitorDaCabine, monitorDaJanela, monitorDosBounds, nomeValido, planoDaCabine, planoDoReavaliar, planoDoSoltar, type Monitor } from "./aliancaMonitorLogica"
 
 // a cabine de 23/nov: cabine | retorno | LED (e a ordem trocada que o Windows fez)
 const CABINE: Monitor = { id: 3717067799, label: "E2241", bounds: { x: 0, y: 0, width: 1920, height: 1080 }, scaleFactor: 1 }
@@ -77,16 +77,35 @@ describe("destinoDaSaida", () => {
 })
 
 describe("monitorDaJanela", () => {
-    it("pelo canto superior esquerdo", () => {
+    it("pelo CENTRO, a mesma regra da recusa da cabine (leva J, revisao M2)", () => {
         expect(monitorDaJanela({ x: 3840, y: 0, width: 896, height: 320 }, ORDEM_A)).toEqual({ id: "2307139946", nome: "NOVA HD CARD", dx: 0, dy: 0, escala: 1 })
-        // uma janela larga que comeca no LED e vaza: e do LED (o canto), nao do centro
+        // uma janela larga que comeca no LED e vaza: o centro (2880) ainda esta no LED (1920..2944)
         expect(monitorDaJanela({ x: 1920, y: 0, width: 1920, height: 1080 }, ORDEM_B)).toMatchObject({ id: "2307139946", dx: 0 })
         expect(monitorDaJanela({ x: 1984, y: 10, width: 896, height: 320 }, ORDEM_B)).toMatchObject({ id: "2307139946", dx: 64, dy: 10 })
     })
 
     it("fora de qualquer monitor: null (nao carimba)", () => {
         expect(monitorDaJanela({ x: 5000, y: 0, width: 100, height: 100 }, ORDEM_A)).toBeNull()
-        expect(monitorDaJanela({ x: -10, y: 0, width: 100, height: 100 }, ORDEM_A)).toBeNull()
+        expect(monitorDaJanela({ x: -100, y: 0, width: 100, height: 100 }, ORDEM_A)).toBeNull()
+        // o canto fora, o centro dentro: e do monitor do centro, dx negativo
+        expect(monitorDaJanela({ x: -10, y: 0, width: 100, height: 100 }, ORDEM_A)).toMatchObject({ id: "3717067799", dx: -10 })
+    })
+
+    it("x = 1900 com o projetor em 1920: e do PROJETOR (o centro), igual a recusa; volta ao mesmo lugar pelo destino", () => {
+        const c = monitorDaJanela({ x: 1900, y: 0, width: 1920, height: 1080 }, ORDEM_A)!
+        expect(c).toMatchObject({ id: "662987242", dx: -20, dy: 0 })
+        expect(estaNaCabine({ bounds: { x: 1900, y: 0, width: 1920, height: 1080 } }, ORDEM_A, String(CABINE.id))).toBe(false)
+        expect(estaNaCabine({ monitorId: c.id }, ORDEM_A, String(CABINE.id))).toBe(false)
+        expect(destinoDaSaida({ screen: null, bounds: { x: 1900, y: 0, width: 1920, height: 1080 }, aliancaMonitor: c }, ORDEM_A)).toMatchObject({ tipo: "dentro-do-monitor", bounds: { x: 1900, y: 0 } })
+    })
+
+    it("o carimbo e a recusa nunca discordam (varredura de x)", () => {
+        for (let x = -200; x <= 4000; x += 50) {
+            const b = { x, y: 100, width: 1280, height: 720 }
+            const c = monitorDaJanela(b, ORDEM_A)
+            const recusa = estaNaCabine({ bounds: b }, ORDEM_A, String(CABINE.id))
+            expect(!!c && c.id === String(CABINE.id)).toBe(recusa)
+        }
     })
 
     it("borda direita do monitor e exclusiva", () => {
@@ -326,5 +345,50 @@ describe("leva J: planoDoReavaliar (B3: so mostra o que ele mesmo escondeu)", ()
     it("antigo: so volta (posiciona + mostra) se estava desconectada e tem bounds", () => {
         expect(planoDoReavaliar({ ...base, destino: "antigo", estavaDesconectada: true, visivel: false })).toEqual({ posicionar: true, mostrar: true, esconder: false })
         expect(planoDoReavaliar({ ...base, destino: "antigo" })).toEqual({ posicionar: false, mostrar: false, esconder: false })
+    })
+})
+
+describe("leva J (revisao M3): janela que nao fica por cima segue f70b32a no gesto", () => {
+    it("gesto na cabine com sempreNoTopo false: mostra, sem aviso", () => {
+        expect(decidirExibicao({ origem: "gesto", naCabine: true, ligada: true, sempreNoTopo: false })).toEqual({ mostrar: true, aviso: null })
+        expect(decidirExibicao({ origem: "gesto", naCabine: true, ligada: true, sempreNoTopo: true })).toEqual({ mostrar: false, aviso: null })
+    })
+})
+
+describe("leva J (revisao M5): planoDaCabine (o avaliarCabine puro)", () => {
+    const base = { origem: "toggle" as const, noAr: true, naCabine: true, forcada: false, invisible: false, sempreNoTopo: true, anterior: null }
+    it("entra: motivo + mensagem; repetido: sem mensagem", () => {
+        expect(planoDaCabine(base)).toEqual({ aviso: "ligada", mensagem: "na-cabine-ligada" })
+        expect(planoDaCabine({ ...base, anterior: "ligada" })).toEqual({ aviso: "ligada", mensagem: null })
+        expect(planoDaCabine({ ...base, origem: "partida" })).toEqual({ aviso: "partida", mensagem: "na-cabine-partida" })
+        expect(planoDaCabine({ ...base, origem: "principal" })).toEqual({ aviso: "principal", mensagem: "na-cabine-principal" })
+    })
+    it("forcada vence e troca o motivo anterior", () => {
+        expect(planoDaCabine({ ...base, forcada: true, anterior: "ligada" })).toEqual({ aviso: "forcada", mensagem: "na-cabine-forcada" })
+    })
+    it("sai da cabine no ar: voltou; desligada: fim; sem anterior: nada", () => {
+        expect(planoDaCabine({ ...base, naCabine: false, anterior: "principal" })).toEqual({ aviso: null, mensagem: "na-cabine-voltou" })
+        expect(planoDaCabine({ ...base, noAr: false, anterior: "ligada" })).toEqual({ aviso: null, mensagem: "na-cabine-fim" })
+        expect(planoDaCabine({ ...base, naCabine: false })).toEqual({ aviso: null, mensagem: null })
+    })
+    it("invisible e nao-por-cima: nunca avisam", () => {
+        expect(planoDaCabine({ ...base, invisible: true })).toEqual({ aviso: null, mensagem: null })
+        expect(planoDaCabine({ ...base, sempreNoTopo: false })).toEqual({ aviso: null, mensagem: null })
+    })
+})
+
+describe("leva J (revisao M5): planoDoSoltar (o aoSoltar puro)", () => {
+    const fora = { x: 1920, y: 0, width: 1920, height: 1080 }
+    const boa = { x: 2000, y: 10, width: 800, height: 600 }
+    it("fora da cabine: aceita", () => {
+        expect(planoDoSoltar({ naCabine: false, sempreNoTopo: true, destino: null, boa: null })).toEqual({ tipo: "aceita" })
+    })
+    it("na cabine: volta para o destino salvo; destino na cabine: para a posicao boa; sem nenhum: fica", () => {
+        expect(planoDoSoltar({ naCabine: true, sempreNoTopo: true, destino: { bounds: fora, naCabine: false }, boa })).toEqual({ tipo: "volta", bounds: fora })
+        expect(planoDoSoltar({ naCabine: true, sempreNoTopo: true, destino: { bounds: { ...fora, x: 0 }, naCabine: true }, boa })).toEqual({ tipo: "volta", bounds: boa })
+        expect(planoDoSoltar({ naCabine: true, sempreNoTopo: true, destino: null, boa: null })).toEqual({ tipo: "fica" })
+    })
+    it("janela que nao fica por cima: aceita a cabine (M3)", () => {
+        expect(planoDoSoltar({ naCabine: true, sempreNoTopo: false, destino: { bounds: fora, naCabine: false }, boa })).toEqual({ tipo: "aceita" })
     })
 })

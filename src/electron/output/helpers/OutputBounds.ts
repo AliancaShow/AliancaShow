@@ -94,8 +94,8 @@ export class OutputBounds {
                 if (savedDisplay) targetDisplay = savedDisplay
             }
 
-            // AliancaShow leva J (TELAS, G5): o monitor da cabine nunca e escolhido por aqui: a saida fica como esta (nem screen, nem MOVE), com aviso
-            if (alinharNaCabine(outputId, targetDisplay.id)) return
+            // AliancaShow leva J (TELAS, G5): o monitor da cabine nunca e escolhido por aqui: a saida fica como esta (nem screen, nem MOVE); aviso so se visivel
+            if (alinharNaCabine(outputId, targetDisplay.id, output.window.isVisible())) return
 
             output.screen = targetDisplay.id.toString()
 

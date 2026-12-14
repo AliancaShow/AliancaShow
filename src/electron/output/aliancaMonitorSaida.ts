@@ -7,12 +7,12 @@
 // Leva J (14/dez), TELAS: a CABINE (o monitor da janela principal) tem uma fonte so, `cabineAtual()`, usada aqui, no canal ALIANCA_MONITOR_CABINE
 // (a janela principal pergunta; nunca `window.screenX`) e no "Alinhar com a tela". A regra (aliancaMonitorLogica.decidirExibicao): gesto que
 // escolhe/move uma saida para a cabine e recusado (arrasto: volta; alinhar: nao move); toggle, partida e a principal que foi parar no monitor do
-// telao NUNCA escondem: o telao fica no ar com aviso fixo e a barra de tarefas pisca.
+// telao NUNCA escondem: o telao fica no ar com aviso fixo e o botao da barra de tarefas fica vermelho (sem piscar: revisao G1).
 import { ipcMain, screen, type BrowserWindow, type IpcMainEvent, type Rectangle } from "electron"
 import { getMainWindow, toApp } from ".."
 import { OUTPUT } from "../../types/Channels"
 import { ALIANCA_MONITOR_AVISO, ALIANCA_MONITOR_CABINE, ALIANCA_MONITOR_REGISTRO, type AliancaMonitor, type AvisoMonitor, type EstadoMonitor, type RegistroMonitor, type RespostaCabine } from "../../types/aliancaMonitorCanais"
-import { alvoDoDestino, decidirExibicao, destinoDaSaida, estaNaCabine, monitorDaCabine, planoDoReavaliar, type Destino, type Monitor, type MotivoCabine, type OrigemExibicao } from "./aliancaMonitorLogica"
+import { alvoDoDestino, decidirExibicao, destinoDaSaida, estaNaCabine, monitorDaCabine, planoDaCabine, planoDoReavaliar, planoDoSoltar, type Destino, type Monitor, type MotivoCabine, type OrigemExibicao } from "./aliancaMonitorLogica"
 
 type Registro = {
     nome: string
@@ -158,7 +158,15 @@ const forcadas = new Set<string>()
 /** a ultima posicao da janela FORA da cabine (para devolver um arrasto recusado) */
 const boas = new Map<string, Rectangle>()
 
-/** reavalia o aviso da cabine de uma saida. `vaiAparecer`: chamada no toggle, antes de a janela ser mostrada */
+/** onde o destino poe a janela (para devolver um arrasto recusado): o monitor achado, ou os bounds soltos da config antiga. Revisao B6: nunca o
+ * `getBounds()` da janela escondida, que ainda esta no lugar velho (pode ser a cabine) */
+function boundsDoDestino(d: Destino, r: Registro | undefined): Rectangle | null {
+    if (d.tipo === "monitor-inteiro" || d.tipo === "dentro-do-monitor") return { ...d.bounds }
+    if (d.tipo === "antigo" && r?.bounds && r.bounds.width > 0 && r.bounds.height > 0) return { ...r.bounds }
+    return null
+}
+
+/** reavalia o aviso da cabine de uma saida (a decisao: aliancaMonitorLogica.planoDaCabine). `vaiAparecer`: chamada no toggle, antes de mostrar */
 function avaliarCabine(id: string, origem: OrigemExibicao, d?: Destino, vaiAparecer = false) {
     const r = registros.get(id)
     const janela = janelas?.janelaDe(id)
@@ -168,22 +176,23 @@ function avaliarCabine(id: string, origem: OrigemExibicao, d?: Destino, vaiApare
     const noAr = !!alvo && (vaiAparecer || (viva && janela!.isVisible()))
     const cabine = cabineAtual()
     const naC = noAr && estaNaCabine(alvo!, monitoresDoSistema(), cabine)
-    if (noAr && !naC && viva) boas.set(id, janela!.getBounds())
-    const antes = naCabine.get(id) || null
-    const dec = decidirExibicao({ origem, naCabine: naC, forcadaPeloOperador: forcadas.has(id), invisible: !!r?.invisible, ligada: noAr, sempreNoTopo: r?.alwaysOnTop !== false, anterior: antes })
-    if (dec.aviso) {
-        if (antes !== dec.aviso) {
-            naCabine.set(id, dec.aviso)
-            avisar(id, ("na-cabine-" + dec.aviso) as EstadoMonitor, nomeDoMonitor(cabine))
-        }
-    } else if (antes) {
-        naCabine.delete(id)
-        avisar(id, noAr ? "na-cabine-voltou" : "na-cabine-fim", "")
+    if (noAr && !naC && dest) {
+        const b = boundsDoDestino(dest, r)
+        if (b) boas.set(id, b)
     }
+    const antes = naCabine.get(id) || null
+    const plano = planoDaCabine({ origem, noAr, naCabine: naC, forcada: forcadas.has(id), invisible: !!r?.invisible, sempreNoTopo: r?.alwaysOnTop !== false, anterior: antes })
+    if (plano.aviso) naCabine.set(id, plano.aviso)
+    else naCabine.delete(id)
+    if (plano.mensagem) avisar(id, plano.mensagem, plano.aviso ? nomeDoMonitor(cabine) : "")
     sinalNaBarra()
 }
 
-/** M2 (2a critica): o aviso fica na janela TAPADA pelo telao; a barra de tarefas pisca e fica vermelha enquanto houver saida na cabine */
+/**
+ * M2 (2a critica): o aviso fica na janela TAPADA pelo telao; o botao da barra de tarefas fica VERMELHO (barra de progresso "erro") enquanto
+ * houver saida na cabine. Revisao G1: sem `flashFrame`. No Windows o botao piscando faz a barra subir por cima da janela de tela cheia, e com o
+ * monitor da cabine dormindo a barra esta NO PROJETOR: a igreja veria a barra do Windows em cima da letra.
+ */
 let sinalAceso = false
 function sinalNaBarra() {
     const aceso = naCabine.size > 0
@@ -192,7 +201,6 @@ function sinalNaBarra() {
     if (!p || p.isDestroyed()) return
     sinalAceso = aceso
     try {
-        p.flashFrame(aceso)
         if (aceso) p.setProgressBar(1, { mode: "error" })
         else p.setProgressBar(-1)
     } catch (err) {
@@ -215,29 +223,40 @@ function aoSoltar(id: string, j: BrowserWindow) {
     const b = j.getBounds()
     const cabine = cabineAtual()
     const monitores = monitoresDoSistema()
-    if (decidirExibicao({ origem: "gesto", naCabine: estaNaCabine({ bounds: b }, monitores, cabine), ligada: true }).mostrar) {
+    const d = destinoRegistrado(id)
+    const bd = boundsDoDestino(d, r)
+    const alvo = alvoDoDestino(d, r.bounds)
+    const plano = planoDoSoltar({
+        naCabine: estaNaCabine({ bounds: b }, monitores, cabine),
+        sempreNoTopo: r.alwaysOnTop !== false,
+        destino: bd && alvo ? { bounds: bd, naCabine: estaNaCabine(alvo, monitores, cabine) } : null,
+        boa: boas.get(id) || null
+    })
+    if (plano.tipo === "aceita") {
         boas.set(id, b)
         return
     }
-    const d = destinoRegistrado(id)
-    const doDestino = d.tipo === "monitor-inteiro" || d.tipo === "dentro-do-monitor" ? (estaNaCabine({ monitorId: d.monitor.id }, monitores, cabine) ? null : d.bounds) : null
-    const volta = doDestino || boas.get(id) || null
-    if (!volta) {
+    if (plano.tipo === "fica") {
         // nao ha lugar fora da cabine para devolver: fica, com o aviso fixo da cabine (nunca esconde)
         console.error("[AliancaShow] saida", r.nome || id, "arrastada para a cabine sem lugar anterior para voltar")
         avaliarCabine(id, "reavaliar")
         return
     }
-    janelas.posicionar(id, volta)
-    toApp(OUTPUT, { channel: "MOVE", data: { id, bounds: volta } })
+    janelas.posicionar(id, plano.bounds)
+    toApp(OUTPUT, { channel: "MOVE", data: { id, bounds: plano.bounds } })
     avisar(id, "arrasto-recusado", nomeDoMonitor(cabine))
 }
 
-/** G5: "Alinhar com a tela" escolheu o monitor da cabine para esta saida? Entao nao alinha (nem screen, nem MOVE) e avisa */
-export function alinharNaCabine(outputId: string, monitorId: string | number): boolean {
+/**
+ * G5: "Alinhar com a tela" escolheu o monitor da cabine para esta saida? Entao nao alinha (nem screen, nem MOVE). Avisa so se a janela esta
+ * VISIVEL (revisao B9: as desligadas escondidas na cabine so ficam onde estao, sem ruido na linha de avisos). A janela que nao fica por cima
+ * alinha como em f70b32a (M3).
+ */
+export function alinharNaCabine(outputId: string, monitorId: string | number, visivel = true): boolean {
     const cabine = cabineAtual()
-    if (decidirExibicao({ origem: "gesto", naCabine: estaNaCabine({ monitorId }, [], cabine), ligada: true }).mostrar) return false
-    avisar(outputId, "alinhar-recusado", nomeDoMonitor(cabine))
+    const sempreNoTopo = registros.get(outputId)?.alwaysOnTop !== false
+    if (decidirExibicao({ origem: "gesto", naCabine: estaNaCabine({ monitorId }, [], cabine), ligada: true, sempreNoTopo }).mostrar) return false
+    if (visivel) avisar(outputId, "alinhar-recusado", nomeDoMonitor(cabine))
     return true
 }
 

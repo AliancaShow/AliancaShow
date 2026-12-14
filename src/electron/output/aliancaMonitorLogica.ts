@@ -80,11 +80,12 @@ export function destinoDaSaida(s: SaidaNoMonitor, monitores: Monitor[], como: Co
 }
 
 /**
- * o monitor de uma janela posta pelo operador: o que contem o CANTO SUPERIOR ESQUERDO dela (o LED 896x320 cabe no canto do monitor; o centro
- * de uma janela grande pode cair no vizinho). null = o canto nao esta em monitor nenhum (valor digitado a mao fora das telas): nao carimba.
+ * o monitor de uma janela posta pelo operador. Leva J (revisao M2): a MESMA regra da recusa da cabine (monitorDosBounds: o CENTRO, senao mais da
+ * metade da area), para o carimbo nunca cair num monitor que a recusa nao olhou. dx/dy relativos a esse monitor (podem ser negativos: x 1900
+ * com o projetor em 1920 = projetor, dx -20). null = em monitor nenhum (valor digitado a mao fora das telas): nao carimba.
  */
 export function monitorDaJanela(b: Retangulo, monitores: Monitor[]): AliancaMonitor | null {
-    const m = monitores.find((d) => b.x >= d.bounds.x && b.y >= d.bounds.y && b.x < d.bounds.x + d.bounds.width && b.y < d.bounds.y + d.bounds.height)
+    const m = monitorDosBounds(b, monitores)
     if (!m) return null
     return { id: String(m.id), nome: m.label || "", dx: b.x - m.bounds.x, dy: b.y - m.bounds.y, ...(m.scaleFactor !== undefined ? { escala: m.scaleFactor } : {}) }
 }
@@ -164,12 +165,14 @@ export type OrigemExibicao = "gesto" | "toggle" | "partida" | "principal" | "rea
  * a decisao unica da cabine. `gesto` (escolher/mover a saida: arrasto, alinhar) na cabine = RECUSA. Todo o resto MOSTRA (B1 da 2a critica:
  * Ctrl+O, a pilula, Companion e o menu nunca apagam o telao) e so diz o aviso. Saida invisible, desligada ou que nao cobre (alwaysOnTop
  * desligado: a janelinha de retorno de proposito, M8) = sem aviso. `anterior`: o motivo que ja vale (reavaliar nao troca "forcada" por outro).
+ * Revisao M3 (decisao do coordenador): a janela que NAO fica por cima segue f70b32a tambem no gesto (arrasto, alinhar, Escolher tela, Avancado,
+ * Valores manuais aceitam a cabine); so o mapa de Telas e saidas a recusa (aliancaSaidasLogica.recusaDaCabine com `mapa`).
  */
 export function decidirExibicao(e: { origem: OrigemExibicao; naCabine: boolean; forcadaPeloOperador?: boolean; invisible?: boolean; ligada?: boolean; sempreNoTopo?: boolean; anterior?: MotivoCabine | null }): { mostrar: boolean; aviso: MotivoCabine | null } {
     if (e.invisible || e.ligada === false) return { mostrar: true, aviso: null }
     if (!e.naCabine) return { mostrar: true, aviso: null }
-    if (e.origem === "gesto") return { mostrar: false, aviso: null }
     if (e.sempreNoTopo === false) return { mostrar: true, aviso: null }
+    if (e.origem === "gesto") return { mostrar: false, aviso: null }
     if (e.forcadaPeloOperador) return { mostrar: true, aviso: "forcada" }
     if (e.origem === "partida") return { mostrar: true, aviso: "partida" }
     if (e.anterior) return { mostrar: true, aviso: e.anterior }
@@ -187,4 +190,29 @@ export function planoDoReavaliar(e: { ligada: boolean; invisible: boolean; desti
     if (e.destino === "desconectado") return { ...nada, esconder: e.visivel }
     if (e.destino === "antigo") return e.estavaDesconectada && e.temBoundsAntigos ? { posicionar: true, mostrar: true, esconder: false } : nada
     return { posicionar: !e.mesmoLugar, mostrar: e.estavaDesconectada, esconder: false }
+}
+
+/** o aviso que vai para a janela principal: "na-cabine-<motivo>" ao entrar/trocar de motivo; "voltou" (no ar, fora da cabine) / "fim" (desligada) ao sair */
+export type MensagemCabine = `na-cabine-${MotivoCabine}` | "na-cabine-voltou" | "na-cabine-fim"
+
+/**
+ * revisao M5: o `avaliarCabine` do processo principal, puro. `noAr` = a saida ligada vai aparecer (toggle) ou ja esta visivel. Devolve o motivo
+ * que passa a valer e a mensagem a mandar (null = nada mudou: nao repete o aviso).
+ */
+export function planoDaCabine(e: { origem: OrigemExibicao; noAr: boolean; naCabine: boolean; forcada: boolean; invisible: boolean; sempreNoTopo: boolean; anterior: MotivoCabine | null }): { aviso: MotivoCabine | null; mensagem: MensagemCabine | null } {
+    const dec = decidirExibicao({ origem: e.origem, naCabine: e.noAr && e.naCabine, forcadaPeloOperador: e.forcada, invisible: e.invisible, ligada: e.noAr, sempreNoTopo: e.sempreNoTopo, anterior: e.anterior })
+    if (dec.aviso) return { aviso: dec.aviso, mensagem: e.anterior === dec.aviso ? null : `na-cabine-${dec.aviso}` }
+    if (e.anterior) return { aviso: null, mensagem: e.noAr ? "na-cabine-voltou" : "na-cabine-fim" }
+    return { aviso: null, mensagem: null }
+}
+
+/**
+ * revisao M5: o `aoSoltar` (fim do arrasto de uma janela de saida), puro. Fora da cabine (ou janela que nao fica por cima: M3) = aceita e vira a
+ * posicao boa. Na cabine = volta para o lugar do destino salvo (se ele nao for a cabine) ou para a ultima posicao boa; sem nenhum = fica, com o
+ * aviso fixo da cabine (nunca esconde).
+ */
+export function planoDoSoltar(e: { naCabine: boolean; sempreNoTopo: boolean; destino: { bounds: Retangulo; naCabine: boolean } | null; boa: Retangulo | null }): { tipo: "aceita" } | { tipo: "volta"; bounds: Retangulo } | { tipo: "fica" } {
+    if (decidirExibicao({ origem: "gesto", naCabine: e.naCabine, ligada: true, sempreNoTopo: e.sempreNoTopo }).mostrar) return { tipo: "aceita" }
+    const volta = (e.destino && !e.destino.naCabine ? e.destino.bounds : null) || e.boa
+    return volta ? { tipo: "volta", bounds: { ...volta } } : { tipo: "fica" }
 }
