@@ -55,3 +55,29 @@ export function audioAceitaSoltar(e: { jaTratado: boolean; playlist: boolean; ab
     if (e.jaTratado || e.playlist || e.soLeitura) return false
     return !["inputs", "metronome", "effects_library"].includes(e.aba || "")
 }
+
+// ---------------------------------------------------------------- música solta numa categoria da árvore de Shows (M4)
+// O FreeShow troca a categoria da música solta numa categoria da árvore (dropActions.ts, `navigation`). Fica (decisão do André, 14/dez), mas
+// nunca calada: depois do drop, um aviso com o nome da categoria e o Ctrl+Z. No Mostrar a biblioteca não muda: recusa com aviso.
+
+export const CATEGORIA_NO_MOSTRAR = "No Mostrar a música não muda de categoria. Faça isso no Editar."
+
+/** o aviso depois de trocar a categoria (`nome` null = "Sem categoria") */
+export function avisoDaCategoria(quantas: number, nome: string | null): string {
+    const onde = nome ? `a categoria "${nome}"` : `"Sem categoria"`
+    return `${quantas === 1 ? "Música movida" : `${quantas} músicas movidas`} para ${onde} · Ctrl+Z desfaz`
+}
+
+/** o id da categoria do alvo (o `data-item` do SelectElem da árvore é o id em JSON); "all" e o que não é categoria: null (nada muda) */
+export function categoriaDoAlvo(dataItem: string | null | undefined, categorias: { [id: string]: any }): { id: string | null; nome: string | null } | null {
+    if (!dataItem) return null
+    let id: unknown
+    try {
+        id = JSON.parse(dataItem)
+    } catch {
+        return null
+    }
+    if (id === "unlabeled") return { id: null, nome: null }
+    if (typeof id !== "string" || !categorias?.[id]) return null
+    return { id, nome: categorias[id].name || "(sem nome)" }
+}

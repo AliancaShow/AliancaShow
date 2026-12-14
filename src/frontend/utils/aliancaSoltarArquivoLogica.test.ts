@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { ehAudioDaBiblioteca, ehDaBiblioteca, ehVideoOuImagem } from "./aliancaBibliotecaMidiaLogica"
-import { audioAceitaSoltar, avisoDaPastaVazia, avisoDoAudio, avisoDoImportar, separarSoltos } from "./aliancaSoltarArquivoLogica"
+import { audioAceitaSoltar, avisoDaCategoria, avisoDaPastaVazia, avisoDoAudio, avisoDoImportar, CATEGORIA_NO_MOSTRAR, categoriaDoAlvo, separarSoltos } from "./aliancaSoltarArquivoLogica"
 
 describe("leva J (4): o que a biblioteca aceita", () => {
     it("música entra (qualquer caixa); MIDI e pdf não", () => {
@@ -77,5 +77,24 @@ describe("leva J (4): avisos do Áudio", () => {
         expect(audioAceitaSoltar({ ...base, playlist: true })).toBe(false)
         expect(audioAceitaSoltar({ ...base, soLeitura: true })).toBe(false)
         for (const aba of ["inputs", "metronome", "effects_library"]) expect(audioAceitaSoltar({ ...base, aba })).toBe(false)
+    })
+})
+
+describe("leva J (4, M4): música solta numa categoria da árvore de Shows", () => {
+    const cats = { c1: { name: "Louvor" }, c2: {} }
+    it("acha a categoria do alvo pelo data-item", () => {
+        expect(categoriaDoAlvo('"c1"', cats)).toEqual({ id: "c1", nome: "Louvor" })
+        expect(categoriaDoAlvo('"c2"', cats)).toEqual({ id: "c2", nome: "(sem nome)" })
+        expect(categoriaDoAlvo('"unlabeled"', cats)).toEqual({ id: null, nome: null })
+        expect(categoriaDoAlvo('"all"', cats)).toBe(null)
+        expect(categoriaDoAlvo('"xx"', cats)).toBe(null)
+        expect(categoriaDoAlvo("{", cats)).toBe(null)
+        expect(categoriaDoAlvo(null, cats)).toBe(null)
+        expect(categoriaDoAlvo('{"index":1}', cats)).toBe(null)
+    })
+    it("o aviso diz para onde foi e que Ctrl+Z desfaz", () => {
+        expect(avisoDaCategoria(1, "Louvor")).toBe('Música movida para a categoria "Louvor" · Ctrl+Z desfaz')
+        expect(avisoDaCategoria(3, null)).toBe('3 músicas movidas para "Sem categoria" · Ctrl+Z desfaz')
+        expect(CATEGORIA_NO_MOSTRAR).toMatch(/Mostrar/)
     })
 })
