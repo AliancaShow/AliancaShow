@@ -95,17 +95,28 @@ export function acaoDoEstado(anterior: EstadoFonte | undefined, msg: MsgEstadoFo
  */
 export function trocarJanelaNosShows(shows: Record<string, any>, titulo: string, candidato: Candidato): string[] {
     const mudados: string[] = []
+    for (const [id, d] of itensDeJanela(shows, titulo, candidato)) {
+        if (d.fonteId === candidato.fonteId) continue
+        d.fonteId = candidato.fonteId
+        if (!mudados.includes(id)) mudados.push(id)
+    }
+    return mudados
+}
+
+/** algum item ja aponta o candidato (2o clique, ou o mesmo hwnd com outro titulo: MEDIO-1)? Entao o clique nao e defeito (BAIXO-2) */
+export function jaApontaOCandidato(shows: Record<string, any>, titulo: string, candidato: Candidato): boolean {
+    return itensDeJanela(shows, titulo, candidato).some(([, d]) => d.fonteId === candidato.fonteId)
+}
+
+function itensDeJanela(shows: Record<string, any>, titulo: string, candidato: Candidato): [string, any][] {
+    const r: [string, any][] = []
     for (const [id, show] of Object.entries(shows || {})) {
-        let mudou = false
         for (const slide of Object.values<any>(show?.slides || {})) {
             for (const item of slide?.items || []) {
                 const d = item?.type === "camera" ? item.device : null
-                if (d?.tipo !== "janela" || d.name !== titulo || (d.icone || "") !== candidato.icone || d.fonteId === candidato.fonteId) continue
-                d.fonteId = candidato.fonteId
-                mudou = true
+                if (d?.tipo === "janela" && d.name === titulo && (d.icone || "") === candidato.icone) r.push([id, d])
             }
         }
-        if (mudou) mudados.push(id)
     }
-    return mudados
+    return r
 }

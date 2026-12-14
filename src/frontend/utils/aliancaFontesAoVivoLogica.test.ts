@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { acaoDoEstado, chaveDoAviso, nomeAmigavel, textoDeVolta, textoDoEstado, trocarJanelaNosShows } from "./aliancaFontesAoVivoLogica"
+import { acaoDoEstado, chaveDoAviso, nomeAmigavel, jaApontaOCandidato, textoDeVolta, textoDoEstado, trocarJanelaNosShows } from "./aliancaFontesAoVivoLogica"
 
 const nomes: Record<string, string> = { led: "Painel LED", fs: "NDI-FullScreen" }
 const nomeDaSaida = (id: string) => nomes[id] || id
@@ -85,5 +85,16 @@ describe("G1: janela reaberta pede confirmacao", () => {
         expect(itens[0].device.fonteId).toBe("window:555:0")
         expect(itens[1].device.fonteId).toBe("window:100:0")
         expect(trocarJanelaNosShows(shows, "Bloco de notas", c)).toEqual([])
+    })
+})
+
+describe("revisao B: BAIXO-2 duplo clique", () => {
+    it("o 2o clique nao acha o que trocar, mas o item ja aponta o candidato", () => {
+        const c = { fonteId: "window:555:0", icone: "sha" }
+        const shows: any = { a: { slides: { s1: { items: [{ type: "camera", device: { tipo: "janela", name: "X", fonteId: "window:1:0", icone: "sha" } }] } } } }
+        expect(trocarJanelaNosShows(shows, "X", c)).toEqual(["a"])
+        expect(trocarJanelaNosShows(shows, "X", c)).toEqual([])
+        expect(jaApontaOCandidato(shows, "X", c)).toBe(true)
+        expect(jaApontaOCandidato(shows, "Y", c)).toBe(false)
     })
 })

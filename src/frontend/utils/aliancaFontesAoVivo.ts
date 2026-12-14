@@ -6,7 +6,7 @@ import { NDI } from "../../types/Channels"
 import { outputs, saved, showsCache } from "../stores"
 import { avisar, resolverAviso } from "./aliancaAvisos"
 import { falhaAlta } from "./aliancaFalha"
-import { acaoDoEstado, trocarJanelaNosShows, type Candidato, type EstadoFonte, type MsgEstadoFonte } from "./aliancaFontesAoVivoLogica"
+import { acaoDoEstado, jaApontaOCandidato, trocarJanelaNosShows, type Candidato, type EstadoFonte, type MsgEstadoFonte } from "./aliancaFontesAoVivoLogica"
 
 const ESCUTA = "alianca-fontes-ao-vivo"
 let ligado = false
@@ -48,12 +48,20 @@ export function ligarFontesAoVivo(): () => void {
 
 /**
  * G1 (decisao do Andre, 14/dez): a janela reaberta so vai ao telao pelo clique do operador. Grava o fonteId novo nos itens; o item remonta
- * (a chave do {#key} no SlideItems inclui o fonteId) e a regra 1 liga a janela. Nada mudou (o show saiu do cache?): falha alta.
+ * (a chave do {#key} no SlideItems inclui o fonteId) e a regra 1 liga a janela. O processo principal guarda o hwnd como confirmado (MEDIO-1:
+ * o mesmo hwnd com outro titulo so liga depois deste clique). Clicar de novo nao faz nada (BAIXO-2). Nenhum item com a janela: falha alta.
  */
 function mostrarJanelaReaberta(titulo: string, candidato: Candidato) {
+    try {
+        ;(window as any).api.send(NDI, { channel: "ALIANCA_JANELA_CONFIRMAR", data: { fonteId: candidato.fonteId } })
+    } catch (err) {
+        return falhaAlta("fonte-ao-vivo-confirmar-janela", err)
+    }
     let mudados: string[] = []
+    let jaAponta = false
     showsCache.update((a) => {
         mudados = trocarJanelaNosShows(a as any, titulo, candidato)
+        jaAponta = !mudados.length && jaApontaOCandidato(a as any, titulo, candidato)
         const agora = Date.now()
         mudados.forEach((id) => {
             const show: any = a[id]
@@ -61,6 +69,7 @@ function mostrarJanelaReaberta(titulo: string, candidato: Candidato) {
         })
         return a
     })
+    if (jaAponta) return
     if (!mudados.length) return falhaAlta("fonte-ao-vivo-reabriu-sem-item", `nenhum item com a janela "${titulo}" para apontar a reaberta`)
     saved.set(false)
 }

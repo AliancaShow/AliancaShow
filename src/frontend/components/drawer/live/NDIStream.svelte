@@ -139,7 +139,7 @@
     function pedirResolucao(token: string, janela: any, reusar = false): Promise<any> {
         const k = JSON.stringify([janela?.name || "", janela?.fonteId || "", janela?.icone || ""])
         const recente = resolucoes.get(k)
-        if (reusar && recente && Date.now() - recente.em < RESOLUCAO_MS && streams.has(recente.r.fonteId)) return Promise.resolve({ ...recente.r, token })
+        if (reusar && recente && Date.now() - recente.em < RESOLUCAO_MS && streamVivo(recente.r.fonteId)) return Promise.resolve({ ...recente.r, token })
         return new Promise<any>((resolve) => {
             const prazo = setTimeout(() => {
                 respostas.delete(token)
@@ -159,8 +159,15 @@
     }
 
     // a mesma janela de programa na mesma janela do app divide UM stream (contagem)
-    const streams = new Map<string, { stream: Promise<MediaStream>; n: number; parar: ReturnType<typeof setTimeout> | null }>()
+    const streams = new Map<string, { stream: Promise<MediaStream>; n: number; parar: ReturnType<typeof setTimeout> | null; s: MediaStream | null }>()
+    /** o stream da janela existe e nao terminou (BAIXO-1 da revisao B: a janela pode fechar nos 2 s sem dono, sem ninguem ouvindo o ended) */
+    function streamVivo(fonteId: string): boolean {
+        const atual = streams.get(fonteId)
+        if (!atual) return false
+        return !atual.s || atual.s.getVideoTracks()[0]?.readyState === "live"
+    }
     function pegarStream(fonteId: string, maxFrameRate: number): Promise<MediaStream> {
+        if (streams.has(fonteId) && !streamVivo(fonteId)) esquecerStream(fonteId)
         const atual = streams.get(fonteId)
         if (atual) {
             atual.n++
@@ -170,8 +177,12 @@
         }
         const constraints: any = { audio: false, video: { mandatory: { chromeMediaSource: "desktop", chromeMediaSourceId: fonteId, maxWidth: 1920, maxHeight: 1080, maxFrameRate } } }
         const stream = navigator.mediaDevices.getUserMedia(constraints)
-        streams.set(fonteId, { stream, n: 1, parar: null })
-        stream.catch(() => streams.delete(fonteId))
+        const novo = { stream, n: 1, parar: null, s: null as MediaStream | null }
+        streams.set(fonteId, novo)
+        stream.then(
+            (s) => (novo.s = s),
+            () => streams.get(fonteId) === novo && streams.delete(fonteId)
+        )
         return stream
     }
     function soltarStream(fonteId: string) {
@@ -287,11 +298,16 @@
             fonteId = id
             track = s.getVideoTracks()[0] || null
             if (!track || track.readyState === "ended") {
+                // a janela fechou entre a resolucao e a captura (ou nos 2 s sem dono): e "fechada", nao defeito (BAIXO-1)
                 esquecerStream(id)
-                throw new Error("a captura da janela ja chegou terminada")
+                soltarStream(id)
+                track = null
+                fonteId = null
+                local("fechada")
+                return agendarResolver(1000)
             }
             track.addEventListener("ended", aoFechar)
-            track.addEventListener("mute", aoMutar)
+            track.addEventListener("mute", aoMutarEvento)
             track.addEventListener("unmute", aoDesmutar)
             if (timerSegura) clearTimeout(timerSegura)
             escondido = false
@@ -315,7 +331,7 @@
         timerResolver = null
         if (track) {
             track.removeEventListener("ended", aoFechar)
-            track.removeEventListener("mute", aoMutar)
+            track.removeEventListener("mute", aoMutarEvento)
             track.removeEventListener("unmute", aoDesmutar)
         }
         track = null
@@ -338,9 +354,13 @@
     }
     // minimizada? O `mute` NAO basta (revisao M5, medido 14/dez): o Electron 37 dispara `mute` ao minimizar, mas tambem numa janela
     // PARADA (Paint sem cursor: mute em ~5 s, 0 quadros por 60 s, o <video> segue com a ultima imagem). Quem decide e a lista do
-    // desktopCapturer: minimizada SAI da lista; parada continua nela (pela regra 1, o mesmo fonteId). Mudo: confere a cada 2 s.
+    // desktopCapturer: minimizada SAI da lista; parada continua nela (pela regra 1, o mesmo fonteId). Mudo: confere em 2 s, depois a cada 10 s.
+    // Custo (MEDIO-2 da revisao B): cada getSources trava o processo principal ~60 ms. So as SAIDAS conferem (o estado e o aviso vem so
+    // delas, B3; a principal segue com a ultima imagem); a lista e dividida no principal por 1,5 s; depois do 1o "ainda listada", 10 s.
+    const MUDO_DE_NOVO_MS = 10_000
     let conferindoMudo = 0
-    function aoMutar() {
+    function aoMutar(espera = SEGURA_MS) {
+        if (!naSaida) return
         if (timerSegura) clearTimeout(timerSegura)
         const id = fonteId
         const vez = ++conferindoMudo
@@ -351,9 +371,11 @@
             const listada = r?.fonteId === id
             escondido = !listada
             local(listada ? "ok" : "minimizada")
-            aoMutar()
-        }, SEGURA_MS)
+            // minimizada volta pelo `unmute`; parada continua no ar: os dois so conferem de novo em 10 s
+            aoMutar(MUDO_DE_NOVO_MS)
+        }, espera)
     }
+    const aoMutarEvento = () => aoMutar()
     function aoDesmutar() {
         conferindoMudo++
         if (timerSegura) clearTimeout(timerSegura)
