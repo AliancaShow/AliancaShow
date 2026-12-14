@@ -1,5 +1,9 @@
 <script lang="ts">
+    import { onDestroy } from "svelte"
     import { selected } from "../../stores"
+    import { naoEMostrar } from "../../utils/aliancaTela"
+    import { CATEGORIA_NO_MOSTRAR } from "../../utils/aliancaSoltarArquivoLogica"
+    import { newToast } from "../../utils/common"
     import { mediaExtensions } from "../../values/extensions"
     import { type DropAreas, ondrop, validateDrop } from "../helpers/drop"
     import { deselect } from "../helpers/select"
@@ -65,10 +69,18 @@
             if (ultimoDragover <= saiu && !soltando) fileOver = false
         }, 400)
     }
+    // revisão B9: nenhum temporizador sobra depois que a área sai da tela
+    let adiado: ReturnType<typeof setTimeout> | null = null
+    onDestroy(() => {
+        if (saidaPendente) clearTimeout(saidaPendente)
+        if (adiado) clearTimeout(adiado)
+    })
     function dropNaJanela() {
         if (!fileOver) return
         // depois deste drop inteiro (o desta area le o alvo antes); o `soltando` cobre o caminho "arquivo da web", que espera o base64
-        setTimeout(() => {
+        if (adiado) clearTimeout(adiado)
+        adiado = setTimeout(() => {
+            adiado = null
             if (!soltando) desligarArquivo()
         }, 0)
     }
@@ -243,6 +255,13 @@
     }
 
     function onTouchEnd(e: TouchEvent) {
+        // leva J (revisão B3): o soltar por toque não passa pelo `drop` do ShowsTabs; a mesma regra do Mostrar vale aqui (mudar a categoria de
+        // uma música é recusado no Mostrar)
+        if (hover && active && id === "navigation" && ($selected.id === "show" || $selected.id === "show_drawer") && !naoEMostrar()) {
+            hover = false
+            newToast(CATEGORIA_NO_MOSTRAR)
+            return
+        }
         if (hover && active) {
             // simulate a drop event
             ondrop(e, id)

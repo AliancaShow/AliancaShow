@@ -70,8 +70,10 @@
         const item = e.target instanceof Element ? e.target.closest(".selectElem")?.getAttribute("data-item") : null
         const alvo = categoriaDoAlvo(item, $categories)
         if (!alvo) return
-        const musicas = (arrasto.data || []).filter((a: any) => a?.id && $shows[a.id]).length
-        if (!musicas) return
+        const todas = (arrasto.data || []).filter((a: any) => a?.id && $shows[a.id])
+        if (!todas.length) return
+        // revisão B2: a que já estava nesta categoria não "foi movida"
+        const musicas = todas.filter((a: any) => ($shows[a.id].category ?? null) !== alvo.id).length
         if (!naoEMostrar()) {
             e.preventDefault()
             e.stopPropagation()
@@ -79,7 +81,7 @@
             return
         }
         // o DropArea grava logo depois (mesmo evento): o aviso sai em seguida
-        setTimeout(() => newToast(avisoDaCategoria(musicas, alvo.nome)))
+        if (musicas) setTimeout(() => newToast(avisoDaCategoria(musicas, alvo.nome)))
     }
 </script>
 
