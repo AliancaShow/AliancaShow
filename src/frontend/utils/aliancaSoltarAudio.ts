@@ -6,31 +6,29 @@
 import { get } from "svelte/store"
 import { Main } from "../../types/IPC/Main"
 import { addDrawerFolder } from "../components/helpers/dropActions"
+import { history } from "../components/helpers/history"
 import { requestMain } from "../IPC/main"
-import { audioFolders, drawerTabsData, media } from "../stores"
+import { audioFolders, audioPlaylists, drawerTabsData, media } from "../stores"
+import { chaveNoMedia, indiceDoMedia } from "./aliancaBibliotecaMidiaLogica"
 import { newToast } from "./common"
 import { falhaAlta } from "./aliancaFalha"
 import { getAccess } from "./profile"
-import { avisoDoAudio, separarSoltos, type Solto } from "./aliancaSoltarArquivoLogica"
+import { avisoDaPlaylist, avisoDoAudio, separarSoltos, type Solto } from "./aliancaSoltarArquivoLogica"
 
 const normalizar = (c: string) => c.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase()
 
 /** o perfil só pode ver o Áudio? (o soltar recusa com aviso) */
 export const audioSoLeitura = () => getAccess("audio").global === "read"
 
-/** os caminhos dos arquivos soltos (o preload dá o caminho do disco de cada File) */
-export function caminhosSoltos(e: DragEvent): string[] {
-    return Array.from(e.dataTransfer?.files || [])
-        .map((f) => (window as any).api.showFilePath(f) as string)
-        .filter(Boolean)
+/** os caminhos dos arquivos soltos (o preload dá o caminho do disco de cada File) e quantos vieram SEM caminho (do navegador, de um anexo...) */
+export function caminhosSoltos(e: DragEvent): { caminhos: string[]; semCaminho: number } {
+    const arquivos = Array.from(e.dataTransfer?.files || [])
+    const caminhos = arquivos.map((f) => ((window as any).api.showFilePath(f) as string) || "").filter(Boolean)
+    return { caminhos, semCaminho: arquivos.length - caminhos.length }
 }
 
-/**
- * Soltar no Áudio. `pastaAberta`: o nome da pasta do disco aberta na lista (a música não é copiada para ela; o aviso diz onde ficou).
- * Fora de uma pasta do disco, a lista passa para Favoritos para a pessoa ver o que entrou.
- */
-export async function soltarNaGavetaDeAudio(caminhos: string[], pastaAberta?: string): Promise<void> {
-    if (audioSoLeitura()) return newToast("Seu perfil só pode ver o Áudio: nada foi adicionado")
+/** pasta ou arquivo: quem diz é o disco (o tipo do File engana: flac/opus sem tipo no Windows viravam "pasta") */
+async function lerSoltos(caminhos: string[]): Promise<Solto[]> {
     const itens: Solto[] = []
     for (const c of caminhos) {
         const info = await requestMain(Main.FILE_INFO, c)
@@ -40,7 +38,16 @@ export async function soltarNaGavetaDeAudio(caminhos: string[], pastaAberta?: st
         }
         itens.push({ caminho: c, pasta: !!info.folder })
     }
-    const s = separarSoltos(itens)
+    return itens
+}
+
+/**
+ * Soltar no Áudio. `pastaAberta`: o nome da pasta do disco aberta na lista (a música não é copiada para ela; o aviso diz onde ficou).
+ * Fora de uma pasta do disco, a lista passa para Favoritos para a pessoa ver o que entrou.
+ */
+export async function soltarNaGavetaDeAudio(caminhos: string[], pastaAberta?: string, semCaminho = 0): Promise<void> {
+    if (audioSoLeitura()) return newToast("Este perfil só pode ver o Áudio: nada foi adicionado")
+    const s = separarSoltos(await lerSoltos(caminhos))
 
     // pastas: confere antes (o addDrawerFolder daria o aviso dele, "Este diretório já existe")
     const ja = new Set(Object.values(get(audioFolders)).map((a: any) => normalizar(a.path || "")))
@@ -56,8 +63,11 @@ export async function soltarNaGavetaDeAudio(caminhos: string[], pastaAberta?: st
     }
 
     // músicas: Favoritos do Áudio (o mesmo formato do "favoritar" do menu: `audio` e `favourite` no `media`)
+    // a chave que o `media` já usa para o arquivo (outra barra ou maiúscula): senão nasceriam duas entradas e o "já estava" não reconheceria
     const m = get(media)
-    const novas = s.audios.filter((c) => !(m[c]?.favourite === true && m[c]?.audio === true))
+    const indice = indiceDoMedia(m)
+    const chaves = Array.from(new Set(s.audios.map((c) => chaveNoMedia(m, c, indice))))
+    const novas = chaves.filter((c) => !(m[c]?.favourite === true && m[c]?.audio === true))
     if (novas.length) {
         media.update((a) => {
             for (const c of novas) {
@@ -70,7 +80,20 @@ export async function soltarNaGavetaDeAudio(caminhos: string[], pastaAberta?: st
         if (!pastaAberta) abrirFavoritos()
     }
 
-    const aviso = avisoDoAudio({ favoritos: novas.length, jaEram: s.audios.length - novas.length, pastas, pastasRepetidas, recusados: s.midias.length + s.outros.length, pastaAberta: novas.length ? pastaAberta : undefined })
+    const aviso = avisoDoAudio({ favoritos: novas.length, jaEram: chaves.length - novas.length, pastas, pastasRepetidas, recusadosMidia: s.midias.length, recusadosOutros: s.outros.length, semCaminho, pastaAberta: novas.length ? pastaAberta : undefined })
+    if (aviso) newToast(aviso)
+}
+
+/** música solta na linha de uma PLAYLIST da árvore: entra no fim dela (Ctrl+Z desfaz, o mesmo histórico do arrastar da gaveta); o resto recusa */
+export async function soltarNaPlaylist(playlistId: string, caminhos: string[], semCaminho = 0): Promise<void> {
+    if (audioSoLeitura()) return newToast("Este perfil só pode ver o Áudio: nada foi adicionado")
+    const lista = get(audioPlaylists)[playlistId]
+    if (!lista) return falhaAlta("soltar-audio", `a playlist ${playlistId} não existe mais`)
+    const s = separarSoltos(await lerSoltos(caminhos))
+    const ja = new Set((lista.songs || []).map((c: string) => normalizar(c)))
+    const novas = Array.from(new Set(s.audios)).filter((c) => !ja.has(normalizar(c)))
+    if (novas.length) history({ id: "UPDATE", oldData: { id: playlistId }, newData: { key: "songs", data: [...(lista.songs || []), ...novas] }, location: { page: "drawer", id: "audio_playlist_key" } })
+    const aviso = avisoDaPlaylist({ entraram: novas.length, jaEstavam: s.audios.length - novas.length, recusados: s.pastas.length + s.midias.length + s.outros.length, semCaminho, nome: lista.name || "sem nome" })
     if (aviso) newToast(aviso)
 }
 

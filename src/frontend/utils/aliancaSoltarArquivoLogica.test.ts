@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { ehAudioDaBiblioteca, ehDaBiblioteca, ehVideoOuImagem } from "./aliancaBibliotecaMidiaLogica"
-import { audioAceitaSoltar, avisoDaCategoria, avisoDaPastaVazia, avisoDoAudio, avisoDoImportar, CATEGORIA_NO_MOSTRAR, categoriaDoAlvo, separarSoltos } from "./aliancaSoltarArquivoLogica"
+import { ehAudioDaBiblioteca, ehDaBiblioteca, ehVideoOuImagem, tipoNaBiblioteca } from "./aliancaBibliotecaMidiaLogica"
+import { audioAceitaSoltar, avisoDaCategoria, avisoDaPlaylist, avisoSemCaminho, avisoDaPastaVazia, avisoDoAudio, avisoDoImportar, CATEGORIA_NO_MOSTRAR, categoriaDoAlvo, separarSoltos } from "./aliancaSoltarArquivoLogica"
 
 describe("leva J (4): o que a biblioteca aceita", () => {
     it("música entra (qualquer caixa); MIDI e pdf não", () => {
@@ -56,16 +56,20 @@ describe("leva J (4): avisos da Mídia", () => {
 })
 
 describe("leva J (4): avisos do Áudio", () => {
-    const z = { favoritos: 0, jaEram: 0, pastas: 0, pastasRepetidas: 0, recusados: 0 }
+    const z = { favoritos: 0, jaEram: 0, pastas: 0, pastasRepetidas: 0, recusadosMidia: 0, recusadosOutros: 0 }
     it("músicas em Favoritos, dizendo que não copiou para a pasta aberta", () => {
         expect(avisoDoAudio({ ...z, favoritos: 1 })).toBe("1 música em Favoritos do Áudio")
-        expect(avisoDoAudio({ ...z, favoritos: 2, pastaAberta: "Hinos" })).toBe('2 músicas em Favoritos do Áudio (não copiei para a pasta "Hinos")')
+        expect(avisoDoAudio({ ...z, favoritos: 2, pastaAberta: "Hinos" })).toBe('2 músicas em Favoritos do Áudio (não foram copiadas para a pasta "Hinos")')
+        expect(avisoDoAudio({ ...z, favoritos: 1, pastaAberta: "Hinos" })).toBe('1 música em Favoritos do Áudio (não foi copiada para a pasta "Hinos")')
         expect(avisoDoAudio({ ...z, jaEram: 1 })).toBe("1 música já estava em Favoritos")
     })
     it("pastas, pasta repetida e recusa juntas", () => {
         expect(avisoDoAudio({ ...z, pastas: 1 })).toBe("1 pasta de áudio adicionada")
         expect(avisoDoAudio({ ...z, pastasRepetidas: 1 })).toBe("Esta pasta já está no Áudio")
-        expect(avisoDoAudio({ ...z, favoritos: 1, recusados: 2 })).toBe("1 música em Favoritos do Áudio · Aqui só entra música ou pasta. Fotos e vídeos vão na Mídia")
+        expect(avisoDoAudio({ ...z, favoritos: 1, recusadosMidia: 2 })).toBe("1 música em Favoritos do Áudio · Aqui só entra música ou pasta. Fotos e vídeos vão na Mídia")
+        // pdf/.mid: a frase da Mídia não ajuda
+        expect(avisoDoAudio({ ...z, recusadosOutros: 1 })).toBe("Aqui só entra música ou pasta")
+        expect(avisoDoAudio({ ...z, recusadosMidia: 1, recusadosOutros: 1 })).toBe("Aqui só entra música ou pasta. Fotos e vídeos vão na Mídia")
         expect(avisoDoAudio(z)).toBe("")
     })
     it("quando o Áudio aceita o soltar (M5.1: a playlist aberta já tratou; só leitura não)", () => {
@@ -96,5 +100,32 @@ describe("leva J (4, M4): música solta numa categoria da árvore de Shows", () 
         expect(avisoDaCategoria(1, "Louvor")).toBe('Música movida para a categoria "Louvor" · Ctrl+Z desfaz')
         expect(avisoDaCategoria(3, null)).toBe('3 músicas movidas para "Sem categoria" · Ctrl+Z desfaz')
         expect(CATEGORIA_NO_MOSTRAR).toMatch(/Mostrar/)
+    })
+})
+
+describe("leva J (revisão M2): o tipo de um caminho da biblioteca (Ctrl+K)", () => {
+    it("música nunca é imagem", () => {
+        for (const c of ["C:/m/a.mp3", "x.WAV", "x.flac", "x.m4a"]) expect(tipoNaBiblioteca(c), c).toBe("audio")
+        for (const c of ["x.mp4", "x.MOV", "x.mkv"]) expect(tipoNaBiblioteca(c), c).toBe("video")
+        for (const c of ["x.jpg", "x.png"]) expect(tipoNaBiblioteca(c), c).toBe("image")
+    })
+})
+
+describe("leva J (revisão M3): o que veio sem lugar no disco é avisado", () => {
+    it("Mídia e Áudio dizem quantos e o que fazer", () => {
+        expect(avisoSemCaminho(0)).toBe("")
+        expect(avisoSemCaminho(1)).toBe("1 arquivo não tem lugar no disco (veio do navegador?): salve no computador e solte de lá")
+        expect(avisoSemCaminho(2)).toMatch(/^2 arquivos não têm lugar no disco/)
+        expect(avisoDoImportar({ audios: 0, midias: 0, tentou: false, semCaminho: 1 })).toBe(avisoSemCaminho(1))
+        expect(avisoDoImportar({ audios: 1, midias: 0, tentou: true, semCaminho: 1 })).toBe("1 música importada (o arquivo fica onde está) · " + avisoSemCaminho(1))
+        expect(avisoDoAudio({ favoritos: 0, jaEram: 0, pastas: 0, pastasRepetidas: 0, recusadosMidia: 0, recusadosOutros: 0, semCaminho: 3 })).toBe(avisoSemCaminho(3))
+    })
+})
+
+describe("leva J (revisão B1): música solta na linha de uma playlist", () => {
+    it("entra, já estava, recusa e sem caminho", () => {
+        expect(avisoDaPlaylist({ entraram: 2, jaEstavam: 0, recusados: 0, nome: "Ofertório" })).toBe('2 músicas na playlist "Ofertório"')
+        expect(avisoDaPlaylist({ entraram: 0, jaEstavam: 1, recusados: 1, nome: "X" })).toBe('1 música já estava na playlist "X" · Na playlist só entra música')
+        expect(avisoDaPlaylist({ entraram: 0, jaEstavam: 0, recusados: 0, semCaminho: 1, nome: "X" })).toBe(avisoSemCaminho(1))
     })
 })

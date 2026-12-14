@@ -13,7 +13,7 @@
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import NavigationSections from "./NavigationSections.svelte"
-    import { caminhosSoltos, soltarNaGavetaDeAudio } from "../../../utils/aliancaSoltarAudio"
+    import { caminhosSoltos, soltarNaGavetaDeAudio, soltarNaPlaylist } from "../../../utils/aliancaSoltarAudio"
 
     const profile = getAccess("audio")
     $: readOnly = profile.global === "read"
@@ -128,7 +128,21 @@
         if (!e.dataTransfer?.files?.length) return
         e.preventDefault()
         e.stopPropagation()
-        void soltarNaGavetaDeAudio(caminhosSoltos(e))
+        const { caminhos, semCaminho } = caminhosSoltos(e)
+        // na linha de uma PLAYLIST: entra nela (revisão B1); no resto da árvore: Favoritos / pasta de áudio
+        const playlistId = playlistDoAlvo(e.target)
+        if (playlistId) void soltarNaPlaylist(playlistId, caminhos, semCaminho)
+        else void soltarNaGavetaDeAudio(caminhos, undefined, semCaminho)
+    }
+    function playlistDoAlvo(alvo: EventTarget | null): string | null {
+        const item = alvo instanceof Element ? alvo.closest(".selectElem")?.getAttribute("data-item") : null
+        if (!item) return null
+        try {
+            const id = JSON.parse(item)
+            return typeof id === "string" && $audioPlaylists[id] ? id : null
+        } catch {
+            return null
+        }
     }
 </script>
 

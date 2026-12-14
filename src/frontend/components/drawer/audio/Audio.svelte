@@ -319,6 +319,8 @@
     // aqui só fora dela (M5.1). Entradas, metrônomo e efeitos não são lista de músicas: o drop passa reto.
     $: pastaAberta = !isDefault && !playlist && active ? (rootPath === path ? $audioFolders[active]?.name || "" : splitPath(path).name) || undefined : undefined
     const aceita = (e: DragEvent) => audioAceitaSoltar({ jaTratado: e.defaultPrevented, playlist: !!playlist, aba: active, soLeitura: false })
+    // leva J (4, revisão M1): com Favoritos JÁ aberto, a música solta (ou favoritada pelo menu) aparece na hora: a lista depende do `$media`
+    $: if (active === "favourites" && $media) updateContent()
     function arrastandoDoComputador(e: DragEvent) {
         if (!e.dataTransfer?.types?.includes("Files") || !aceita(e)) return
         e.preventDefault()
@@ -328,7 +330,8 @@
         e.preventDefault()
         e.stopPropagation()
         // so-leitura: soltarNaGavetaDeAudio recusa com aviso (nunca calado)
-        void soltarNaGavetaDeAudio(caminhosSoltos(e), pastaAberta)
+        const { caminhos, semCaminho } = caminhosSoltos(e)
+        void soltarNaGavetaDeAudio(caminhos, pastaAberta, semCaminho)
     }
 </script>
 
