@@ -9,6 +9,7 @@ import { falhaAlta } from "../../utils/aliancaFalha"
 import { adicionarNoCultoAtual, cultoAtualDe, mostrarNaBiblioteca } from "../../utils/aliancaCultoAtual"
 import { tipoNaBiblioteca } from "../../utils/aliancaCultoAtualLogica"
 import type { ContextMenuItem } from "./contextMenus"
+import { criarItensDoRoteiro } from "./aliancaMenuRoteiro"
 
 export const ITEM_BIBLIOTECA = "alianca_culto_biblioteca"
 export const ITEM_ADICIONAR = "alianca_culto_adicionar"
@@ -26,8 +27,13 @@ function itemDoAlvo(alvo: Element | null): { indice: number; id: string; tipo: s
     return { indice, id, tipo: item?.id === id ? item.type || "show" : "" }
 }
 
+/**
+ * Os itens do culto anterior. Leva J: espalha também os itens dos blocos do roteiro (aliancaMenuRoteiro.criarItensDoRoteiro), para eles entrarem
+ * pelo MESMO Object.assign do `aliancaMenusBiblioteca.ts` sem mexer nele (TOPO travado). O efeito de topo não muda de natureza.
+ */
 export function criarItensDoCulto(alvo: () => Element | null): { [id: string]: ContextMenuItem } {
     return {
+        ...criarItensDoRoteiro(alvo),
         [ITEM_BIBLIOTECA]: {
             label: "Mostrar na biblioteca",
             icon: "search",

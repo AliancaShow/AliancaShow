@@ -27,6 +27,8 @@
     import { sirvo, sirvoAvisos, sirvoRoteiro } from "../../utils/aliancaSirvo"
     import { cabecalhoTrancado, papelDoItem } from "../../utils/aliancaSirvoProjeto"
     import { alvoDoBloco } from "../../utils/aliancaSolteNoBlocoLogica"
+    import { foraDoRoteiro, indiceDoRodape, type Fora } from "../../utils/aliancaRoteiroBlocosLogica"
+    import { novoBloco } from "../context/aliancaMenuRoteiro"
     import { cultoAtualDe } from "../../utils/aliancaCultoAtual"
     import { sufixoDoMenu } from "../../utils/aliancaCultoAtualLogica"
     import { CONTEXTOS_DO_CULTO_ANTERIOR } from "../context/aliancaMenusBibliotecaLayouts"
@@ -158,6 +160,29 @@
         if ((item.type || "show") === "show") return $shows[item.id]?.name || item.name || "(sem nome)"
         return item.name || removeExtension(getFileName(item.id)) || "(sem nome)"
     }
+    // ----- leva J (André 14/dez): o ⚠ do item fora do roteiro, o menu de cada tipo de cabeçalho, o "só no Show" e o "＋ Novo bloco" -----
+    $: ligado = !!projeto?.sirvo?.eventId && !$editingProjectTemplate
+    $: fora = $editingProjectTemplate ? new Map<number, Fora>() : foraDoRoteiro(itens)
+    const TEXTO_FORA: Record<Fora, string> = {
+        solto: "Fora do roteiro: este item está no culto, mas em nenhum bloco. Arraste para um bloco ou use o botão direito → Adicionar ao roteiro.",
+        depois: "Fora do roteiro: este item está no culto, mas em nenhum bloco. Arraste para um bloco ou use o botão direito → Adicionar ao roteiro.",
+        lapide: "O bloco deste item saiu do Sirvo. Arraste para outro bloco se ele ainda vai acontecer."
+    }
+    /** a classe de menu do cabeçalho: o do Sirvo e o rodapé têm menu próprio; no culto só leitura, nenhum */
+    function menuDoCabecalho(item: ProjectShowRef, soLeitura: boolean): string {
+        if (soLeitura) return ""
+        const papel = $editingProjectTemplate ? null : papelDoItem(item)
+        if (papel === "rodape") return "context #project_section_rodape"
+        if (papel === "cabecalho" && cabecalhoTrancado(projeto, item)) return "context #project_section_sirvo"
+        return "context #project_section"
+    }
+    const soNoShow = (item: ProjectShowRef, ehLigado: boolean) => ehLigado && !papelDoItem(item)
+    // a linha "＋ Novo bloco": logo antes do rodapé (ou no fim). Some no só leitura e no modelo
+    $: rodapeEm = indiceDoRodape(itens)
+    $: mostrarSinal = !projetoSoLeitura && !$editingProjectTemplate
+    // o espaço vazio do roteiro abre "Novo bloco" (B6: nunca no só leitura nem no modelo)
+    $: menuDoVazio = !projetoSoLeitura && !$editingProjectTemplate ? "context #project_roteiro" : ""
+
     const contextoDe = (t: string | undefined) => ((t || "show") === "show" ? "show" : t === "video" || t === "image" ? "media" : t)
     const noArDe = (item: ProjectShowRef) => telaoLigado && (item.type || "show") === "show" && noArIds.has(item.id)
 
@@ -185,7 +210,6 @@
     function abrir(item: ProjectShowRef, index: number, e?: MouseEvent) {
         abrirItemDoRoteiro(item as any, index, { ctrl: !!(e?.ctrlKey || e?.metaKey), shift: !!e?.shiftKey })
     }
-
 </script>
 
 {#if ao.aceso}
@@ -218,74 +242,86 @@
 {#if projetoId && projeto}
     <div class="lista" data-acao="lista-roteiro">
         <SirvoProjetoFaixa />
-        <Autoscroll timeout={150}>
-            <DropArea id="project" selectChildren hoverTimeout={150} file let:fileOver>
-                <!-- o item que era o primeiro da lista volta na posicao 0: a linha dele fica no topo -->
-                {#each tiradasPorPos.get(0) || [] as t (t.chave)}
-                    <AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} />
-                {/each}
-                {#each blocos as b (b.chave)}
-                    {#if b.cabecalho}
-                        {@const cab = b.cabecalho}
-                        {@const idSirvo = blocoDoSirvo(b)}
-                        {@const alvo = alvoDoBloco({ papel: papelDoItem(cab.item), trancado: !!(projeto?.sectionsLocked || idSirvo), noAr: !!idSirvo && idSirvo === roteiroVivo, vazio: !b.linhas.length })}
-                        <!-- leva E (E2): cabecalho trancado ou no ar = um alvo so (o item entra no topo do bloco); bloco vazio ganha a faixa "Solte aqui" -->
-                        {#if idSirvo && idSirvo === roteiroVivo}
-                            <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver}>
-                                <AliancaBlocoVivo blocoId={idSirvo} nome={nomeBloco(b)} />
-                            </AliancaSolteNoBloco>
-                        {:else if alvo.cobrir}
-                            <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver}>
-                                <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={false} selectable={false}>
-                                    <button class="bloco {projetoSoLeitura ? '' : 'context #project_section'}" data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
-                                        <span>{nomeBloco(b) || "(sem nome)"}</span><span class="tempo">{duracaoDoBloco(b)}</span>
+        <div class="areaRoteiro {menuDoVazio}" data-acao="area-roteiro" data-menu-titulo="Roteiro">
+            <Autoscroll timeout={150}>
+                <DropArea id="project" selectChildren hoverTimeout={150} file let:fileOver>
+                    <!-- o item que era o primeiro da lista volta na posicao 0: a linha dele fica no topo -->
+                    {#each tiradasPorPos.get(0) || [] as t (t.chave)}
+                        <div class="nocontext"><AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} /></div>
+                    {/each}
+                    {#each blocos as b (b.chave)}
+                        {#if b.cabecalho}
+                            {@const cab = b.cabecalho}
+                            {#if mostrarSinal && cab.index === rodapeEm}
+                                <button class="novoBloco nocontext" data-acao="novo-bloco" tabindex="-1" on:mousedown|preventDefault on:click={() => novoBloco(null)}>＋ Novo bloco</button>
+                            {/if}
+                            {@const idSirvo = blocoDoSirvo(b)}
+                            {@const alvo = alvoDoBloco({ papel: papelDoItem(cab.item), trancado: !!(projeto?.sectionsLocked || idSirvo), noAr: !!idSirvo && idSirvo === roteiroVivo, vazio: !b.linhas.length })}
+                            <!-- leva E (E2): cabecalho trancado ou no ar = um alvo so (o item entra no topo do bloco); bloco vazio ganha a faixa "Solte aqui" -->
+                            {#if idSirvo && idSirvo === roteiroVivo}
+                                <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver}>
+                                    <!-- leva J (B6): o bloco no ar tem o menu do cabeçalho do Sirvo (nunca o do espaço vazio) -->
+                                    <div class={projetoSoLeitura ? "nocontext" : "context #project_section_sirvo"} data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"}>
+                                        <AliancaBlocoVivo blocoId={idSirvo} nome={nomeBloco(b)} />
+                                    </div>
+                                </AliancaSolteNoBloco>
+                            {:else if alvo.cobrir}
+                                <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver}>
+                                    <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={false} selectable={false}>
+                                        <button class="bloco {menuDoCabecalho(cab.item, !!projetoSoLeitura)}" data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
+                                            <span>{nomeBloco(b) || "(sem nome)"}</span>{#if soNoShow(cab.item, ligado)}<span class="soShow" data-acao="so-no-show" data-title="Bloco só deste computador: não vai para o Sirvo.">só no Show</span>{/if}<span class="tempo">{duracaoDoBloco(b)}</span>
+                                        </button>
+                                    </SelectElem>
+                                </AliancaSolteNoBloco>
+                            {:else}
+                                <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={true} selectable={true}>
+                                    <button class="bloco {menuDoCabecalho(cab.item, !!projetoSoLeitura)}" data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
+                                        <span>{nomeBloco(b) || "(sem nome)"}</span>{#if soNoShow(cab.item, ligado)}<span class="soShow" data-acao="so-no-show" data-title="Bloco só deste computador: não vai para o Sirvo.">só no Show</span>{/if}<span class="tempo">{duracaoDoBloco(b)}</span>
                                     </button>
                                 </SelectElem>
-                            </AliancaSolteNoBloco>
-                        {:else}
-                            <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={true} selectable={true}>
-                                <button class="bloco {projetoSoLeitura ? '' : 'context #project_section'}" data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
-                                    <span>{nomeBloco(b) || "(sem nome)"}</span><span class="tempo">{duracaoDoBloco(b)}</span>
-                                </button>
-                            </SelectElem>
+                            {/if}
+                            {#each tiradasPorPos.get(b.cabecalho.index + 1) || [] as t (t.chave)}
+                                <div class="nocontext"><AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} /></div>
+                            {/each}
+                            {#if alvo.faixa}
+                                <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver} faixa />
+                            {/if}
                         {/if}
-                        {#each tiradasPorPos.get(b.cabecalho.index + 1) || [] as t (t.chave)}
-                            <AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} />
-                        {/each}
-                        {#if alvo.faixa}
-                            <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver} faixa />
-                        {/if}
-                    {/if}
-                    {#each b.linhas as l (l.item.id + ":" + l.index)}
-                        {@const trava = projeto?.sectionsLocked}
-                        {@const suf = sufixo(l.item.type, projetoId || null, cultoAtual)}
-                        {@const av = avisoDoRoteiro(l.item)}
-                        {#if av}
-                            {@const travaAviso = !!(projeto?.sectionsLocked || cabecalhoTrancado(projeto, l.item))}
-                            <SelectElem id="show" data={{ ...l.item, index: l.index }} {fileOver} borders="edges" trigger="column" draggable={!travaAviso} selectable={!travaAviso}>
-                                <button class="item aviso {projetoSoLeitura ? '' : 'context #project_section'}" data-indice={l.index} data-id={l.item.id} data-menu-titulo={av.nome} data-title={av.dica} data-acao={av.tipo === "rascunho" ? "roteiro-rascunho" : null} tabindex="-1" on:click={(e) => (av.tipo === "rascunho" ? abrirRascunho(l.item) : abrir(l.item, l.index, e))}>
-                                    <span class="tipo marca {av.tipo}">{av.marca}</span>
-                                    <span class="nome">{av.nome}</span>
-                                </button>
-                            </SelectElem>
-                        {:else}
-                        <SelectElem id="show" dropAbove={false} triggerOnHover data={{ ...l.item, name: nomeDe(l.item, $shows), index: l.index }} {fileOver} borders={l.item.type === "show_placeholder" ? "all" : "edges"} trigger="column" draggable={!trava} selectable={!trava}>
-                            <button class="item {classeDoMenu(l.item.type, suf, !!projetoSoLeitura)}" data-indice={l.index} data-id={l.item.id} data-show={(l.item.type || "show") === "show" ? l.item.id : undefined} data-menu-titulo={nomeDe(l.item, $shows)} class:sel={$activeShow?.index === l.index && $activeShow?.id === l.item.id} tabindex="-1" on:click={(e) => abrir(l.item, l.index, e)}>
-                                <span class="tipo">{tipoDe(l.item, [$shows, musicas])}</span>
-                                <span class="nome">{nomeDe(l.item, $shows)}</span>
-                                {#if noArDe(l.item)}<span class="noar">NO AR</span>{/if}
-                                {#if podeTirar}<span class="x" role="none" />{/if}
-                            </button>
-                        </SelectElem>
-                        {/if}
-                        {#each tiradasPorPos.get(l.index + 1) || [] as t (t.chave)}
-                            <AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} />
+                        {#each b.linhas as l (l.item.id + ":" + l.index)}
+                            {@const trava = projeto?.sectionsLocked}
+                            {@const suf = sufixo(l.item.type, projetoId || null, cultoAtual)}
+                            {@const av = avisoDoRoteiro(l.item)}
+                            {#if av}
+                                {@const travaAviso = !!(projeto?.sectionsLocked || cabecalhoTrancado(projeto, l.item))}
+                                <SelectElem id="show" data={{ ...l.item, index: l.index }} {fileOver} borders="edges" trigger="column" draggable={!travaAviso} selectable={!travaAviso}>
+                                    <button class="item aviso {projetoSoLeitura ? '' : 'context #project_section'}" data-indice={l.index} data-id={l.item.id} data-menu-titulo={av.nome} data-title={av.dica} data-acao={av.tipo === "rascunho" ? "roteiro-rascunho" : null} tabindex="-1" on:click={(e) => (av.tipo === "rascunho" ? abrirRascunho(l.item) : abrir(l.item, l.index, e))}>
+                                        <span class="tipo marca {av.tipo}">{av.marca}</span>
+                                        <span class="nome">{av.nome}</span>
+                                    </button>
+                                </SelectElem>
+                            {:else}
+                                <SelectElem id="show" dropAbove={false} triggerOnHover data={{ ...l.item, name: nomeDe(l.item, $shows), index: l.index }} {fileOver} borders={l.item.type === "show_placeholder" ? "all" : "edges"} trigger="column" draggable={!trava} selectable={!trava}>
+                                    <button class="item {classeDoMenu(l.item.type, suf, !!projetoSoLeitura)}" data-indice={l.index} data-id={l.item.id} data-show={(l.item.type || "show") === "show" ? l.item.id : undefined} data-menu-titulo={nomeDe(l.item, $shows)} class:sel={$activeShow?.index === l.index && $activeShow?.id === l.item.id} tabindex="-1" on:click={(e) => abrir(l.item, l.index, e)}>
+                                        <span class="tipo">{tipoDe(l.item, [$shows, musicas])}</span>
+                                        <span class="nome">{nomeDe(l.item, $shows)}</span>
+                                        {#if fora.has(l.index)}<span class="fora" data-acao="fora-do-roteiro" data-title={TEXTO_FORA[fora.get(l.index) || "solto"]}>⚠</span>{/if}
+                                        {#if noArDe(l.item)}<span class="noar">NO AR</span>{/if}
+                                        {#if podeTirar}<span class="x" role="none" />{/if}
+                                    </button>
+                                </SelectElem>
+                            {/if}
+                            {#each tiradasPorPos.get(l.index + 1) || [] as t (t.chave)}
+                                <div class="nocontext"><AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} /></div>
+                            {/each}
                         {/each}
                     {/each}
-                {/each}
-                {#if !itens.length}<p class="vazio">Roteiro vazio. Use “Adicionar ao roteiro”.</p>{/if}
-            </DropArea>
-        </Autoscroll>
+                    {#if !itens.length}<p class="vazio">{ligado ? "O Sirvo ainda não mandou blocos." : "Roteiro vazio. Clique em “＋ Novo bloco” e arraste itens da biblioteca para ele."}</p>{/if}
+                    {#if mostrarSinal && rodapeEm < 0}
+                        <button class="novoBloco nocontext" data-acao="novo-bloco" tabindex="-1" on:mousedown|preventDefault on:click={() => novoBloco(null)}>＋ Novo bloco</button>
+                    {/if}
+                </DropArea>
+            </Autoscroll>
+        </div>
     </div>
 {:else}
     <div class="lista"><p class="vazio">Nenhum culto aberto. Escolha o dia acima.</p></div>
@@ -493,6 +529,48 @@
     }
     .x {
         display: none;
+    }
+    /* leva J: o espaço vazio do roteiro (menu "Novo bloco") ocupa o resto da coluna */
+    .areaRoteiro {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .fora {
+        flex: none;
+        font-size: 11px;
+        color: var(--luz-ambar);
+        opacity: 0.55;
+    }
+    .item:hover .fora {
+        opacity: 1;
+    }
+    .soShow {
+        flex: none;
+        margin-left: auto;
+        font-size: 10px;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--luz-mudo);
+    }
+    .novoBloco {
+        width: calc(100% - 12px);
+        height: 24px;
+        margin: 8px 0 0 12px;
+        border: 1px dashed var(--luz-linha);
+        border-radius: var(--luz-raio-botao);
+        background: transparent;
+        font: inherit;
+        font-size: 11px;
+        color: var(--luz-mudo);
+        cursor: pointer;
+    }
+    .novoBloco:hover {
+        border-color: var(--luz-borda-forte);
+        color: var(--luz-texto);
+        background: var(--luz-hover);
     }
     .vazio {
         margin: 12px 8px;

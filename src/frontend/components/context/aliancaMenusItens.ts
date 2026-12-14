@@ -12,6 +12,7 @@ import { bibliaNoMenu } from "../../utils/aliancaBibliaNoCulto"
 import { acaoDaBiblioteca } from "./aliancaMenusBiblioteca"
 import { acaoDaCategoria } from "./aliancaMenuCategoria"
 import { acaoDoCulto } from "./aliancaMenuCulto"
+import { acaoDoRoteiro } from "./aliancaMenuRoteiro"
 import { acaoDeEditar } from "./aliancaMenusEditar"
 import type { ContextMenuItem } from "./contextMenus"
 
@@ -78,7 +79,8 @@ export function mostrarMandarSoNoMenu(): boolean {
  * A Biblia vem antes da biblioteca: o "＋ Adicionar ao roteiro" e o mesmo item nas duas, e a biblioteca nao tem destino para versiculos
  * (aliancaMenusBiblioteca e trava de topo; mexer nele pede aprovo). Leva 33: os itens da categoria de midia (`alianca_cat_*`) vem de
  * aliancaMenuCategoria (livre), antes da biblioteca. Leva E: os itens do culto anterior (`alianca_culto_*`) vem de aliancaMenuCulto (livre).
+ * Leva J: os itens dos blocos do roteiro (Novo bloco em qualquer ponto, ...) vem de aliancaMenuRoteiro (livre), antes da biblioteca.
  */
 export function acaoDoMenuAlianca(chamada: Parameters<typeof acaoDeEditar>[0]): boolean {
-    return acaoDeEditar(chamada) || bibliaNoMenu(chamada) || acaoDaCategoria(chamada) || acaoDoCulto(chamada) || acaoDaBiblioteca(chamada)
+    return acaoDeEditar(chamada) || bibliaNoMenu(chamada) || acaoDaCategoria(chamada) || acaoDoCulto(chamada) || acaoDoRoteiro(chamada) || acaoDaBiblioteca(chamada)
 }

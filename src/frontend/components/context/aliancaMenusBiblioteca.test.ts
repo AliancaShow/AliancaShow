@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { contextMenuItems } from "./contextMenus"
-import { DO_CULTO_ANTERIOR, NOVOS, REMOVIDOS, semDestinoPorLayout } from "./aliancaMenusBibliotecaLayouts"
+import { DO_CULTO_ANTERIOR, DO_ROTEIRO, NOVOS, REMOVIDOS, semDestinoPorLayout } from "./aliancaMenusBibliotecaLayouts"
 
 // os layouts ANTIGOS, lidos do texto de contextMenus.ts (o modulo de registro troca os do mapa vivo ao ser importado)
 const fonte = readFileSync(join(__dirname, "contextMenus.ts"), "utf8")
@@ -47,7 +47,7 @@ describe("menus da biblioteca e do roteiro (fatia 6)", () => {
         // leva E: os layouts do culto anterior (project_*_outro, project_*_biblioteca, project_leitura_*) tambem nascem aqui
         expect(
             Object.keys(NOVOS)
-                .filter((k) => !antigos[k] && !DO_CULTO_ANTERIOR.includes(k))
+                .filter((k) => !antigos[k] && !DO_CULTO_ANTERIOR.includes(k) && !DO_ROTEIRO.includes(k))
                 .sort()
         ).toEqual(["alianca_categoria", "alianca_categoria_mostrar", "project_effect", "show_drawer", "stream_card"])
         expect(semDestinoPorLayout(antigos)).toEqual({})
