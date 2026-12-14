@@ -405,3 +405,32 @@ function capitulosDoAlvo(alvo: Alvo): number[] {
     }
     return lista
 }
+
+/** uma referencia da busca rapida (quicksearchData): o livro, o capitulo (null = so o livro) e os versiculos; `rotulo` como a faixa mostra */
+export type ReferenciaRapida = { livro: number; rotulo: string; capitulo: number | null; versiculos: number[] }
+
+/**
+ * A busca rapida mostra uma LISTA de resultados (nao tem faixa): o livro resolvido primeiro ("jo 3 16" → João 3:16) e, se outro livro tambem casa
+ * exato, ele logo depois (Jó 3:16); ambiguo ("ma 5"): um resultado por livro, cada um com o resto relido para ESSE livro (capitulo que ele nao tem
+ * fica de fora). Erro (capitulo/versiculo que nao existe, texto fora da regra) ou referencia multipla: nenhum resultado (a busca por texto segue).
+ */
+export function referenciasDaBusca(busca: Busca, chaves: ChavesDoLivro[], maximo = 8): ReferenciaRapida[] {
+    if (busca.tipo !== "livro" || !busca.opcoes.length) return []
+    const paraOpcao = (o: Opcao): ReferenciaRapida[] => {
+        const relida = interpretarBusca(textoAoEscolher(busca, o), chaves)
+        if (relida.tipo !== "livro" || relida.escolhido?.numero !== o.numero) return []
+        return deAlvo(relida)
+    }
+    if (busca.escolhido) {
+        const lista = deAlvo(busca)
+        if (lista.length && busca.concorrente) lista.push(...paraOpcao(busca.concorrente))
+        return lista
+    }
+    return busca.opcoes.slice(0, maximo).flatMap(paraOpcao)
+}
+
+function deAlvo(busca: Busca): ReferenciaRapida[] {
+    if (busca.tipo !== "livro" || busca.erro || !busca.alvo || busca.alvo.multiplo) return []
+    const t = busca.alvo.trechos[0]
+    return [{ livro: busca.alvo.livro, rotulo: busca.alvo.rotulo, capitulo: t ? t.capitulo : null, versiculos: t ? t.numeros : [] }]
+}

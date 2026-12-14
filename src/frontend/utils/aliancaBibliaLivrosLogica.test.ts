@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { _bookSearch } from "json-bible/lib/search"
-import { destaqueInicial, interpretarBusca, lerTrecho, linhaDaFaixa, montarChaves, mostrarOpcoes, numerosDoId, podeUsarOEnter, separarBusca, sugerirLivros, textoAoEscolher, type Busca } from "./aliancaBibliaLivrosLogica"
+import { destaqueInicial, interpretarBusca, lerTrecho, linhaDaFaixa, montarChaves, mostrarOpcoes, numerosDoId, podeUsarOEnter, referenciasDaBusca, separarBusca, sugerirLivros, textoAoEscolher, type Busca } from "./aliancaBibliaLivrosLogica"
 
 // So NOMES e abreviaturas dos livros das Biblias embutidas (bundled-bibles, .fsb nao versionados), sem texto biblico.
 const NVI_TXT =
@@ -409,4 +409,30 @@ describe("revisao B6: escolher escreve o nome da Bíblia (o renomeado pela igrej
         expect(textoAoEscolher(busca, joao)).toBe("João 3 16")
         expect(abre(chaves, "João 3 16")).toBe(43)
     })
+})
+
+describe("leva J: a busca rápida (quicksearchData) usa a mesma conta", () => {
+    for (const [nome, chaves] of BIBLIAS) {
+        const refs = (t: string) => referenciasDaBusca(interpretarBusca(t, chaves), chaves).map((r) => `${r.livro}|${r.rotulo}|${r.capitulo}|${r.versiculos.join(",")}`)
+        it(`${nome}: "jo 3 16" é João 3:16 primeiro, Jó 3:16 logo depois`, () => {
+            expect(refs("jo 3 16")[0]).toBe("43|João 3:16|3|16")
+            expect(refs("jo 3 16")[1]).toBe("18|Jó 3:16|3|16")
+            expect(refs("jo 3 16")).toHaveLength(2)
+        })
+        it(`${nome}: "joão 3:16" só João; "jó 1 1" Jó primeiro`, () => {
+            expect(refs("joão 3:16")).toEqual(["43|João 3:16|3|16"])
+            expect(refs("jó 1 1")[0]).toBe("18|Jó 1:1|1|1")
+        })
+        it(`${nome}: ambíguo lista um resultado por livro, cada um relido para o livro (capítulo que ele não tem fica fora)`, () => {
+            expect(refs("ma 5").map((r) => r.split("|")[0])).toEqual(["40", "41"]) // Malaquias tem 4 capítulos
+            expect(refs("ma").map((r) => r.split("|")[0])).toEqual(["39", "40", "41"])
+            expect(refs("fl 4 13").map((r) => r.split("|")[0])).toEqual(["50"]) // Filemom tem 1 capítulo
+        })
+        it(`${nome}: capítulo ou versículo que não existe, texto fora da regra e referência múltipla: nenhum resultado`, () => {
+            for (const t of ["jo 33 16", "jo 3:99", "jo 3 16 18 20", "gn 1:1;2:1", "ja 3", "3:16"]) expect(refs(t), t).toEqual([])
+        })
+        it(`${nome}: só o livro`, () => {
+            expect(refs("rm")).toEqual(["45|Romanos|null|"])
+        })
+    }
 })
