@@ -30,6 +30,7 @@
     import { foraDoRoteiro, indiceDoRodape, ordemDoSirvoNoProjeto, type Fora } from "../../utils/aliancaRoteiroBlocosLogica"
     import { arrastandoBloco, arrastarBlocoNoSirvo, conferirPedidoMover, pedidoMover } from "../../utils/aliancaSirvoConduzir"
     import { newToast } from "../../utils/common"
+    import { validateDrop } from "../helpers/drop"
     import { novoBloco } from "../context/aliancaMenuRoteiro"
     import { cultoAtualDe } from "../../utils/aliancaCultoAtual"
     import { sufixoDoMenu } from "../../utils/aliancaCultoAtualLogica"
@@ -137,6 +138,8 @@
     $: roteiroVivo = !!r && !!r.iniciado_em && !r.encerrado_em ? r.bloco_no_ar : null
     const blocoDoSirvo = (b: Bloco): string | null => (b.cabecalho && !$editingProjectTemplate && cabecalhoTrancado(projeto, b.cabecalho.item) ? ((b.cabecalho.item as any).data?.sirvo?.blocoId ?? null) : null)
     const nomeBloco = (b: Bloco): string => (b.cabecalho?.item as any)?.name || ""
+    /** leva J: onde o bloco acaba (a posição de entrada do "fim do bloco") */
+    const fimDoBloco = (b: Bloco): number => (b.linhas.length ? b.linhas[b.linhas.length - 1].index + 1 : (b.cabecalho?.index ?? -1) + 1)
     const duracaoDoBloco = (b: Bloco): string => {
         const it = b.cabecalho?.item as any
         if (it?.data?.sirvo?.duracaoMin) return `${it.data.sirvo.duracaoMin} min`
@@ -221,8 +224,25 @@
         alvoDoArrasto = { id, lado: e.clientY < caixa.top + caixa.height / 2 ? "antes" : "depois" }
         if (e.dataTransfer) e.dataTransfer.dropEffect = "move"
     }
+    /**
+     * Leva J: o que vem de fora do roteiro (biblioteca, mídia, arquivo) solto no VAZIO da lista caía no fim do culto, fora de qualquer bloco (e
+     * depois de "Fora do roteiro"). Com blocos no roteiro, recusa e diz onde soltar. Sem blocos, segue como sempre. Reordenar ("show") não muda.
+     */
+    function soltouNoVazio(e: DragEvent): boolean {
+        const deFora = validateDrop("project", ($selected as any)?.id) || !!e.dataTransfer?.types?.includes("Files")
+        if (!deFora) return false
+        if ((e.target as Element | null)?.closest?.(".selectElem")) return false
+        if (!itens.some((it) => it.type === "section" && !ehAvisoDeMusica(it))) return false
+        e.preventDefault()
+        e.stopPropagation()
+        newToast("Solte em cima de um bloco ou de um item.")
+        return true
+    }
     function soltarNoArrasto(e: DragEvent) {
-        if (!$arrastandoBloco) return
+        if (!$arrastandoBloco) {
+            soltouNoVazio(e)
+            return
+        }
         e.preventDefault()
         e.stopPropagation()
         const bloco = $arrastandoBloco
@@ -340,11 +360,14 @@
                                     </SelectElem>
                                 </AliancaSolteNoBloco>
                             {:else}
-                                <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={true} selectable={true}>
-                                    <button class="bloco {menuDoCabecalho(cab.item, !!projetoSoLeitura)}" data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
-                                        <span>{nomeBloco(b) || "(sem nome)"}</span>{#if soNoShow(cab.item, ligado)}<span class="soShow" data-acao="so-no-show" data-title="Bloco só deste computador: não vai para o Sirvo.">só no Show</span>{/if}<span class="tempo">{duracaoDoBloco(b)}</span>
-                                    </button>
-                                </SelectElem>
+                                <!-- leva J (decisão 5): cabeçalho comum = o que vem de fora do roteiro (biblioteca, mídia, arquivo) entra no FIM do bloco -->
+                                <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver} noFim={fimDoBloco(b)}>
+                                    <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={true} selectable={true}>
+                                        <button class="bloco {menuDoCabecalho(cab.item, !!projetoSoLeitura)}" data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
+                                            <span>{nomeBloco(b) || "(sem nome)"}</span>{#if soNoShow(cab.item, ligado)}<span class="soShow" data-acao="so-no-show" data-title="Bloco só deste computador: não vai para o Sirvo.">só no Show</span>{/if}<span class="tempo">{duracaoDoBloco(b)}</span>
+                                        </button>
+                                    </SelectElem>
+                                </AliancaSolteNoBloco>
                             {/if}
                             {#each tiradasPorPos.get(b.cabecalho.index + 1) || [] as t (t.chave)}
                                 <div class="nocontext"><AliancaTiradoLinha linha={t} aindaNoAr={t.noAr && telaoLigado && noArIds.has(t.itemId)} on:desfazer={(e) => desfazerTirado(e.detail)} /></div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { alvoDoBloco, indiceDoBloco, gatilhoDoBloco, SOMA_NO_FIM } from "./aliancaSolteNoBlocoLogica"
+import { alvoDoBloco, indiceDoBloco, gatilhoDoBloco, gatilhoDoFim, SOMA_NO_FIM } from "./aliancaSolteNoBlocoLogica"
 
 // leva E (E2): soltar item em bloco trancado, no ar ou vazio
 describe("roteiro: soltar no bloco", () => {
@@ -34,5 +34,21 @@ describe("gatilhoDoBloco (E2, revisao)", () => {
         const alvo = gatilhoDoBloco(4, "action")
         expect(alvo).toEqual({ indice: 4, gatilho: "end" })
         expect(acao(alvo)).toBe(4)
+    })
+})
+
+// leva J (decisão 5): o cabeçalho comum recebe no FIM do bloco
+describe("roteiro: soltar no cabeçalho comum", () => {
+    it("tipos que o ondrop soma 1 vão com fim-1 e end (entram em fim)", () => {
+        expect(gatilhoDoFim(7, "show_drawer")).toEqual({ indice: 6, gatilho: "end" })
+        expect(gatilhoDoFim(7, "media")).toEqual({ indice: 6, gatilho: "end" })
+    })
+    it("os outros vão com fim e start", () => {
+        expect(gatilhoDoFim(7, "overlay")).toEqual({ indice: 7, gatilho: "start" })
+        expect(gatilhoDoFim(7, null)).toEqual({ indice: 7, gatilho: "start" })
+    })
+    it("bloco vazio: fim-1 é o próprio cabeçalho (o mesmo do topo)", () => {
+        expect(gatilhoDoFim(4, "audio")).toEqual(gatilhoDoBloco(3, "audio"))
+        expect(gatilhoDoFim(4, "scripture")).toEqual(gatilhoDoBloco(3, "scripture"))
     })
 })

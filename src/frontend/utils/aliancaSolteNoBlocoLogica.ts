@@ -25,6 +25,16 @@ export function gatilhoDoBloco(indiceDoCabecalho: number, tipoArrastado: string 
 }
 
 /**
+ * Leva J (decisão 5): o cabeçalho COMUM recebe o item no FIM do bloco. `fim` = a posição de entrada (onde o bloco acaba: o índice da próxima
+ * seção, ou o tamanho da lista). Mesma regra de soma do `ondrop`: tipos de `areaChildren.project` vão com fim-1 e "end" (o ondrop soma 1);
+ * os outros com fim e "start". Num bloco vazio fim-1 é o próprio cabeçalho, que é o mesmo do gatilhoDoBloco.
+ */
+export function gatilhoDoFim(fim: number, tipoArrastado: string | null | undefined): { indice: number; gatilho: "start" | "end" } {
+    if (tipoArrastado && SOMA_NO_FIM.includes(tipoArrastado)) return { indice: fim - 1, gatilho: "end" }
+    return { indice: fim, gatilho: "start" }
+}
+
+/**
  * O que o bloco ganha:
  * - `cobrir`: durante o arrasto o cabecalho inteiro vira um alvo so (para dentro do bloco). Vale para o cabecalho trancado (nao selecionavel:
  *   o SelectElem dele nao realca e a metade de cima ia para o bloco anterior) e para o bloco no ar (que nao tem SelectElem nenhum).
