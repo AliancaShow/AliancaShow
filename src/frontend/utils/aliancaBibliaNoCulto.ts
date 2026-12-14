@@ -39,7 +39,8 @@ import { bibliaNaSaidaDeLeitura } from "./aliancaBibliaSetas"
 import { falhaAlta } from "./aliancaFalha"
 import { motivoSemCulto } from "./aliancaGaveta"
 import { gravarNoDisco } from "./aliancaGravarShow"
-import { porNoFimDoRoteiro } from "./aliancaPortaRoteiro"
+import { porNoBloco, type DestinoDoRoteiro } from "./aliancaPortaRoteiro"
+import { escolherBloco } from "./aliancaEscolherBloco"
 
 // o pedido que a Biblia esta montando (0 = nenhum). Numerado: o vigia cancela um pedido preso e a resposta atrasada dele nao age mais
 let montagemViva = 0
@@ -142,20 +143,43 @@ type Recusa = "semCulto" | "ocupado" | "mudou" | null
 type Resultado = { id: string | null; recusa: Recusa }
 const NADA: Resultado = { id: null, recusa: null }
 
-/** a selecao da gaveta no fim do roteiro (o botao "＋ roteiro", o Enter da busca e o "＋" dos versiculos). Sem parametro: o botao chama com o evento do clique */
-export async function bibliaNoRoteiro(): Promise<string | null> {
-    const r = await porNoRoteiro(null)
+// Leva J (André 14/dez): a passagem entra no FIM DO BLOCO escolhido. Sem bloco dado (o botão "＋ roteiro" e o Enter da busca, no Scripture.svelte,
+// que não muda) o seletor "Adicionar em qual bloco?" abre ANTES de montar: o prazo de 10 s da montagem só começa depois da escolha.
+const ehDestino = (x: unknown): x is DestinoDoRoteiro => !!x && typeof x === "object" && ("cabecalhoId" in (x as any) || "semBlocos" in (x as any))
+
+/** pergunta o bloco (a não ser que já venha); null = cancelou ou não dá */
+async function destinoDaBiblia(dado: unknown, oQue: string): Promise<DestinoDoRoteiro | null> {
+    if (ehDestino(dado)) return dado
+    const motivo = motivoSemCulto()
+    if (motivo) {
+        newToast(`Não entrou no roteiro: ${motivo}`)
+        return null
+    }
+    if (montagemViva) {
+        newToast(AVISO_OCUPADO)
+        return null
+    }
+    return (await escolherBloco({ subtitulo: oQue }))?.destino || null
+}
+
+/** a selecao da gaveta no roteiro (o botao "＋ roteiro", o Enter da busca e o "＋" dos versiculos). O botao chama com o evento do clique: pergunta o bloco */
+export async function bibliaNoRoteiro(destino?: unknown): Promise<string | null> {
+    const onde = await destinoDaBiblia(destino, "Versículos selecionados da Bíblia")
+    if (!onde) return null
+    const r = await porNoRoteiro(null, onde)
     // a selecao e a do operador: so volta ao versiculo do ar depois de montar com ela (recusado antes, ou trocada por ele no meio, fica)
     if (r.recusa === null) voltarAoNoAr()
     return r.id
 }
 
-/** o capitulo inteiro do botao direito no fim do roteiro, sem mexer na gaveta (nada a voltar no fim) */
-export async function capituloNoRoteiro(marca: MarcaDoCapitulo): Promise<string | null> {
-    return (await porNoRoteiro(marca)).id
+/** o capitulo inteiro do botao direito no bloco, sem mexer na gaveta (nada a voltar no fim) */
+export async function capituloNoRoteiro(marca: MarcaDoCapitulo, destino?: DestinoDoRoteiro): Promise<string | null> {
+    const onde = await destinoDaBiblia(destino, `Capítulo ${marca.capitulo} inteiro`)
+    if (!onde) return null
+    return (await porNoRoteiro(marca, onde)).id
 }
 
-async function porNoRoteiro(marca: MarcaDoCapitulo | null): Promise<Resultado> {
+async function porNoRoteiro(marca: MarcaDoCapitulo | null, destino: DestinoDoRoteiro): Promise<Resultado> {
     const motivo = motivoSemCulto()
     if (motivo) {
         newToast(`Não entrou no roteiro: ${motivo}`)
@@ -181,7 +205,7 @@ async function porNoRoteiro(marca: MarcaDoCapitulo | null): Promise<Resultado> {
         }, PRAZO_DA_MONTAGEM_MS)
     })
     try {
-        return await Promise.race([marca ? montarCapitulo(minha, marca) : montarSelecao(minha, selecao), prazo])
+        return await Promise.race([marca ? montarCapitulo(minha, marca, destino) : montarSelecao(minha, selecao, destino), prazo])
     } catch (erro) {
         falhaAlta("biblia-roteiro", erro)
         newToast("Não entrou no roteiro: a Bíblia falhou (veja a faixa de falha)")
@@ -195,7 +219,7 @@ async function porNoRoteiro(marca: MarcaDoCapitulo | null): Promise<Resultado> {
 }
 
 /** a selecao da gaveta (botao "＋ roteiro", Enter da busca, "＋" dos versiculos) */
-async function montarSelecao(minha: number, selecao: RefDaGaveta | undefined): Promise<Resultado> {
+async function montarSelecao(minha: number, selecao: RefDaGaveta | undefined, destino: DestinoDoRoteiro): Promise<Resultado> {
     // o vigia ja cancelou este pedido: a resposta atrasada da Biblia nao vira show nem entra no roteiro
     const cancelado = () => montagemViva !== minha
     const aba = abaDaGaveta()
@@ -215,11 +239,11 @@ async function montarSelecao(minha: number, selecao: RefDaGaveta | undefined): P
         newToast("Não entrou no roteiro: a seleção da Bíblia mudou enquanto montava. Clique de novo.")
         return { id: null, recusa: "mudou" }
     }
-    return gravarNoRoteiro(show, projetoId)
+    return gravarNoRoteiro(show, projetoId, destino)
 }
 
 /** o capitulo inteiro, com o store emprestado (o cabecalho explica por que e a unica via fora do fecho) */
-async function montarCapitulo(minha: number, marca: MarcaDoCapitulo): Promise<Resultado> {
+async function montarCapitulo(minha: number, marca: MarcaDoCapitulo, destino: DestinoDoRoteiro): Promise<Resultado> {
     const cancelado = () => montagemViva !== minha
     const outraBiblia = (): Resultado => {
         newToast("Não entrou no roteiro: a Bíblia aberta na gaveta mudou. Clique de novo no número do capítulo.")
@@ -276,7 +300,7 @@ async function montarCapitulo(minha: number, marca: MarcaDoCapitulo): Promise<Re
     if (depois) return depois
     if (!show) return naoMontou()
     devolverSelecao(minha)
-    return gravarNoRoteiro(show, projetoId)
+    return gravarNoRoteiro(show, projetoId, destino)
 }
 
 function naoMontou(): Resultado {
@@ -285,8 +309,8 @@ function naoMontou(): Resultado {
     return NADA
 }
 
-/** o show montado entra na biblioteca e no fim do roteiro (pela porta unica) */
-function gravarNoRoteiro(show: NonNullable<Awaited<ReturnType<typeof getScriptureShow>>>, projetoId: string | null): Resultado {
+/** o show montado entra na biblioteca e no fim do bloco escolhido (pela porta unica) */
+function gravarNoRoteiro(show: NonNullable<Awaited<ReturnType<typeof getScriptureShow>>>, projetoId: string | null, destino: DestinoDoRoteiro): Resultado {
     // o culto pode ter mudado enquanto a Biblia montava
     const depois = motivoSemCulto()
     if (depois) {
@@ -302,7 +326,7 @@ function gravarNoRoteiro(show: NonNullable<Awaited<ReturnType<typeof getScriptur
     const nome = show.name || "Bíblia"
     history({ id: "SHOWS", newData: { data: [{ id, show }], semLimpar: true }, location: { page: "show" } })
     gravarNoDisco(id)
-    const r = porNoFimDoRoteiro([{ id, type: "show", name: nome }])
+    const r = porNoBloco([{ id, type: "show", name: nome }], destino)
     // a porta ja disse o motivo; o show criado fica na biblioteca e isso tambem nao pode ser calado
     if (!r.entrou) newToast(`O show "${nome}" ficou só na biblioteca (Ctrl+Z apaga)`)
     return { id: r.entrou ? id : null, recusa: null }
@@ -322,6 +346,24 @@ export function marcarCapituloDoMenu(marca: MarcaDoCapitulo | null) {
  * true = tratado aqui. "＋" nos versiculos: a selecao da tela (o botao direito num versiculo fora dela ja a trocou por ele); no capitulo: o
  * capitulo marcado inteiro. "Mostrar agora" durante a montagem do capitulo: recusado com aviso (o playScripture leria o emprestimo).
  */
+/**
+ * Leva J: "Adicionar ao roteiro → bloco" do botão direito da Bíblia (o submenu; aliancaMenuRoteiro chama). true = era da Bíblia e foi tratado.
+ */
+export function bibliaNoBloco(contextElem: HTMLElement | null, destino: DestinoDoRoteiro): boolean {
+    const classe = classeDoMenu(contextElem?.classList)
+    const pedido = pedidoDaBibliaNoMenu("alianca_roteiro", classe)
+    if (!pedido) return false
+    if (pedido === "selecao") {
+        void bibliaNoRoteiro(destino)
+        return true
+    }
+    const marca = capituloDoMenu
+    capituloDoMenu = null
+    if (!marca) newToast(AVISO_SEM_MARCA)
+    else void capituloNoRoteiro(marca, destino)
+    return true
+}
+
 export function bibliaNoMenu(chamada: { id: string; contextElem: HTMLElement | null }): boolean {
     const classe = classeDoMenu(chamada.contextElem?.classList)
     if (chamada.id === "alianca_agora" && classe.startsWith("#scripture")) return tocarEmEspera()

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
     import type { Overlay } from "../../../../types/Show"
-    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
+    import { porNoRoteiroEscolhendo } from "../../../utils/aliancaEscolherBloco"
     import { activeEdit, activePage, activeShow, labelsDisabled, mediaOptions, outLocked, outputs, overlayCategories, overlays, styles, timelineRecordingAction } from "../../../stores"
     import { destinoRecusaTecla, teclaIgnorada } from "../../../utils/aliancaModo"
     import { autorizarAr, gavetaNaoToca } from "../../../utils/aliancaGavetaToque"
@@ -78,10 +78,13 @@
             loaded = true
         } else {
             if (timeout) clearTimeout(timeout)
-            timeout = setTimeout(() => {
-                const batch = lazyLoader === 0 ? 4 : Math.min(32, lazyLoader * 2)
-                lazyLoader += batch
-            }, lazyLoader === 0 ? 60 : 30)
+            timeout = setTimeout(
+                () => {
+                    const batch = lazyLoader === 0 ? 4 : Math.min(32, lazyLoader * 2)
+                    lazyLoader += batch
+                },
+                lazyLoader === 0 ? 60 : 30
+            )
         }
     }
 
@@ -130,9 +133,9 @@
                 return
             }
 
-            // add to project
+            // add to project: leva J, pergunta o bloco
             const data = { id: overlay.id, name: overlay.name, type: "overlay" as const }
-            porNoFimDoRoteiro([data])
+            void porNoRoteiroEscolhendo([data])
         }
     }
 </script>
@@ -167,7 +170,8 @@
                                     // Preparar F6: o duplo clique não põe nem abre nada (Overlays não têm marcação)
                                     if (gavetaNaoToca()) return
 
-                                    porNoFimDoRoteiro([{ id: overlay.id, name: overlay.name || "", type: "overlay" }])
+                                    // leva J: pergunta o bloco (no Mostrar o duplo clique é engolido antes, aliancaToque)
+                                    void porNoRoteiroEscolhendo([{ id: overlay.id, name: overlay.name || "", type: "overlay" }])
                                 }}
                             >
                                 {#if loaded || i < lazyLoader}

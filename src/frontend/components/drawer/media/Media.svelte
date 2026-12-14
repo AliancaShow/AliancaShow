@@ -7,7 +7,7 @@
     import { Main } from "../../../../types/IPC/Main"
     import type { ClickEvent, FileFolder } from "../../../../types/Main"
     import { requestMain } from "../../../IPC/main"
-    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
+    import { porNoRoteiroEscolhendo } from "../../../utils/aliancaEscolherBloco"
     import { falhaAlta } from "../../../utils/aliancaFalha"
     import { activeDrawerTab, activeEdit, activeRename, activeFocus, activeMediaTagFilter, activePopup, activeShow, audioFolders, cloudSyncData, drawerTabsData, focusMode, labelsDisabled, media, mediaFolders, mediaOptions, mediaTags, openedMediaFolders, outLocked, outputs, popupData, providerConnections, selectAllMedia, selected, sorted, special, styles } from "../../../stores"
     import { tela } from "../../../utils/aliancaTela"
@@ -573,8 +573,8 @@
                 return
             }
 
-            // add to project: a porta unica do "+ roteiro" (revisao 27/nov, 02#3)
-            porNoFimDoRoteiro([{ id: file.path, name: file.name, type: getMediaType(getExtension(file.name)) }])
+            // add to project: leva J, pergunta o bloco ("Adicionar em qual bloco?") e põe no fim dele
+            void porNoRoteiroEscolhendo([{ id: file.path, name: file.name, type: getMediaType(getExtension(file.name)) }])
 
             activeFile = searchedFiles.findIndex((a) => a.path === file.path)
             if (activeFile < 0) activeFile = null

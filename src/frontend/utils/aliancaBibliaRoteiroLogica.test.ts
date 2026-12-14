@@ -11,7 +11,8 @@ const m = vi.hoisted(() => ({
     getActiveScripturesContent: vi.fn(),
     getScriptureShow: vi.fn(),
     loadJsonBible: vi.fn(),
-    porNoFimDoRoteiro: vi.fn(),
+    porNoBloco: vi.fn(),
+    escolherBloco: vi.fn(),
     noAr: vi.fn(() => true),
     newToast: vi.fn(),
     history: vi.fn(),
@@ -36,28 +37,14 @@ vi.mock("./aliancaBibliaSetas", () => ({ bibliaNaSaidaDeLeitura: m.noAr }))
 vi.mock("./aliancaFalha", () => ({ falhaAlta: m.falhaAlta }))
 vi.mock("./aliancaGaveta", () => ({ motivoSemCulto: m.motivoSemCulto }))
 vi.mock("./aliancaGravarShow", () => ({ gravarNoDisco: m.gravarNoDisco }))
-vi.mock("./aliancaPortaRoteiro", () => ({ porNoFimDoRoteiro: m.porNoFimDoRoteiro }))
+vi.mock("./aliancaPortaRoteiro", () => ({ porNoBloco: m.porNoBloco }))
+// leva J: o seletor "Adicionar em qual bloco?" responde na hora com o bloco b1
+vi.mock("./aliancaEscolherBloco", () => ({ escolherBloco: m.escolherBloco }))
 vi.mock("uid", () => ({ uid: () => "show-novo" }))
+const BLOCO = { cabecalhoId: "b1" }
 
 import { activeProject, activeScripture, drawerTabsData, openScripture, scriptureHistory, scriptures } from "../stores"
-import {
-    AVISO_ANDAR,
-    AVISO_OCUPADO,
-    AVISO_SEM_MARCA,
-    AVISO_TOCAR,
-    INTERVALO_DO_AVISO_MS,
-    PRAZO_DA_MONTAGEM_MS,
-    andarEmEspera,
-    bibliaEmEspera,
-    bibliaNoMenu,
-    bibliaNoRoteiro,
-    capituloNoRoteiro,
-    marcarCapituloDoMenu,
-    referenciaAoMontarAGaveta,
-    selecaoEmprestada,
-    tocarEmEspera,
-    toqueNoEmprestimo
-} from "./aliancaBibliaNoCulto"
+import { AVISO_ANDAR, AVISO_OCUPADO, AVISO_SEM_MARCA, AVISO_TOCAR, INTERVALO_DO_AVISO_MS, PRAZO_DA_MONTAGEM_MS, andarEmEspera, bibliaEmEspera, bibliaNoBloco, bibliaNoMenu, bibliaNoRoteiro, capituloNoRoteiro, marcarCapituloDoMenu, referenciaAoMontarAGaveta, selecaoEmprestada, tocarEmEspera, toqueNoEmprestimo } from "./aliancaBibliaNoCulto"
 
 const ler = (rel: string) => readFileSync(join(__dirname, rel), "utf8")
 const joao3 = Array.from({ length: 36 }, (_, i) => String(i + 1))
@@ -201,7 +188,6 @@ describe("aprovo 3 (Andre 30/nov): um versiculo por slide no roteiro, o ao vivo 
     })
 })
 
-
 // ---------- o caminho de verdade (aliancaBibliaNoCulto) ----------
 
 const NO_AR = { tabId: "bib", book: 43, chapter: 3, verse: [16] }
@@ -231,7 +217,8 @@ beforeEach(() => {
         return r ? [{ bookId: r.book, chapters: r.chapters, activeVerses: r.verses }] : null
     })
     m.getScriptureShow.mockResolvedValue({ name: "João 5" })
-    m.porNoFimDoRoteiro.mockReturnValue({ entrou: true })
+    m.porNoBloco.mockReturnValue({ entrou: true })
+    m.escolherBloco.mockResolvedValue({ destino: BLOCO, projetoId: "culto", nome: "Palavra" })
     scriptureHistory.set([NO_AR])
     drawerTabsData.set({ scripture: { activeSubTab: "bib" } })
     scriptures.set({ bib: { name: "Biblia" } })
@@ -268,7 +255,7 @@ describe("botao direito no numero do capitulo: so guarda a marca", () => {
         await vi.runAllTimersAsync()
         menu(elemCapitulo)
         expect(toasts()).toContain(AVISO_SEM_MARCA)
-        expect(m.porNoFimDoRoteiro).toHaveBeenCalledTimes(1)
+        expect(m.porNoBloco).toHaveBeenCalledTimes(1)
     })
 })
 
@@ -286,7 +273,7 @@ describe("＋ no capitulo: monta com o store emprestado e devolve a selecao (a g
         // a gaveta remontada no meio comeca na selecao de antes, nao no capitulo emprestado
         expect(durante).toEqual({ espera: true, emprestada: true, inicial: anterior.reference, andar: true, tocar: true })
         expect(toasts()).toContain(AVISO_TOCAR)
-        expect(m.porNoFimDoRoteiro).toHaveBeenCalledWith([{ id: "show-novo", type: "show", name: "João 5" }])
+        expect(m.porNoBloco).toHaveBeenCalledWith([{ id: "show-novo", type: "show", name: "João 5" }], BLOCO)
         expect(get(activeScripture)).toBe(anterior)
         expect(bibliaEmEspera()).toBe(false)
         // a gaveta nunca saiu do versiculo do ar: nada a reabrir
@@ -304,7 +291,7 @@ describe("＋ no capitulo: monta com o store emprestado e devolve a selecao (a g
         drawerTabsData.set({ scripture: { activeSubTab: "col" } })
         await capituloNoRoteiro({ ...MARCA, aba: "col", biblia: "b" })
         expect(m.loadJsonBible).toHaveBeenCalledWith("a")
-        expect(m.porNoFimDoRoteiro).toHaveBeenCalledTimes(1)
+        expect(m.porNoBloco).toHaveBeenCalledTimes(1)
     })
     it("capitulo que nao carrega: avisa, sem emprestar nada", async () => {
         m.loadJsonBible.mockResolvedValue(null)
@@ -342,7 +329,7 @@ describe("＋ no capitulo: monta com o store emprestado e devolve a selecao (a g
             return { name: "João 5" }
         })
         expect(await capituloNoRoteiro(MARCA)).toBeNull()
-        expect(m.porNoFimDoRoteiro).not.toHaveBeenCalled()
+        expect(m.porNoBloco).not.toHaveBeenCalled()
         expect(toasts().some((t) => t.includes("mudou enquanto montava o capítulo"))).toBe(true)
         expect(get(activeScripture)).toBe(escolha)
         expect(bibliaEmEspera()).toBe(false)
@@ -354,7 +341,7 @@ describe("＋ no capitulo: monta com o store emprestado e devolve a selecao (a g
         })
         expect(await capituloNoRoteiro(MARCA)).toBeNull()
         expect(mesmaReferencia(get(activeScripture).reference, anterior.reference)).toBe(true)
-        expect(m.porNoFimDoRoteiro).not.toHaveBeenCalled()
+        expect(m.porNoBloco).not.toHaveBeenCalled()
     })
     it("outra aba da gaveta (outra Biblia) no meio: recusa e devolve a selecao", async () => {
         m.getScriptureShow.mockImplementation(async () => {
@@ -363,7 +350,7 @@ describe("＋ no capitulo: monta com o store emprestado e devolve a selecao (a g
         })
         expect(await capituloNoRoteiro(MARCA)).toBeNull()
         expect(toasts().some((t) => t.includes("a Bíblia aberta na gaveta mudou"))).toBe(true)
-        expect(m.porNoFimDoRoteiro).not.toHaveBeenCalled()
+        expect(m.porNoBloco).not.toHaveBeenCalled()
         expect(get(activeScripture)).toBe(anterior)
     })
     it("a aba ja era outra quando o ＋ foi escolhido: recusa antes de carregar", async () => {
@@ -377,7 +364,7 @@ describe("＋ no capitulo: monta com o store emprestado e devolve a selecao (a g
             return { name: "João 5" }
         })
         expect(await capituloNoRoteiro(MARCA)).toBeNull()
-        expect(m.porNoFimDoRoteiro).not.toHaveBeenCalled()
+        expect(m.porNoBloco).not.toHaveBeenCalled()
         expect(get(activeScripture)).toBe(anterior)
     })
 })
@@ -444,7 +431,7 @@ describe("durante a montagem do capitulo: o telao nao recebe o emprestimo", () =
         const b = bibliaNoRoteiro()
         await Promise.all([a, b])
         expect(toasts()).toContain(AVISO_OCUPADO)
-        expect(m.porNoFimDoRoteiro).toHaveBeenCalledTimes(1)
+        expect(m.porNoBloco).toHaveBeenCalledTimes(1)
     })
 })
 
@@ -461,7 +448,7 @@ describe("vigia da montagem (Biblia por API que nunca responde)", () => {
         expect(get(activeScripture)).toBe(anterior)
         expect(toasts().some((t) => t.includes("a Bíblia não respondeu"))).toBe(true)
         expect(m.falhaAlta).toHaveBeenCalledWith("biblia-roteiro", expect.stringContaining("nao respondeu"))
-        expect(m.porNoFimDoRoteiro).not.toHaveBeenCalled()
+        expect(m.porNoBloco).not.toHaveBeenCalled()
         expect(get(openScripture)).toBeNull()
     })
     it("capitulo preso ao carregar: o vigia cancela e a resposta atrasada NAO empresta o store depois", async () => {
@@ -493,7 +480,7 @@ describe("vigia da montagem (Biblia por API que nunca responde)", () => {
         soltar({ name: "João 3" })
         await vi.runAllTimersAsync()
         expect(m.history).not.toHaveBeenCalled()
-        expect(m.porNoFimDoRoteiro).not.toHaveBeenCalled()
+        expect(m.porNoBloco).not.toHaveBeenCalled()
     })
     it("montagem normal: o vigia nao dispara depois", async () => {
         expect(await bibliaNoRoteiro()).toBe("show-novo")
@@ -527,7 +514,7 @@ describe("bibliaNoRoteiro (botao, Enter da busca, ＋ dos versiculos): a selecao
     it("＋ no menu dos versiculos: a selecao entra no fim do roteiro pela porta unica", async () => {
         expect(menu(elemVersiculo)).toBe(true)
         await vi.runAllTimersAsync()
-        expect(m.porNoFimDoRoteiro).toHaveBeenCalledWith([{ id: "show-novo", type: "show", name: "João 5" }])
+        expect(m.porNoBloco).toHaveBeenCalledWith([{ id: "show-novo", type: "show", name: "João 5" }], BLOCO)
     })
     it("outro item ou outro menu segue para quem trata (false), sem montar nada", () => {
         expect(menu({ classList: ["card", "context", "#media_card"], closest: () => null })).toBe(false)
@@ -559,7 +546,7 @@ describe("bibliaNoRoteiro (botao, Enter da busca, ＋ dos versiculos): a selecao
             return { name: "João 5" }
         })
         expect(await bibliaNoRoteiro()).toBeNull()
-        expect(m.porNoFimDoRoteiro).not.toHaveBeenCalled()
+        expect(m.porNoBloco).not.toHaveBeenCalled()
         expect(toasts().some((t) => t.includes("a seleção da Bíblia mudou enquanto montava"))).toBe(true)
         expect(get(openScripture)).toBeNull()
     })
@@ -569,7 +556,7 @@ describe("bibliaNoRoteiro (botao, Enter da busca, ＋ dos versiculos): a selecao
             return { name: "João 3" }
         })
         expect(await bibliaNoRoteiro()).toBeNull()
-        expect(m.porNoFimDoRoteiro).not.toHaveBeenCalled()
+        expect(m.porNoBloco).not.toHaveBeenCalled()
     })
 })
 
@@ -602,5 +589,35 @@ describe("contrato com a gaveta (Scripture.svelte e vizinhos, fora do fecho)", (
     it("os botoes de criar show (ScriptureInfo, BiblePage) esperam o emprestimo", () => {
         expect(ler("../components/drawer/info/ScriptureInfo.svelte")).toMatch(/on:click=\{\(\) => \(tocarEmEspera\(\) \? null : createScriptureShow\(\)\)\}/)
         expect(ler("../components/bible/BiblePage.svelte")).toMatch(/on:click=\{\(\) => \(tocarEmEspera\(\) \? null : createScriptureShow\(\)\)\}/)
+    })
+})
+
+describe("leva J: a passagem entra no bloco escolhido", () => {
+    it("o botão pergunta o bloco ANTES de montar; cancelou = nada monta", async () => {
+        m.escolherBloco.mockResolvedValue(null)
+        expect(await bibliaNoRoteiro()).toBeNull()
+        expect(m.getActiveScripturesContent).not.toHaveBeenCalled()
+        expect(m.porNoBloco).not.toHaveBeenCalled()
+    })
+    it("o evento do clique não conta como bloco (pergunta)", async () => {
+        expect(await bibliaNoRoteiro(new Event("click"))).toBe("show-novo")
+        expect(m.escolherBloco).toHaveBeenCalledTimes(1)
+        expect(m.porNoBloco).toHaveBeenCalledWith([{ id: "show-novo", type: "show", name: "João 5" }], BLOCO)
+    })
+    it("sem culto: avisa e não pergunta", async () => {
+        m.motivoSemCulto.mockReturnValue("abra um culto primeiro")
+        expect(await bibliaNoRoteiro()).toBeNull()
+        expect(m.escolherBloco).not.toHaveBeenCalled()
+        expect(toasts()).toContain("Não entrou no roteiro: abra um culto primeiro")
+    })
+    it("submenu do botão direito: o bloco já vem, sem seletor", async () => {
+        const outro = { cabecalhoId: "b9" }
+        expect(bibliaNoBloco(elemVersiculo as any, outro)).toBe(true)
+        await vi.runAllTimersAsync()
+        expect(m.escolherBloco).not.toHaveBeenCalled()
+        expect(m.porNoBloco).toHaveBeenCalledWith([{ id: "show-novo", type: "show", name: "João 5" }], outro)
+    })
+    it("submenu fora da Bíblia: não é daqui", () => {
+        expect(bibliaNoBloco({ classList: ["context", "#media_card"], closest: () => null } as any, BLOCO)).toBe(false)
     })
 })

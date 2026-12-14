@@ -11,7 +11,7 @@
     import type { ContentFile, ContentProviderId } from "../../../../electron/contentProviders/base/types"
     import type { MediaStyle } from "../../../../types/Main"
     import type { ShowType } from "../../../../types/Show"
-    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
+    import { porNoRoteiroEscolhendo } from "../../../utils/aliancaEscolherBloco"
     import { falhaAlta } from "../../../utils/aliancaFalha"
     import { activeProject, activeShow, customMessageCredits, media, mediaOptions, mediaTags, outLocked, outputs, photoApiCredits, projects, styles } from "../../../stores"
     import { tela } from "../../../utils/aliancaTela"
@@ -285,14 +285,9 @@
         customMessageCredits.set("")
     }
 
-    // leiaute v2: o "＋" do cartao poe a midia no fim do roteiro. Revisao 27/nov (02#3): pela porta unica (antes do rodape do Sirvo, sem abrir,
-    // trava de 500 ms contra toque duplo e aviso quando nao ha culto)
+    // leva J (André 14/dez): o "＋" do cartão saiu (punha no fim do roteiro); fica o selo ✓ "no roteiro". A mídia vai ao bloco arrastando,
+    // pelo botão direito → Adicionar ao roteiro → bloco, ou pelo Enter da busca (seletor)
     const refDoRoteiro = () => ({ id: path, name: displayName || name, type: getMediaType(path.slice(path.lastIndexOf(".") + 1, path.length)) })
-    function maisNoRoteiro(e: MouseEvent) {
-        e.stopPropagation()
-        ;(document.activeElement as HTMLElement | null)?.blur?.()
-        porNoFimDoRoteiro([refDoRoteiro()])
-    }
 
     function dblclick(e: any) {
         if (e.ctrlKey || e.metaKey || iconClicked) return
@@ -304,8 +299,8 @@
             return
         }
 
-        // add to project: a mesma porta do "＋"
-        porNoFimDoRoteiro([refDoRoteiro()])
+        // add to project: leva J, pergunta o bloco (no Mostrar o duplo clique é engolido antes, aliancaToque; isto é o caminho que sobra)
+        void porNoRoteiroEscolhendo([refDoRoteiro()])
     }
 
     // Memoized output and style computation
@@ -374,124 +369,124 @@
 
 <SelectElem id="media" class="context #media_card" data={{ name, path, type, contentProvider }} {shiftRange} draggable fill>
     <div class="mc" class:lista class:destaque={$destaqueNaBiblioteca === path} class:cartao={gridCartao} class:ar={gridCartao && estado === "ar"} class:falta={gridCartao && estado === "falta"} class:trava={gridCartao && estado === "trava"} data-acao="midia-cartao" data-estado={gridCartao ? estado : ""} on:wheel={largarHover}>
-    <Card
-        resolution={{ width: 16, height: 9 }}
-        loaded={(loaded && ($mediaOptions.mode === "grid" ? thumbnailPath !== "" || cheia : true)) || failed}
-        style={thumbnail ? `width: ${$mediaOptions.mode === "grid" ? 100 : 100 / $mediaOptions.columns}%;` : ""}
-        mode={$mediaOptions.mode}
-        width={100}
-        preview={!gridCartao && $activeShow?.id === path}
-        outlineColor={gridCartao ? null : findMatchingOut(path, $outputs)}
-        active={!gridCartao && noAr}
-        label={displayName}
-        semRotulo={$mediaOptions.mode === "grid" && thumbnail}
-        title={contentProvider ? "" : path}
-        icon={thumbnail ? icon : null}
-        white={type === "image"}
-        showPlayOnHover={false}
-        {marcavel}
-        marcado={estaMarcado}
-        checkered={$mediaOptions.mode === "grid" && mediaStyle.fit !== "blur" && !failed}
-        on:mousedown={mousedown}
-        on:click={click}
-        on:dblclick={dblclick}
-        on:mouseenter={mouseenter}
-        on:mouseleave={largarHover}
-        on:mousemove={move}
-    >
-        <!-- icons -->
-        <div class="icons">
-            {#if isFavourite && active !== "favourites"}
-                <div style="max-width: 100%;">
-                    <div class="button">
-                        <Button style="padding: 3px;" redHover title={translateText("actions.remove")} on:click={() => removeStyle("favourite")}>
-                            <Icon id="star" size={0.9} white />
-                        </Button>
+        <Card
+            resolution={{ width: 16, height: 9 }}
+            loaded={(loaded && ($mediaOptions.mode === "grid" ? thumbnailPath !== "" || cheia : true)) || failed}
+            style={thumbnail ? `width: ${$mediaOptions.mode === "grid" ? 100 : 100 / $mediaOptions.columns}%;` : ""}
+            mode={$mediaOptions.mode}
+            width={100}
+            preview={!gridCartao && $activeShow?.id === path}
+            outlineColor={gridCartao ? null : findMatchingOut(path, $outputs)}
+            active={!gridCartao && noAr}
+            label={displayName}
+            semRotulo={$mediaOptions.mode === "grid" && thumbnail}
+            title={contentProvider ? "" : path}
+            icon={thumbnail ? icon : null}
+            white={type === "image"}
+            showPlayOnHover={false}
+            {marcavel}
+            marcado={estaMarcado}
+            checkered={$mediaOptions.mode === "grid" && mediaStyle.fit !== "blur" && !failed}
+            on:mousedown={mousedown}
+            on:click={click}
+            on:dblclick={dblclick}
+            on:mouseenter={mouseenter}
+            on:mouseleave={largarHover}
+            on:mousemove={move}
+        >
+            <!-- icons -->
+            <div class="icons">
+                {#if isFavourite && active !== "favourites"}
+                    <div style="max-width: 100%;">
+                        <div class="button">
+                            <Button style="padding: 3px;" redHover title={translateText("actions.remove")} on:click={() => removeStyle("favourite")}>
+                                <Icon id="star" size={0.9} white />
+                            </Button>
+                        </div>
                     </div>
-                </div>
-            {/if}
-            {#if mediaStyle.videoType}
-                <div style="max-width: 100%;">
-                    <div class="button">
-                        <Button style="padding: 3px;" redHover title={translateText("actions.remove")} on:click={() => removeStyle("videoType")}>
-                            <Icon id={`type_${mediaStyle.videoType}`} size={0.9} white />
-                        </Button>
+                {/if}
+                {#if mediaStyle.videoType}
+                    <div style="max-width: 100%;">
+                        <div class="button">
+                            <Button style="padding: 3px;" redHover title={translateText("actions.remove")} on:click={() => removeStyle("videoType")}>
+                                <Icon id={`type_${mediaStyle.videoType}`} size={0.9} white />
+                            </Button>
+                        </div>
                     </div>
-                </div>
-            {/if}
-            {#if !!mediaStyle.filter?.length || $media[path]?.fit || mediaStyle.flipped || mediaStyle.flippedY || (mediaStyle.blend && mediaStyle.blend !== "normal") || Object.keys(mediaStyle.cropping || {}).length}
-                <div style="max-width: 100%;">
-                    <div class="button">
-                        <Button style="padding: 3px;" redHover title={translateText("actions.remove")} on:click={() => removeStyle("filters")}>
-                            <Icon id="filter" size={0.9} white />
-                        </Button>
+                {/if}
+                {#if !!mediaStyle.filter?.length || $media[path]?.fit || mediaStyle.flipped || mediaStyle.flippedY || (mediaStyle.blend && mediaStyle.blend !== "normal") || Object.keys(mediaStyle.cropping || {}).length}
+                    <div style="max-width: 100%;">
+                        <div class="button">
+                            <Button style="padding: 3px;" redHover title={translateText("actions.remove")} on:click={() => removeStyle("filters")}>
+                                <Icon id="filter" size={0.9} white />
+                            </Button>
+                        </div>
                     </div>
-                </div>
-            {/if}
-            {#if tags.length}
-                <div style="max-width: 100%;">
-                    <div class="button">
-                        <Button style="padding: 3px;" redHover title={translateText("actions.remove")} on:click={() => removeStyle("tags")}>
-                            <Icon id="tag" size={0.9} white />
-                        </Button>
+                {/if}
+                {#if tags.length}
+                    <div style="max-width: 100%;">
+                        <div class="button">
+                            <Button style="padding: 3px;" redHover title={translateText("actions.remove")} on:click={() => removeStyle("tags")}>
+                                <Icon id="tag" size={0.9} white />
+                            </Button>
+                        </div>
+                        <span style="max-width: 100%;">
+                            <p>{tags.length === 1 ? $mediaTags[tags[0]]?.name || "—" : tags.length}</p>
+                        </span>
                     </div>
-                    <span style="max-width: 100%;">
-                        <p>{tags.length === 1 ? $mediaTags[tags[0]]?.name || "—" : tags.length}</p>
-                    </span>
-                </div>
-            {/if}
-        </div>
-
-        {#if mostraChips}
-            <div class="chips">
-                <span class:proprio={fimEf.origem === "proprio"} data-title={fimEf.origem === "proprio" ? "Ajuste próprio desta mídia" : "Segue a pasta"}>{fimEf.loop === false ? "para" : "repete"}</span>
-                <span class:proprio={!!$media[path]?.videoType} data-title={$media[path]?.videoType ? "Ajuste próprio desta mídia" : "Segue a pasta"}>{camadaEf === "foreground" ? "frente" : "fundo"}</span>
+                {/if}
             </div>
-        {/if}
 
+            {#if mostraChips}
+                <div class="chips">
+                    <span class:proprio={fimEf.origem === "proprio"} data-title={fimEf.origem === "proprio" ? "Ajuste próprio desta mídia" : "Segue a pasta"}>{fimEf.loop === false ? "para" : "repete"}</span>
+                    <span class:proprio={!!$media[path]?.videoType} data-title={$media[path]?.videoType ? "Ajuste próprio desta mídia" : "Segue a pasta"}>{camadaEf === "foreground" ? "frente" : "fundo"}</span>
+                </div>
+            {/if}
+
+            {#if gridCartao}
+                {#if duracaoTxt || alta}<span class="dur" data-acao="midia-duracao"
+                        >{#if alta}<b class="alta" data-acao="midia-alta" data-title={alta.dica} title={alta.dica}>{alta.rotulo}</b>{/if}{duracaoTxt}{#if repete}<i class="rep" data-acao="midia-repete" title="Em repetição">↻</i>{/if}</span
+                    >{/if}
+                {#if estado === "ar"}<span class="selo">NO AR</span>{/if}
+                {#if estado === "repouso"}<span class="dica"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor" /></svg>AO AR</span>{/if}
+                {#if jaNoRoteiro}<span class="mais ok" data-acao="midia-no-roteiro" title="Já está no roteiro"><span class="mais-i">✓</span></span>{/if}
+            {/if}
+            {#if estado === "falta" && gridCartao}
+                <div class="sumiu" data-acao="midia-sumiu">
+                    <Icon size={2.2} id="close" white />
+                    <span>OFFLINE · arquivo não encontrado</span>
+                </div>
+            {:else if failed}
+                <div class="icon">
+                    <Icon size={2.5} id="close" style="color: var(--disconnected);" white />
+                </div>
+            {:else if thumbnail}
+                {#if thumbnailPath || cheia}
+                    <MediaLoader bind:loaded bind:hover bind:duration bind:videoElem {resolution} {type} {path} {thumbnailPath} {name} {mediaStyle} loadFullImage={cheia} preguicoso={false} />
+                {/if}
+            {:else}
+                <div class="icon">
+                    <Icon size={2.5} id={icon} white={type === "image"} />
+                </div>
+            {/if}
+        </Card>
         {#if gridCartao}
-            {#if duracaoTxt || alta}<span class="dur" data-acao="midia-duracao">{#if alta}<b class="alta" data-acao="midia-alta" data-title={alta.dica} title={alta.dica}>{alta.rotulo}</b>{/if}{duracaoTxt}{#if repete}<i class="rep" data-acao="midia-repete" title="Em repetição">↻</i>{/if}</span>{/if}
-            {#if estado === "ar"}<span class="selo">NO AR</span>{/if}
-            {#if estado === "repouso"}<span class="dica"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z" fill="currentColor" /></svg>AO AR</span>{/if}
-            <button type="button" class="mais" class:ok={jaNoRoteiro} data-acao="midia-mais" aria-label="Adicionar ao roteiro" title={jaNoRoteiro ? "Já está no roteiro — adicionar de novo" : "Adicionar ao fim do roteiro"} tabindex="-1" on:mousedown|preventDefault|stopPropagation on:click={maisNoRoteiro}>
-                <span class="mais-i">{jaNoRoteiro ? "✓" : "＋"}</span>
-            </button>
-        {/if}
-        {#if estado === "falta" && gridCartao}
-            <div class="sumiu" data-acao="midia-sumiu">
-                <Icon size={2.2} id="close" white />
-                <span>OFFLINE · arquivo não encontrado</span>
-            </div>
-        {:else if failed}
-            <div class="icon">
-                <Icon size={2.5} id="close" style="color: var(--disconnected);" white />
-            </div>
-        {:else if thumbnail}
-            {#if thumbnailPath || cheia}
-                <MediaLoader bind:loaded bind:hover bind:duration bind:videoElem {resolution} {type} {path} {thumbnailPath} {name} {mediaStyle} loadFullImage={cheia} preguicoso={false} />
-            {/if}
-        {:else}
-            <div class="icon">
-                <Icon size={2.5} id={icon} white={type === "image"} />
+            <!-- faixa do nome: zona segura (so seleciona e arrasta; ir ao ar e so o thumb) -->
+            <div class="pe" data-acao="midia-rodape">
+                <span class="nm" data-title={path}>{displayName}</span>
+                <button type="button" class="eng" data-acao="midia-ajustes" aria-label="Ajustes desta mídia" title="Ajustes desta mídia" tabindex="-1" on:mousedown|preventDefault|stopPropagation on:click={abrirAjustes}>
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2" /><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" /></svg>
+                </button>
             </div>
         {/if}
-    </Card>
-    {#if gridCartao}
-        <!-- faixa do nome: zona segura (so seleciona e arrasta; ir ao ar e so o thumb) -->
-        <div class="pe" data-acao="midia-rodape">
-            <span class="nm" data-title={path}>{displayName}</span>
-            <button type="button" class="eng" data-acao="midia-ajustes" aria-label="Ajustes desta mídia" title="Ajustes desta mídia" tabindex="-1" on:mousedown|preventDefault|stopPropagation on:click={abrirAjustes}>
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2" /><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" /></svg>
-            </button>
-        </div>
-    {/if}
-    {#if lista}
-        <!-- modo Lista (cabine 26/nov): colunas que ajudam a achar/distinguir; os titulos ficam no AliancaMidiaListaCab -->
-        <span class="lc lc-dur" data-acao="midia-col-duracao">{duracaoTxt || (type === "image" ? "—" : "")}</span>
-        <span class="lc lc-res" class:acima={!!alta} title={alta?.dica || ""}>{resolucaoTxt}</span>
-        <span class="lc lc-tam">{info ? formatarTamanho(info.tamanho) : ""}</span>
-        <span class="lc lc-data" data-acao="midia-col-data" title={info?.criado ? "Chegou a este computador em " + new Date(info.criado).toLocaleString("pt-BR") : ""}>{info ? formatarData(info.criado) : ""}</span>
-    {/if}
+        {#if lista}
+            <!-- modo Lista (cabine 26/nov): colunas que ajudam a achar/distinguir; os titulos ficam no AliancaMidiaListaCab -->
+            <span class="lc lc-dur" data-acao="midia-col-duracao">{duracaoTxt || (type === "image" ? "—" : "")}</span>
+            <span class="lc lc-res" class:acima={!!alta} title={alta?.dica || ""}>{resolucaoTxt}</span>
+            <span class="lc lc-tam">{info ? formatarTamanho(info.tamanho) : ""}</span>
+            <span class="lc lc-data" data-acao="midia-col-data" title={info?.criado ? "Chegou a este computador em " + new Date(info.criado).toLocaleString("pt-BR") : ""}>{info ? formatarData(info.criado) : ""}</span>
+        {/if}
     </div>
 </SelectElem>
 
@@ -643,7 +638,7 @@
         line-height: 14px;
         pointer-events: none;
     }
-    /* o alvo real do "＋" e 38 x 38 e encosta nas duas bordas do thumb: errar para cima ou para a esquerda ainda cai no ＋, nunca no ar */
+    /* leva J: o "＋" saiu; o selo ✓ "no roteiro" fica no mesmo canto, sem clique (o toque passa para o cartão) */
     .mais {
         position: absolute;
         right: 0;
@@ -651,11 +646,8 @@
         z-index: 4;
         width: var(--luz-alvo-mais);
         height: var(--luz-alvo-mais);
-        padding: 0;
-        border: 0;
-        background: transparent;
-        cursor: pointer;
         color: var(--luz-texto);
+        pointer-events: none;
     }
     .mais-i {
         position: absolute;

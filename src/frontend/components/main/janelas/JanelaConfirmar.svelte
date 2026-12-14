@@ -5,6 +5,13 @@
     // ou chama popupData.trigger. O Confirm original segue intacto no fecho.
     import { onMount } from "svelte"
     import { activePopup, popupData } from "../../../stores"
+    import { escFechou } from "../../../utils/aliancaToque"
+    import type { PedidoDeBloco } from "../../../utils/aliancaEscolherBloco"
+    import AliancaListaDeBlocos from "../AliancaListaDeBlocos.svelte"
+    // leva J, fatia 2: o modo LISTA ("Adicionar em qual bloco?", utils/aliancaEscolherBloco.ts). O teclado é o da lista (captura, por estado);
+    // o Enter desta janela não age nesse modo
+    const blocos: PedidoDeBloco | null = $popupData.blocos || null
+    let marcada: number | null = blocos ? blocos.marcada : null
 
     const prompt: string = $popupData.prompt || ""
     const inputType: string = $popupData.inputType || ""
@@ -13,7 +20,8 @@
     let texto = ""
     let campo: HTMLInputElement
     let principal: HTMLButtonElement
-    onMount(() => setTimeout(() => (inputType ? campo?.focus() : principal?.focus()), 30))
+    // no modo lista o foco sai do campo de quem abriu (as letras não digitam lá por baixo); volta ao fechar (aliancaEscolherBloco)
+    onMount(() => setTimeout(() => (blocos ? (document.activeElement as HTMLElement | null)?.blur?.() : inputType ? campo?.focus() : principal?.focus()), 30))
 
     function fechar() {
         popupData.set({})
@@ -27,7 +35,17 @@
             popupData.set({ ...$popupData, id: "confirm", value: inputType ? texto : true })
         }
     }
+    function escolherBloco(i: number) {
+        // primeiro a resposta, depois fechar (fechar sem resposta = cancelou)
+        $popupData.trigger?.(i)
+        activePopup.set(null)
+    }
+    function fecharLista() {
+        escFechou()
+        fechar()
+    }
     function keydown(e: KeyboardEvent) {
+        if (blocos) return
         if (e.key === "Enter") {
             if (enterEDeOutroBotao(e.target, principal)) return
             e.preventDefault()
@@ -38,8 +56,13 @@
 
 <svelte:window on:keydown={keydown} />
 
-<div class="pergunta" data-janela="confirmar">
-    {#if inputType}
+<div class="pergunta" data-janela={blocos ? "escolher-bloco" : "confirmar"}>
+    {#if blocos}
+        <h3>{blocos.titulo}</h3>
+        {#if blocos.subtitulo}<p class="oQue">{blocos.subtitulo}</p>{/if}
+        <AliancaListaDeBlocos opcoes={blocos.opcoes} bind:marcada teclado="janela" on:escolher={(e) => escolherBloco(e.detail)} on:fechar={fecharLista} />
+        <p class="teclas">↑↓ escolhe · Enter põe · Esc cancela</p>
+    {:else if inputType}
         <h3>{@html prompt || "Confirmar"}</h3>
         {#if message}<p>{@html message}</p>{/if}
         <input class="jcampo edit" type={inputType} bind:this={campo} on:input={(e) => (texto = e.currentTarget.value)} />
@@ -55,3 +78,19 @@
         </div>
     {/if}
 </div>
+
+<style>
+    .oQue {
+        margin: 0 0 8px;
+        font-size: 12px;
+        color: var(--luz-mudo);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .teclas {
+        margin: 8px 0 0;
+        font-size: 11px;
+        color: var(--luz-mudo);
+    }
+</style>

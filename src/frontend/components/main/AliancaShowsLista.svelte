@@ -3,10 +3,8 @@
     // A logica de listar/filtrar/buscar e a de AliancaBiblioteca (Preparar): `listarBiblioteca` + `showSearch`. Clicar na linha ABRE o show no
     // centro (nao vai ao ar); "＋ roteiro" poe no fim do culto (uma entrada de historico). Chips e busca moram no cabecalho do painel.
     import { onDestroy } from "svelte"
-    import { activeProfile, activeProject, drawerTabsData, outLocked, activeShow, categories, editingProjectTemplate, projects, shows, showsCache, textCache } from "../../stores"
+    import { activeProfile, activeProject, drawerTabsData, outLocked, activeShow, categories, editingProjectTemplate, projects, selected, shows, showsCache, textCache } from "../../stores"
     import { aplicarRecorte, recorteDeShows } from "../../utils/aliancaArvoreLogica"
-    import { motivoSemCulto } from "../../utils/aliancaGaveta"
-    import { porShowNoFim } from "../../utils/aliancaBiblioteca"
     import { buscaDaBiblioteca, soSemLetraNaBiblioteca } from "../../utils/aliancaBibliotecaEstado"
     import { idsNoCulto, listarBiblioteca, textoVazio, type LinhaDaBiblioteca } from "../../utils/aliancaBibliotecaLogica"
     import { categoriasDeMusica, ehSemLetra } from "../../utils/aliancaSemLetraLogica"
@@ -81,15 +79,14 @@
     $: firstMatch = modoLista ? (ordenadas[0] ? { id: ordenadas[0].id } : null) : lista[0] ? { id: lista[0].id } : null
     onDestroy(() => clearTimeout(timer))
 
-    const calcularMotivo = (..._deps: unknown[]) => motivoSemCulto()
-    $: motivo = calcularMotivo($activeProject, $projects, $editingProjectTemplate, $activeProfile)
-
     $: aberto = $activeShow && ($activeShow.type === "show" || $activeShow.type === undefined) ? $activeShow.id : ""
     const nomeDaCategoria = (id: string | null): string => (id && $categories[id]?.name ? translateText($categories[id].name) : "sem categoria")
-    function mais(id: string) {
-        ;(document.activeElement as HTMLElement | null)?.blur?.()
-        if (motivo) return
-        porShowNoFim(id)
+    // leva J (André 14/dez): o "＋ roteiro" da linha saiu (punha no fim do roteiro). A música vai ARRASTANDO a linha até o bloco, pelo botão direito
+    // → Adicionar ao roteiro → bloco, ou pelo Ctrl+K (seletor). O arrasto é o do FreeShow ("show_drawer"): o roteiro aceita e põe onde soltou.
+    const DICA_DA_LINHA = "Clique: abre · Arraste para o bloco do roteiro · Botão direito: mais opções"
+    function arrastar(e: DragEvent, id: string) {
+        selected.set({ id: "show_drawer", data: [{ id }] })
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = "copyMove"
     }
     // cabine 26/nov: a busca sempre oferece procurar a letra na internet (achando ou nao na biblioteca)
     $: termoWeb = $buscaDaBiblioteca.trim()
@@ -98,7 +95,7 @@
         popupData.set({ buscarWeb: true })
         activePopup.set("show")
     }
-    // ▶: entra no roteiro E o primeiro slide vai ao ar (so em Mostrar; em Editar a biblioteca nunca toca o telao)
+    // ▶: o primeiro slide vai ao ar (so em Mostrar; em Editar a biblioteca nunca toca o telao). Leva J: não põe mais no roteiro
     function tocar(id: string) {
         ;(document.activeElement as HTMLElement | null)?.blur?.()
         void tocarShowNoAr(id)
@@ -117,16 +114,17 @@
         </div>
         {#each ordenadas as linha (linha.id)}
             <!-- svelte-ignore a11y-click-events-have-key-events -->
-            <div class="linha lin context #show_drawer" class:on={aberto === linha.id} class:destaque={$destaqueNaBiblioteca === linha.id} role="button" tabindex="-1" data-show={linha.id} data-menu-titulo={linha.nome} data-title="Botão direito: editar, mostrar agora…" on:click={() => openShow(linha.id)}>
-                <span class="c c-nome"><span class="t">{linha.nome}</span>{#if linha.semLetra}<span class="selo aviso">sem letra</span>{/if}{#if noCulto.has(linha.id)}<span class="selo">no roteiro</span>{/if}</span>
+            <div class="linha lin context #show_drawer" class:on={aberto === linha.id} class:destaque={$destaqueNaBiblioteca === linha.id} role="button" tabindex="-1" draggable="true" data-show={linha.id} data-menu-titulo={linha.nome} data-title={DICA_DA_LINHA} on:dragstart={(e) => arrastar(e, linha.id)} on:click={() => openShow(linha.id)}>
+                <span class="c c-nome"
+                    ><span class="t">{linha.nome}</span>{#if linha.semLetra}<span class="selo aviso">sem letra</span>{/if}{#if noCulto.has(linha.id)}<span class="selo">no roteiro</span>{/if}</span
+                >
                 <span class="c c-cantor" data-acao="shows-col-cantor">{linha.cantor}</span>
                 <span class="c c-cat">{nomeDaCategoria(linha.categoria)}</span>
                 <span class="c c-usado" data-acao="shows-col-usado" title={linha.usado ? new Date(linha.usado).toLocaleString("pt-BR") : "Nunca foi ao ar"}>{quandoFoi(linha.usado) || "—"}</span>
                 <span class="c c-criado" title={linha.criado ? new Date(linha.criado).toLocaleString("pt-BR") : ""}>{quandoFoi(linha.criado)}</span>
                 <span class="c c-acoes">
-                    <button class="mais" aria-disabled={!!motivo} aria-label="Adicionar ao roteiro" data-title={motivo || "Adicionar ao fim do roteiro"} tabindex="-1" on:mousedown|preventDefault on:click|stopPropagation={() => mais(linha.id)}>＋ roteiro</button>
                     {#if $tela === "mostrar"}
-                        <button class="tocar" class:travada={$outLocked} aria-disabled={$outLocked} aria-label="Adicionar ao roteiro e mandar ao ar" data-acao="biblioteca-tocar" data-title={$outLocked ? MOTIVO_TRAVADA : "Adicionar ao roteiro e mandar o primeiro slide ao ar"} tabindex="-1" on:mousedown|preventDefault on:click|stopPropagation={() => tocar(linha.id)}>▶</button>
+                        <button class="tocar" class:travada={$outLocked} aria-disabled={$outLocked} aria-label="Mandar o primeiro slide ao ar" data-acao="biblioteca-tocar" data-title={$outLocked ? MOTIVO_TRAVADA : "Mandar o primeiro slide ao ar (não põe no roteiro)"} tabindex="-1" on:mousedown|preventDefault on:click|stopPropagation={() => tocar(linha.id)}>▶</button>
                     {/if}
                 </span>
             </div>
@@ -136,7 +134,7 @@
     <div class="grade">
         {#each lista as linha (linha.id)}
             <!-- svelte-ignore a11y-click-events-have-key-events -->
-            <div class="linha context #show_drawer" class:on={aberto === linha.id} class:destaque={$destaqueNaBiblioteca === linha.id} role="button" tabindex="-1" data-show={linha.id} data-menu-titulo={linha.nome} data-title="Botão direito: editar, mostrar agora…" on:click={() => openShow(linha.id)}>
+            <div class="linha context #show_drawer" class:on={aberto === linha.id} class:destaque={$destaqueNaBiblioteca === linha.id} role="button" tabindex="-1" draggable="true" data-show={linha.id} data-menu-titulo={linha.nome} data-title={DICA_DA_LINHA} on:dragstart={(e) => arrastar(e, linha.id)} on:click={() => openShow(linha.id)}>
                 <!-- 26/nov: sem a categoria repetida embaixo de cada nome (a arvore ja diz qual e); passar o mouse mostra -->
                 <div class="nome" title={nomeDaCategoria(linha.categoria)}>
                     <span class="t">{linha.nome}</span>
@@ -144,9 +142,8 @@
                 </div>
                 {#if linha.semLetra}<span class="selo aviso">sem letra</span>{/if}
                 {#if noCulto.has(linha.id)}<span class="selo">no roteiro</span>{/if}
-                <button class="mais" aria-disabled={!!motivo} aria-label="Adicionar ao roteiro" data-title={motivo || "Adicionar ao fim do roteiro"} tabindex="-1" on:mousedown|preventDefault on:click|stopPropagation={() => mais(linha.id)}>＋ roteiro</button>
                 {#if $tela === "mostrar"}
-                    <button class="tocar" class:travada={$outLocked} aria-disabled={$outLocked} aria-label="Adicionar ao roteiro e mandar ao ar" data-acao="biblioteca-tocar" data-title={$outLocked ? MOTIVO_TRAVADA : "Adicionar ao roteiro e mandar o primeiro slide ao ar"} tabindex="-1" on:mousedown|preventDefault on:click|stopPropagation={() => tocar(linha.id)}>▶</button>
+                    <button class="tocar" class:travada={$outLocked} aria-disabled={$outLocked} aria-label="Mandar o primeiro slide ao ar" data-acao="biblioteca-tocar" data-title={$outLocked ? MOTIVO_TRAVADA : "Mandar o primeiro slide ao ar (não põe no roteiro)"} tabindex="-1" on:mousedown|preventDefault on:click|stopPropagation={() => tocar(linha.id)}>▶</button>
                 {/if}
             </div>
         {/each}
@@ -156,7 +153,11 @@
 {/if}
 {#if termoWeb.length > 1}
     <button class="web" data-acao="biblioteca-procurar-web" on:mousedown|preventDefault on:click={procurarNaInternet}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.9a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3zm.8 2h2.9c.3 1.3.8 2.5 1.4 3.6A8 8 0 0 1 5.1 16zM8 8H5.1a8 8 0 0 1 4.3-3.6C8.8 5.5 8.3 6.7 8 8zm4 12c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6zm1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4z" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"
+            ><path
+                d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.9a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3zm.8 2h2.9c.3 1.3.8 2.5 1.4 3.6A8 8 0 0 1 5.1 16zM8 8H5.1a8 8 0 0 1 4.3-3.6C8.8 5.5 8.3 6.7 8 8zm4 12c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6zm1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4z"
+            /></svg
+        >
         Procurar a letra de "{termoWeb}" na internet
     </button>
 {/if}
@@ -180,13 +181,13 @@
         content-visibility: auto;
         contain-intrinsic-size: 30px;
     }
-    .linha .mais,
+    .linha[draggable="true"]:active {
+        cursor: grab;
+    }
     .linha .tocar {
         visibility: hidden;
     }
-    .linha:hover .mais,
     .linha:hover .tocar,
-    .linha.on .mais,
     .linha.on .tocar {
         visibility: visible;
     }
@@ -316,17 +317,6 @@
     .selo.aviso {
         color: var(--luz-laranja);
     }
-    .mais {
-        height: 24px;
-        padding: 0 8px;
-        border: 1px solid var(--luz-borda);
-        border-radius: 6px;
-        background: var(--luz-campo);
-        font: inherit;
-        font-size: 12px;
-        cursor: pointer;
-        color: var(--luz-texto);
-    }
     .tocar {
         width: 24px;
         height: 24px;
@@ -344,10 +334,6 @@
         border-color: var(--luz-borda-forte);
     }
     .tocar.travada {
-        opacity: 0.4;
-        cursor: not-allowed;
-    }
-    .mais[aria-disabled="true"] {
         opacity: 0.4;
         cursor: not-allowed;
     }

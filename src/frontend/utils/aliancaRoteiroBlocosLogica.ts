@@ -86,3 +86,70 @@ export function posicaoDoNovoBloco(lista: Item[], indice?: number | null): numbe
 
 /** a ordem dos blocos do Sirvo como está NO PROJETO (os cabeçalhos; lápide e rodapé não contam): o id do bloco no Sirvo */
 export const ordemDoSirvoNoProjeto = (lista: Item[]): string[] => lista.filter((i) => papelDoItem(i as ProjectShowRef) === "cabecalho").map((i) => i!.id.slice(PREFIXO_SIRVO.length))
+
+// ----- leva J, fatia 2: o seletor "Adicionar em qual bloco?" e o submenu "Adicionar ao roteiro → bloco" -----
+
+/** uma linha do seletor/submenu. `cabecalhoId` null = "No roteiro (este culto não tem blocos)" */
+export type OpcaoBloco = { cabecalhoId: string | null; indice: number; nome: string; rotulo: string; noAr: boolean; soNoShow: boolean }
+
+export const SEM_BLOCOS = "No roteiro (este culto não tem blocos)"
+
+/**
+ * Os destinos possíveis: os blocos de verdade (sem rodapé, sem lápide, sem aviso), na ordem do roteiro. O rótulo diz "· no ar" e "· só no Show";
+ * nome repetido ganha a hora do bloco (ou a posição). Culto sem nenhum bloco: uma linha só, que põe antes do rodapé (ou no fim).
+ */
+export function blocosDoMenu(lista: Item[], opcoes: { blocoNoAr?: string | null; ligado?: boolean } = {}): OpcaoBloco[] {
+    const base: OpcaoBloco[] = []
+    lista.forEach((item, i) => {
+        if (!ehBloco(item)) return
+        const papel = papelDoItem(item as ProjectShowRef)
+        const nome = String(item!.name || "").trim() || "(sem nome)"
+        const noAr = papel === "cabecalho" && !!opcoes.blocoNoAr && item!.id.slice(PREFIXO_SIRVO.length) === opcoes.blocoNoAr
+        base.push({ cabecalhoId: item!.id, indice: i, nome, rotulo: nome, noAr, soNoShow: !!opcoes.ligado && !papel })
+    })
+    if (!base.length) return [{ cabecalhoId: null, indice: -1, nome: SEM_BLOCOS, rotulo: SEM_BLOCOS, noAr: false, soNoShow: false }]
+    const chave = (n: string) => n.toLocaleLowerCase("pt-BR")
+    const vezes = new Map<string, number>()
+    for (const o of base) vezes.set(chave(o.nome), (vezes.get(chave(o.nome)) || 0) + 1)
+    const visto = new Map<string, number>()
+    return base.map((o) => {
+        let rotulo = o.nome
+        if (o.noAr) rotulo += " · no ar"
+        if (o.soNoShow) rotulo += " · só no Show"
+        if ((vezes.get(chave(o.nome)) || 0) > 1) {
+            const n = (visto.get(chave(o.nome)) || 0) + 1
+            visto.set(chave(o.nome), n)
+            const hora = (lista[o.indice] as any)?.data?.time
+            rotulo += ` · ${hora ? String(hora) : `${n}º`}`
+        }
+        return { ...o, rotulo }
+    })
+}
+
+/**
+ * A linha que já vem marcada: com UMA opção, ela; com `nome` (E4), o bloco de mesmo nome quando há EXATAMENTE um; senão o bloco no ar; senão
+ * nenhuma (Enter sem escolha não põe nada: nunca adivinhar o Louvor).
+ */
+export function preSelecao(opcoes: OpcaoBloco[], nome?: string | null): number | null {
+    if (opcoes.length === 1) return 0
+    if (nome) {
+        const alvo = nome.trim().toLocaleLowerCase("pt-BR")
+        const iguais = opcoes.map((o, i) => (o.nome.toLocaleLowerCase("pt-BR") === alvo ? i : -1)).filter((i) => i >= 0)
+        if (iguais.length === 1) return iguais[0]
+    }
+    const noAr = opcoes.findIndex((o) => o.noAr)
+    return noAr >= 0 ? noAr : null
+}
+
+/** a tecla na lista do seletor (estado, não foco): o índice novo, ou null quando a tecla não anda */
+export function andarNaLista(atual: number | null, tecla: string, total: number): number | null {
+    if (!total) return null
+    if (tecla === "Home") return 0
+    if (tecla === "End") return total - 1
+    if (tecla === "ArrowDown") return atual === null ? 0 : Math.min(total - 1, atual + 1)
+    if (tecla === "ArrowUp") return atual === null ? total - 1 : Math.max(0, atual - 1)
+    return null
+}
+
+/** as teclas que o seletor aberto engole (não podem chegar ao slide no ar); F1–F6 e "." passam (emergência da cabine) */
+export const TECLAS_ENGOLIDAS = [" ", "ArrowLeft", "ArrowRight", "PageUp", "PageDown"]

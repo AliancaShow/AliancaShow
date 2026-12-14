@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ProjectShowRef } from "../../types/Projects"
-import { ehBloco, ehSecao, foraDoRoteiro, ordemDoSirvoNoProjeto, posicaoDoNovoBloco } from "./aliancaRoteiroBlocosLogica"
+import { andarNaLista, blocosDoMenu, ehBloco, ehSecao, foraDoRoteiro, ordemDoSirvoNoProjeto, posicaoDoNovoBloco, preSelecao, SEM_BLOCOS } from "./aliancaRoteiroBlocosLogica"
 
 const sec = (id: string): ProjectShowRef => ({ id, type: "section", name: id }) as any
 const cab = (b: string) => sec("sirvo_" + b)
@@ -76,5 +76,36 @@ describe("posicaoDoNovoBloco", () => {
 describe("ordemDoSirvoNoProjeto", () => {
     it("só os cabeçalhos do Sirvo, na ordem do projeto", () => {
         expect(ordemDoSirvoNoProjeto([it_("a"), cab("b"), sec("op"), lap("c"), cab("a"), fim()])).toEqual(["b", "a"])
+    })
+})
+
+describe("blocosDoMenu e preSelecao (leva J, fatia 2)", () => {
+    it("tira rodapé, lápide e aviso; marca no ar e só no Show; nome repetido ganha a hora", () => {
+        const l = [cab("a"), it_("1"), aviso("2"), lap("b"), sec("op"), { id: "x1", type: "section", name: "Louvor", data: { time: "19:30" } } as any, { id: "x2", type: "section", name: "louvor" } as any, fim()]
+        l[0].name = "Abertura"
+        const r = blocosDoMenu(l, { blocoNoAr: "a", ligado: true })
+        expect(r.map((o) => o.rotulo)).toEqual(["Abertura · no ar", "op · só no Show", "Louvor · só no Show · 19:30", "louvor · só no Show · 2º"])
+        expect(r.map((o) => o.cabecalhoId)).toEqual(["sirvo_a", "op", "x1", "x2"])
+        expect(preSelecao(r)).toBe(0)
+        expect(preSelecao(r, "op")).toBe(1)
+        // nome que se repete: não adivinha; cai no bloco no ar
+        expect(preSelecao(r, "LOUVOR")).toBe(0)
+    })
+    it("culto sem blocos: uma linha só, marcada", () => {
+        const r = blocosDoMenu([it_("a"), fim()])
+        expect(r).toEqual([{ cabecalhoId: null, indice: -1, nome: SEM_BLOCOS, rotulo: SEM_BLOCOS, noAr: false, soNoShow: false }])
+        expect(preSelecao(r)).toBe(0)
+    })
+    it("sem bloco no ar e sem nome: nenhuma marcada", () => {
+        expect(preSelecao(blocosDoMenu([sec("a"), sec("b")]))).toBeNull()
+    })
+    it("andar na lista", () => {
+        expect(andarNaLista(null, "ArrowDown", 3)).toBe(0)
+        expect(andarNaLista(null, "ArrowUp", 3)).toBe(2)
+        expect(andarNaLista(2, "ArrowDown", 3)).toBe(2)
+        expect(andarNaLista(1, "Home", 3)).toBe(0)
+        expect(andarNaLista(1, "End", 3)).toBe(2)
+        expect(andarNaLista(1, "Enter", 3)).toBeNull()
+        expect(andarNaLista(null, "ArrowDown", 0)).toBeNull()
     })
 })

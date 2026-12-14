@@ -2,7 +2,7 @@
 // aliancaSpotlightLogica.ts. Aqui: procurar nos stores e executar. Reaproveita as pecas que ja existem:
 //   - shows: `listarBiblioteca` + `showSearch` (a mesma lista e a mesma busca da biblioteca), trecho da letra de `getTextSnippet`;
 //   - midia e audio: `getMediaResults` (varre as pastas de midia e de audio);
-//   - roteiro e ▶: `porShowNoFim` e `tocarShowNoAr` (utils/aliancaTocarNoAr.ts, o mesmo caminho do ▶ da biblioteca);
+//   - roteiro: o seletor "Adicionar em qual bloco?" (leva J, aliancaEscolherBloco); ▶: `tocarShowNoAr` (o mesmo ▶ da biblioteca, não põe no roteiro);
 //   - versiculo: `openScripture` com `play` (o componente Scripture da pasta Biblia toca; respeita a saida travada).
 // Trocar de tela so pela porta (`trocarTela(..., "spotlight")`) e so quando o resultado vive em outra tela (numa pagina do menu).
 // Sem `.subscribe` no nivel do modulo (a janela de saida importa a arvore de stores).
@@ -13,7 +13,8 @@ import { setDrawerTabData } from "../components/helpers/historyHelpers"
 import { openShow } from "../components/helpers/show"
 import { getMediaResults } from "../components/quicksearch/quicksearchData"
 import { getTextSnippet } from "../components/quicksearch/searchHighlight"
-import { porShowNoFim, executarComandoNovo } from "./aliancaBiblioteca"
+import { executarComandoNovo } from "./aliancaBiblioteca"
+import { porNoRoteiroEscolhendo } from "./aliancaEscolherBloco"
 import { listarBiblioteca, type LinhaDaBiblioteca } from "./aliancaBibliotecaLogica"
 import { prepararEdicaoDoShow } from "./aliancaEditarAcoes"
 import { falhaAlta } from "./aliancaFalha"
@@ -330,10 +331,16 @@ export async function executarResultado(r: Resultado, acao: AcaoDeTecla): Promis
             return true
         }
         if (acao === "roteiro") {
+            // leva J: fecha o Ctrl+K e pergunta o bloco. Cancelou (Esc, clique fora): nada muda, nem abre o show
             quickSearchActive.set(false)
-            const dentro = porShowNoFim(r.id)
-            if (!dentro.entrou && dentro.motivo) newToast(`Não entrou no roteiro: ${dentro.motivo}`)
-            // Mostrar: abre o show no centro (o Enter da busca da biblioteca fazia o mesmo); Editar fica onde esta
+            const show = get(shows)[r.id]
+            if (!show) {
+                newToast("Não entrou no roteiro: esse show não existe mais")
+                return true
+            }
+            const dentro = await porNoRoteiroEscolhendo([{ id: r.id, type: "show", name: show.name }])
+            if (!dentro?.entrou) return true
+            // Mostrar: abre o show no centro DEPOIS de pôr (o Enter da busca da biblioteca fazia o mesmo); Editar fica onde esta
             if (tela() !== "editar") {
                 paraAOndeVive()
                 openShow(r.id)

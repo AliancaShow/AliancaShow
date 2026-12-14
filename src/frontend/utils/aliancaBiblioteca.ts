@@ -19,9 +19,8 @@ import { getAccess } from "./profile"
 // Sem `.subscribe` no nível do módulo (a janela de saída também importa a árvore de stores).
 
 /**
- * O "+" da linha: põe ESTE show no fim do culto aberto (antes do rodapé do Sirvo, se houver). Uma entrada de histórico
- * (`UPDATE`, a mesma de `porNoCulto`): um Ctrl+Z tira. Não abre o show, não mexe nas marcações da gaveta nem no
- * ponto de entrada do "Pôr no culto". Música repete: entra de novo, e o aviso diz.
+ * O antigo "+" da linha (no fim do culto aberto). Leva J: o caminho "no fim" acabou (o "＋" da linha saiu; a música vai por arrasto até o bloco,
+ * pelo botão direito → Adicionar ao roteiro → bloco, ou pelo seletor). Só o TOPO travado ainda importa; chamado, falha ALTO (porNoFimDoRoteiro).
  */
 export function porShowNoFim(id: string): { entrou: boolean; motivo?: string } {
     const motivo = motivoSemCulto()

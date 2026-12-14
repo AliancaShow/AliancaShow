@@ -6,7 +6,7 @@
     import { AudioPlaylist } from "../../../audio/audioPlaylist"
     import { activePlaylist, activeShow, media, outLocked, playingAudio } from "../../../stores"
     import { tela } from "../../../utils/aliancaTela"
-    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
+    import { porNoRoteiroEscolhendo } from "../../../utils/aliancaEscolherBloco"
     import { newToast } from "../../../utils/common"
     import Icon from "../../helpers/Icon.svelte"
     import { joinTime, secondsToTime } from "../../helpers/time"
@@ -27,74 +27,72 @@
     $: marcadoDaGaveta = marcadoDeArquivo({ path, name })
     $: estaMarcado = !!marcadoDaGaveta && $chavesMarcadas.has(chaveDe(marcadoDaGaveta))
 
-    // leiaute v2 (so em Mostrar, fora de playlist): "＋" poe o audio no fim do roteiro; "▶" poe E toca (o mesmo `AudioPlayer.start` do clique)
-    // revisao 27/nov (02#3): pela porta unica do "+ roteiro" (antes do rodape do Sirvo, sem abrir, trava de 500 ms e aviso sem culto)
-    function noRoteiro(): boolean {
-        return porNoFimDoRoteiro([{ id: path, name, type: "audio" }]).entrou > 0
+    // leiaute v2 (so em Mostrar, fora de playlist): "▶" toca (o mesmo `AudioPlayer.start` do clique). Leva J (André 14/dez): o "＋" saiu e o ▶
+    // não põe mais no roteiro (punha no fim); o áudio vai ao bloco arrastando, pelo botão direito → Adicionar ao roteiro → bloco ou pelo Enter
+    function noRoteiro() {
+        void porNoRoteiroEscolhendo([{ id: path, name, type: "audio" }])
     }
     function tocarAgora() {
         if ($outLocked) return newToast("o telão está congelado: descongele para tocar")
-        noRoteiro()
         AudioPlayer.start(path, { name }, { playMultiple: false })
     }
 </script>
 
 <div class="linhaAudio">
-<SelectElem id="audio" data={{ path, name, index }} {fileOver} borders={playlist ? "edges" : "all"} trigger={playlist ? "column" : null} draggable>
-    <Button
-        class="context #audio_button{playlist ? '_playlist' : ''}"
-        {outline}
-        active={$activeShow?.id === path}
-        border
-        style="width: 100%;"
-        title={path}
-        bold={false}
-        on:click={(e) => {
-            if (gavetaNaoToca()) {
-                if (e.ctrlKey || e.metaKey || e.shiftKey) return
-                if (!podeMarcar()) return
-                const m = marcadoDeArquivo({ path, name })
-                if (m) cliqueDeMarcar(m)
-                return
-            }
-            if ($outLocked || e.ctrlKey || e.metaKey || e.shiftKey) return
+    <SelectElem id="audio" data={{ path, name, index }} {fileOver} borders={playlist ? "edges" : "all"} trigger={playlist ? "column" : null} draggable>
+        <Button
+            class="context #audio_button{playlist ? '_playlist' : ''}"
+            {outline}
+            active={$activeShow?.id === path}
+            border
+            style="width: 100%;"
+            title={path}
+            bold={false}
+            on:click={(e) => {
+                if (gavetaNaoToca()) {
+                    if (e.ctrlKey || e.metaKey || e.shiftKey) return
+                    if (!podeMarcar()) return
+                    const m = marcadoDeArquivo({ path, name })
+                    if (m) cliqueDeMarcar(m)
+                    return
+                }
+                if ($outLocked || e.ctrlKey || e.metaKey || e.shiftKey) return
 
-            if (playlist) AudioPlaylist.start(active || "", path, index, { pauseIfPlaying: true })
-            else AudioPlayer.start(path, { name }, { playMultiple: e.altKey })
-        }}
-        on:dblclick={(e) => {
-            if (e.ctrlKey || e.metaKey || e.shiftKey) return
-            if (gavetaNaoToca()) {
-                if (!podeMarcar()) return
-                const m = marcadoDeArquivo({ path, name })
-                if (m) duploCliqueDeMarcar(m)
-                return
-            }
-            noRoteiro()
-        }}
-    >
-        <span style="max-width: 90%;">
-            {#await AudioPlayer.getDuration(path)}
-                <Icon id="music" white right />
-            {:then duration}
-                <Icon id={$playingAudio[path]?.paused === true ? "play" : $playingAudio[path]?.paused === false ? "pause" : $media[path]?.favourite === true && active !== "favourites" ? "star" : AudioPlayer.getAudioType(path, duration)} white={$playingAudio[path]?.paused === true || (!$playingAudio[path] && ($media[path]?.favourite !== true || active === "favourites"))} right />
-            {/await}
-            {#if estaMarcado}<span class="marcadoGaveta" data-title="Marcado para o culto"><Icon id="check" size={0.9} white /></span>{/if}
-            <p>{name.slice(0, name.lastIndexOf("."))}</p>
-        </span>
-        <span style="opacity: 0.8;">
-            {#await AudioPlayer.getDuration(path)}
-                <p>00:00</p>
-            {:then duration}
-                <p>{joinTime(secondsToTime(duration))}</p>
-            {/await}
-        </span>
-    </Button>
-</SelectElem>
-{#if !playlist && $tela === "mostrar"}
-    <button type="button" class="aux" data-acao="audio-mais" aria-label="Adicionar ao roteiro" title="Adicionar ao fim do roteiro" tabindex="-1" on:mousedown|preventDefault on:click|stopPropagation={noRoteiro}>＋</button>
-    <button type="button" class="aux" data-acao="audio-tocar" aria-label="Adicionar ao roteiro e tocar" title="Adicionar ao roteiro e tocar" tabindex="-1" on:mousedown|preventDefault on:click|stopPropagation={tocarAgora}>▶</button>
-{/if}
+                if (playlist) AudioPlaylist.start(active || "", path, index, { pauseIfPlaying: true })
+                else AudioPlayer.start(path, { name }, { playMultiple: e.altKey })
+            }}
+            on:dblclick={(e) => {
+                if (e.ctrlKey || e.metaKey || e.shiftKey) return
+                if (gavetaNaoToca()) {
+                    if (!podeMarcar()) return
+                    const m = marcadoDeArquivo({ path, name })
+                    if (m) duploCliqueDeMarcar(m)
+                    return
+                }
+                noRoteiro()
+            }}
+        >
+            <span style="max-width: 90%;">
+                {#await AudioPlayer.getDuration(path)}
+                    <Icon id="music" white right />
+                {:then duration}
+                    <Icon id={$playingAudio[path]?.paused === true ? "play" : $playingAudio[path]?.paused === false ? "pause" : $media[path]?.favourite === true && active !== "favourites" ? "star" : AudioPlayer.getAudioType(path, duration)} white={$playingAudio[path]?.paused === true || (!$playingAudio[path] && ($media[path]?.favourite !== true || active === "favourites"))} right />
+                {/await}
+                {#if estaMarcado}<span class="marcadoGaveta" data-title="Marcado para o culto"><Icon id="check" size={0.9} white /></span>{/if}
+                <p>{name.slice(0, name.lastIndexOf("."))}</p>
+            </span>
+            <span style="opacity: 0.8;">
+                {#await AudioPlayer.getDuration(path)}
+                    <p>00:00</p>
+                {:then duration}
+                    <p>{joinTime(secondsToTime(duration))}</p>
+                {/await}
+            </span>
+        </Button>
+    </SelectElem>
+    {#if !playlist && $tela === "mostrar"}
+        <button type="button" class="aux" data-acao="audio-tocar" aria-label="Tocar" title="Tocar (não põe no roteiro)" tabindex="-1" on:mousedown|preventDefault on:click|stopPropagation={tocarAgora}>▶</button>
+    {/if}
 </div>
 
 <style>

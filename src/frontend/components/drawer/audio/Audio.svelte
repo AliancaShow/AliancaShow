@@ -5,7 +5,7 @@
     import { requestMain } from "../../../IPC/main"
     import { AudioPlayer } from "../../../audio/audioPlayer"
     import { AudioPlaylist } from "../../../audio/audioPlaylist"
-    import { porNoFimDoRoteiro } from "../../../utils/aliancaPortaRoteiro"
+    import { porNoRoteiroEscolhendo } from "../../../utils/aliancaEscolherBloco"
     import { activePlaylist, activePopup, activeRename, audioFolders, audioPlaylists, drawerTabsData, effectsLibrary, labelsDisabled, media, outLocked, selectAllAudio, selected } from "../../../stores"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
     import { translateText } from "../../../utils/language"
@@ -207,9 +207,9 @@
                 return
             }
 
-            // add to project
+            // add to project: leva J, pergunta o bloco
             const data = { id: file.path, name: file.name, type: "audio" as const }
-            porNoFimDoRoteiro([data])
+            void porNoRoteiroEscolhendo([data])
             return
         }
 
