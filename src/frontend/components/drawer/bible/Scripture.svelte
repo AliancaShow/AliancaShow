@@ -3,13 +3,14 @@
     import { ApiBible } from "json-bible/lib/api"
     import type { Verse } from "json-bible/lib/Bible"
     import type { VerseReference } from "json-bible/lib/reference"
-    import { onDestroy, onMount } from "svelte"
+    import { onDestroy, onMount, tick } from "svelte"
     import { sanitizeVerseText } from "../../../../common/scripture/sanitizeVerseText"
     import { defaultBibleBookNames } from "../../../converters/bebliaBible"
     import { activeEdit, activeScripture, activeTriggerFunction, customScriptureBooks, notFound, openScripture, outLocked, outputs, resized, scriptureHistory, scriptureMode, scriptures, scriptureSettings, selected } from "../../../stores"
     import { naoEMostrar, tela } from "../../../utils/aliancaTela"
     import { marcarBiblia } from "../../../utils/aliancaGaveta"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
+    import { destaqueInicial, interpretarBusca, linhaDaFaixa, montarChaves, mostrarOpcoes, podeUsarOEnter, textoAoEscolher, type Busca, type ChavesDoLivro, type Opcao } from "../../../utils/aliancaBibliaLivrosLogica"
     import { andarEmEspera, bibliaEmEspera, bibliaNoRoteiro, marcarCapituloDoMenu, referenciaAoMontarAGaveta, tocarEmEspera, toqueNoEmprestimo } from "../../../utils/aliancaBibliaNoCulto"
     import { bibliaNaSaidaDeLeitura, registrarAndarDaBiblia } from "../../../utils/aliancaBibliaSetas"
     import { gavetaNaoToca, podeMarcar } from "../../../utils/aliancaGavetaToque"
@@ -647,76 +648,160 @@
 
     /// SEARCH ///
 
-    $: if (searchValue.length) referenceSearch()
+    // Leva J (culto 13/dez): "Jo" virava "Jó " DENTRO do campo (a json-bible autocompletava e este arquivo escrevia o `autocompleted` de volta,
+    // travando a digitacao por 1,5 s) e "João" nao se escrevia letra a letra. Agora o campo NUNCA e reescrito enquanto se digita: a conta
+    // (aliancaBibliaLivrosLogica) da a lista de livros da faixa e, quando da para saber o livro, a referencia que abre ("Abre: João 3:16").
+    // So a escolha do operador na faixa (clique, ↑↓ + Enter, Tab) troca a parte do livro no campo.
+    let chavesDosLivros: ChavesDoLivro[] = []
+    let chavesDe = ""
+    $: atualizarChaves(books, $customScriptureBooks[previewBibleId], previewBibleId)
+    // uma vez por Biblia (o `books` e reavaliado a cada `data = data` do abrir livro/capitulo; refazer aqui zerava o destaque da faixa)
+    function atualizarChaves(livros: typeof books, nomes: string[] | undefined, id: string) {
+        const assinatura = `${id}|${livros?.length || 0}|${livros?.[0]?.name || ""}|${JSON.stringify(nomes || [])}`
+        if (assinatura === chavesDe) return
+        chavesDe = assinatura
+        chavesDosLivros = montarChaves(
+            livros as any,
+            (livros || []).map((_, i) => nomes?.[i])
+        )
+    }
+
+    let busca: Busca = { tipo: "vazio" }
+    let destaque = -1
+    let compondo = false
+    let textoVisto = ""
+    let avisoDoEnter = ""
+    /** o texto para o qual a faixa foi fechada (Esc, ou logo depois de escolher): reabre quando o texto muda */
+    let fechadaPara: string | null = null
+    $: recalcular(searchValue || "", chavesDosLivros, compondo)
+    function recalcular(texto: string, chaves: ChavesDoLivro[], emComposicao: boolean) {
+        // tecla morta (ABNT2 "~" + "a"): durante a composicao a faixa fica como estava
+        if (emComposicao) return
+        if (texto !== textoVisto) {
+            textoVisto = texto
+            avisoDoEnter = ""
+            if (fechadaPara !== null && fechadaPara !== texto) fechadaPara = null
+        }
+        busca = interpretarBusca(texto, chaves)
+        destaque = destaqueInicial(busca)
+        if (busca.tipo === "livro") referenceSearch(busca)
+    }
+    $: opcoesVisiveis = busca.tipo === "livro" && fechadaPara === null && mostrarOpcoes(busca) ? busca.opcoes : []
+    $: linhaDaBusca = avisoDoEnter ? { texto: avisoDoEnter, alerta: true } : linhaDaFaixa(busca, !books?.length)
+
+    let faixaElem: HTMLElement | null = null
+    function campoDaBusca(): HTMLInputElement | null {
+        return document.querySelector("input.drawer_search")
+    }
+    async function escolher(opcao: Opcao) {
+        const novo = textoAoEscolher(busca, opcao)
+        searchValue = novo
+        fechadaPara = novo
+        await tick()
+        const campo = campoDaBusca()
+        if (!campo) return
+        campo.focus()
+        campo.setSelectionRange(novo.length, novo.length)
+    }
+    async function mostrarDestaque() {
+        await tick()
+        faixaElem?.querySelector(".opcao.destaque")?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    }
+    function parar(e: Event) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+    }
+    // Captura no window: o campo mora no AliancaBibliotecaPainel e o Esc do shortcuts.ts tiraria o foco antes do ouvinte comum deste arquivo
+    function teclaDaFaixa(e: KeyboardEvent) {
+        const campo = campoDaBusca()
+        if (!campo || e.target !== campo) return
+        if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return
+        const opcoes = opcoesVisiveis
+        if ((e.key === "ArrowDown" || e.key === "ArrowUp") && opcoes.length) {
+            parar(e)
+            const n = opcoes.length
+            destaque = e.key === "ArrowDown" ? (destaque + 1) % n : destaque <= 0 ? n - 1 : destaque - 1
+            mostrarDestaque()
+            return
+        }
+        if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && opcoes.length && destaque >= 0) {
+            const opcao = opcoes[destaque]
+            // destaque no livro que ja abre e capitulo digitado: o Enter segue (roteiro / ar) e o Tab sai do campo
+            if (busca.tipo === "livro" && busca.alvo?.trechos.length && busca.escolhido?.numero === opcao.numero) return
+            parar(e)
+            escolher(opcao)
+            return
+        }
+        if (e.key === "Escape" && (opcoes.length || avisoDoEnter)) {
+            parar(e)
+            fechadaPara = searchValue || ""
+            avisoDoEnter = ""
+        }
+    }
+    function composicao(e: CompositionEvent) {
+        if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("drawer_search")) return
+        compondo = e.type === "compositionstart"
+    }
+    onMount(() => {
+        window.addEventListener("keydown", teclaDaFaixa, true)
+        window.addEventListener("compositionstart", composicao, true)
+        window.addEventListener("compositionend", composicao, true)
+        return () => {
+            window.removeEventListener("keydown", teclaDaFaixa, true)
+            window.removeEventListener("compositionstart", composicao, true)
+            window.removeEventListener("compositionend", composicao, true)
+        }
+    })
+
+    /** o Enter / Ctrl+Enter da busca so manda o que o campo diz, ja aberto (senao a selecao ANTERIOR ia ao roteiro ou ao ar). Devolve o motivo da recusa */
+    function recusaDoEnter(): string | null {
+        const veredito = podeUsarOEnter(busca, activeReference)
+        if (!veredito.pode) {
+            if (veredito.reabrir) referenceSearch(busca)
+            return veredito.motivo
+        }
+        // o versiculo pedido existe no capitulo aberto? (a biblioteca nao recusa: cairia num slide vazio)
+        if (busca.tipo === "livro" && busca.alvo && !busca.alvo.multiplo && busca.alvo.trechos[0]?.numeros.length && verses?.length) {
+            const tem = (v: number) => verses!.some((x: any) => Number(x.number) === v || (x.endNumber && v > Number(x.number) && v <= Number(x.endNumber)))
+            const falta = busca.alvo.trechos[0].numeros.find((v) => !tem(v))
+            if (falta) return `${busca.alvo.mostrar} ${busca.alvo.trechos[0].capitulo} não tem o versículo ${falta}. Nada foi enviado.`
+        }
+        return null
+    }
 
     let selectAllTimeout: NodeJS.Timeout | null = null
-    let freezeTimeout: NodeJS.Timeout | null = null
-    let freezeInput: string | null = null
 
     let currentSearchId = 0
-    async function referenceSearch() {
+    async function referenceSearch(b: Busca) {
         const searchId = ++currentSearchId
 
         if (selectAllTimeout) clearTimeout(selectAllTimeout)
+        if (b.tipo !== "livro" || !b.alvo || !currentBibleData?.bibleData) return
+        const alvo = b.alvo
 
-        // if search value ends with any number, unfreeze
-        if (/\d$/.test(searchValue) || searchValue.length < (freezeInput?.length || 0)) {
-            if (freezeTimeout) clearTimeout(freezeTimeout)
-            freezeInput = null
-        } else if (freezeInput) {
-            searchValue = freezeInput
-            return
-        }
-
-        const multiReference = await parseMultiChapterReference(searchValue)
-
-        if (searchId !== currentSearchId) return
-
-        if (multiReference) {
-            // normalize the search box so it reflects the exact selection the user will get
-            searchValue = multiReference.referenceLabel
+        if (alvo.multiplo) {
+            // o nome e o da Biblia (a json-bible acha o livro pelo nome exato); o rotulo nao volta mais para o campo
+            const multiReference = await parseMultiChapterReference(alvo.canonico)
+            if (searchId !== currentSearchId || !multiReference) return
             await openBook(multiReference.bookNumber, multiReference.chapters, multiReference.verses)
             return
         }
 
-        const result = currentBibleData?.bibleData?.bookSearch(searchValue)
-        if (!result) return
+        const trecho = alvo.trechos[0]
+        const result = { book: alvo.livro, chapter: trecho?.capitulo || 0, verses: trecho?.numeros || [] }
 
-        // json-bible returns empty verses when chapter is not loaded, this fixes search issues
-        if (result.chapter && !result.verses?.length) {
-            const verseMatch = searchValue.match(/[:.,]\s*(\d+)(?:-(\d+))?[^a-zA-Z]*$/)
-            if (verseMatch) {
-                const start = parseInt(verseMatch[1])
-                const end = verseMatch[2] ? parseInt(verseMatch[2]) : start
-                if (start > 0 && start <= 150) {
-                    result.verses = Array.from({ length: end - start + 1 }, (_, i) => start + i)
-                }
-            }
-        }
-
-        const autocompleteChanged = result.autocompleted && result.autocompleted !== searchValue
-        if (result.autocompleted) searchValue = result.autocompleted
-
-        const bookChanged = result.book && result.book.toString() !== activeReference.book?.toString()
-        const chapterChanged = result.chapter && (!activeReference.chapters.length || result.chapter.toString() !== activeReference.chapters[0]?.toString())
+        const bookChanged = result.book.toString() !== activeReference.book?.toString()
+        // varios capitulos abertos (Ctrl+clique ou referencia multipla) e agora um so: tambem e troca
+        const chapterChanged = !!result.chapter && (activeReference.chapters.length !== 1 || result.chapter.toString() !== activeReference.chapters[0]?.toString())
 
         let newVerses: (number | string)[][] | undefined = undefined
-        if (result.verses?.length) {
+        if (result.verses.length) {
             newVerses = !bookChanged && !chapterChanged && splittedVerses ? [splittedVerses.filter((a) => result.verses.includes(a.number)).map((a) => a.id)] : [result.verses]
         }
 
         let success = true
         if (bookChanged) {
-            // prevent inputs right after auto complete
-            if (!result.chapter) {
-                freezeInput = searchValue
-                freezeTimeout = setTimeout(() => (freezeInput = null), 1500)
-            }
             success = await openBook(result.book, result.chapter ? [result.chapter] : undefined, newVerses)
-        } else if (autocompleteChanged && !result.chapter) {
-            // prevent inputs right after auto complete to already opened book
-            freezeInput = searchValue
-            freezeTimeout = setTimeout(() => (freezeInput = null), 1500)
         } else if (chapterChanged) {
             success = await openChapter([result.chapter], newVerses)
         } else if (result.chapter) {
@@ -928,6 +1013,13 @@
         if (e.key === "Enter") {
             // Enter in search to add to project or play
             if (e.target?.closest(".search")) {
+                // leva J (B1): nos dois sentidos do enterSwapped, texto ambiguo, errado ou ainda abrindo nao manda nada (antes ia a selecao anterior)
+                const recusa = recusaDoEnter()
+                if (recusa) {
+                    e.preventDefault()
+                    avisoDoEnter = recusa
+                    return
+                }
                 const enterSwapped = $scriptureSettings.enterSwapped
                 const ctrlKey = e.ctrlKey || e.metaKey
                 if (enterSwapped ? !ctrlKey : ctrlKey) {
@@ -1116,6 +1208,17 @@
 
 <svelte:window on:keydown={keydown} on:mouseup={mouseup} />
 
+<!-- leva J: a faixa da busca. Uma linha de altura fixa (nao empurra as colunas a cada tecla), no fluxo (nao flutua): o que vai abrir e os livros para escolher -->
+<div class="faixaLivros" data-acao="faixa-livros">
+    <span class="linhaDaBusca" class:alerta={linhaDaBusca.alerta} data-title={linhaDaBusca.texto}>{linhaDaBusca.texto}</span>
+    <span class="opcoes" bind:this={faixaElem}>
+        {#each opcoesVisiveis as opcao, i (opcao.numero)}
+            <!-- mousedown|preventDefault: o clique nao tira o foco do campo -->
+            <button type="button" class="opcao" class:destaque={i === destaque} data-livro={opcao.numero} data-title="Abrir {opcao.mostrar}" tabindex="-1" on:mousedown|preventDefault on:click={() => escolher(opcao)}>{opcao.mostrar}</button>
+        {/each}
+    </span>
+</div>
+
 <div class="scroll" style="flex: 1;overflow-y: auto;">
     <div class="main scripture">
         {#if !previewBibleId || $notFound.bible?.includes(previewBibleId) || !$scriptures[previewBibleId] || apiError}
@@ -1191,13 +1294,7 @@
                                 {@const id = chapter.number.toString()}
                                 {@const isActive = activeReference.chapters?.find((cid) => cid?.toString() === id)}
 
-                                <span
-                                    {id}
-                                    data-item
-                                    class:isActive
-                                    on:click={(e) => toggleChapter(e, id)}
-                                    role="none"
-                                >
+                                <span {id} data-item class:isActive on:click={(e) => toggleChapter(e, id)} role="none">
                                     {chapter.number}
                                 </span>
                             {/each}
@@ -1379,6 +1476,61 @@
 {/if}
 
 <style>
+    .faixaLivros {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 32px;
+        padding: 0 10px;
+        box-sizing: border-box;
+        border-bottom: 1px solid var(--luz-linha);
+        font-size: var(--luz-fs-nome);
+        overflow: hidden;
+    }
+    .faixaLivros .linhaDaBusca {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 60%;
+        color: var(--luz-mudo);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .faixaLivros .linhaDaBusca.alerta {
+        color: var(--luz-laranja);
+    }
+    .faixaLivros .opcoes {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+    }
+    .faixaLivros .opcao {
+        flex: 0 0 auto;
+        height: 22px;
+        padding: 0 9px;
+        border: 1px solid var(--luz-borda);
+        border-radius: var(--luz-raio-selo);
+        background: var(--luz-campo);
+        color: var(--luz-texto);
+        font-family: inherit;
+        font-size: var(--luz-fs-nome);
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .faixaLivros .opcao:hover {
+        background: var(--luz-hover);
+    }
+    .faixaLivros .opcao.destaque {
+        background: var(--luz-texto);
+        border-color: var(--luz-texto);
+        color: var(--luz-tinta);
+    }
+
     .main {
         display: flex;
         height: 100%;
