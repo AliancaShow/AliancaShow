@@ -193,6 +193,8 @@ describe("spotlight: o livro da Biblia confere pelo NOME, nao so pelo numero", (
     it("leva J: a Biblia que chama o livro 18 de Jó (NVI, ARA) confere; Jó com acento nao e João", () => {
         expect(conferirLivro("Jó", 18)).toEqual({ resultado: "ok" })
         expect(conferirLivro(" JÓ ", 18)).toEqual({ resultado: "ok" })
+        expect(conferirLivro("Jó".normalize("NFD"), 18)).toEqual({ resultado: "ok" })
+        expect(lerReferencia("Jó 1:1".normalize("NFD"))?.livro).toBe(18)
         expect(conferirLivro("Jó", 43)).toEqual({ resultado: "outro", nome: "Jó" })
         expect(conferirLivro("João", 18)).toEqual({ resultado: "outro", nome: "João" })
         expect(lerReferencia("Jó 1:1")?.livro).toBe(18)

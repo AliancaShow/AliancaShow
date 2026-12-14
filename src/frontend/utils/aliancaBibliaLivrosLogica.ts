@@ -17,7 +17,7 @@
  */
 import { conferirLivro, LIVROS, normalizar } from "./aliancaSpotlightLogica"
 
-export type LivroDaBiblia = { number: number | string; name: string; abbreviation?: string }
+export type LivroDaBiblia = { number: number | string; name: string; abbreviation?: string; chapters?: { number: number | string; verses?: { number: number | string; endNumber?: number | string }[] }[] }
 
 export type ChavesDoLivro = {
     numero: number
@@ -29,9 +29,16 @@ export type ChavesDoLivro = {
     acentuadas: string[]
     abrevs: string[]
     nomes: string[]
+    /** siglas curtas que mais de um livro usa ("fl": Filipenses para uns, Filemom para outros): listam, nunca abrem sozinhas */
+    siglasFracas: string[]
+    /** os capitulos que a Biblia traz (vazio = nao se sabe, Biblia de API): capitulo fora da lista e recusado (a json-bible abriria o 1 com o numero pedido) */
+    capitulos: number[]
+    /** os versiculos de cada capitulo ([inicio, fim]; fim > inicio nos versiculos juntos, endNumber). So quando a Biblia traz o texto */
+    versiculos: { [capitulo: number]: [number, number][] }
 }
 
-export type Opcao = { numero: number; nome: string; mostrar: string; nivel: number }
+/** `soPorSigla`: casou so pelo comeco de uma abreviatura, com menos de 3 letras ("fl" → flm): lista, mas nao abre sozinho */
+export type Opcao = { numero: number; nome: string; mostrar: string; nivel: number; soPorSigla?: boolean }
 
 export type Trecho = { capitulo: number; /** "" = capitulo inteiro; "16", "16-18", "16+18", "16-18+20"; ou "16-4:2" quando passa de capitulo */ versos: string; ate?: { capitulo: number; verso: number }; numeros: number[] }
 
@@ -75,6 +82,11 @@ const APELIDOS: { [n: number]: string[] } = {
     57: ["filemom", "filemon"]
 }
 
+/** siglas de 2 letras que a tabela nao tem e que o povo usa para mais de um livro (revisao M2: "Fl" e Filipenses na Biblia de Jerusalem) */
+const SIGLAS_FRACAS: { [n: number]: string[] } = {
+    50: ["fl"]
+}
+
 /** o maior trecho de uma vez (Salmo 119 tem 176) */
 export const MAX_TRECHO = 200
 
@@ -108,7 +120,24 @@ export function montarChaves(livros: LivroDaBiblia[] | null | undefined, mostrad
         // a abreviatura da Biblia so vale sem acento: "Jó" nao pode virar a abreviatura "jo" (que e João)
         const abrevs = [...(tabela?.abrevs || []), comAcento(abrevDaBiblia) === semEspaco(abrevDaBiblia) ? semEspaco(abrevDaBiblia) : ""].filter(Boolean)
         const nomes = [nome, mostrar, tabela?.nome || "", ...(tabela ? APELIDOS[tabela.n] || [] : [])].map(semEspaco).filter(Boolean)
-        return { numero, nome, mostrar, numerado: /^[123]/.test(semEspaco(nome)), acentuadas: [...new Set(acentuadas)], abrevs: [...new Set(abrevs)], nomes: [...new Set(nomes)] }
+        const capitulos = (livro.chapters || []).map((c) => Number(c?.number)).filter((c) => Number.isFinite(c) && c > 0)
+        const versiculos: { [capitulo: number]: [number, number][] } = {}
+        for (const c of livro.chapters || []) {
+            if (!Array.isArray(c?.verses) || !c.verses.length) continue
+            versiculos[Number(c.number)] = c.verses.map((v) => [Number(v.number), Math.max(Number(v.number), Number(v.endNumber) || 0)] as [number, number])
+        }
+        return {
+            numero,
+            nome,
+            mostrar,
+            numerado: /^[123]/.test(semEspaco(nome)),
+            acentuadas: [...new Set(acentuadas)],
+            abrevs: [...new Set(abrevs)],
+            nomes: [...new Set(nomes)],
+            siglasFracas: tabela ? SIGLAS_FRACAS[tabela.n] || [] : [],
+            capitulos,
+            versiculos
+        }
     })
 }
 
@@ -140,23 +169,32 @@ export function sugerirLivros(chaves: ChavesDoLivro[], prefixo: number | null, p
     const digitado = p + comAcento(palavra)
     if (!chave) return []
     const temAcento = digitado !== chave
+    // abaixo de 3 letras o comeco de uma ABREVIATURA so lista ("fl" e o comeco de "flm", Filemom, mas muita gente escreve Fl para Filipenses)
+    const curta = !prefixo && semEspaco(palavra).length < 3
     const opcoes: Opcao[] = []
     for (const c of chaves) {
         let nivel: number | null = null
+        let soPorSigla = false
         if (temAcento && c.acentuadas.includes(digitado)) nivel = 0
         else if (c.abrevs.includes(chave)) nivel = 1
         else if (c.nomes.includes(chave)) nivel = 2
-        else if ([...c.nomes, ...c.abrevs].some((k) => k.startsWith(chave))) nivel = c.numerado && !prefixo ? 4 : 3
-        else if (!prefixo && c.numerado && c.nomes.some((k) => /^[123]/.test(k) && k.slice(1).startsWith(chave))) nivel = 4
-        if (nivel !== null) opcoes.push({ numero: c.numero, nome: c.nome, mostrar: c.mostrar, nivel })
+        else if (c.nomes.some((k) => k.startsWith(chave))) nivel = c.numerado && !prefixo ? 4 : 3
+        else if (c.abrevs.some((k) => k.startsWith(chave))) {
+            nivel = c.numerado && !prefixo ? 4 : 3
+            soPorSigla = curta
+        } else if (curta && c.siglasFracas.includes(chave)) {
+            nivel = 3
+            soPorSigla = true
+        } else if (!prefixo && c.numerado && c.nomes.some((k) => /^[123]/.test(k) && k.slice(1).startsWith(chave))) nivel = 4
+        if (nivel !== null) opcoes.push({ numero: c.numero, nome: c.nome, mostrar: c.mostrar, nivel, ...(soPorSigla ? { soPorSigla } : {}) })
     }
     return opcoes.sort((a, b) => a.nivel - b.nivel || a.numero - b.numero)
 }
 
-/** o livro que abre sem escolher: nivel ate 2, ou o unico da lista */
+/** o livro que abre sem escolher: nivel ate 2, ou o unico da lista (menos o que so casou pelo comeco de uma sigla curta) */
 export function livroEscolhido(opcoes: Opcao[]): Opcao | null {
     if (!opcoes.length) return null
-    return opcoes[0].nivel <= 2 || opcoes.length === 1 ? opcoes[0] : null
+    return opcoes[0].nivel <= 2 || (opcoes.length === 1 && !opcoes[0].soPorSigla) ? opcoes[0] : null
 }
 
 const ESCREVA_ASSIM = "Escreva assim: João 3:16, João 3:16-18 ou João 3."
@@ -241,6 +279,13 @@ export function interpretarBusca(texto: string, chaves: ChavesDoLivro[]): Busca 
         if (i > 0 && !trechos.length) return { ...base, erro: `Falta o capítulo antes do ";". ${ESCREVA_ASSIM}`, alvo: null }
         trechos.push(lido)
     }
+    // revisao G1: a json-bible abre o capitulo 1 (com o numero pedido) quando o capitulo nao existe; M3: versiculo que nao existe virava o capitulo inteiro
+    const falta = oQueNaoExiste(
+        chaves.find((c) => c.numero === escolhido.numero),
+        escolhido.mostrar,
+        trechos
+    )
+    if (falta) return { ...base, erro: falta, alvo: null }
     const multiplo = trechos.length > 1 || trechos.some((t) => !!t.ate)
     const textos = trechos.map(textoDoTrecho)
     const alvo: Alvo = {
@@ -255,10 +300,35 @@ export function interpretarBusca(texto: string, chaves: ChavesDoLivro[]): Busca 
     return { ...base, erro: null, alvo }
 }
 
+/** o capitulo ou versiculo pedido que a Biblia nao tem (com o que ela tem). `null` = tudo existe, ou a Biblia nao diz (API) */
+export function oQueNaoExiste(livro: ChavesDoLivro | undefined, nome: string, trechos: Trecho[]): string | null {
+    if (!livro) return null
+    const temCapitulo = (c: number) => !livro.capitulos.length || livro.capitulos.includes(c)
+    const qtos = livro.capitulos.length
+    const semCapitulo = (c: number) => `${nome} tem ${qtos} capítulo${qtos === 1 ? "" : "s"}: não existe ${nome} ${c}. Nada foi enviado.`
+    for (const t of trechos) {
+        for (const c of [t.capitulo, ...(t.ate ? [t.ate.capitulo] : [])]) if (!temCapitulo(c)) return semCapitulo(c)
+        const pedidos: [number, number[]][] = t.ate
+            ? [
+                  [t.capitulo, [Number(t.versos.split("-")[0])]],
+                  [t.ate.capitulo, [t.ate.verso]]
+              ]
+            : [[t.capitulo, t.numeros]]
+        for (const [c, numeros] of pedidos) {
+            const lista = livro.versiculos[c]
+            if (!lista) continue
+            const v = numeros.find((n) => !lista.some(([a, b]) => n >= a && n <= b))
+            if (v !== undefined) return `${nome} ${c} tem ${lista[lista.length - 1][1]} versículos: não existe o ${v}. Nada foi enviado.`
+        }
+    }
+    return null
+}
+
 /** o texto do campo depois de escolher um livro na faixa: troca SO a parte do livro ("ma 5" + Mateus = "Mateus 5") */
 export function textoAoEscolher(busca: Busca, opcao: Opcao): string {
     const resto = busca.tipo === "livro" ? busca.resto.trim() : ""
-    return resto ? `${opcao.mostrar} ${resto}` : `${opcao.mostrar} `
+    // o nome da Biblia (o renomeado pela igreja pode ter pontuacao, "S. João", que a busca nao le de volta)
+    return resto ? `${opcao.nome} ${resto}` : `${opcao.nome} `
 }
 
 /** a faixa mostra os livros para escolher? (ambiguo; ou so letras digitadas e mais de um livro; ou o "jo" que tem Jó por perto) */
@@ -289,26 +359,40 @@ export function linhaDaFaixa(busca: Busca, carregando: boolean): { texto: string
 
 export type Aberta = { book: number | string | null; chapters: (number | string)[]; verses: (number | string)[][] }
 
+/** os numeros que um id de versiculo da gaveta cobre: 16, "16", "16_2" (parte de versiculo dividido), "16-17" e "16_1-17" (versiculos juntos) */
+export function numerosDoId(id: number | string): number[] {
+    const m = /^(\d+)(?:_\d+)?(?:-(\d+))?$/.exec(String(id).trim())
+    if (!m) return []
+    const a = Number(m[1])
+    const b = m[2] ? Math.max(a, Number(m[2])) : a
+    return Array.from({ length: b - a + 1 }, (_, i) => a + i)
+}
+
 /**
  * O Enter / Ctrl+Enter da busca (nos dois sentidos do enterSwapped) so manda para o roteiro ou para o ar o que o campo diz, ja aberto.
  * Antes, com o texto ambiguo ("ma 5") ou ainda abrindo, ia a selecao ANTERIOR da gaveta. Campo vazio: vale a selecao feita no clique.
+ * `abrindo`: a gaveta ainda carrega o que o campo pediu ("aperte Enter de novo" e verdade). Sem isso e sem conferir, a selecao e OUTRA
+ * (o operador clicou noutro versiculo depois de digitar): o Enter reabre o que o campo diz e diz isso.
  */
-export function podeUsarOEnter(busca: Busca, aberta: Aberta): { pode: true } | { pode: false; motivo: string; reabrir: boolean } {
+export function podeUsarOEnter(busca: Busca, aberta: Aberta, estado: { abrindo?: boolean; bibliaCarregando?: boolean } = {}): { pode: true } | { pode: false; motivo: string; reabrir: boolean } {
     if (busca.tipo === "vazio") return { pode: true }
+    if (estado.bibliaCarregando) return { pode: false, motivo: "Carregando a Bíblia… Aperte Enter de novo em instantes. Nada foi enviado.", reabrir: false }
     if (busca.tipo === "naoEReferencia") return { pode: false, motivo: busca.motivo, reabrir: false }
     if (!busca.opcoes.length) return { pode: false, motivo: `Nenhum livro começa com "${busca.parte}". Nada foi enviado.`, reabrir: false }
     if (!busca.escolhido) return { pode: false, motivo: `Mais de um livro começa com "${busca.parte}". Escolha um ao lado (↓ e Enter) ou clique. Nada foi enviado.`, reabrir: false }
     if (busca.erro || !busca.alvo) return { pode: false, motivo: busca.erro || ESCREVA_ASSIM, reabrir: false }
     const alvo = busca.alvo
     if (!alvo.trechos.length) return { pode: false, motivo: `Falta o capítulo: escreva ${alvo.mostrar} 3 ou ${alvo.mostrar} 3:16. Nada foi enviado.`, reabrir: false }
-    const ainda = { pode: false as const, motivo: `Ainda abrindo ${alvo.rotulo}. Aperte Enter de novo.`, reabrir: true }
-    if (String(aberta.book ?? "") !== String(alvo.livro)) return ainda
+    const naoConfere = estado.abrindo ? { pode: false as const, motivo: `Ainda abrindo ${alvo.rotulo}. Aperte Enter de novo.`, reabrir: false } : { pode: false as const, motivo: `A seleção da gaveta não é ${alvo.rotulo}: abri ${alvo.rotulo} de novo. Confira e aperte Enter.`, reabrir: true }
+    if (String(aberta.book ?? "") !== String(alvo.livro)) return naoConfere
     const capitulos = alvo.multiplo ? capitulosDoAlvo(alvo) : [alvo.trechos[0].capitulo]
-    if (aberta.chapters.map(Number).join(",") !== capitulos.join(",")) return ainda
+    if (aberta.chapters.map(Number).join(",") !== capitulos.join(",")) return naoConfere
     if (!alvo.multiplo && alvo.trechos[0].numeros.length) {
-        const abertos = new Set((aberta.verses[0] || []).map((v) => Number(String(v).split("_")[0])))
+        // cada versiculo pedido esta aberto, e cada id aberto cobre algum pedido (o versiculo junto "16-17" cobre o 16 e o 17)
+        const ids = (aberta.verses[0] || []).map(numerosDoId)
         const pedidos = alvo.trechos[0].numeros
-        if (abertos.size !== pedidos.length || pedidos.some((v) => !abertos.has(v))) return ainda
+        const cobertos = new Set(ids.flat())
+        if (pedidos.some((v) => !cobertos.has(v)) || ids.some((nums) => !nums.some((n) => pedidos.includes(n)))) return naoConfere
     }
     return { pode: true }
 }
