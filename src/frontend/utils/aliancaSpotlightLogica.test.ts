@@ -190,6 +190,13 @@ describe("spotlight: o livro da Biblia confere pelo NOME, nao so pelo numero", (
         expect(conferirLivro("Hebreus", 45)).toEqual({ resultado: "outro", nome: "Hebreus" })
         expect(conferirLivro("2 João", 62)).toEqual({ resultado: "outro", nome: "2 João" })
     })
+    it("leva J: a Biblia que chama o livro 18 de Jó (NVI, ARA) confere; Jó com acento nao e João", () => {
+        expect(conferirLivro("Jó", 18)).toEqual({ resultado: "ok" })
+        expect(conferirLivro(" JÓ ", 18)).toEqual({ resultado: "ok" })
+        expect(conferirLivro("Jó", 43)).toEqual({ resultado: "outro", nome: "Jó" })
+        expect(conferirLivro("João", 18)).toEqual({ resultado: "outro", nome: "João" })
+        expect(lerReferencia("Jó 1:1")?.livro).toBe(18)
+    })
     it("nome que a tabela nao reconhece (outro idioma, nome longo): vale o numero, e o rotulo mostra o nome da Biblia", () => {
         expect(conferirLivro("Romans", 45)).toEqual({ resultado: "desconhecido" })
         expect(conferirLivro("Cântico dos Cânticos", 22)).toEqual({ resultado: "desconhecido" })
