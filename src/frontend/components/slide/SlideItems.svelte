@@ -4,6 +4,9 @@
     import { currentWindow, slidesOptions } from "../../stores"
     import MetronomeVisualizer from "../drawer/audio/MetronomeVisualizer.svelte"
     import Cam from "../drawer/live/Cam.svelte"
+    import NDIStream from "../drawer/live/NDIStream.svelte"
+    import Icon from "../helpers/Icon.svelte"
+    import { falhaAlta } from "../../utils/aliancaFalha"
     import autosize from "../edit/scripts/autosize"
     import { getStyles } from "../helpers/style"
     import { getCropState } from "../helpers/cropping"
@@ -79,6 +82,11 @@
 
     $: cameraCropState = getCropState(item.cropping, cropPreviewMode, item.style)
     $: cameraStyleString = `${cameraCropState.mediaCropGeometry}object-fit: ${item.fit || "contain"};filter: ${item.filter};transform: scale(${item.flipped ? "-1" : "1"}, ${item.flippedY ? "-1" : "1"});`
+    // leva I1: item "Camera" com camera NDI da rede ou janela de programa (device.tipo). Sem tipo: webcam deste computador (o Cam de sempre).
+    // Tipo desconhecido: item vazio e falha alta, nunca a webcam no lugar.
+    $: cameraTipo = item.type === "camera" ? item.device?.tipo : undefined
+    $: cameraAoVivo = cameraTipo === "ndi" || cameraTipo === "janela"
+    $: if (cameraTipo && !cameraAoVivo) falhaAlta("item-camera-tipo-desconhecido", `item de camera com tipo "${cameraTipo}"`)
     $: variableStyleString = typeof item.style === "string" ? (item.style.includes("font-size") && item.style.split("font-size:")[1].trim()[0] !== "0" ? "" : `font-size: ${edit ? autoSize : fontSize}px;`) : ""
 </script>
 
@@ -91,7 +99,22 @@
 {:else if item.type === "clock"}
     <Clock {item} fontStyle={noAutoSize ? "" : `font-size: ${edit ? autoSize : fontSize}px;`} style={false} {...item.clock} />
 {:else if item.type === "camera"}
-    {#if item.device}
+    {#if cameraAoVivo}
+        {#if !outputId && (preview || isTemplatePreview)}
+            <!-- miniatura da lista de slides: icone, nao assina a fonte (desenho I1, M1) -->
+            <div class="iconeAoVivo">
+                <Icon id={cameraTipo === "ndi" ? "ndi" : "window"} size={3} white />
+            </div>
+        {:else}
+            {#key item.device.id}
+                <div class="mediaContainer" style={cameraCropState.mediaContainerStyle}>
+                    <NDIStream fonte={item.device} estilo={cameraStyleString} />
+                </div>
+            {/key}
+        {/if}
+    {:else if cameraTipo}
+        <!-- tipo desconhecido: vazio (a falha alta ja acendeu) -->
+    {:else if item.device}
         <Cam cam={item.device} item style={cameraStyleString} disablePreview={isTemplatePreview} cropping={item.cropping} {cropPreviewMode} preview={!outputId && (preview || isTemplatePreview)} />
     {/if}
 {:else if item.type === "slide_tracker"}
@@ -116,3 +139,20 @@
 {:else if item.type === "table"}
     <Table {item} {edit} {ref} {ratio} {index} />
 {/if}
+
+<style>
+    .iconeAoVivo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        width: 100%;
+        height: 100%;
+
+        border: 2px solid var(--luz-borda-forte);
+        border-radius: var(--luz-raio-thumb);
+        background-color: var(--luz-painel);
+
+        zoom: 8;
+    }
+</style>
