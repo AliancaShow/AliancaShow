@@ -185,7 +185,9 @@ export function conferirLivro(nomeNaBiblia: string, numero: number): { resultado
     const romano: { [r: string]: number } = { i: 1, ii: 2, iii: 3 }
     const prefixo = m[1] ? romano[m[1]] || Number(m[1]) : null
     // leva J: o normalizar tira o acento e "Jó" virava "jo" (abreviatura de João): a Biblia que chama o livro 18 de "Jó" era recusada. O acento decide antes
-    const achado = !prefixo && String(nomeNaBiblia ?? "").normalize("NFC").trim().toLowerCase() === "jó" ? LIVROS[17] : acharLivro(prefixo, m[2])
+    const nfc = String(nomeNaBiblia ?? "").normalize("NFC")
+    const ehJo = !prefixo && nfc.trim().toLowerCase() === "jó"
+    const achado = ehJo ? LIVROS[17] : acharLivro(prefixo, m[2])
     if (!achado) return { resultado: "desconhecido" }
     return achado.n === numero ? { resultado: "ok" } : { resultado: "outro", nome: nomeNaBiblia }
 }
