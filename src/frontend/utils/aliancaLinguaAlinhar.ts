@@ -92,8 +92,14 @@ const ajustar = (c: Cartao) => {
 /** depois de mover linhas: linha a linha quando a conta bate, bloco quando nao */
 const reavaliar = (c: Cartao) => {
     ajustar(c)
-    const n = c.trad.filter(cheio).length
-    c.bloco = c.trad.length !== vagas(c) && n > 0
+    // bloco so quando SOBRA traducao (mais linhas que o PT); com menos, o cartao segue linha a linha com vagas vazias (sai so PT nelas)
+    c.bloco = usadasAte(c.trad) > vagas(c)
+}
+/** quantas linhas o texto ocupa: ate a ultima cheia (as vagas vazias do fim nao contam) */
+const usadasAte = (trad: string[]) => {
+    let k = trad.length
+    while (k > 0 && !cheio(trad[k - 1])) k--
+    return k
 }
 
 /** os cartoes do show, com o que ja esta gravado na lingua */
@@ -362,7 +368,7 @@ export function paraGravar(c: Cartao): LinguaDoSlide | null {
     const cheias = c.trad.filter(cheio)
     if (!cheias.length) return null
     const maq = c.maquina.some(Boolean)
-    if (c.bloco || c.trad.length !== vagas(c)) {
+    if (c.bloco || usadasAte(c.trad) > vagas(c)) {
         const out: LinguaDoSlide = { bloco: c.trad.filter(cheio).map((t) => t.trim()), base: [...c.pt], origem: maq ? "maquina" : "original", revisado: !maq }
         return out
     }

@@ -93,7 +93,9 @@ describe("ajuste a mao", () => {
         const cs = moverCorte(base(), 0, 1)
         expect(cs[0].trad).toEqual(["Here I am with open hands", "Nothing hidden, all I am", "Every season, every shore"])
         expect(cs[0].bloco).toBe(true)
-        expect(cs[1].trad).toEqual(["You are faithful, you are Lord"])
+        // o de baixo ficou com menos: segue linha a linha, com a vaga vazia
+        expect(cs[1].trad).toEqual(["You are faithful, you are Lord", ""])
+        expect(cs[1].bloco).toBe(false)
         // e volta
         const volta = moverCorte(cs, 0, -1)
         expect(volta[0].trad).toEqual(base()[0].trad)
@@ -105,6 +107,10 @@ describe("ajuste a mao", () => {
         expect(r.i).toBe(1)
         expect(r.j).toBe(0)
         expect(r.cartoes[1].trad[0]).toBe("Nothing hidden, all I am")
+        // o que ficou com menos linhas segue linha a linha (vaga vazia), e grava assim (nao vira bloco)
+        expect(r.cartoes[0].bloco).toBe(false)
+        expect(r.cartoes[0].trad).toEqual(["Here I am with open hands", ""])
+        expect(paraGravar(r.cartoes[0])).toMatchObject({ linhas: ["Here I am with open hands", ""] })
         const v = moverLinha(r.cartoes, 1, 0, -1)
         expect(v.cartoes[0].trad).toEqual(base()[0].trad)
         // no meio troca com a vizinha
