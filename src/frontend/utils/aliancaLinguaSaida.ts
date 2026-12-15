@@ -130,6 +130,15 @@ export function proporcaoNoAutomatico(item: ItemDaSaida, estilo: EstiloDaLingua)
 }
 
 /**
+ * 15/dez (André): a musica TEM a lingua se pelo menos um slide do arranjo tem. Com a lingua ligada, toda a musica usa o modelo irmao
+ * (PT 76 em todos os slides, inclusive os sem traducao): o tamanho da letra nao pula dentro da musica. `ids` = os slides do arranjo.
+ */
+export function musicaTemLingua(slides: { [id: string]: SlideComLingua } | null | undefined, ids: (string | null | undefined)[], codigo: string | null | undefined): boolean {
+    if (!slides || !codigo) return false
+    return ids.some((id) => !!id && temConteudoNaLingua(slides[id], codigo))
+}
+
+/**
  * intercala a lingua `codigo` do `slide` nos itens ja mesclados com o modelo. Sem estilo, sem caixa da letra ou sem nada para mostrar devolve
  * o MESMO array (nada muda). Nunca muda o que recebeu.
  */

@@ -12,7 +12,7 @@ import { actions, activeFocus, activeProject, activeRename, activeShow, activeTi
 import { isMainWindow, isOutputWindow, newToast } from "../../utils/common"
 import { indiceDaFoto, mesmoSlideDaFoto, podeTerFoto, tirarFoto } from "../../utils/aliancaFoto"
 import { destinoRecusaTecla } from "../../utils/aliancaModo"
-import { intercalarLingua, separarModeloDaLingua, temConteudoNaLingua } from "../../utils/aliancaLinguaSaida"
+import { intercalarLingua, musicaTemLingua, separarModeloDaLingua } from "../../utils/aliancaLinguaSaida"
 import { destinoDoEnvio, recusarNoModo, semDesvio } from "../../utils/aliancaSoRetorno"
 import { aceitaNoModo, oQueRecusou } from "../../utils/aliancaSoRetornoLogica"
 import { resolverFim } from "../../utils/aliancaMidiaNaSaidaLogica"
@@ -1757,12 +1757,21 @@ export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles
     }
 
     // AliancaShow, leva K (segunda lingua): com a lingua ligada NESTA saida (style.aliancaLingua, escrito pelo Visual) e o modelo apontando o
-    // irmao (settings.aliancaLingua), o slide que tem a lingua usa o irmao (caixa mais alta, PT menor). Sem isso: o modelo de sempre.
+    // irmao (settings.aliancaLingua), a MUSICA que tem a lingua em algum slide usa o irmao em todos (15/dez: o PT nao pula de tamanho).
+    // Vale tambem para o modelo do 1o slide (o irmao lido e o do modelo ja escolhido acima). Sem isso: o modelo de sempre.
     const lingua = isScripture ? "" : (currentStyle as any).aliancaLingua
     const irmaoId = (template?.settings as any)?.aliancaLingua
-    if (lingua && irmaoId && get(templates)[irmaoId] && temConteudoNaLingua(slideDoOut(outSlide), lingua)) template = get(templates)[irmaoId]
+    if (lingua && irmaoId && get(templates)[irmaoId] && musicaDoOutTemLingua(outSlide, lingua)) template = get(templates)[irmaoId]
 
     return template
+}
+
+/** AliancaShow, leva K: algum slide do arranjo no ar tem a lingua? (temp/tempText: nao) */
+function musicaDoOutTemLingua(outSlide: OutSlide | null, lingua: string): boolean {
+    if (!outSlide?.id || outSlide.id === "temp" || outSlide.id === "tempText") return false
+    const slides = get(showsCache)[outSlide.id]?.slides
+    const ids = (_show(outSlide.id).layouts([outSlide.layout]).ref()[0] || []).map((r: any) => r?.id)
+    return musicaTemLingua(slides as any, ids, lingua)
 }
 
 /** AliancaShow, leva K: o slide que esta (ou iria) no ar: o da foto, senao o do show (mesma conta de getOutputLines) */

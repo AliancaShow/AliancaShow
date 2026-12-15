@@ -1,7 +1,7 @@
 import { readFileSync } from "fs"
 import { join } from "path"
 import { describe, expect, it } from "vitest"
-import { ehAutomatico, proporcaoNoAutomatico, estiloDoPedaco, indiceDaLetra, intercalarLingua, linhasDaLetra, oQueMostrar, separarModeloDaLingua, temConteudoNaLingua } from "./aliancaLinguaSaida"
+import { musicaTemLingua, ehAutomatico, proporcaoNoAutomatico, estiloDoPedaco, indiceDaLetra, intercalarLingua, linhasDaLetra, oQueMostrar, separarModeloDaLingua, temConteudoNaLingua } from "./aliancaLinguaSaida"
 
 const txt = (value: string, style = "font-size: 76px;text-transform: uppercase;") => ({ value, style })
 const item = (linhas: string[], extra: any = {}) => ({ type: "text", style: "left:100px;", lines: linhas.map((l) => ({ align: "text-align: center;", text: l ? [txt(l)] : [] })), ...extra })
@@ -114,6 +114,15 @@ describe("separarModeloDaLingua e oQueMostrar", () => {
         expect(oQueMostrar({ linhas: ["", ""] }, 2)).toBeNull()
         expect(oQueMostrar({ linhas: ["a", ""] }, 2)).toEqual({ pares: ["a", ""], bloco: null })
         expect(oQueMostrar({ bloco: [" x "] }, 2)).toEqual({ pares: null, bloco: ["x"] })
+    })
+    it("15/dez: musicaTemLingua decide pela musica (um slide com a lingua basta; so os slides do arranjo; vazio nao conta)", () => {
+        const slides: any = { a: slide({ en: { linhas: ["x", ""] } }), b: slide(undefined), fora: slide({ es: { bloco: ["y"] } }), vazio: slide({ es: { linhas: ["", ""] } }) }
+        expect(musicaTemLingua(slides, ["b", "a"], "en")).toBe(true)
+        expect(musicaTemLingua(slides, ["b"], "en")).toBe(false)
+        expect(musicaTemLingua(slides, ["a", "b", "vazio"], "es")).toBe(false)
+        expect(musicaTemLingua(slides, ["fora"], "es")).toBe(true)
+        expect(musicaTemLingua(slides, ["a"], "")).toBe(false)
+        expect(musicaTemLingua(null, ["a"], "en")).toBe(false)
     })
     it("temConteudoNaLingua e linhasDaLetra", () => {
         expect(temConteudoNaLingua(slide({ en: { linhas: ["", "b"] } }), "en")).toBe(true)

@@ -4,7 +4,8 @@
 //   C1  PRIMEIRO: musica com a chave DESLIGADA = pixel a pixel igual a mesma musica sem nenhum dado de lingua (o caminho de hoje),
 //       com e sem o modelo irmao criado; e igual depois de ligar e desligar
 //   C2  ligar o EN com o slide no ar: o telao NAO pula (D15, pendencia "aliancaLingua"); o proximo slide sai intercalado (PT + EN ambar)
-//   C3  slide sem EN na mesma musica: so PT, no modelo de sempre
+//   C3  slide sem EN na mesma musica: so PT, mas com o PT a 76 (15/dez: a musica traduzida inteira no irmao); musica sem traducao
+//       nenhuma: modelo de sempre (84). Desligada (C6): o mesmo slide volta a 84
 //   C4  pilula: on (ambar) / falta (vermelha com alerta) por musica sem EN DEPOIS da no ar; a que ja passou nao conta; dica no hover
 //   C5  ES: a musica nao tem ES: so PT
 //   C6  desligar: o proximo slide volta a ser identico ao C1
@@ -103,6 +104,8 @@ async function foto(nome) {
     throw new Error("sem foto da saida")
 }
 const textoSaida = () => saida.avaliar("return document.body.innerText")
+/** o font-size (px do modelo) do PT visivel que casa com `re` na janela de saida */
+const tamanhoPT = (re) => saida.avaliar(`const t=[...document.querySelectorAll(".textContainer")].filter(x=>${re}.test(x.textContent) && x.getBoundingClientRect().height>0).map(x=>parseFloat(getComputedStyle(x).fontSize)); return t.length ? Math.round(Math.max(...t)) : null`)
 const igual = (a, b) => difPng(a, b, 2)
 
 // ------------------------------------------------------------- C1: desligada = hoje
@@ -159,12 +162,13 @@ copyFileSync(await foto("on-s0"), join(PRINTS, "leva-k-lingua-saida-pt-en-2.png"
 await noAr(MUS, 2)
 const txt2 = await textoSaida()
 ok("C3 slide sem EN: so PT", /SANTO, SANTO/.test(txt2) && !/Holy/.test(txt2), txt2.replace(/\n/g, " | "))
+const tamMus2 = await tamanhoPT(/santo, santo/i)
+copyFileSync(await foto("c3-mus-s2"), join(PRINTS, "leva-k-lingua-saida-slide-sem-en-76.png"))
 await noAr(SEM, 2)
-d = igual(await foto("c3-sem"), await foto("c3-sem-b"))
-const refSem2 = await foto("ref-sem-s2")
+const tamSem2 = await tamanhoPT(/santo, santo/i)
+const sem2 = await foto("c3-sem-s2-ligada")
+ok("C3 15/dez: ligada, slide SEM EN de musica traduzida usa o PT do irmao (76/84 do normal)", tamMus2 && tamSem2 && Math.abs(tamMus2 / tamSem2 - 76 / 84) < 0.02, `musica traduzida ${tamMus2}px, sem traducao ${tamSem2}px`)
 await noAr(MUS, 2)
-d = igual(refSem2, await foto("c3-mus-s2"))
-ok("C3 slide sem EN com a chave ligada = o mesmo slide sem dados (modelo de sempre)", d.n === 0, JSON.stringify(d))
 
 // ------------------------------------------------------------- C4: pilula
 await noAr(MUS, 1)
@@ -213,6 +217,12 @@ await noAr(MUS, 0)
 await noAr(MUS, 1)
 d = igual(ref1, await foto("off-de-novo-s1"))
 ok("C6 desligar: o proximo slide = identico ao de hoje", d.n === 0, JSON.stringify(d))
+await noAr(MUS, 2)
+const tamOff2 = await tamanhoPT(/santo, santo/i)
+ok("C6 15/dez: desligada, o slide sem EN da musica traduzida volta ao tamanho normal", !!tamOff2 && tamOff2 === tamSem2, `${tamOff2}px (normal ${tamSem2}px)`)
+await noAr(SEM, 2)
+d = igual(sem2, await foto("c6-sem-s2-desligada"))
+ok("C6 musica sem traducao: ligada = desligada, pixel a pixel", d.n === 0, JSON.stringify(d))
 p = await pil()
 ok("C6 pilula desligada, sem alerta", /"tom":"off"/.test(p || "") && /"alerta":false/.test(p || ""), p)
 await fotoRegiao(j, join(PRINTS, "leva-k-lingua-pilula-off.png"))
