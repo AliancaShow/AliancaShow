@@ -18,10 +18,11 @@
 //   normais uma sobre a outra (a soma passando de 1); o texto nunca fica mais CLARO que as duas pontas (estouro); e o censo do DOM da saída:
 //   no repouso nenhuma camada com plus-lighter nem caixa isolada (revisão B1), no máximo 1 camada por caixa e nenhuma caixa sem âncora.
 // Revisão (B1, M1, M2, M6), shows de música (camada Fundo = listras ou cinza):
+//   As músicas NÃO somam (2ª revisão: a soma é só da Bíblia): nenhuma âncora nem caixa no DOM da saída, o caminho da leva 40.
 //   MB  modelo "Blur box" (backdrop-filter: blur) sobre listras: depois da troca o painel continua DESFOCADO (desvio das listras baixo)
-//   MT  transições diferentes por item (300 ms / 900 ms), setas a 150 ms: a vaga volta ao normal, nunca soma (piso de duas camadas)
-//   MF  slide com 2 painéis <-> slide com 1, setas a 150 ms: o 1º soma e fica estável; o 2º nunca passa de duas camadas
-//   MH  hideTimer de 1 s no item velho: não soma (piso de duas camadas)
+//   MT  transições diferentes por item (300 ms / 900 ms), setas a 150 ms: piso de duas camadas
+//   MF  slide com 2 painéis <-> slide com 1, setas a 150 ms: nunca passa de duas camadas (o painel 1 cai até o fundo por um instante, como na leva 40)
+//   MH  hideTimer de 1 s no item velho: piso de duas camadas
 //   L   laço de 240 trocas (40 a 160 ms) na gaveta: o DOM da saída volta ao mesmo tamanho; limpar = nenhuma caixa
 // --rotulo: copia os quadros-chave (antes da troca, o pior e o fim) para --pngs (padrão: Dev_AliancaShow) como leva-k-fade-<rotulo>-<caso>-*.png
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
@@ -198,7 +199,8 @@ const ESTAVEIS = {
     V: ["topo", "faixa1", "faixa2", "rodape1", "rodape2"],
     B: ["topo"],
     M: ["topo"],
-    MF: ["topo", "faixa1"]
+    // músicas (2ª revisão): sem soma, o caminho da leva 40; no 2 <-> 1 rápido o painel 1 cai até o fundo por um instante, igual na leva 40
+    MF: ["topo"]
 }
 const TEXTOS = { A: ["texto"], I: ["texto"], V: ["texto1", "texto2"], B: [], M: ["texto"], MF: [] }
 const FAIXAS = { A: ["faixa"], I: ["faixa"], V: ["faixa1", "faixa2"], B: [], M: ["faixa"], MF: ["faixa1", "faixa2"] }
@@ -388,7 +390,7 @@ let nCaso = 0
  * Grava `acao` (código da página) com `ini` no ar antes. `tipo` = A, I ou V (as regiões). `rapido` = setas seguidas (as pontas do texto
  * são versículos diferentes: só as regiões estáveis, o vermelho e o "só fundo" contam).
  */
-async function caso(nome, tipo, ini, acao, { ms = 2400, rapido = false, semFundoOk = false } = {}) {
+async function caso(nome, tipo, ini, acao, { ms = 2400, rapido = false, semFundoOk = false, musica = false } = {}) {
     if (SO && !SO.includes(nome)) return
     if (ini) {
         await j.ev(`${PRE_B} ${ini} return 1`)
@@ -468,7 +470,9 @@ async function caso(nome, tipo, ini, acao, { ms = 2400, rapido = false, semFundo
         const dListras = desvioRegiao(b, "topo")
         ok(`${nome} painel continua desfocado depois da troca (backdrop-filter)`, dPainel < dListras * 0.3, `desvio no painel ${f1(dPainel)}, nas listras ${f1(dListras)}; antes da troca ${f1(desvioRegiao(a, "painelB"))}`)
     }
-    conferirRepouso(nome, await censo())
+    const c = await censo()
+    conferirRepouso(nome, c)
+    if (musica) ok(`${nome} música: nenhuma âncora nem caixa da soma (caminho da leva 40)`, c.an === 0 && c.cz === 0, JSON.stringify(c))
     if (ROTULO) {
         mkdirSync(PNGS, { recursive: true })
         copyFileSync(a.arq, join(PNGS, `leva-k-fade-${ROTULO}-${nome}-0-antes-da-troca.png`))
@@ -551,13 +555,13 @@ try {
     // ---------------- músicas (revisão B1, M1, M2)
     const fundoM = (img) => `setOutput("background",{path:${JSON.stringify(img)},type:"image",name:"f.png"}); await esp(1200);`
     await j.ev(`${PRE_B} clearAll(); await esp(800); ${montarMusica("b")} ${fundoM(IMG.listras)} return 1`)
-    await caso("MB", "B", slideMusica(0), slideMusica(1))
+    await caso("MB", "B", slideMusica(0), slideMusica(1), { musica: true })
     await j.ev(`${PRE_B} clearAll(); await esp(800); ${montarMusica("t")} ${fundoM(IMG.cinza)} return 1`)
-    await caso("MT", "M", slideMusica(0), [1, 2, 3, 4].map(slideMusica).join(" await esp(150); "), { rapido: true, semFundoOk: true })
+    await caso("MT", "M", slideMusica(0), [1, 2, 3, 4].map(slideMusica).join(" await esp(150); "), { rapido: true, semFundoOk: true, musica: true })
     await j.ev(`${PRE_B} clearAll(); await esp(800); ${montarMusica("f")} ${fundoM(IMG.cinza)} return 1`)
-    await caso("MF", "MF", slideMusica(0), [1, 2, 3, 4].map(slideMusica).join(" await esp(150); "), { rapido: true, semFundoOk: true })
+    await caso("MF", "MF", slideMusica(0), [1, 2, 3, 4].map(slideMusica).join(" await esp(150); "), { rapido: true, semFundoOk: true, musica: true })
     await j.ev(`${PRE_B} clearAll(); await esp(800); ${montarMusica("h")} ${fundoM(IMG.cinza)} return 1`)
-    await caso("MH", "M", slideMusica(0), slideMusica(1), { ms: 3200, rapido: true, semFundoOk: true })
+    await caso("MH", "M", slideMusica(0), slideMusica(1), { ms: 3200, rapido: true, semFundoOk: true, musica: true })
 
     // ---------------- L: o culto de 2 h em miniatura: 240 trocas na gaveta, o DOM da saída não cresce
     if (!SO || SO.includes("L")) {
