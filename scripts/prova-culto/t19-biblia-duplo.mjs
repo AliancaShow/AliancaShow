@@ -11,8 +11,8 @@ await esperar(600)
 const noAr = () => j.ev(`return Object.values(get(S.outputs)).filter(o=>!o.stageOutput).some(o=>!!o.out?.slide)`)
 const limpar = () => j.ev(`S.outLocked.set(false); S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a}); await esp(400); return 1`)
 async function abrirBiblia() {
-    await j.ev(`let e=document.querySelector('[data-acao=arvore]'); while(e){ if(e.scrollTop) e.scrollTop=0; e=e.parentElement } await esp(200); return 1`)
-    const a = await localizar(j, `[...document.querySelectorAll('[data-acao=arvore] button')].find(b=>b.innerText.includes("Bíblia"))`)
+    // desde 26/nov a Biblia e a aba data-aba=scripture na barra da biblioteca (AliancaBibliotecaAbas), nao um botao da arvore
+    const a = await localizar(j, `document.querySelector('[data-acao=biblioteca-abas] [data-aba=scripture]')`)
     ok("a Biblia existe na arvore", a.ok, a.motivo)
     if (a.ok) await clicarEm(j, a.x, a.y)
     for (let t = 0; t < 20 && !(await j.ev(`return !!document.querySelector('[data-regiao=biblioteca] .verse')`)); t++) await esperar(500)

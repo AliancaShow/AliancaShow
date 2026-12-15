@@ -113,8 +113,9 @@ export function acharLivro(prefixo: number | null, palavra: string): Livro | nul
     if (!prefixo && String(palavra).normalize("NFC").trim().toLowerCase() === "jó") return LIVROS[17]
     const chave = (prefixo ? String(prefixo) : "") + p
     const nomeDe = (l: Livro) => normalizar(l.nome).replace(/ /g, "")
-    // a abreviatura vale antes do nome inteiro ("jo" e João, embora "Jó" sem acento tambem se escreva "jo")
-    const exato = LIVROS.find((l) => l.abrevs.includes(chave)) || LIVROS.find((l) => nomeDe(l) === chave)
+    // leva K (André 15/dez, "jo + Enter abre Jó em todo lugar"; REGRA_DO_EMPATE "nomeSempre" em aliancaBibliaLivrosLogica): o nome inteiro
+    // vale antes da abreviatura ("jo" e Jó; João e "joao"). Era o contrario na leva J. O unico empate da tabela e o "jo"
+    const exato = LIVROS.find((l) => nomeDe(l) === chave) || LIVROS.find((l) => l.abrevs.includes(chave))
     if (exato) return exato
     // o comeco do nome ("rom" = Romanos); numerado so com o numero ("1 cor"). Abaixo de 3 letras so a abreviatura da lista vale
     if (p.length < 3) return null

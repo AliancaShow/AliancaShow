@@ -10,7 +10,8 @@
     import { naoEMostrar, tela } from "../../../utils/aliancaTela"
     import { marcarBiblia } from "../../../utils/aliancaGaveta"
     import { teclaIgnorada } from "../../../utils/aliancaModo"
-    import { destaqueInicial, interpretarBusca, linhaDaFaixa, montarChaves, mostrarOpcoes, podeUsarOEnter, textoAoEscolher, type Busca, type ChavesDoLivro, type Opcao } from "../../../utils/aliancaBibliaLivrosLogica"
+    import { interpretarBusca, linhasDaLista, montarChaves, podeUsarOEnter, type Busca, type ChavesDoLivro, type LinhaDaLista } from "../../../utils/aliancaBibliaLivrosLogica"
+    import { falhaAlta } from "../../../utils/aliancaFalha"
     import { andarEmEspera, bibliaEmEspera, bibliaNoRoteiro, marcarCapituloDoMenu, referenciaAoMontarAGaveta, tocarEmEspera, toqueNoEmprestimo } from "../../../utils/aliancaBibliaNoCulto"
     import { bibliaNaSaidaDeLeitura, registrarAndarDaBiblia } from "../../../utils/aliancaBibliaSetas"
     import { gavetaNaoToca, podeMarcar } from "../../../utils/aliancaGavetaToque"
@@ -654,12 +655,15 @@
 
     // Leva J (culto 13/dez): "Jo" virava "Jó " DENTRO do campo (a json-bible autocompletava e este arquivo escrevia o `autocompleted` de volta,
     // travando a digitacao por 1,5 s) e "João" nao se escrevia letra a letra. Agora o campo NUNCA e reescrito enquanto se digita: a conta
-    // (aliancaBibliaLivrosLogica) da a lista de livros da faixa e, quando da para saber o livro, a referencia que abre ("Abre: João 3:16").
-    // So a escolha do operador na faixa (clique, ↑↓ + Enter, Tab) troca a parte do livro no campo.
+    // (aliancaBibliaLivrosLogica) da as linhas da lista e a referencia que abre. So a escolha do operador (clique, ↑↓ + Enter, Tab) troca o campo.
+    // Leva K (MENUS-BIBLIA-desenho, rodada 2): a faixa de 32 px sai. A lista fica logo ABAIXO do campo (ancorada na .buscaCaixa), so com opcoes:
+    // a 1a vem destacada, com o selo "Enter". Enter numa linha de livro so escreve no campo; Enter na referencia resolvida segue para a guarda
+    // do Enter (roteiro; Ctrl+Enter, ar). Erro de digitacao: nenhuma linha. A linha laranja "Nada foi enviado" so aparece depois de um Enter
+    // recusado, ate a proxima tecla.
     let chavesDosLivros: ChavesDoLivro[] = []
     let chavesDe = ""
     $: atualizarChaves(books, $customScriptureBooks[previewBibleId], previewBibleId)
-    // uma vez por Biblia (o `books` e reavaliado a cada `data = data` do abrir livro/capitulo; refazer aqui zerava o destaque da faixa)
+    // uma vez por Biblia (o `books` e reavaliado a cada `data = data` do abrir livro/capitulo; refazer aqui zerava o destaque da lista)
     function atualizarChaves(livros: typeof books, nomes: string[] | undefined, id: string) {
         const assinatura = `${id}|${livros?.length || 0}|${livros?.[0]?.name || ""}|${JSON.stringify(nomes || [])}`
         if (assinatura === chavesDe) return
@@ -671,15 +675,17 @@
     }
 
     let busca: Busca = { tipo: "vazio" }
-    let destaque = -1
+    let destaque = 0
     let compondo = false
     let textoVisto = ""
+    /** o motivo do ultimo Enter recusado: a linha laranja, ate a proxima tecla */
     let avisoDoEnter = ""
-    /** o texto para o qual a faixa foi fechada (Esc, ou logo depois de escolher): reabre quando o texto muda */
+    /** o texto para o qual a lista foi fechada (Esc, ou depois de um Enter aceito): reabre quando o texto muda */
     let fechadaPara: string | null = null
+    let linhas: LinhaDaLista[] = []
     $: recalcular(searchValue || "", chavesDosLivros, compondo)
     function recalcular(texto: string, chaves: ChavesDoLivro[], emComposicao: boolean) {
-        // tecla morta (ABNT2 "~" + "a"): durante a composicao a faixa fica como estava
+        // tecla morta (ABNT2 "~" + "a"): durante a composicao a lista fica como estava
         if (emComposicao) return
         if (texto !== textoVisto) {
             textoVisto = texto
@@ -687,20 +693,75 @@
             if (fechadaPara !== null && fechadaPara !== texto) fechadaPara = null
         }
         busca = interpretarBusca(texto, chaves)
-        destaque = destaqueInicial(busca)
+        linhas = linhasDaLista(busca, chaves, texto)
+        destaque = 0
         if (busca.tipo === "livro") referenceSearch(busca)
     }
-    $: opcoesVisiveis = busca.tipo === "livro" && fechadaPara === null && mostrarOpcoes(busca) ? busca.opcoes : []
-    $: linhaDaBusca = avisoDoEnter ? { texto: avisoDoEnter, alerta: true } : linhaDaFaixa(busca, !books?.length)
+    $: linhasVisiveis = fechadaPara === null ? linhas : []
 
-    let faixaElem: HTMLElement | null = null
+    // a lista so existe com o foco no campo e o campo com texto (o Scripture so esta montado com a aba Biblia aberta)
+    let campoFocado = false
+    function foco(e: FocusEvent) {
+        if (!(e.target instanceof HTMLElement) || !e.target.classList.contains("drawer_search")) return
+        campoFocado = e.type === "focusin"
+    }
+    $: listaAberta = campoFocado && !!(searchValue || "").trim() && (linhasVisiveis.length > 0 || !!avisoDoEnter)
+
+    let listaElem: HTMLElement | null = null
     function campoDaBusca(): HTMLInputElement | null {
         return document.querySelector("input.drawer_search")
     }
-    async function escolher(opcao: Opcao) {
-        const novo = textoAoEscolher(busca, opcao)
+    // acessibilidade: o campo diz se a lista esta aberta e qual opcao esta destacada
+    $: marcarCampo(listaAberta, destaque, linhasVisiveis.length)
+    function marcarCampo(aberta: boolean, i: number, n: number) {
+        const campo = campoDaBusca()
+        if (!campo) return
+        campo.setAttribute("aria-controls", "sugestoesBiblia")
+        campo.setAttribute("aria-expanded", String(aberta))
+        if (aberta && n && i >= 0 && i < n) campo.setAttribute("aria-activedescendant", "sugestaoBiblia" + i)
+        else campo.removeAttribute("aria-activedescendant")
+    }
+    onMount(() => () => {
+        const campo = campoDaBusca()
+        for (const a of ["aria-controls", "aria-expanded", "aria-activedescendant"]) campo?.removeAttribute(a)
+    })
+
+    /**
+     * A lista mora no Scripture (dono da logica) mas o no vai para dentro da .buscaCaixa do cabecalho (position: relative): 6 px abaixo do
+     * campo, alinhada pela direita. Sem a caixa (cabecalho mudou) a lista nao aparece e grita: nada de lista solta no meio da tela.
+     */
+    function ancorar(no: HTMLElement) {
+        let vivo = true
+        const levar = () => {
+            const caixa = campoDaBusca()?.closest(".buscaCaixa")
+            if (caixa) caixa.appendChild(no)
+            return !!caixa
+        }
+        // o cabecalho pode entrar no documento depois desta montagem: tenta de novo uma vez, na proxima tarefa
+        if (!levar())
+            setTimeout(() => {
+                if (!vivo || levar()) return
+                falhaAlta("biblia-lista-sem-caixa", "a lista da busca da Bíblia não achou a caixa do campo (.buscaCaixa): ela não vai aparecer")
+                no.remove()
+            })
+        return {
+            destroy: () => {
+                vivo = false
+                no.remove()
+            }
+        }
+    }
+    // se faltam 120 px ate o fim da janela, a lista abre acima do campo
+    let paraCima = false
+    $: if (listaAberta) medirEspaco()
+    function medirEspaco() {
+        const caixa = campoDaBusca()?.getBoundingClientRect()
+        paraCima = !!caixa && window.innerHeight - caixa.bottom < 120
+    }
+
+    async function escolher(linha: LinhaDaLista) {
+        const novo = linha.texto
         searchValue = novo
-        fechadaPara = novo
         await tick()
         const campo = campoDaBusca()
         if (!campo) return
@@ -709,23 +770,26 @@
     }
     async function mostrarDestaque() {
         await tick()
-        faixaElem?.querySelector(".opcao.destaque")?.scrollIntoView({ block: "nearest", inline: "nearest" })
+        listaElem?.querySelector('[role="option"][aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" })
     }
     function parar(e: Event) {
         e.preventDefault()
         e.stopImmediatePropagation()
     }
+    const SO_MODIFICADOR = ["Control", "Shift", "Alt", "Meta", "AltGraph", "CapsLock"]
     // Captura no window: o campo mora no AliancaBibliotecaPainel e o Esc do shortcuts.ts tiraria o foco antes do ouvinte comum deste arquivo
     function teclaDaFaixa(e: KeyboardEvent) {
         const campo = campoDaBusca()
         if (!campo || e.target !== campo) return
         if (e.isComposing || e.keyCode === 229) return
-        const opcoes = opcoesVisiveis
-        // revisao G2: Enter com QUALQUER modificador (Ctrl, Shift, Alt) e destaque noutro livro que nao o que o campo abre: escolhe o destacado
-        // e nao manda nada. Antes o Ctrl+Enter mandava ao ar o livro do campo (João) com Jó destacado na faixa.
-        if (e.key === "Enter" && opcoes.length && destaque >= 0 && (busca.tipo !== "livro" || busca.escolhido?.numero !== opcoes[destaque].numero)) {
+        // a linha "Nada foi enviado" vale ate a proxima tecla (o Enter recusado de novo a poe de volta, no keydown comum)
+        if (avisoDoEnter && !SO_MODIFICADOR.includes(e.key)) avisoDoEnter = ""
+        const opcoes = linhasVisiveis
+        const linha = destaque >= 0 ? opcoes[destaque] : undefined
+        // revisao G2: Enter com QUALQUER modificador (Ctrl, Shift, Alt) e destaque numa linha de livro: so escolhe, nao manda nada
+        if (e.key === "Enter" && linha?.acao === "escolher") {
             parar(e)
-            escolher(opcoes[destaque])
+            escolher(linha)
             return
         }
         if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -736,12 +800,10 @@
             mostrarDestaque()
             return
         }
-        if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && opcoes.length && destaque >= 0) {
-            const opcao = opcoes[destaque]
-            // destaque no livro que ja abre e capitulo digitado: o Enter segue (roteiro / ar) e o Tab sai do campo
-            if (busca.tipo === "livro" && busca.alvo?.trechos.length && busca.escolhido?.numero === opcao.numero) return
+        // Tab numa linha de livro escolhe; na referencia resolvida o Enter segue (guarda, roteiro / ar) e o Tab sai do campo
+        if (e.key === "Tab" && !e.shiftKey && linha?.acao === "escolher") {
             parar(e)
-            escolher(opcao)
+            escolher(linha)
             return
         }
         if (e.key === "Escape" && (opcoes.length || avisoDoEnter)) {
@@ -758,10 +820,15 @@
         window.addEventListener("keydown", teclaDaFaixa, true)
         window.addEventListener("compositionstart", composicao, true)
         window.addEventListener("compositionend", composicao, true)
+        window.addEventListener("focusin", foco, true)
+        window.addEventListener("focusout", foco, true)
+        campoFocado = document.activeElement === campoDaBusca()
         return () => {
             window.removeEventListener("keydown", teclaDaFaixa, true)
             window.removeEventListener("compositionstart", composicao, true)
             window.removeEventListener("compositionend", composicao, true)
+            window.removeEventListener("focusin", foco, true)
+            window.removeEventListener("focusout", foco, true)
         }
     })
 
@@ -854,10 +921,8 @@
 
         // revisao G1: capitulo que a Biblia nao tem (API) abre o 1 com o numero pedido: a faixa diz, e o Enter recusa (recusaDoEnter)
         const carregado = currentBibleData?.chapterData?.data?.number
-        if (result.chapter && carregado !== undefined && carregado !== null && Number(carregado) !== result.chapter) {
-            avisoDoEnter = `${alvo.mostrar} não tem o capítulo ${result.chapter} nesta Bíblia. Nada será enviado.`
-            return
-        }
+        // (leva K: sem aviso enquanto se digita; o Enter recusa com o motivo, recusaDoEnter)
+        if (result.chapter && carregado !== undefined && carregado !== null && Number(carregado) !== result.chapter) return
 
         if (result.chapter && !newVerses) {
             selectAllTimeout = setTimeout(selectAllVerses)
@@ -1066,10 +1131,12 @@
                 if (recusa) {
                     e.preventDefault()
                     avisoDoEnter = recusa
-                    // revisao B4: a faixa fechada no Esc volta, para o "escolha ao lado" ter o que escolher
+                    // revisao B4: a lista fechada no Esc volta, com a linha da recusa
                     fechadaPara = null
                     return
                 }
+                // Enter aceito: a lista fecha ate o texto mudar (o foco fica no campo sem tapar os versiculos)
+                fechadaPara = searchValue || ""
                 const enterSwapped = $scriptureSettings.enterSwapped
                 const ctrlKey = e.ctrlKey || e.metaKey
                 if (enterSwapped ? !ctrlKey : ctrlKey) {
@@ -1262,15 +1329,20 @@
 
 <svelte:window on:keydown={keydown} on:mouseup={mouseup} />
 
-<!-- leva J: a faixa da busca. Uma linha de altura fixa (nao empurra as colunas a cada tecla), no fluxo (nao flutua): o que vai abrir e os livros para escolher -->
-<div class="faixaLivros" data-acao="faixa-livros">
-    <span class="linhaDaBusca" class:alerta={linhaDaBusca.alerta} data-title={linhaDaBusca.texto}>{linhaDaBusca.texto}</span>
-    <span class="opcoes" bind:this={faixaElem}>
-        {#each opcoesVisiveis as opcao, i (opcao.numero)}
-            <!-- mousedown|preventDefault: o clique nao tira o foco do campo -->
-            <button type="button" class="opcao" class:destaque={i === destaque} data-livro={opcao.numero} data-title="Abrir {opcao.mostrar}" tabindex="-1" on:mousedown|preventDefault on:click={() => escolher(opcao)}>{opcao.mostrar}</button>
+<!-- leva K: a lista da busca, logo abaixo do campo (o no vai para a .buscaCaixa do cabecalho; nao ocupa lugar no fluxo) -->
+<div class="sugestoesBiblia" class:paraCima id="sugestoesBiblia" role="listbox" aria-label="Livros e referências" data-acao="sugestoes-biblia" hidden={!listaAberta} bind:this={listaElem} use:ancorar>
+    {#if listaAberta}
+        {#if avisoDoEnter}
+            <div class="recusa" role="presentation">{avisoDoEnter}</div>
+        {/if}
+        {#each linhasVisiveis as linha, i (linha.acao + linha.opcao.numero + linha.rotulo)}
+            <!-- mousedown|preventDefault: o clique nao tira o foco do campo. Clique na referencia resolvida so destaca (manda e o Enter) -->
+            <div class="opcao" id="sugestaoBiblia{i}" role="option" tabindex="-1" aria-selected={i === destaque} data-livro={linha.opcao.numero} data-acao-linha={linha.acao} on:mousedown|preventDefault on:click={() => (linha.acao === "escolher" ? escolher(linha) : (destaque = i))} on:keydown={() => {}}>
+                <span class="rotulo">{linha.rotulo}</span>
+                {#if i === destaque}<span class="selo">Enter</span>{/if}
+            </div>
         {/each}
-    </span>
+    {/if}
 </div>
 
 <div class="scroll" style="flex: 1;overflow-y: auto;">
@@ -1530,60 +1602,79 @@
 {/if}
 
 <style>
-    .faixaLivros {
-        flex: 0 0 auto;
+    /* leva K: a mesma caixa do menu (luz.css), 6 px abaixo do campo, a largura dele, pela direita */
+    .sugestoesBiblia {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        z-index: 40;
+        width: 300px;
+        max-width: 300px;
+        box-sizing: border-box;
+        max-height: calc(6px + 6 * 28px + 6px + 2 * 20px);
+        overflow-y: auto;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        background: var(--luz-pop-opaco);
+        border-radius: var(--luz-raio-menu);
+        box-shadow:
+            inset 0 0 0 1px var(--luz-borda),
+            var(--luz-sombra-pop);
+        font-size: 13px;
+    }
+    .sugestoesBiblia[hidden] {
+        display: none;
+    }
+    .sugestoesBiblia.paraCima {
+        top: auto;
+        bottom: calc(100% + 6px);
+    }
+    .sugestoesBiblia .recusa {
+        padding: 5px 8px;
+        color: var(--luz-laranja);
+        line-height: 18px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        cursor: default;
+    }
+    .sugestoesBiblia .opcao {
+        flex: 0 0 28px;
+        height: 28px;
         display: flex;
         align-items: center;
-        gap: 10px;
-        height: 32px;
-        padding: 0 10px;
-        box-sizing: border-box;
-        border-bottom: 1px solid var(--luz-linha);
-        font-size: var(--luz-fs-nome);
-        overflow: hidden;
-    }
-    .faixaLivros .linhaDaBusca {
-        flex: 0 1 auto;
-        min-width: 0;
-        max-width: 60%;
-        color: var(--luz-mudo);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .faixaLivros .linhaDaBusca.alerta {
-        max-width: 85%;
-        color: var(--luz-laranja);
-    }
-    .faixaLivros .opcoes {
-        flex: 1 1 auto;
-        min-width: 0;
-        display: flex;
-        gap: 6px;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scrollbar-width: none;
-    }
-    .faixaLivros .opcao {
-        flex: 0 0 auto;
-        height: 22px;
-        padding: 0 9px;
-        border: 1px solid var(--luz-borda);
-        border-radius: var(--luz-raio-selo);
-        background: var(--luz-campo);
+        gap: 8px;
+        padding: 0 8px;
+        border-radius: var(--luz-raio-item);
         color: var(--luz-texto);
-        font-family: inherit;
-        font-size: var(--luz-fs-nome);
         cursor: pointer;
         white-space: nowrap;
     }
-    .faixaLivros .opcao:hover {
+    .sugestoesBiblia .opcao:hover {
         background: var(--luz-hover);
     }
-    .faixaLivros .opcao.destaque {
+    .sugestoesBiblia .opcao[aria-selected="true"] {
         background: var(--luz-texto);
-        border-color: var(--luz-texto);
         color: var(--luz-tinta);
+        font-weight: 600;
+    }
+    .sugestoesBiblia .rotulo {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .sugestoesBiblia .selo {
+        flex: 0 0 auto;
+        padding: 0 5px;
+        line-height: 16px;
+        font-size: var(--luz-fs-selo);
+        font-weight: 400;
+        border-radius: var(--luz-raio-selo);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--luz-tinta) 22%, transparent);
+        opacity: 0.8;
     }
 
     .main {

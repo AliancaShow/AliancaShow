@@ -14,6 +14,9 @@
  * - nivel 3: nome ou abreviatura COMECA com o digitado; nivel 4: os numerados quando nao se digitou numero ("jo" → 1/2/3 João).
  * - Nunca "contem" (a biblioteca achava Jonas em "na").
  * - Abre sozinho: o primeiro se o nivel e ate 2, ou se a lista tem um livro so. Senao ninguem abre: o operador escolhe.
+ * - Leva K (André 15/dez, "jo + Enter abre Jó em todo lugar"): REGRA_DO_EMPATE = "nomeSempre". Quando o digitado e ao mesmo tempo a sigla de
+ *   um livro (nivel 1) e o nome inteiro de outro (nivel 2), o NOME vem primeiro: "jo" → Jó, depois João; "jo 3 16" → Jó 3:16. Desfaz a regra
+ *   da leva J no painel (João primeiro). Os outros empates do mesmo tipo estao no teste ("empates sigla x nome").
  */
 import { conferirLivro, LIVROS, normalizar } from "./aliancaSpotlightLogica"
 
@@ -191,6 +194,24 @@ export function sugerirLivros(chaves: ChavesDoLivro[], prefixo: number | null, p
     return opcoes.sort((a, b) => a.nivel - b.nivel || a.numero - b.numero)
 }
 
+/**
+ * PERGUNTA RESPONDIDA (André 15/dez): sigla curta e nome exato empatam ("jo" = sigla de João e nome de Jó). Uma chave so.
+ * - "listarFora": painel como na leva J (sigla primeiro); de fora (celular, API) o empate vira lista e nada vai ao ar;
+ * - "nomeFora": painel como na leva J; de fora o nome vem primeiro;
+ * - "nomeSempre": o nome vem primeiro em todo lugar (a decisao).
+ */
+export type RegraDoEmpate = "listarFora" | "nomeFora" | "nomeSempre"
+export const REGRA_DO_EMPATE: RegraDoEmpate = "nomeSempre"
+export type Onde = "painel" | "fora"
+
+/** o nome inteiro exato (nivel 2) passa na frente da sigla exata (nivel 1) quando a regra manda; so reordena, nao tira ninguem */
+export function desempatar(opcoes: Opcao[], onde: Onde = "painel", regra: RegraDoEmpate = REGRA_DO_EMPATE): Opcao[] {
+    const nomePrimeiro = regra === "nomeSempre" || (regra === "nomeFora" && onde === "fora")
+    if (!nomePrimeiro) return opcoes
+    const peso = (n: number) => (n === 1 ? 2 : n === 2 ? 1 : n)
+    return [...opcoes].sort((a, b) => peso(a.nivel) - peso(b.nivel) || a.numero - b.numero)
+}
+
 /** o livro que abre sem escolher: nivel ate 2, ou o unico da lista (menos o que so casou pelo comeco de uma sigla curta) */
 export function livroEscolhido(opcoes: Opcao[]): Opcao | null {
     if (!opcoes.length) return null
@@ -247,14 +268,16 @@ export function lerTrecho(texto: string): Trecho | { erro: string } | null {
 const textoDoTrecho = (t: Trecho) => (t.versos ? `${t.capitulo}:${t.versos}` : `${t.capitulo}`)
 
 /** o que se digitou na busca da pasta Bíblia, contra os livros da Biblia aberta */
-export function interpretarBusca(texto: string, chaves: ChavesDoLivro[]): Busca {
+export function interpretarBusca(texto: string, chaves: ChavesDoLivro[], onde: Onde = "painel", regra: RegraDoEmpate = REGRA_DO_EMPATE): Busca {
     if (!String(texto ?? "").trim()) return { tipo: "vazio" }
     const sep = separarBusca(texto)
     if (!sep) return { tipo: "naoEReferencia", motivo: "Comece pelo livro: jo 3 16, Sl 23, 1 Co 13." }
     const parte = sep.parte
-    const opcoes = sugerirLivros(chaves, sep.prefixo, sep.palavra)
+    const opcoes = desempatar(sugerirLivros(chaves, sep.prefixo, sep.palavra), onde, regra)
     const escolhido = livroEscolhido(opcoes)
-    const concorrente = escolhido && escolhido.nivel === 1 ? opcoes.find((o) => o.numero !== escolhido.numero && o.nivel <= 2) || null : null
+    // sigla x nome: o outro que tambem casa exato (nivel 1 ou 2) e o concorrente, qualquer que seja a ordem da regra
+    const exato = (o: Opcao) => o.nivel === 1 || o.nivel === 2
+    const concorrente = escolhido && exato(escolhido) ? opcoes.find((o) => o.numero !== escolhido.numero && exato(o)) || null : null
     const base = { tipo: "livro" as const, parte, resto: sep.resto, opcoes, escolhido, concorrente }
     if (!escolhido) return { ...base, erro: null, alvo: null }
 
@@ -266,7 +289,7 @@ export function interpretarBusca(texto: string, chaves: ChavesDoLivro[]): Busca 
         if (i > 0 && !pedaco) continue
         if (i > 0 && /^\p{L}|^[123]\s*\p{L}/u.test(pedaco)) {
             const outro = separarBusca(pedaco)
-            const dele = outro ? livroEscolhido(sugerirLivros(chaves, outro.prefixo, outro.palavra)) : null
+            const dele = outro ? livroEscolhido(desempatar(sugerirLivros(chaves, outro.prefixo, outro.palavra), onde, regra)) : null
             if (!outro || !dele || dele.numero !== escolhido.numero) return { ...base, erro: `Um livro por vez: "${pedaco}" não é ${escolhido.mostrar}. Abra esse trecho depois.`, alvo: null }
             pedaco = outro.resto
         }
@@ -331,32 +354,6 @@ export function textoAoEscolher(busca: Busca, opcao: Opcao): string {
     return resto ? `${opcao.nome} ${resto}` : `${opcao.nome} `
 }
 
-/** a faixa mostra os livros para escolher? (ambiguo; ou so letras digitadas e mais de um livro; ou o "jo" que tem Jó por perto) */
-export function mostrarOpcoes(busca: Busca): boolean {
-    if (busca.tipo !== "livro" || !busca.opcoes.length) return false
-    if (!busca.escolhido || busca.concorrente) return true
-    return !busca.resto.trim() && busca.opcoes.length > 1
-}
-
-/** o destaque inicial da faixa: o livro que abre (se ha), senao nenhum (Enter nao escolhe calado) */
-export function destaqueInicial(busca: Busca): number {
-    if (busca.tipo !== "livro" || !busca.escolhido) return -1
-    return busca.opcoes.findIndex((o) => o.numero === busca.escolhido!.numero)
-}
-
-/** a linha de estado da faixa: o que vai abrir, ou por que nada abre */
-export function linhaDaFaixa(busca: Busca, carregando: boolean): { texto: string; alerta: boolean } {
-    if (busca.tipo === "vazio") return { texto: "Digite na busca: jo 3 16 · Sl 23 · 1 Co 13", alerta: false }
-    if (carregando) return { texto: "Carregando a Bíblia…", alerta: false }
-    if (busca.tipo === "naoEReferencia") return { texto: busca.motivo, alerta: true }
-    if (!busca.opcoes.length) return { texto: `Nenhum livro começa com "${busca.parte}". Confira o nome ou a abreviatura (ex.: Tg, Tiago).`, alerta: true }
-    if (!busca.escolhido) return { texto: `Qual livro? Escolha ao lado (↓ e Enter) ou clique.`, alerta: false }
-    if (busca.erro) return { texto: busca.erro, alerta: true }
-    const abre = `Abre: ${busca.alvo?.rotulo || busca.escolhido.mostrar}`
-    if (busca.concorrente) return { texto: `${abre} · para ${busca.concorrente.mostrar}, escolha ao lado ou escreva "${busca.concorrente.mostrar.toLowerCase()}"`, alerta: false }
-    return { texto: abre, alerta: false }
-}
-
 export type Aberta = { book: number | string | null; chapters: (number | string)[]; verses: (number | string)[][] }
 
 /** os numeros que um id de versiculo da gaveta cobre: 16, "16", "16_2" (parte de versiculo dividido), "16-17" e "16_1-17" (versiculos juntos) */
@@ -379,7 +376,7 @@ export function podeUsarOEnter(busca: Busca, aberta: Aberta, estado: { abrindo?:
     if (estado.bibliaCarregando) return { pode: false, motivo: "Carregando a Bíblia… Aperte Enter de novo em instantes. Nada foi enviado.", reabrir: false }
     if (busca.tipo === "naoEReferencia") return { pode: false, motivo: busca.motivo, reabrir: false }
     if (!busca.opcoes.length) return { pode: false, motivo: `Nenhum livro começa com "${busca.parte}". Nada foi enviado.`, reabrir: false }
-    if (!busca.escolhido) return { pode: false, motivo: `Mais de um livro começa com "${busca.parte}". Escolha um ao lado (↓ e Enter) ou clique. Nada foi enviado.`, reabrir: false }
+    if (!busca.escolhido) return { pode: false, motivo: `Mais de um livro começa com "${busca.parte}". Escolha um abaixo (↓ e Enter) ou clique. Nada foi enviado.`, reabrir: false }
     if (busca.erro || !busca.alvo) return { pode: false, motivo: busca.erro || ESCREVA_ASSIM, reabrir: false }
     const alvo = busca.alvo
     if (!alvo.trechos.length) return { pode: false, motivo: `Falta o capítulo: escreva ${alvo.mostrar} 3 ou ${alvo.mostrar} 3:16. Nada foi enviado.`, reabrir: false }
@@ -433,4 +430,84 @@ function deAlvo(busca: Busca): ReferenciaRapida[] {
     if (busca.tipo !== "livro" || busca.erro || !busca.alvo || busca.alvo.multiplo) return []
     const t = busca.alvo.trechos[0]
     return [{ livro: busca.alvo.livro, rotulo: busca.alvo.rotulo, capitulo: t ? t.capitulo : null, versiculos: t ? t.numeros : [] }]
+}
+
+// ---------------------------------------------------------------- leva K: a lista logo abaixo da busca (MENUS-BIBLIA-desenho, rodada 2)
+
+/** uma linha da lista: `enviar` = a referencia resolvida (o Enter segue para a guarda e o roteiro; Ctrl+Enter, ar); `escolher` = so troca o texto do campo */
+export type LinhaDaLista = { rotulo: string; opcao: Opcao; acao: "escolher" | "enviar"; /** o campo depois de escolher (so em `escolher`) */ texto: string }
+
+/**
+ * As linhas da lista (so opcoes, sem linha de estado). Nenhuma linha: vazio, "nao e referencia", nenhum livro (erro de digitacao),
+ * capitulo/versiculo que nao existe, texto fora da regra. A 1a linha e sempre a destacada (o Enter pega ela).
+ * - resolvido com capitulo: a referencia (`enviar`) e, se outro livro tambem casa exato, ele relido (`escolher`): "jo 3 16" → Jó 3:16, João 3:16;
+ * - ambiguo com resto ("ma 5"): um livro por linha, com o resto relido para cada um (quem nao tem o capitulo sai), todos `escolher`;
+ * - so letras ("jo", "ma", "gn"): um livro por linha (`escolher`); os numerados so com a letra ("jo" nao lista 1 João) quando ha outros;
+ *   a linha cujo texto ja e o do campo ("Gênesis ") nao aparece.
+ */
+export function linhasDaLista(busca: Busca, chaves: ChavesDoLivro[], textoDoCampo: string, maximo = 8): LinhaDaLista[] {
+    if (busca.tipo !== "livro" || !busca.opcoes.length || busca.erro) return []
+    const escolha = (o: Opcao, rotulo: string): LinhaDaLista => ({ rotulo, opcao: o, acao: "escolher", texto: textoAoEscolher(busca, o) })
+    const relida = (o: Opcao): LinhaDaLista[] => {
+        const r = interpretarBusca(textoAoEscolher(busca, o), chaves)
+        if (r.tipo !== "livro" || r.escolhido?.numero !== o.numero || r.erro || !r.alvo?.trechos.length) return []
+        return [escolha(o, r.alvo.rotulo)]
+    }
+    const temResto = !!busca.resto.trim()
+    if (busca.escolhido && busca.alvo?.trechos.length) {
+        const linhas: LinhaDaLista[] = [{ rotulo: busca.alvo.rotulo, opcao: busca.escolhido, acao: "enviar", texto: textoDoCampo }]
+        if (busca.concorrente) linhas.push(...relida(busca.concorrente))
+        return linhas
+    }
+    if (temResto) {
+        // ambiguo ("ma 5"); o livro escolhido sem trecho com resto nao acontece (o resto vira trecho ou erro)
+        return busca.opcoes.slice(0, maximo).flatMap(relida)
+    }
+    const semNumerados = busca.opcoes.some((o) => o.nivel < 4) ? busca.opcoes.filter((o) => o.nivel < 4) : busca.opcoes
+    const campo = String(textoDoCampo ?? "").normalize("NFC")
+    return semNumerados
+        .slice(0, maximo)
+        .map((o) => escolha(o, o.mostrar))
+        .filter((l) => l.texto.normalize("NFC") !== campo)
+}
+
+// ---------------------------------------------------------------- leva K (A1): a referencia que vem de FORA (API, Companion, celular, importacao)
+
+/**
+ * PERGUNTA RESPONDIDA (André 15/dez): de fora, capitulo sem versiculo ("jo 3", "rm 8") e recusado: o `start_scripture` vai com play:true e poria
+ * o capitulo inteiro no ar. `false` volta a abrir o capitulo inteiro.
+ */
+export const RECUSAR_CAPITULO_SEM_VERSICULO_DE_FORA = true
+
+export type MotivoDaRecusa = "nenhumLivro" | "naoEReferencia" | "ambiguo" | "faltaCapitulo" | "faltaVersiculo" | "naoExiste" | "variosTrechos"
+export type Resolvida = { ok: true; livro: number; nome: string; capitulo: number; /** vazio = o capitulo inteiro (so com RECUSAR_CAPITULO_SEM_VERSICULO_DE_FORA = false) */ versiculos: number[]; rotulo: string } | { ok: false; motivo: MotivoDaRecusa; texto: string; opcoes: ReferenciaRapida[] }
+
+/**
+ * A mesma conta do painel para quem pede de fora: nada de "capitulo 1" inventado, nada de livro adivinhado. Ambiguo ou incompleto recusa
+ * (com as opcoes, para o celular listar). Os nomes renomeados pela igreja nao valem aqui (igual a busca rapida).
+ */
+export function resolverReferencia(texto: string, livros: LivroDaBiblia[] | null | undefined, regra: RegraDoEmpate = REGRA_DO_EMPATE, recusarCapitulo = RECUSAR_CAPITULO_SEM_VERSICULO_DE_FORA): Resolvida {
+    const chaves = montarChaves(livros)
+    const busca = interpretarBusca(texto, chaves, "fora", regra)
+    const recusa = (motivo: MotivoDaRecusa, t: string, opcoes: ReferenciaRapida[] = []): Resolvida => ({ ok: false, motivo, texto: t, opcoes })
+    if (busca.tipo === "vazio") return recusa("naoEReferencia", "o pedido veio sem texto")
+    if (busca.tipo === "naoEReferencia") return recusa("naoEReferencia", `"${String(texto).trim()}" não é uma referência (${busca.motivo})`)
+    if (!busca.opcoes.length) return recusa("nenhumLivro", `não há livro chamado "${busca.parte}"`)
+    const nomes = (lista: { mostrar: string }[]) => lista.map((o) => o.mostrar).join(" e ")
+    if (!busca.escolhido) {
+        const opcoes = referenciasDaBusca(busca, chaves)
+        return recusa("ambiguo", `"${busca.parte}" serve para ${nomes(busca.opcoes.slice(0, 4))}: escreva o nome do livro`, opcoes)
+    }
+    if (busca.concorrente && regra === "listarFora") {
+        return recusa("ambiguo", `"${busca.parte}" serve para ${nomes([busca.escolhido, busca.concorrente])}: escreva o nome do livro`, referenciasDaBusca(busca, chaves))
+    }
+    if (busca.erro) return recusa(/não existe|tem \d+ (capítulo|versículo)/i.test(busca.erro) ? "naoExiste" : "naoEReferencia", busca.erro.replace(/\s*Nada foi enviado\.$/, ""))
+    const alvo = busca.alvo
+    if (!alvo || !alvo.trechos.length) return recusa("faltaCapitulo", `falta o capítulo: escreva ${busca.escolhido.mostrar} 3:16`)
+    if (alvo.multiplo) return recusa("variosTrechos", `${alvo.rotulo} tem mais de um trecho: de fora vai um capítulo por vez`)
+    const t = alvo.trechos[0]
+    if (!t.numeros.length && recusarCapitulo) {
+        return recusa("faltaVersiculo", `falta o versículo: ${alvo.rotulo} poria o capítulo inteiro no ar; escreva ${alvo.rotulo}:1`, [{ livro: alvo.livro, rotulo: `${alvo.rotulo}:1`, capitulo: t.capitulo, versiculos: [1] }])
+    }
+    return { ok: true, livro: alvo.livro, nome: alvo.nome, capitulo: t.capitulo, versiculos: t.numeros, rotulo: alvo.rotulo }
 }

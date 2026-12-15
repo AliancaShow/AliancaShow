@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { _bookSearch } from "json-bible/lib/search"
-import { destaqueInicial, interpretarBusca, lerTrecho, linhaDaFaixa, montarChaves, mostrarOpcoes, numerosDoId, podeUsarOEnter, referenciasDaBusca, separarBusca, sugerirLivros, textoAoEscolher, type Busca } from "./aliancaBibliaLivrosLogica"
+import { desempatar, interpretarBusca, lerTrecho, linhasDaLista, montarChaves, numerosDoId, podeUsarOEnter, REGRA_DO_EMPATE, RECUSAR_CAPITULO_SEM_VERSICULO_DE_FORA, referenciasDaBusca, resolverReferencia, separarBusca, sugerirLivros, textoAoEscolher, type Busca } from "./aliancaBibliaLivrosLogica"
+import { LIVROS } from "./aliancaSpotlightLogica"
 
 // So NOMES e abreviaturas dos livros das Biblias embutidas (bundled-bibles, .fsb nao versionados), sem texto biblico.
 const NVI_TXT =
@@ -31,7 +32,8 @@ const BIBLIAS = [
 
 const sugeridos = (chaves: ReturnType<typeof montarChaves>, texto: string) => {
     const s = separarBusca(texto)!
-    return sugerirLivros(chaves, s.prefixo, s.palavra).map((o) => o.numero)
+    // a ordem da lista do painel (com o desempate da regra em vigor)
+    return desempatar(sugerirLivros(chaves, s.prefixo, s.palavra)).map((o) => o.numero)
 }
 const abre = (chaves: ReturnType<typeof montarChaves>, texto: string) => {
     const b = interpretarBusca(texto, chaves)
@@ -39,9 +41,10 @@ const abre = (chaves: ReturnType<typeof montarChaves>, texto: string) => {
 }
 
 // a tabela do desenho (4.4): [digitado, sugestoes em ordem (numeros), o que abre sem escolher]
+// leva K (André 15/dez, "nomeSempre"): "jo" e o nome inteiro de Jó e a sigla de João: o nome vem primeiro (era João na leva J)
 const TABELA: [string, number[], number | null][] = [
-    ["Jo", [43, 18, 6, 29, 32, 62, 63, 64], 43],
-    ["jo", [43, 18, 6, 29, 32, 62, 63, 64], 43],
+    ["Jo", [18, 43, 6, 29, 32, 62, 63, 64], 18],
+    ["jo", [18, 43, 6, 29, 32, 62, 63, 64], 18],
     ["Jó", [18, 43, 6, 29, 32, 62, 63, 64], 18],
     ["joa", [43, 62, 63, 64], 43],
     ["joã", [43, 62, 63, 64], 43],
@@ -112,24 +115,26 @@ describe("leva J: livro + capítulo + versículos", () => {
         return b
     }
     it.each([
-        ["jo 3 16", 43, "João 3:16", [16]],
+        ["jo 3 16", 18, "Jó 3:16", [16]],
+        ["joao 3 16", 43, "João 3:16", [16]],
         ["joão 3:16", 43, "João 3:16", [16]],
-        ["jo 3,16", 43, "João 3:16", [16]],
-        ["jo 3.16", 43, "João 3:16", [16]],
-        ["jo3:16", 43, "João 3:16", [16]],
+        ["joao 3,16", 43, "João 3:16", [16]],
+        ["joao 3.16", 43, "João 3:16", [16]],
+        ["jo3:16", 18, "Jó 3:16", [16]],
+        ["joao3:16", 43, "João 3:16", [16]],
         ["jó 1 1", 18, "Jó 1:1", [1]],
         ["1 jo 4:8", 62, "1 João 4:8", [8]],
         ["1º jo 4 8", 62, "1 João 4:8", [8]],
         ["sl 23", 19, "Salmos 23", []],
         ["sl 23 ", 19, "Salmos 23", []],
-        ["jo 3:", 43, "João 3", []],
-        ["jo 3 16 18", 43, "João 3:16-18", [16, 17, 18]],
-        ["jo 3:16 18", 43, "João 3:16-18", [16, 17, 18]],
-        ["jo 3:16-18", 43, "João 3:16-18", [16, 17, 18]],
-        ["jo 3:16–18", 43, "João 3:16-18", [16, 17, 18]],
-        ["jo 3:16-", 43, "João 3:16", [16]],
-        ["jo 3:16,18", 43, "João 3:16+18", [16, 18]],
-        ["jo 3:16-17+20", 43, "João 3:16-17+20", [16, 17, 20]],
+        ["joao 3:", 43, "João 3", []],
+        ["joao 3 16 18", 43, "João 3:16-18", [16, 17, 18]],
+        ["joao 3:16 18", 43, "João 3:16-18", [16, 17, 18]],
+        ["joao 3:16-18", 43, "João 3:16-18", [16, 17, 18]],
+        ["joao 3:16–18", 43, "João 3:16-18", [16, 17, 18]],
+        ["joao 3:16-", 43, "João 3:16", [16]],
+        ["joao 3:16,18", 43, "João 3:16+18", [16, 18]],
+        ["joao 3:16-17+20", 43, "João 3:16-17+20", [16, 17, 20]],
         ["Cânticos 2", 22, "Cântico dos Cânticos 2", []],
         ["Filemom 1", 57, "Filemon 1", []]
     ])("%s", (texto, livro, rotulo, numeros) => {
@@ -143,9 +148,9 @@ describe("leva J: livro + capítulo + versículos", () => {
 
     it("vários trechos e de um capítulo a outro: vão pelo caminho de referência múltipla", () => {
         expect(alvo("gn 1:1-12;2:1-10").alvo).toMatchObject({ canonico: "Gênesis 1:1-12;2:1-10", rotulo: "Gênesis 1:1-12; 2:1-10", multiplo: true })
-        expect(alvo("jo 3:16; jo 4:1").alvo).toMatchObject({ canonico: "João 3:16;4:1", multiplo: true })
-        expect(alvo("jo 3:16-4:2").alvo).toMatchObject({ canonico: "João 3:16-4:2", multiplo: true })
-        expect(alvo("jo 3:16;").alvo).toMatchObject({ canonico: "João 3:16", multiplo: false })
+        expect(alvo("joao 3:16; joao 4:1").alvo).toMatchObject({ canonico: "João 3:16;4:1", multiplo: true })
+        expect(alvo("joao 3:16-4:2").alvo).toMatchObject({ canonico: "João 3:16-4:2", multiplo: true })
+        expect(alvo("joao 3:16;").alvo).toMatchObject({ canonico: "João 3:16", multiplo: false })
     })
 
     it("o que não é a regra não é adivinhado: volta o motivo", () => {
@@ -190,24 +195,28 @@ describe("leva J: escolher na faixa troca só a parte do livro", () => {
             expect(abre(chaves, nome + " 1")).toBe(n)
         }
     })
-    it('a faixa: com "jo" (ou "jo 3 16") mostra as opções com João em destaque; ambíguo sem destaque; livro único sem lista', () => {
-        expect(mostrarOpcoes(b("jo"))).toBe(true)
-        expect(mostrarOpcoes(b("jo 3 16"))).toBe(true)
-        expect(destaqueInicial(b("jo 3 16"))).toBe(0)
-        expect(mostrarOpcoes(b("ma 5"))).toBe(true)
-        expect(destaqueInicial(b("ma 5"))).toBe(-1)
-        expect(mostrarOpcoes(b("joa"))).toBe(true)
-        expect(mostrarOpcoes(b("joão 3 16"))).toBe(false)
-        expect(mostrarOpcoes(b("rm 8"))).toBe(false)
-        expect(mostrarOpcoes(b("ja"))).toBe(false)
+    const linhas = (t: string, campo = t) => linhasDaLista(b(t), chaves, campo).map((l) => `${l.rotulo}|${l.acao}`)
+    it('leva K (rodada 2): "jo" lista Jó primeiro (nomeSempre), depois João, Josué, Joel, Jonas; tudo "escolher"; sem os numerados', () => {
+        expect(linhas("jo")).toEqual(["Jó|escolher", "João|escolher", "Josué|escolher", "Joel|escolher", "Jonas|escolher"])
     })
-    it("a linha da faixa sempre diz o que abre, também com o capítulo já digitado", () => {
-        expect(linhaDaFaixa(b("jo 3 16"), false).texto).toBe('Abre: João 3:16 · para Jó, escolha ao lado ou escreva "jó"')
-        expect(linhaDaFaixa(b("joão 3 16"), false).texto).toBe("Abre: João 3:16")
-        expect(linhaDaFaixa(b("ma 5"), false).texto).toMatch(/Qual livro/)
-        expect(linhaDaFaixa(b("ja"), false)).toEqual({ texto: 'Nenhum livro começa com "ja". Confira o nome ou a abreviatura (ex.: Tg, Tiago).', alerta: true })
-        expect(linhaDaFaixa(b("jo"), true).texto).toBe("Carregando a Bíblia…")
-        expect(linhaDaFaixa(b(""), false).alerta).toBe(false)
+    it('"jo 3 16": Jó 3:16 vai (enviar), João 3:16 só escolhe; "joao 3 16": uma linha', () => {
+        expect(linhas("jo 3 16")).toEqual(["Jó 3:16|enviar", "João 3:16|escolher"])
+        expect(linhasDaLista(b("jo 3 16"), chaves, "jo 3 16")[1].texto).toBe("João 3 16")
+        expect(linhas("joão 3 16")).toEqual(["João 3:16|enviar"])
+        expect(linhas("joao 3 16")).toEqual(["João 3:16|enviar"])
+        expect(linhas("rm 8")).toEqual(["Romanos 8|enviar"])
+    })
+    it('"ma 5": só os livros que têm o capítulo 5, todos "escolher", com o resto relido; "ma": os três', () => {
+        expect(linhas("ma 5")).toEqual(["Mateus 5|escolher", "Marcos 5|escolher"])
+        expect(linhasDaLista(b("ma 5"), chaves, "ma 5").map((l) => l.texto)).toEqual(["Mateus 5", "Marcos 5"])
+        expect(linhas("ma")).toEqual(["Malaquias|escolher", "Mateus|escolher", "Marcos|escolher"])
+    })
+    it('"gn": uma linha Gênesis, que some quando o campo já diz "Gênesis "', () => {
+        expect(linhas("gn")).toEqual(["Gênesis|escolher"])
+        expect(linhas("Gênesis ", "Gênesis ")).toEqual([])
+    })
+    it("erro de digitação, capítulo/versículo que não existe, texto fora da regra e vazio: nenhuma linha (sem aviso enquanto se digita)", () => {
+        for (const t of ["ja", "ja 3", "jx", "joao 33 16", "jo 43 16", "jo 3:99", "joao 3:16;3:99", "jo 3 16 18 20", "3:16", ""]) expect(linhas(t), t).toEqual([])
     })
 })
 
@@ -221,57 +230,58 @@ describe("leva J: o Enter da busca só manda o que o campo diz, já aberto (B1)"
         expect(r.pode).toBe(false)
     })
     it("ainda abrindo (a gaveta carrega o que o campo pediu): avisa, sem reabrir", () => {
-        expect(podeUsarOEnter(b("jo 3 16"), SALMO_ANTERIOR, { abrindo: true })).toEqual({ pode: false, motivo: "Ainda abrindo João 3:16. Aperte Enter de novo.", reabrir: false })
+        expect(podeUsarOEnter(b("joao 3 16"), SALMO_ANTERIOR, { abrindo: true })).toEqual({ pode: false, motivo: "Ainda abrindo João 3:16. Aperte Enter de novo.", reabrir: false })
     })
     it("revisao B2: nada abrindo e a seleção é outra (clicou noutro versículo): diz isso e reabre o que o campo diz", () => {
-        expect(podeUsarOEnter(b("jo 3 16"), aberta(43, [3], [18]))).toEqual({ pode: false, motivo: "A seleção da gaveta não é João 3:16: abri João 3:16 de novo. Confira e aperte Enter.", reabrir: true })
+        expect(podeUsarOEnter(b("joao 3 16"), aberta(43, [3], [18]))).toEqual({ pode: false, motivo: "A seleção da gaveta não é João 3:16: abri João 3:16 de novo. Confira e aperte Enter.", reabrir: true })
     })
     it("revisao B5: Bíblia carregando: não diz 'Nenhum livro'", () => {
-        expect(podeUsarOEnter(interpretarBusca("jo 3 16", []), SALMO_ANTERIOR, { bibliaCarregando: true })).toMatchObject({ pode: false, motivo: expect.stringMatching(/^Carregando a Bíblia/) })
+        expect(podeUsarOEnter(interpretarBusca("joao 3 16", []), SALMO_ANTERIOR, { bibliaCarregando: true })).toMatchObject({ pode: false, motivo: expect.stringMatching(/^Carregando a Bíblia/) })
     })
     it('revisao B1: versículos juntos (id "16-17") e partes ("16_1-17") contam pelos números que cobrem', () => {
         expect(numerosDoId("16-17")).toEqual([16, 17])
         expect(numerosDoId("16_1-17")).toEqual([16, 17])
         expect(numerosDoId("16_2")).toEqual([16])
         expect(numerosDoId(16)).toEqual([16])
-        expect(podeUsarOEnter(b("jo 3 16"), aberta(43, [3], ["16-17"]))).toEqual({ pode: true })
-        expect(podeUsarOEnter(b("jo 3 16-17"), aberta(43, [3], ["16-17"]))).toEqual({ pode: true })
-        expect(podeUsarOEnter(b("jo 3 16"), aberta(43, [3], ["16-17", "18"]))).toMatchObject({ pode: false })
+        expect(podeUsarOEnter(b("joao 3 16"), aberta(43, [3], ["16-17"]))).toEqual({ pode: true })
+        expect(podeUsarOEnter(b("joao 3 16-17"), aberta(43, [3], ["16-17"]))).toEqual({ pode: true })
+        expect(podeUsarOEnter(b("joao 3 16"), aberta(43, [3], ["16-17", "18"]))).toMatchObject({ pode: false })
     })
     it("aberto o que o campo diz: pode (versículo dividido em partes conta pelo número)", () => {
-        expect(podeUsarOEnter(b("jo 3 16"), aberta(43, [3], [16]))).toEqual({ pode: true })
-        expect(podeUsarOEnter(b("jo 3 16"), aberta(43, [3], ["16_1", "16_2"]))).toEqual({ pode: true })
-        expect(podeUsarOEnter(b("jo 3:16-18"), aberta(43, [3], [16, 17, 18]))).toEqual({ pode: true })
+        expect(podeUsarOEnter(b("joao 3 16"), aberta(43, [3], [16]))).toEqual({ pode: true })
+        expect(podeUsarOEnter(b("joao 3 16"), aberta(43, [3], ["16_1", "16_2"]))).toEqual({ pode: true })
+        expect(podeUsarOEnter(b("joao 3:16-18"), aberta(43, [3], [16, 17, 18]))).toEqual({ pode: true })
         expect(podeUsarOEnter(b("sl 23"), aberta(19, [23], [1, 2, 3, 4, 5, 6]))).toEqual({ pode: true })
         expect(podeUsarOEnter(b("gn 1:1-2;2:1"), aberta(1, [1, 2], [1, 2]))).toEqual({ pode: true })
-        expect(podeUsarOEnter(b("jo 3:16-4:2"), aberta(43, [3, 4]))).toEqual({ pode: true })
+        expect(podeUsarOEnter(b("joao 3:16-4:2"), aberta(43, [3, 4]))).toEqual({ pode: true })
     })
     it("campo vazio: vale a seleção feita no clique", () => {
         expect(podeUsarOEnter(b(""), SALMO_ANTERIOR)).toEqual({ pode: true })
     })
     it("o motivo do ambíguo e do livro sem capítulo", () => {
-        expect(podeUsarOEnter(b("ma 5"), SALMO_ANTERIOR)).toMatchObject({ motivo: 'Mais de um livro começa com "ma". Escolha um ao lado (↓ e Enter) ou clique. Nada foi enviado.' })
+        expect(podeUsarOEnter(b("ma 5"), SALMO_ANTERIOR)).toMatchObject({ motivo: 'Mais de um livro começa com "ma". Escolha um abaixo (↓ e Enter) ou clique. Nada foi enviado.' })
         expect(podeUsarOEnter(b("joão"), aberta(43, [1], [1]))).toMatchObject({ motivo: "Falta o capítulo: escreva João 3 ou João 3:16. Nada foi enviado." })
     })
 })
 
 describe("leva J: outras Bíblias", () => {
-    it("Bíblia de 66 livros em inglês: a tabela vale pelo número (jo abre John), e os nomes dela valem", () => {
+    it("Bíblia de 66 livros em inglês: a tabela vale pelo número (jo é Job pelo nome da tabela, nomeSempre), e os nomes dela valem", () => {
         const KJV = ["Genesis", "Exodus", ...Array.from({ length: 15 }, (_, i) => "Livro" + (i + 3)), "Job", ...Array.from({ length: 24 }, (_, i) => "Livro" + (i + 19)), "John", ...Array.from({ length: 23 }, (_, i) => "Livro" + (i + 44))].map((name, i) => ({ number: i + 1, name }))
         expect(KJV.length).toBe(66)
         const chaves = montarChaves(KJV)
-        expect(abre(chaves, "jo")).toBe(43)
+        expect(abre(chaves, "jo")).toBe(18)
         expect(abre(chaves, "john")).toBe(43)
         expect(abre(chaves, "job")).toBe(18)
         expect(abre(chaves, "genesis")).toBe(1)
     })
-    it("Bíblia de 73 livros sem abreviaturas: a tabela casa pelo NOME ('jo' continua João, não Jó)", () => {
+    it("Bíblia de 73 livros sem abreviaturas: a tabela casa pelo NOME ('jo' é Jó pelo nome, nomeSempre; 'joao' é João)", () => {
         const nomes = NVI.map((l) => l.name)
         const catolica = [...nomes.slice(0, 17), "Tobias", "Judite", ...nomes.slice(17, 39), "Sabedoria", "Eclesiástico", "Baruc", "1 Macabeus", "2 Macabeus", ...nomes.slice(39)].map((name, i) => ({ number: i + 1, name }))
         expect(catolica.length).toBe(73)
         const chaves = montarChaves(catolica)
         const joao = catolica.find((l) => l.name === "João")!.number
-        expect(abre(chaves, "jo")).toBe(joao)
+        expect(abre(chaves, "joao")).toBe(joao)
+        expect(abre(chaves, "jo")).toBe(catolica.find((l) => l.name === "Jó")!.number)
         expect(abre(chaves, "jó")).toBe(catolica.find((l) => l.name === "Jó")!.number)
         expect(abre(chaves, "tob")).toBe(18)
     })
@@ -321,9 +331,9 @@ describe("leva J: guarda do fonte (o campo não é reescrito enquanto se digita)
         expect(ramo.indexOf("recusaDoEnter()")).toBeLessThan(ramo.indexOf("tocarDaGaveta()"))
         expect(ramo.indexOf("recusaDoEnter()")).toBeLessThan(ramo.indexOf("bibliaNoRoteiro()"))
     })
-    it("revisao G2: o Enter com modificador e destaque noutro livro escolhe o destacado ANTES de sair pelos modificadores", () => {
+    it("revisao G2 (leva K): o Enter com qualquer modificador numa linha de livro só escolhe, ANTES de sair pelos modificadores", () => {
         const faixa = fonte.slice(fonte.indexOf("function teclaDaFaixa"), fonte.indexOf("function composicao"))
-        const g2 = faixa.indexOf('e.key === "Enter" && opcoes.length && destaque >= 0 && (busca.tipo !== "livro" || busca.escolhido?.numero !== opcoes[destaque].numero)')
+        const g2 = faixa.indexOf('if (e.key === "Enter" && linha?.acao === "escolher") {')
         expect(g2).toBeGreaterThan(-1)
         expect(g2).toBeLessThan(faixa.indexOf("if (e.ctrlKey || e.metaKey || e.altKey) return"))
     })
@@ -332,34 +342,44 @@ describe("leva J: guarda do fonte (o campo não é reescrito enquanto se digita)
         expect(fonte).toMatch(/title="Pôr os versículos selecionados no roteiro \(você escolhe o bloco\), um versículo por slide/)
         expect(fonte).toMatch(/agora === document\.body \|\| agora === searchElem/)
     })
-    it("os botões da faixa não tiram o foco do campo; teclas da faixa em captura", () => {
-        expect(fonte).toMatch(/class="opcao"[^>]*on:mousedown\|preventDefault/)
+    it("leva K: a lista (listbox) não tira o foco do campo, vai para a .buscaCaixa; teclas e foco em captura; a faixa de 32 px saiu", () => {
+        expect(fonte).toMatch(/class="opcao"[\s\S]{0,200}role="option"[\s\S]{0,300}on:mousedown\|preventDefault/)
+        expect(fonte).toMatch(/class="sugestoesBiblia"[^>]*role="listbox"[^>]*use:ancorar/)
+        expect(fonte).toMatch(/closest\("\.buscaCaixa"\)/)
         expect(fonte).toMatch(/addEventListener\("keydown", teclaDaFaixa, true\)/)
         expect(fonte).toMatch(/addEventListener\("compositionstart", composicao, true\)/)
+        expect(fonte).toMatch(/addEventListener\("focusin", foco, true\)/)
+        expect(fonte).not.toMatch(/faixaLivros|linhaDaBusca/)
+    })
+    it('leva K: a linha laranja "recusa" só vem do Enter recusado e some na próxima tecla', () => {
+        const atribuicoes = [...fonte.matchAll(/avisoDoEnter = ([^\n]+)/g)].map((m) => m[1].trim())
+        expect(atribuicoes.filter((x) => x !== '""')).toEqual(["recusa"])
+        const faixa = fonte.slice(fonte.indexOf("function teclaDaFaixa"), fonte.indexOf("function composicao"))
+        expect(faixa).toMatch(/if \(avisoDoEnter && !SO_MODIFICADOR\.includes\(e\.key\)\) avisoDoEnter = ""/)
     })
 })
 
 describe("revisao G1/M3: capítulo ou versículo que a Bíblia não tem é recusado alto (a json-bible abria o capítulo 1 com o número pedido)", () => {
     for (const [nome, chaves] of BIBLIAS) {
         it.each([
-            ["jo 22", /^João tem 21 capítulos: não existe João 22\./],
-            ["jo 33 16", /^João tem 21 capítulos: não existe João 33\./],
+            ["joao 22", /^João tem 21 capítulos: não existe João 22\./],
+            ["joao 33 16", /^João tem 21 capítulos: não existe João 33\./],
             ["sl 151", /^Salmos tem 150 capítulos/],
             ["fm 2", /^Filemo[mn] tem 1 capítulo: não existe/],
-            ["jo 3:99", /^João 3 tem 36 versículos: não existe o 99\./],
-            ["jo 3:16;3:99", /^João 3 tem 36 versículos: não existe o 99/],
-            ["jo 3:16;33:1", /^João tem 21 capítulos: não existe João 33/],
-            ["jo 3:16-22:1", /^João tem 21 capítulos/],
-            ["jo 3:16-4:99", /^João 4 tem 54 versículos: não existe o 99/]
+            ["joao 3:99", /^João 3 tem 36 versículos: não existe o 99\./],
+            ["joao 3:16;3:99", /^João 3 tem 36 versículos: não existe o 99/],
+            ["joao 3:16;33:1", /^João tem 21 capítulos: não existe João 33/],
+            ["joao 3:16-22:1", /^João tem 21 capítulos/],
+            ["joao 3:16-4:99", /^João 4 tem 54 versículos: não existe o 99/]
         ])(`${nome}: "%s"`, (texto, motivo) => {
             const busca = interpretarBusca(texto, chaves)
             expect(busca.tipo === "livro" && busca.erro).toMatch(motivo)
             expect(busca.tipo === "livro" && busca.alvo).toBe(null)
-            expect(linhaDaFaixa(busca, false).alerta).toBe(true)
+            expect(linhasDaLista(busca, chaves, texto)).toEqual([])
             expect(podeUsarOEnter(busca, { book: 43, chapters: [1], verses: [[16]] }).pode).toBe(false)
         })
         it(`${nome}: o que existe continua abrindo (último capítulo, último versículo)`, () => {
-            for (const t of ["jo 21", "jo 21:25", "jo 3:36", "sl 150", "sl 119:176", "fm 1:25", "ap 22:21"]) {
+            for (const t of ["joao 21", "joao 21:25", "joao 3:36", "jo 42:17", "sl 150", "sl 119:176", "fm 1:25", "ap 22:21"]) {
                 const busca = interpretarBusca(t, chaves)
                 expect(busca.tipo === "livro" && busca.erro, t).toBe(null)
             }
@@ -367,7 +387,7 @@ describe("revisao G1/M3: capítulo ou versículo que a Bíblia não tem é recus
     }
     it("Bíblia que não traz os capítulos (API): não recusa aqui (a gaveta confere o capítulo carregado)", () => {
         const chaves = montarChaves(NVI.map((l) => ({ number: l.number, name: l.name, abbreviation: l.abbreviation })))
-        expect(interpretarBusca("jo 33 16", chaves)).toMatchObject({ erro: null, alvo: { livro: 43 } })
+        expect(interpretarBusca("joao 33 16", chaves)).toMatchObject({ erro: null, alvo: { livro: 43 } })
     })
 })
 
@@ -377,7 +397,7 @@ describe("revisao M2: sigla curta que mais de um livro usa não abre sozinha", (
             expect(sugeridos(chaves, "fl")).toEqual([50, 57])
             expect(abre(chaves, "fl")).toBe(null)
             expect(abre(chaves, "fl 4 13")).toBe(null)
-            expect(mostrarOpcoes(interpretarBusca("fl 4 13", chaves))).toBe(true)
+            expect(linhasDaLista(interpretarBusca("fl 4 13", chaves), chaves, "fl 4 13").map((l) => l.acao)).toEqual(["escolher"])
             expect(podeUsarOEnter(interpretarBusca("fl 4 13", chaves), { book: 50, chapters: [4], verses: [[13]] }).pode).toBe(false)
         })
         it(`${nome}: nenhuma combinação de 2 letras abre sozinha um livro que só casou pelo começo de uma abreviatura`, () => {
@@ -413,9 +433,9 @@ describe("revisao B6: escolher escreve o nome da Bíblia (o renomeado pela igrej
 describe("leva J: a busca rápida (quicksearchData) usa a mesma conta", () => {
     for (const [nome, chaves] of BIBLIAS) {
         const refs = (t: string) => referenciasDaBusca(interpretarBusca(t, chaves), chaves).map((r) => `${r.livro}|${r.rotulo}|${r.capitulo}|${r.versiculos.join(",")}`)
-        it(`${nome}: "jo 3 16" é João 3:16 primeiro, Jó 3:16 logo depois`, () => {
-            expect(refs("jo 3 16")[0]).toBe("43|João 3:16|3|16")
-            expect(refs("jo 3 16")[1]).toBe("18|Jó 3:16|3|16")
+        it(`${nome}: "jo 3 16" é Jó 3:16 primeiro (nomeSempre), João 3:16 logo depois`, () => {
+            expect(refs("jo 3 16")[0]).toBe("18|Jó 3:16|3|16")
+            expect(refs("jo 3 16")[1]).toBe("43|João 3:16|3|16")
             expect(refs("jo 3 16")).toHaveLength(2)
         })
         it(`${nome}: "joão 3:16" só João; "jó 1 1" Jó primeiro`, () => {
@@ -428,10 +448,92 @@ describe("leva J: a busca rápida (quicksearchData) usa a mesma conta", () => {
             expect(refs("fl 4 13").map((r) => r.split("|")[0])).toEqual(["50"]) // Filemom tem 1 capítulo
         })
         it(`${nome}: capítulo ou versículo que não existe, texto fora da regra e referência múltipla: nenhum resultado`, () => {
-            for (const t of ["jo 33 16", "jo 3:99", "jo 3 16 18 20", "gn 1:1;2:1", "ja 3", "3:16"]) expect(refs(t), t).toEqual([])
+            for (const t of ["joao 33 16", "jo 3:99", "jo 3 16 18 20", "gn 1:1;2:1", "ja 3", "3:16"]) expect(refs(t), t).toEqual([])
         })
         it(`${nome}: só o livro`, () => {
             expect(refs("rm")).toEqual(["45|Romanos|null|"])
         })
     }
+})
+
+describe('leva K: empates sigla x nome ("nomeSempre", André 15/dez)', () => {
+    it("a regra em vigor é nomeSempre e o capítulo sem versículo de fora é recusado", () => {
+        expect(REGRA_DO_EMPATE).toBe("nomeSempre")
+        expect(RECUSAR_CAPITULO_SEM_VERSICULO_DE_FORA).toBe(true)
+    })
+    // os empates do mesmo tipo do "jo": o digitado é a sigla exata de um livro e o nome inteiro (sem acento) de outro. Se aparecer outro, este
+    // teste reprova e a lista da resposta ao André muda junto
+    it('na tabela e nas duas Bíblias embutidas, o único empate é "jo" (sigla de João, nome de Jó); "am" e "at" não empatam', () => {
+        const tabela = LIVROS.map((l, i) => ({ number: i + 1, name: l.nome }))
+        for (const lista of [tabela, NVI, ARA]) {
+            const ch = montarChaves(lista)
+            const empates = ch.flatMap((a) => a.abrevs.flatMap((s) => ch.filter((b) => b.numero !== a.numero && b.nomes.includes(s)).map((b) => `${s}:${a.numero}>${b.numero}`)))
+            expect([...new Set(empates)]).toEqual(["jo:43>18"])
+        }
+        const [, chaves] = BIBLIAS[0]
+        expect(abre(chaves, "am")).toBe(30)
+        expect(abre(chaves, "at")).toBe(44)
+    })
+    it("desempatar: listarFora no painel e nomeFora no painel mantêm a ordem da leva J (sigla primeiro)", () => {
+        const [, chaves] = BIBLIAS[0]
+        const s = separarBusca("jo")!
+        const bruta = sugerirLivros(chaves, s.prefixo, s.palavra)
+        expect(bruta.map((o) => o.numero).slice(0, 2)).toEqual([43, 18])
+        expect(
+            desempatar(bruta, "painel", "listarFora")
+                .map((o) => o.numero)
+                .slice(0, 2)
+        ).toEqual([43, 18])
+        expect(
+            desempatar(bruta, "painel", "nomeFora")
+                .map((o) => o.numero)
+                .slice(0, 2)
+        ).toEqual([43, 18])
+        expect(
+            desempatar(bruta, "fora", "nomeFora")
+                .map((o) => o.numero)
+                .slice(0, 2)
+        ).toEqual([18, 43])
+        expect(
+            desempatar(bruta, "painel", "nomeSempre")
+                .map((o) => o.numero)
+                .slice(0, 2)
+        ).toEqual([18, 43])
+    })
+})
+
+describe("leva K (A1): resolverReferencia, a referência que vem de fora", () => {
+    const r = (t: string, ...resto: any[]) => resolverReferencia(t, NVI, ...resto)
+    it("resolvidas: jó 3 16, joao 3 16, 1jo 4:8, jo 3 16 (Jó, nomeSempre), John 3:16 numa Bíblia inglesa", () => {
+        expect(r("jó 3 16")).toMatchObject({ ok: true, livro: 18, capitulo: 3, versiculos: [16] })
+        expect(r("joao 3 16")).toMatchObject({ ok: true, livro: 43, capitulo: 3, versiculos: [16], rotulo: "João 3:16" })
+        expect(r("1jo 4:8")).toMatchObject({ ok: true, livro: 62 })
+        expect(r("jo 3 16")).toMatchObject({ ok: true, livro: 18, rotulo: "Jó 3:16" })
+        const KJV = NVI.map((l, i) => ({ ...l, name: i === 42 ? "John" : i === 17 ? "Job" : l.name }))
+        expect(resolverReferencia("John 3:16", KJV)).toMatchObject({ ok: true, livro: 43 })
+    })
+    it("com listarFora o empate vira lista; com nomeFora vai Jó", () => {
+        const amb = r("jo 3 16", "listarFora")
+        expect(amb).toMatchObject({ ok: false, motivo: "ambiguo" })
+        expect(!amb.ok && amb.opcoes.map((o) => o.livro)).toEqual([43, 18])
+        expect(r("jo 3 16", "nomeFora")).toMatchObject({ ok: true, livro: 18 })
+    })
+    it("recusas, cada uma com o motivo certo", () => {
+        const ma = r("ma 5")
+        expect(ma).toMatchObject({ ok: false, motivo: "ambiguo" })
+        expect(!ma.ok && ma.opcoes.map((o) => o.livro)).toEqual([40, 41]) // sem Malaquias (4 capítulos)
+        expect(r("jo")).toMatchObject({ ok: false, motivo: "faltaCapitulo" })
+        expect(r("rm 8")).toMatchObject({ ok: false, motivo: "faltaVersiculo", opcoes: [{ livro: 45, rotulo: "Romanos 8:1", capitulo: 8, versiculos: [1] }] })
+        expect(r("jo 3")).toMatchObject({ ok: false, motivo: "faltaVersiculo" })
+        expect(r("joao 99")).toMatchObject({ ok: false, motivo: "naoExiste" })
+        expect(r("jo 99")).toMatchObject({ ok: false, motivo: "naoExiste" })
+        expect(r("joao 3:16; 4:1")).toMatchObject({ ok: false, motivo: "variosTrechos" })
+        expect(r("Avisos")).toMatchObject({ ok: false, motivo: "nenhumLivro", texto: 'não há livro chamado "Avisos"', opcoes: [] })
+        expect(r("3:16")).toMatchObject({ ok: false, motivo: "naoEReferencia" })
+        expect(r("")).toMatchObject({ ok: false, motivo: "naoEReferencia" })
+        expect(resolverReferencia("joao 3 16", null)).toMatchObject({ ok: false, motivo: "nenhumLivro" })
+    })
+    it("com a recusa do capítulo desligada, o capítulo inteiro passa (versículos vazios)", () => {
+        expect(resolverReferencia("rm 8", NVI, "nomeSempre", false)).toMatchObject({ ok: true, livro: 45, capitulo: 8, versiculos: [] })
+    })
 })

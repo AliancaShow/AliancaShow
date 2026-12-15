@@ -5,7 +5,8 @@
 //   C. musica: titulo e trecho da letra; setas movem a marca; Enter abre o seletor "Adicionar em qual bloco?" (Esc nao muda nada; respondido, entra
 //      no FIM do bloco escolhido; zero escritas em outputs); Ctrl+Enter (o mesmo do ▶) manda o 1o slide ao ar e NAO poe no roteiro (leva J)
 //   D. saida travada: Ctrl+Enter e Enter de versiculo recusam, a busca fica aberta e nada escreve em outputs
-//   E. versiculo: "Rm 8:28", "Romanos 8 28" e "Jo 3.16"; Enter manda ao ar (uma escrita no tempo da trava de 400 ms, mesmo com Enter repetido); Ctrl+Enter so abre na Biblia
+//   (leva K, nomeSempre: "Jo" e Jó em todo lugar; o caso de sempre e João 3:16, por isso "Joao 3.16")
+//   E. versiculo: "Rm 8:28", "Romanos 8 28" e "Joao 3.16"; Enter manda ao ar (uma escrita no tempo da trava de 400 ms, mesmo com Enter repetido); Ctrl+Enter so abre na Biblia
 //   F. Editar: Enter num show abre no editor ("Aberto da biblioteca") e Ctrl+Enter pergunta o bloco e poe no roteiro, sem nenhuma escrita em outputs;
 //      Enter de versiculo so abre; ainda em Editar
 //   H. correcoes da revisao (T6_SO=H roda so esta secao): Enter no debounce, selecao estavel, foco, repeticao, livro, Biblia carregando
@@ -174,7 +175,7 @@ for (const id of ids.slice(0,6)) { const t=(get(S.textCache)[id]||""); const nom
     await esperar(900)
     ok("D1 travada: Ctrl+Enter recusa, a busca fica aberta e nada vai ao ar", (await aberta()) && (await noAr()) === null && (await escritas()) === e1, `${await aberta()} ${await noAr()}`)
     ok("D2 travada: o show nem entrou no roteiro (recusa inteira)", (await projetoIds()).length === rot1)
-    await digitar("Jo 3.16")
+    await digitar("Joao 3.16")
     await tecla(j, "Enter")
     await esperar(900)
     ok("D3 travada: Enter de versiculo recusa e a busca fica aberta", (await aberta()) && (await noAr()) === null && (await escritas()) === e1)
@@ -185,13 +186,13 @@ for (const id of ids.slice(0,6)) { const t=(get(S.textCache)[id]||""); const nom
 
     // ---------- E (versiculos)
     await ctrlK()
-    for (const [q, livro] of [["Rm 8:28", "Romanos"], ["Romanos 8 28", "Romanos"], ["Jo 3.16", "João"]]) {
+    for (const [q, livro] of [["Rm 8:28", "Romanos"], ["Romanos 8 28", "Romanos"], ["Joao 3.16", "João"]]) {
         await digitar(q)
         l = await linhas()
         const v = l.find((x) => x.t === "versiculo")
         ok(`E1 "${q}" acha o versiculo`, !!v && v.n.includes(livro), JSON.stringify(v))
     }
-    await digitar("Jo 3.16")
+    await digitar("Joao 3.16")
     l = await linhas()
     const v28 = l.find((x) => x.t === "versiculo")
     ok("E2 mostra o texto do versiculo (NVI)", !!v28 && /amou/i.test(v28.d), v28?.d)
@@ -208,7 +209,7 @@ for (const id of ids.slice(0,6)) { const t=(get(S.textCache)[id]||""); const nom
     // quantas vezes o versiculo foi ao ar: a historia da Biblia nao duplica entrada igual; conto o setOutput pelas escritas e comparo com um Enter so
     await limpar()
     await ctrlK()
-    await digitar("Jo 3.16")
+    await digitar("Joao 3.16")
     const e3 = await escritas()
     await tecla(j, "Enter")
     await esperar(2500)
@@ -218,7 +219,7 @@ for (const id of ids.slice(0,6)) { const t=(get(S.textCache)[id]||""); const nom
     // Ctrl+Enter so abre
     await j.ev(`S.activeDrawerTab.set("shows"); return 1`)
     await ctrlK()
-    await digitar("Jo 3.16")
+    await digitar("Joao 3.16")
     const e4 = await escritas()
     await tecla(j, "Enter", { ctrl: true })
     await esperar(1500)
@@ -263,7 +264,7 @@ for (const id of ids.slice(0,6)) { const t=(get(S.textCache)[id]||""); const nom
     ok("F7 respondido, o show entra no fim do bloco e continua em Editar", (await projetoIds()).length === rot2 + 1 && (await noFimDeUmBloco(alvoShow[2].id)) && (await dom(`get(T.tela)==="editar"`)), `bloco=${blocoF}`)
     await print("busca-editar-1920")
     await ctrlK()
-    await digitar("Jo 3.16")
+    await digitar("Joao 3.16")
     await tecla(j, "Enter")
     await esperar(1500)
     ok("F8 Enter de versiculo em Editar so abre a Biblia: nada no ar, ainda em Editar", (await noAr()) === null && (await escritas()) === e5 && (await dom(`get(T.tela)==="editar" && get(S.activeDrawerTab)==="scripture"`)))
@@ -305,7 +306,7 @@ for (const id of ids.slice(0,6)) { const t=(get(S.textCache)[id]||""); const nom
     await j.ev(`T.trocarTela("show","segmentado"); S.activeDrawerTab.set("shows"); return 1`)
     // H1 (achado 1): o Enter logo depois da ultima tecla (dentro do debounce) age sobre a consulta ESCRITA, nunca sobre a lista da consulta anterior
     await ctrlK()
-    await digitar("Jo 3.16")
+    await digitar("Joao 3.16")
     const h1a = (await aberturas()).length
     await j.ev(`document.querySelector('[data-acao=spotlight-campo]').select(); return 1`)
     await j.enviar("Input.insertText", { text: "config" })
@@ -317,7 +318,7 @@ for (const id of ids.slice(0,6)) { const t=(get(S.textCache)[id]||""); const nom
     await limpar()
     // H2 (achado 5): fechar e reabrir com a busca velha ainda por chegar: a lista nao aparece com o campo vazio e o Enter nao executa nada invisivel
     await ctrlK()
-    await j.enviar("Input.insertText", { text: "Jo 3.16" })
+    await j.enviar("Input.insertText", { text: "Joao 3.16" })
     await tecla(j, "Escape")
     await tecla(j, "k", { ctrl: true })
     await esperar(1800)
@@ -389,7 +390,7 @@ S.activeShow.set({id:p.shows[i].id,index:i,type:"show"}); await esp(900); return
     // H6 (achado 4): Ctrl+Enter em versiculo ("so abrir na Biblia") com um segundo Ctrl+Enter colado nao manda nada ao ar (o 2o chegava ao Scripture.svelte)
     await j.ev(`S.activeDrawerTab.set("shows"); return 1`)
     await ctrlK()
-    await digitar("Jo 3.16")
+    await digitar("Joao 3.16")
     const h6a = await escritas()
     await tecla(j, "Enter", { ctrl: true })
     await tecla(j, "Enter", { ctrl: true })
