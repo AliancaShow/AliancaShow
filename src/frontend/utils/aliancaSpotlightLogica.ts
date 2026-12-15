@@ -110,7 +110,7 @@ export function acharLivro(prefixo: number | null, palavra: string): Livro | nul
     const p = normalizar(palavra).replace(/ /g, "")
     if (!p) return null
     // "Jó" com acento nao e "Jo" (João): a unica abreviatura que o acento distingue
-    if (!prefixo && String(palavra).trim().toLowerCase() === "jó") return LIVROS[17]
+    if (!prefixo && String(palavra).normalize("NFC").trim().toLowerCase() === "jó") return LIVROS[17]
     const chave = (prefixo ? String(prefixo) : "") + p
     const nomeDe = (l: Livro) => normalizar(l.nome).replace(/ /g, "")
     // a abreviatura vale antes do nome inteiro ("jo" e João, embora "Jó" sem acento tambem se escreva "jo")
@@ -128,6 +128,7 @@ export function acharLivro(prefixo: number | null, palavra: string): Livro | nul
  */
 export function lerReferencia(texto: string): ReferenciaBiblica | null {
     const t = String(texto ?? "")
+        .normalize("NFC")
         .trim()
         .replace(/\s+/g, " ")
     // prefixo: 1/2/3 (com ordinal 1ª, 1º) ou algarismo romano (I, II, III; so com espaco depois, para o "Is" de Isaias nao virar "I s"); o nome pode ter ate 4 palavras
@@ -160,6 +161,7 @@ export function lerReferencia(texto: string): ReferenciaBiblica | null {
  */
 export function lerSoLivro(texto: string): { nome: string; livro: number } | null {
     const t = String(texto ?? "")
+        .normalize("NFC")
         .trim()
         .replace(/\s+/g, " ")
     const m = /^(?:(?:([123])\s*[ºªo°.]?|([Ii]{1,3})[\s.])\s*)?([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+){0,3})\.?$/.exec(t)
@@ -182,7 +184,10 @@ export function conferirLivro(nomeNaBiblia: string, numero: number): { resultado
     if (!m) return { resultado: "desconhecido" }
     const romano: { [r: string]: number } = { i: 1, ii: 2, iii: 3 }
     const prefixo = m[1] ? romano[m[1]] || Number(m[1]) : null
-    const achado = acharLivro(prefixo, m[2])
+    // leva J: o normalizar tira o acento e "Jó" virava "jo" (abreviatura de João): a Biblia que chama o livro 18 de "Jó" era recusada. O acento decide antes
+    const nfc = String(nomeNaBiblia ?? "").normalize("NFC")
+    const ehJo = !prefixo && nfc.trim().toLowerCase() === "jó"
+    const achado = ehJo ? LIVROS[17] : acharLivro(prefixo, m[2])
     if (!achado) return { resultado: "desconhecido" }
     return achado.n === numero ? { resultado: "ok" } : { resultado: "outro", nome: nomeNaBiblia }
 }

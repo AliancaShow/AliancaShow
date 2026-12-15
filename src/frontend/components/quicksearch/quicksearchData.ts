@@ -9,6 +9,7 @@ import { buildBibleIndex, fastBibleSearch } from "../../utils/searchFast"
 import { getTextSnippet } from "./searchHighlight"
 import { sortByClosestMatch } from "../actions/apiHelper"
 import { loadJsonBible } from "../drawer/bible/scripture"
+import { interpretarBusca, montarChaves, referenciasDaBusca } from "../../utils/aliancaBibliaLivrosLogica"
 import { getExtension, getMediaType } from "../helpers/media"
 
 export function showResult(show: ShowList, rawSearchValue: string) {
@@ -64,64 +65,39 @@ export async function getBibleResults(searchValue: string) {
     if (!bibleData) return results
 
     // Reference Search
-    const bookResult = bibleData.bookSearch(searchValue)
-    if (bookResult && bookResult.book) {
-        const Book = await bibleData.getBook(bookResult.book)
-        const bookName = Book.name
-        let name = bookName
+    // Leva J: a json-bible lia "jo 3 16" como Jó (o nome "Jó" sem acento casa exato com "jo" antes da abreviatura de João). A mesma conta da
+    // pasta Bíblia (aliancaBibliaLivrosLogica): "jo" e João, com Jó logo depois; ambiguo ("ma 5") lista um resultado por livro, nenhum escolhido
+    // calado; capitulo ou versiculo que a Biblia nao tem nao vira resultado (a json-bible abriria o capitulo 1 com o numero pedido).
+    const chaves = montarChaves(bibleData.data?.books as any)
+    for (const ref of referenciasDaBusca(interpretarBusca(searchValue, chaves), chaves)) {
         let versePreview = ""
-
-        if (bookResult.chapter) {
-            name += " " + bookResult.chapter
-
-            // Try to get verse text preview
-            try {
-                const Chapter = await Book.getChapter(bookResult.chapter)
-                if (bookResult.verses?.length) {
-                    // Get first verse text for preview
-                    const firstVerse = Chapter.getVerse(bookResult.verses[0])
-                    versePreview =
-                        firstVerse
-                            ?.getHTML()
-                            ?.replace(/<[^>]*>/g, "")
-                            .slice(0, 100) || ""
-                    if (versePreview.length === 100) versePreview += "..."
-
-                    // Format verse range for display
-                    const verses = bookResult.verses
-                    if (verses.length > 1 && verses[verses.length - 1] === verses[0] + verses.length - 1) {
-                        name += ":" + verses[0] + "-" + verses[verses.length - 1]
-                    } else {
-                        name += ":" + verses.join(",")
-                    }
-                } else {
-                    // Default to first verse of chapter
-                    const firstVerse = Chapter.getVerse(1)
-                    versePreview =
-                        firstVerse
-                            ?.getHTML()
-                            ?.replace(/<[^>]*>/g, "")
-                            .slice(0, 100) || ""
-                    if (versePreview.length === 100) versePreview += "..."
-                }
-            } catch (e) {
-                // Ignore errors in preview fetching
-            }
+        try {
+            const Book = await bibleData.getBook(ref.livro)
+            const Chapter = await Book.getChapter(ref.capitulo || 1)
+            const firstVerse = Chapter.getVerse(ref.versiculos[0] || 1)
+            versePreview =
+                firstVerse
+                    ?.getHTML()
+                    ?.replace(/<[^>]*>/g, "")
+                    .slice(0, 100) || ""
+            if (versePreview.length === 100) versePreview += "..."
+        } catch (e) {
+            // Ignore errors in preview fetching
         }
 
         results.push({
             id: activeBibleId, // We use the bible ID, data will contain the reference
-            name: name,
+            name: ref.rotulo,
             icon: "scripture",
             type: "bible",
             description: versePreview,
             data: {
                 reference: {
-                    book: bookResult.book,
-                    chapter: bookResult.chapter || 1, // Default to chapter 1 if only book is searched
-                    verses: bookResult.verses?.length ? [bookResult.verses] : [[1]]
+                    book: ref.livro,
+                    chapter: ref.capitulo || 1, // Default to chapter 1 if only book is searched
+                    verses: ref.versiculos.length ? [ref.versiculos] : [[1]]
                 },
-                play: !!bookResult.chapter // Auto-play if specific chapter/verse is found? Or maybe just open
+                play: ref.capitulo !== null // Auto-play if specific chapter/verse is found? Or maybe just open
             }
         })
     }
