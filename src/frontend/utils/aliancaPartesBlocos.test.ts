@@ -234,6 +234,15 @@ describe("H2: repetidos", () => {
         expect(d.estrutura?.repetidos.map((x) => [x.tipo, x.cabeca, x.nome, x.depoisDe, x.noFim, x.slides, x.linhas])).toEqual([["copia", "d1", "Refrão", "Verso", true, 4, ["Santo santo santo", "Deus poderoso"]]])
     })
 
+    it("leva K (revisao 12): cópia com segunda língua diferente da do original não é oferecida (a tradução não some)", () => {
+        const sh: any = show(COPIA, { L: COM_COPIA })
+        sh.slides.d1.aliancaLinguas = { en: { linhas: ["Holy holy holy"] } }
+        expect(decidirShow(sh).d.estrutura?.repetidos || []).toEqual([])
+        // a mesma tradução nos dois: continua oferecida
+        sh.slides.c1.aliancaLinguas = { en: { linhas: ["Holy holy holy"] } }
+        expect((decidirShow(sh).d.estrutura?.repetidos || []).length).toBe(1)
+    })
+
     it("o mesmo refrão chamado de novo: oferecido como referência (sai do leiaute, o slide fica)", () => {
         const sh = show(LINHAS, { L: ["a1", "a2", ...REFRAO, "b1", "b2", ...REFRAO] })
         const { r, d } = decidirShow(sh)

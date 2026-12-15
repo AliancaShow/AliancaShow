@@ -657,7 +657,7 @@
         text-overflow: ellipsis;
         white-space: nowrap;
     }
-    /* leva K: selos da segunda lingua (ambar = completa; vermelho = parcial/sem; cinza = maquina; tracejado = rev) */
+    /* leva K: selos da segunda lingua (ambar = completa; cinza = parcial/sem/maquina; tracejado = rev) */
     .seloL {
         flex: none;
         font-size: 11px;
@@ -672,13 +672,14 @@
         color: var(--luz-ambar);
         background: rgba(241, 210, 120, 0.14);
     }
+    /* revisao 15: aviso (vermelho) so na pilula; no roteiro o que falta e cinza */
     .seloL.parcial {
-        color: var(--luz-vermelho-claro);
-        background: var(--luz-vermelho-lavagem);
+        color: var(--luz-texto-80);
+        background: var(--luz-campo);
     }
     .seloL.sem {
-        color: var(--luz-vermelho-claro);
-        border: 1px solid var(--luz-vermelho);
+        color: var(--luz-mudo);
+        border: 1px dashed var(--luz-borda);
     }
     .seloL.rev {
         color: var(--luz-ambar);

@@ -267,7 +267,7 @@ function extrasDoSlide(s: Slide): string {
         const { id: _i, lines: _l, autoFontSize: _a, previewAutoFontSize: _p, ...resto } = it || {}
         return resto
     }
-    return JSON.stringify({ outros: items.filter((it) => !ehTexto(it)).map(semId), caixas: items.filter(ehTexto).map(semId), ajustes: s.settings || {}, tl: s.timeline || null, din: s.customDynamicValues || null })
+    return JSON.stringify({ outros: items.filter((it) => !ehTexto(it)).map(semId), caixas: items.filter(ehTexto).map(semId), ajustes: s.settings || {}, tl: s.timeline || null, din: s.customDynamicValues || null, ling: (s as any).aliancaLinguas || null })
 }
 
 /** as linhas do bloco como estao (texto e formatacao de cada trecho, alinhamento), para a copia ser IGUAL de verdade (revisao DETALHE 7) */
