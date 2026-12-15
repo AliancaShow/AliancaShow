@@ -137,6 +137,22 @@ export const DADOS_TRAVADOS = {
 }
 
 export const EXCECOES = {
+    "src/frontend/components/helpers/historyHelpers.ts": {
+        motivo: "leva K, Biblia e correcoes (aprovo André 15/dez, leva-k-biblia-fecho.diff): show.select so poe show no projeto direto quando e solto no roteiro (replacePlaceholder); o resto vai pelo gancho showNovoNoRoteiro (seletor de bloco, fila, sem pre-selecao). Desfazer/refazer como antes",
+        sha: "c2067467954565a86acd786098da8e930af53d421c42432df492684f811439f2"
+    },
+    "src/frontend/converters/txt.ts": {
+        motivo: "leva K, Biblia e correcoes (aprovo André 15/dez, leva-k-biblia-fecho.diff): remember do projeto so quando abre o show: create_show da API vai so para a biblioteca",
+        sha: "e98aba00d21675855f4e915f7858a12f596b285bf4511e0eb60ac26abbcf1245"
+    },
+    "src/frontend/utils/remoteTalk.ts": {
+        motivo: "leva K, Biblia e correcoes (aprovo André 15/dez, leva-k-biblia-fecho.diff): busca de referencia do celular pelo gancho resolverReferenciaBiblica; sempre manda as opcoes; sem versiculo so abre o capitulo",
+        sha: "d73dc3162232dfc9b1d47fadc2d614755ac0596187c165e8becdbcf91e509e13"
+    },
+    "src/frontend/components/output/transitions/OutputTransition.svelte": {
+        motivo: "leva K, fade da Biblia (aprovo André 15/dez, leva-k-fade-fecho.diff): repassa introstart para a vaga; sem vaga: identico",
+        sha: "2444218e62064adf0cef1063b7b272adeed3fb34bfb0bd657814a39add6390a1"
+    },
     "src/frontend/utils/updateSettings.ts": {
         motivo: "leva K, Recarregar a tela (aprovo André 15/dez, leva-k-quedas-recarregar-fecho.diff): com #alianca-recarga (tela recarregada depois da queda, aliancaRecargaTela.ts) nao refaz a partida das saidas; as saidas seguem no ar. Sem a marca: identico",
         sha: "a65f0a62239ea4aae192fbad5208420d736d035e8c9fc5f33f85c862ce89d037"
@@ -450,8 +466,8 @@ export const EXCECOES = {
         sha: "62bfbf3abf25cd04dad88f722047a980e7de22388b5c64fd173cde7a522aa576"
     },
     "src/frontend/components/drawer/bible/scripture.ts": {
-        motivo: "aprovo 3 (aprovo André 30/nov, Aprovo 1 a 5): parametro umVersoPorSlide (padrao false) em getScriptureSlidesNew/getScriptureSlides/getScriptureShow e smartSplit por parametro em splitContent; o ao vivo (onlyOne) nao muda | leva F (aprovo André 8/dez): F5, o fundo do modelo da Biblia nao leva mais o estilo (fit, blur, volume) do PRIMEIRO telao ativo para todas as saidas; cada saida usa o ajuste da propria Tela, como o fundo de show (showActions.ts); o ajuste da propria midia e o da pasta continuam vencendo",
-        sha: "8b3022375c6298627f4495bcc553feae68dbe292ac1fbf6d1b96c3ae3fc47730"
+        motivo: "aprovo 3 (aprovo André 30/nov, Aprovo 1 a 5): parametro umVersoPorSlide (padrao false) em getScriptureSlidesNew/getScriptureSlides/getScriptureShow e smartSplit por parametro em splitContent; o ao vivo (onlyOne) nao muda | leva F (aprovo André 8/dez): F5, o fundo do modelo da Biblia nao leva mais o estilo (fit, blur, volume) do PRIMEIRO telao ativo para todas as saidas; cada saida usa o ajuste da propria Tela, como o fundo de show (showActions.ts); o ajuste da propria midia e o da pasta continuam vencendo | leva K, Biblia e correcoes (aprovo André 15/dez, leva-k-biblia-fecho.diff): resolveScriptureReference passa pelo gancho resolverReferenciaBiblica (mesma conta da pasta, jo = Jo); pedido de fora ambiguo/sem versiculo recusa com aviso e nada vai ao ar; importacao quieta com resumo no fim",
+        sha: "2a964337794faf34d167a17c1776e1b680028388a303dbc91fc88e0be279b920"
     },
     "src/frontend/utils/aliancaTirados.ts": {
         motivo: "aprovo 4 (aprovo André 30/nov, Aprovo 1 a 5): tirar de verdade; registrarTirados/podar com `agora`; sai o caminho do item riscado",
@@ -470,12 +486,12 @@ export const EXCECOES = {
         sha: "81b3eec6754df4e0fe134066b4c798cb439188b9b5236ba67957b75077fc2cc2"
     },
     "src/frontend/components/output/layers/SlideContent.svelte": {
-        motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: waitToShow vem de esperaParaMostrar (aliancaCruzadoLogica): fadeInOffset nao gravado = 0 (antes 50), valor gravado respeitado. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: passa um grupo proprio (grupoCruzado) ao SlideItemTransition: o sumir de vez so vale entre as caixas de texto deste slide | leva G (aprovo André 9/dez): G2 o fundo de tela cheia do modelo nao deixa vazar a camada Fundo no cruzado: planoDoFundo/fundoDoIndice por indice (segurar a imagem velha, entrar sem fade no clique rapido); Esc/slide vazio antes do novo solta as seguradas com fade",
-        sha: "92042d071059977c68ff2e03f3d990a61db343c6c84e55cad75a3c9c69ec351c"
+        motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: waitToShow vem de esperaParaMostrar (aliancaCruzadoLogica): fadeInOffset nao gravado = 0 (antes 50), valor gravado respeitado. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: passa um grupo proprio (grupoCruzado) ao SlideItemTransition: o sumir de vez so vale entre as caixas de texto deste slide | leva G (aprovo André 9/dez): G2 o fundo de tela cheia do modelo nao deixa vazar a camada Fundo no cruzado: planoDoFundo/fundoDoIndice por indice (segurar a imagem velha, entrar sem fade no clique rapido); Esc/slide vazio antes do novo solta as seguradas com fade | leva K, fade da Biblia (aprovo André 15/dez, leva-k-fade-fecho.diff): vaga por item (ancora + caixa isolada) e soma plus-lighter SO em slide de Biblia (somaCruzadaNoSlide, chave SOMA_CRUZADA_LIGADA); fora da Biblia vaga = null e o caminho e o de antes; troca de versiculo da gaveta conta como troca para o G2",
+        sha: "9e9e4343a55fa4eb8abd644266bdef6f50cf1aed520aa35106d5663139bbc47c"
     },
     "src/frontend/components/output/transitions/SlideItemTransition.svelte": {
-        motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: com o pre-calculo do autosize pronto a ENTRADA tambem deixa de esperar os 490 ms (a saida ja nao esperava os 500); caminho legado igual. outrostart chama caixaComecouASair (aliancaCruzado): o texto que ainda saia de uma troca anterior some de vez quando chega um terceiro. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: prop grupoCruzado (so o SlideContent passa; o Overlay de metadados fica fora do sumir de vez) | leva G (aprovo André 9/dez): G2 prop segurarFundo: a imagem de tela cheia que sai fica inteira e some de vez (fade 1 ms com atraso, respeita hideTimer); a que entra no clique rapido entra sem fade; seguradas fora do quemSomeDeVez, soltas ao limpar",
-        sha: "7b81d1e452be442e40ed1e87f94171ef718e24aad686a457f9e1a21daf209618"
+        motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: com o pre-calculo do autosize pronto a ENTRADA tambem deixa de esperar os 490 ms (a saida ja nao esperava os 500); caminho legado igual. outrostart chama caixaComecouASair (aliancaCruzado): o texto que ainda saia de uma troca anterior some de vez quando chega um terceiro. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: prop grupoCruzado (so o SlideContent passa; o Overlay de metadados fica fora do sumir de vez) | leva G (aprovo André 9/dez): G2 prop segurarFundo: a imagem de tela cheia que sai fica inteira e some de vez (fade 1 ms com atraso, respeita hideTimer); a que entra no clique rapido entra sem fade; seguradas fora do quemSomeDeVez, soltas ao limpar | leva K, fade da Biblia (aprovo André 15/dez, leva-k-fade-fecho.diff): com vaga: leva a camada para a caixa, alinha o comeco (noRelogioDoSvelte), herda o relogio em toques rapidos, no maximo 2 camadas somando; sem vaga: identico",
+        sha: "3663d83b444dad9a2e49e8dbc391b42b52fc6e5568c21ab0384d70c042e77066"
     },
     "src/frontend/components/main/popups/Transition.svelte": {
         motivo: "leva E (aprovo André 7/dez): E3: o campo fade in offset mostra o padrao novo (0, FADE_IN_OFFSET_PADRAO) em vez de 50, e o reset grava 0",
@@ -573,8 +589,8 @@ export const NOVOS_NO_FECHO = {
         sha: "305790a795e82805086a188342e16b1c1ea4bf112b901ae5dc311a7dac90c910"
     },
     "src/frontend/utils/aliancaPrincipal.ts": {
-        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3 | corte C4 (aprovo corte, André 28/nov): registra os 13 ganchos do C4 | corte C5 (aprovo corte, André 28/nov): registra os 4 ganchos de atalho | corte C6 (aprovo corte, André 28/nov): registra os 6 ganchos do C6 e importa o aliancaMenusEditar (efeito de topo) | revisao do Fable 28/nov (dentro do aprovo corte): os ganchos sao montados como `Ganchos` inteiro (o compilador reprova gancho nao registrado) | leva J (aprovo André 14/dez): registra o gancho colarNoRoteiro",
-        sha: "7ed4311667d61c0fd6a746224ce2629840524d6141a50df1f21b57393fa39dd7"
+        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3 | corte C4 (aprovo corte, André 28/nov): registra os 13 ganchos do C4 | corte C5 (aprovo corte, André 28/nov): registra os 4 ganchos de atalho | corte C6 (aprovo corte, André 28/nov): registra os 6 ganchos do C6 e importa o aliancaMenusEditar (efeito de topo) | revisao do Fable 28/nov (dentro do aprovo corte): os ganchos sao montados como `Ganchos` inteiro (o compilador reprova gancho nao registrado) | leva J (aprovo André 14/dez): registra o gancho colarNoRoteiro | leva K, Biblia e correcoes (aprovo André 15/dez, leva-k-biblia-fecho.diff): registra os ganchos resolverReferenciaBiblica e showNovoNoRoteiro (modulos livres)",
+        sha: "6d670eb79b2aa0d1ad57a0f22477fe9963d384c9c12b5a8854b8a59f1b5dfabc"
     },
     "src/frontend/utils/aliancaMidiaNaSaidaLogica.ts": {
         motivo: "corte C2 (aprovo corte, André 28/nov): arquivo novo, puro: a conta de pasta de midia que a saida usa, movida de aliancaPastasMidiaLogica sem mudar o corpo",
@@ -585,21 +601,21 @@ export const NOVOS_NO_FECHO = {
         sha: "39ca9cebec4656a556cf7eed77cd040a9cc2f635b131195c68a964a5bb080f3a"
     },
     "src/frontend/utils/aliancaGanchos.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): arquivo novo: o registro de ganchos. So import type dos modulos do AliancaShow (nenhuma aresta no fecho) e falhaAlta; gancho sem registro avisa alto e roda a reserva do FreeShow | corte C4 (aprovo corte, André 28/nov): os 13 ganchos do C4 (so tipos) | corte C5 (aprovo corte, André 28/nov): os 4 ganchos de atalho (so tipos) | corte C6 (aprovo corte, André 28/nov): os 6 ganchos do C6 (so tipos) | leva J (aprovo André 14/dez): declara o gancho colarNoRoteiro",
-        sha: "7bb68ffc50ebd06f5137e9a9aabf625f946593dad29323e537b72acd34a54c94"
+        motivo: "corte C3 (aprovo corte, André 28/nov): arquivo novo: o registro de ganchos. So import type dos modulos do AliancaShow (nenhuma aresta no fecho) e falhaAlta; gancho sem registro avisa alto e roda a reserva do FreeShow | corte C4 (aprovo corte, André 28/nov): os 13 ganchos do C4 (so tipos) | corte C5 (aprovo corte, André 28/nov): os 4 ganchos de atalho (so tipos) | corte C6 (aprovo corte, André 28/nov): os 6 ganchos do C6 (so tipos) | leva J (aprovo André 14/dez): declara o gancho colarNoRoteiro | leva K, Biblia e correcoes (aprovo André 15/dez, leva-k-biblia-fecho.diff): ganchos resolverReferenciaBiblica e showNovoNoRoteiro",
+        sha: "30aa8d74afee2cd360d0c55df8866c9ae6c8e6b9edc76f307d3f75a32cd860e1"
     },
     "src/frontend/utils/aliancaCruzadoLogica.ts": {
-        motivo: "leva E (aprovo André 7/dez): E3 arquivo novo, puro (com testes): esperaParaMostrar, atrasoSemAutoSize, quemSomeDeVez; entra no fecho via SlideContent/SlideItemTransition/Transition | leva G (aprovo André 9/dez): G2 funcoes puras ehItemDeFundo, trocaDeFundo, duracaoDeEntrada, atrasoDeSegurar (teto 2,5 s), entraSemFade, planoDoFundo, fundoDoIndice, seguradasCobertas",
-        sha: "dff90f6211f4c1457901ee55684f525201463ec249f70807cf9352b13c478e26"
+        motivo: "leva E (aprovo André 7/dez): E3 arquivo novo, puro (com testes): esperaParaMostrar, atrasoSemAutoSize, quemSomeDeVez; entra no fecho via SlideContent/SlideItemTransition/Transition | leva G (aprovo André 9/dez): G2 funcoes puras ehItemDeFundo, trocaDeFundo, duracaoDeEntrada, atrasoDeSegurar (teto 2,5 s), entraSemFade, planoDoFundo, fundoDoIndice, seguradasCobertas | leva K, fade da Biblia (aprovo André 15/dez, leva-k-fade-fecho.diff): regras puras da soma (porQueNaoSoma, somaCruzadaNoSlide, SOMA_CRUZADA_LIGADA, temMistura)",
+        sha: "20fb0dac8c349c5592c4316b3cd1b1bec93f82a93e299f2f76181974e9ab616e"
     },
     "src/frontend/utils/aliancaCruzado.ts": {
-        motivo: "leva E (aprovo André 7/dez): E3 arquivo novo: caixaComecouASair (DOM): esconde as caixas que ja saiam de uma troca anterior; entra no fecho via SlideItemTransition | leva E (aprovo André 7/dez), revisao: por grupo (o SlideContent), nao pelo elemento pai; a caixa escondida que o Svelte reaproveita (introstart) volta a aparecer na hora",
-        sha: "2c6cd7f7ff5eb952d34b7c55d089d438305d5512cd20746618c359d504d539ac"
+        motivo: "leva E (aprovo André 7/dez): E3 arquivo novo: caixaComecouASair (DOM): esconde as caixas que ja saiam de uma troca anterior; entra no fecho via SlideItemTransition | leva E (aprovo André 7/dez), revisao: por grupo (o SlideContent), nao pelo elemento pai; a caixa escondida que o Svelte reaproveita (introstart) volta a aparecer na hora | leva K, fade da Biblia (aprovo André 15/dez, leva-k-fade-fecho.diff): caixa isolada por vaga, arrumarCaixa tira a soma com uma camada so, avisarUmaVez vai ao registro (Main.LOG)",
+        sha: "1dc548a091be953512311f735499a6d1db8f6a43fa51c95cfbe381b72bc3e58a"
     }
 }
 
-export const SHA_EXCECOES = "079965ed686ec49144d588bef2e4f184dbec0993401cb41892707b080e249347"
-export const SHA_NOVOS = "86970620d13c5e1bbe46f7687725a096a08a2e6d625e8778e929c2b8ca3cd021"
+export const SHA_EXCECOES = "8099e3ea696fdf4e29c6a271503fced98d8fe1f07735ac664853ee7048481893"
+export const SHA_NOVOS = "64116640e1580c248ebd9bc51d197117b96c229616ec32dcf9ca7372873e6d17"
 export const SHA_TRAVADOS = "ba652f22f2cb7c0fe69e024576487ec98e9c06a75e45a3f2c595003deafac743"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
