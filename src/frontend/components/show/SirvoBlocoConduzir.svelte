@@ -18,6 +18,7 @@
     import { newToast } from "../../utils/common"
     import { pedirAoSirvo, porQueNaoConduz, sirvo, sirvoRoteiro, type FuncaoDeEscrita } from "../../utils/aliancaSirvo"
     import { ajustarDuracao, moverBlocoNoSirvo } from "../../utils/aliancaSirvoConduzir"
+    import { falhaAlta } from "../../utils/aliancaFalha"
     import SirvoSegurar from "./SirvoSegurar.svelte"
 
     export let blocoId: string
@@ -60,11 +61,11 @@
     // Mudança: com uma ordem alheia esperando "Aplicar" (ou a ordem pedida ainda chegando) o painel recusa com o motivo, em vez de pedir.
     function subir() {
         if (!r || !podeSubir || motivo) return
-        moverBlocoNoSirvo(blocoId, "subir")
+        moverBlocoNoSirvo(blocoId, "subir").catch((erro) => falhaAlta("sirvo-mover", erro))
     }
     function descer() {
         if (!r || !podeDescer || motivo) return
-        moverBlocoNoSirvo(blocoId, "descer")
+        moverBlocoNoSirvo(blocoId, "descer").catch((erro) => falhaAlta("sirvo-mover", erro))
     }
 
     function abrirEditar() {

@@ -19,11 +19,13 @@
      * ("show") e soltar uma ação no cabeçalho seguem pelo SelectElem de sempre.
      */
     export let noFim: number | null = null
+    /** revisão B2: lápide e rodapé (no ramo do cabeçalho comum) não acendem alvo nenhum */
+    export let semAlvo = false
 
     let arrastando = false
     let sobre = false
     $: deFora = fileOver || (arrastando && validateDrop("project", ($selected as any)?.id))
-    $: ativo = noFim === null ? arrastando || fileOver : deFora
+    $: ativo = !semAlvo && (noFim === null ? arrastando || fileOver : deFora)
     $: if (!ativo) sobre = false
     $: alvo = noFim === null ? gatilhoDoBloco(cabecalho, ($selected as any)?.id) : gatilhoDoFim(noFim, ($selected as any)?.id)
     $: dados = JSON.stringify({ ...item, index: alvo.indice })
@@ -35,7 +37,7 @@
 
 <svelte:window on:dragstart={() => (arrastando = true)} on:dragend={fim} on:drop={fim} on:click={fim} />
 
-<div class="selectElem solte" class:faixaRaiz={faixa} class:sobre data-item={dados} data-acao={faixa ? "solte-no-bloco" : noFim === null ? "solte-no-cabecalho" : "solte-no-fim-do-bloco"} data-indice-solte={noFim === null ? cabecalho + 1 : noFim}>
+<div class="selectElem solte" class:faixaRaiz={faixa} class:sobre data-item={dados} data-acao={faixa ? "solte-no-bloco" : noFim === null ? "solte-no-cabecalho" : "solte-no-fim-do-bloco"} data-indice-solte={noFim === null ? cabecalho + 1 : noFim} data-indice={faixa ? cabecalho : undefined} data-id={faixa ? item?.id : undefined}>
     <slot />
     {#if faixa}
         <div class="faixa" class:ativa={ativo}>{ativo ? "Solte aqui" : "bloco vazio"}</div>

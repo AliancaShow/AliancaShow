@@ -83,7 +83,11 @@ export async function desfazerUltimo(): Promise<boolean> {
 export function ajustarDuracao(blocoId: string, base: number, delta: number) {
     const novo = novaDuracao(base, delta)
     if (novo === null) return
-    pedir("show_ajustar_duracao", { p_bloco: blocoId, p_base: base, p_novo: novo })
+    pedir("show_ajustar_duracao", {
+        p_bloco: blocoId,
+        p_base: base,
+        p_novo: novo
+    })
 }
 
 /** iniciar, encerrar ou reabrir o CULTO; iniciar/encerrar apagam o Desfazer de bloco, só depois do ok */
@@ -102,11 +106,16 @@ export async function conduzirCulto(funcao: "show_iniciar" | "show_encerrar" | "
 
 // ----- leva J (roteiro, André 14/dez): mover um bloco do Sirvo (botão direito, arrasto do cabeçalho e o painel Conduzir) -----
 // A regra é a de aliancaSirvoConduzirLogica (planoMoverBloco / planoArrastarBloco). O "pedindo ao Sirvo…" dura até a ordem que o Show
-// pediu aparecer no roteiro (AliancaRoteiro chama `conferirPedidoMover` a cada mudança da lista); se em 3 s não aparecer, aviso alto.
-export const ESPERA_DA_ORDEM_MS = 3000
+// pediu aparecer no roteiro (AliancaRoteiro chama `conferirPedidoMover` a cada mudança da lista); se em 8 s não aparecer, aviso alto.
+// Revisão B7: eram 3 s, falso alarme numa rede lenta (pedido → buscar o roteiro → montar); o caminho normal leva menos de 2 s.
+export const ESPERA_DA_ORDEM_MS = 8000
 
 /** o pedido de mover que ainda espera a ordem nova chegar ao projeto */
-export const pedidoMover = writable<{ blocoId: string; ordem: string[]; vez: number } | null>(null)
+export const pedidoMover = writable<{
+    blocoId: string
+    ordem: string[]
+    vez: number
+} | null>(null)
 let vez = 0
 
 /** o bloco que está sendo arrastado pelo cabeçalho (o roteiro desenha os alvos e barra o resto) */
@@ -139,7 +148,11 @@ async function executarMover(plano: PlanoMover): Promise<boolean> {
     }
     const antes = roteiroAgora()?.blocos.map((b) => b.id) || []
     const minha = ++vez
-    pedidoMover.set({ blocoId: plano.args.p_bloco, ordem: plano.ordem, vez: minha })
+    pedidoMover.set({
+        blocoId: plano.args.p_bloco,
+        ordem: plano.ordem,
+        vez: minha
+    })
     const res = await pedirAoSirvo("show_mover_bloco", plano.args)
     if (!res.ok) {
         if (get(pedidoMover)?.vez === minha) pedidoMover.set(null)

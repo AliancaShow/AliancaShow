@@ -38,6 +38,7 @@
     import { desfazerTirado, tirados } from "../../utils/aliancaTirados"
     import { linhasPorPosicao, linhasTiradas } from "../../utils/aliancaTiradoPrazoLogica"
     import { onDestroy } from "svelte"
+    import { falhaAlta } from "../../utils/aliancaFalha"
     import { categoriasDeMusica } from "../../utils/aliancaSemLetraLogica"
     import { getAccess } from "../../utils/profile"
     import { getFileName, removeExtension } from "../helpers/media"
@@ -208,14 +209,31 @@
         arrastandoBloco.set(null)
         alvoDoArrasto = null
     }
+    /**
+     * Revisão G2: o bloco arrastado, SÓ se o arrasto ainda é o do cabeçalho (o `selected` "bloco_sirvo" que o iniciarArrasto pôs). Um arrasto
+     * que começou em outro lugar (música da biblioteca) troca o `selected`: o estado velho é jogado fora e nada é pedido ao Sirvo.
+     */
+    function blocoArrastado(): string | null {
+        if (!$arrastandoBloco) return null
+        if (($selected as any)?.id === "bloco_sirvo") return $arrastandoBloco
+        fimDoArrasto()
+        return null
+    }
+    // revisão G2: o botão de origem pode sair do DOM no meio do arrasto (o bloco entra no ar, seções travadas mudam): o dragend dele não chega.
+    // A janela zera em captura: todo dragstart (o do cabeçalho põe de novo logo depois, na bolha), todo dragend, e o drop (depois deste drop)
+    function arrastoNaJanela(e: DragEvent) {
+        if (e.type === "drop") setTimeout(fimDoArrasto, 0)
+        else fimDoArrasto()
+    }
+    onDestroy(fimDoArrasto)
     /** em captura, no envoltório da lista: enquanto um bloco é arrastado, nada embaixo recebe o arrasto */
     function sobreNoArrasto(e: DragEvent) {
-        if (!$arrastandoBloco) return
+        if (!blocoArrastado()) return
         e.preventDefault()
         e.stopPropagation()
         const el = (e.target as Element | null)?.closest?.("[data-bloco-sirvo]")
         const id = el?.getAttribute("data-bloco-sirvo") || null
-        if (!el || !id || id === $arrastandoBloco) {
+        if (!el || !id || id === blocoArrastado()) {
             alvoDoArrasto = null
             if (e.dataTransfer) e.dataTransfer.dropEffect = "none"
             return
@@ -231,6 +249,14 @@
     function soltouNoVazio(e: DragEvent): boolean {
         const deFora = validateDrop("project", ($selected as any)?.id) || !!e.dataTransfer?.types?.includes("Files")
         if (!deFora) return false
+        // revisão B2: no cabeçalho da lápide ou do rodapé o item ficaria fora do roteiro (⚠ na hora): recusa
+        const papel = (e.target as Element | null)?.closest?.(".selectElem")?.querySelector?.("[data-papel]")?.getAttribute("data-papel")
+        if (papel === "lapide" || papel === "rodape") {
+            e.preventDefault()
+            e.stopPropagation()
+            newToast(papel === "rodape" ? "Solte num bloco do roteiro, não em “Fora do roteiro”." : "Esse bloco saiu do Sirvo. Solte num bloco do roteiro.")
+            return true
+        }
         if ((e.target as Element | null)?.closest?.(".selectElem")) return false
         if (!itens.some((it) => it.type === "section" && !ehAvisoDeMusica(it))) return false
         e.preventDefault()
@@ -239,13 +265,13 @@
         return true
     }
     function soltarNoArrasto(e: DragEvent) {
-        if (!$arrastandoBloco) {
+        const bloco = blocoArrastado()
+        if (!bloco) {
             soltouNoVazio(e)
             return
         }
         e.preventDefault()
         e.stopPropagation()
-        const bloco = $arrastandoBloco
         const alvo = alvoDoArrasto
         fimDoArrasto()
         if (!alvo) {
@@ -253,7 +279,7 @@
             if (!sobreSi) newToast("Solte em cima de outro bloco do Sirvo.")
             return
         }
-        arrastarBlocoNoSirvo(bloco, alvo.id, alvo.lado)
+        arrastarBlocoNoSirvo(bloco, alvo.id, alvo.lado).catch((erro) => falhaAlta("sirvo-mover", erro))
     }
     const ladoDoAlvo = (idSirvo: string | null, a: typeof alvoDoArrasto) => (idSirvo && a?.id === idSirvo ? a.lado : "")
 
@@ -313,6 +339,8 @@
     <div class="avisoLugar"><SirvoAviso /></div>
 {/if}
 
+<svelte:window on:dragstart|capture={arrastoNaJanela} on:dragend|capture={arrastoNaJanela} on:drop|capture={arrastoNaJanela} />
+
 {#if projetoId && projeto}
     <div class="lista" data-acao="lista-roteiro">
         <SirvoProjetoFaixa />
@@ -361,9 +389,11 @@
                                 </AliancaSolteNoBloco>
                             {:else}
                                 <!-- leva J (decisão 5): cabeçalho comum = o que vem de fora do roteiro (biblioteca, mídia, arquivo) entra no FIM do bloco -->
-                                <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver} noFim={fimDoBloco(b)}>
+                                {@const papel = papelDoItem(cab.item)}
+                                <!-- revisão B2: lápide e rodapé não recebem (sem alvo; o soltar ali é recusado em soltouNoVazio) -->
+                                <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver} noFim={fimDoBloco(b)} semAlvo={papel === "lapide" || papel === "rodape"}>
                                     <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={true} selectable={true}>
-                                        <button class="bloco {menuDoCabecalho(cab.item, !!projetoSoLeitura)}" data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
+                                        <button class="bloco {menuDoCabecalho(cab.item, !!projetoSoLeitura)}" data-papel={papel || undefined} data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
                                             <span>{nomeBloco(b) || "(sem nome)"}</span>{#if soNoShow(cab.item, ligado)}<span class="soShow" data-acao="so-no-show" data-title="Bloco só deste computador: não vai para o Sirvo.">só no Show</span>{/if}<span class="tempo">{duracaoDoBloco(b)}</span>
                                         </button>
                                     </SelectElem>
