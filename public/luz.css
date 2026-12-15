@@ -819,4 +819,193 @@ body[data-tema="luz"] .luz-pele[data-acao="editar-ferramentas"] .luz-bloco.filho
 body[data-tema="luz"] .luz-pele .luz-num.regua > label {
     max-width: calc(100% - 156px);
 }
+/* ===== MENU DO BOTAO DIREITO (leva K, MENUS-BIBLIA-desenho.md: rodada 1, secao 3, e rodada 2, opcao A) =====
+   So CSS: ContextMenu/ContextItem/ContextChild.svelte estao no fecho e nao mudam; o DOM e o mesmo (as fumacas seguem valendo).
+   Opcao A (aprovo do Andre): sem icone nas linhas. Ficam o chevron do submenu, o check no fim da linha, a cor do grupo (dado),
+   o vermelho-claro do que o Ctrl+Z nao desfaz (vem do dado do item) e os botoes GROUP_* (icone + rotulo pequeno).
+   !important so onde o valor vem em style= inline: color, opacity, min-width, font-weight e display (a guarda aliancaMenuLuzGuarda cobra). */
+body[data-tema="luz"] .contextMenu {
+    min-width: 220px;
+    padding: 6px;
+    border: 0;
+    border-radius: var(--luz-raio-menu);
+    background-color: var(--luz-pop-opaco);
+    box-shadow: inset 0 0 0 1px var(--luz-borda), var(--luz-sombra-pop);
+}
+body[data-tema="luz"] .contextMenu .menuTitulo {
+    padding: 4px 8px 6px;
+}
+body[data-tema="luz"] .contextMenu hr {
+    margin: 4px 8px;
+    background-color: var(--luz-linha);
+}
+/* linha: 28 px, a mesma medida da lista do seletor */
+body[data-tema="luz"] .contextMenu div[role="menuitem"]:not(.group) {
+    box-sizing: border-box;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 8px;
+    margin: 0;
+    gap: 24px;
+    border-radius: var(--luz-raio-item);
+    font-size: 13px;
+    font-weight: 400 !important;
+    background-color: transparent;
+    outline: none;
+    cursor: pointer;
+}
+body[data-tema="luz"] .contextMenu div[role="menuitem"]:not(.group):not(.disabled):hover,
+body[data-tema="luz"] .contextMenu div.item[role="menuitem"].open {
+    background-color: var(--luz-hover);
+}
+/* foco do teclado e destaque da busca no menu: nada de vermelho */
+body[data-tema="luz"] .contextMenu div[role="menuitem"].highlighted,
+body[data-tema="luz"] .contextMenu div[role="menuitem"]:focus-visible {
+    background-color: var(--luz-hover);
+    box-shadow: inset 0 0 0 1px var(--luz-borda-forte);
+    outline: none;
+}
+/* item marcado: texto normal (o check ja diz) */
+body[data-tema="luz"] .contextMenu div[role="menuitem"].enabled:not(.group) {
+    background-color: transparent;
+}
+body[data-tema="luz"] .contextMenu div[role="menuitem"].enabled:not(.group):hover {
+    background-color: var(--luz-hover);
+}
+body[data-tema="luz"] .contextMenu div[role="menuitem"].disabled {
+    opacity: 1;
+    cursor: default;
+}
+body[data-tema="luz"] .contextMenu div[role="menuitem"].disabled > span {
+    color: var(--luz-fraco);
+}
+/* conteudo da linha: o texto comeca no padding (sem icone), uma linha com reticencias */
+body[data-tema="luz"] .contextMenu div[role="menuitem"]:not(.group) > span.item {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 10px;
+}
+body[data-tema="luz"] .contextMenu div[role="menuitem"]:not(.group) > span.item > svg:not([style*="min-width: 0.7rem"]) {
+    display: none;
+}
+body[data-tema="luz"] .contextMenu div[role="menuitem"]:not(.group) > span.item > p {
+    display: block !important;
+    min-width: 0;
+    max-width: 300px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+body[data-tema="luz"] .contextMenu div[role="menuitem"]:not(.group) > span.item > p > svg {
+    vertical-align: middle;
+    margin-inline-start: 5px;
+}
+/* o check (Icon de 0.7rem) vai para o fim da linha */
+body[data-tema="luz"] .contextMenu div[role="menuitem"]:not(.group) > span.item > svg[style*="min-width: 0.7rem"] {
+    order: 2;
+    margin-inline-start: auto;
+    width: 14px;
+    height: 14px;
+    min-width: 14px !important;
+    flex: 0 0 14px;
+    fill: var(--luz-texto-80) !important;
+    color: var(--luz-texto-80) !important;
+}
+/* atalho */
+body[data-tema="luz"] .contextMenu div[role="menuitem"]:not(.group) > span:not(.item) {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+/* linha de submenu: a mesma familia da linha comum */
+body[data-tema="luz"] .contextMenu div.item[role="menuitem"] > span {
+    align-items: center;
+    min-width: 0;
+}
+body[data-tema="luz"] .contextMenu div.item[role="menuitem"] > span > .left {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+body[data-tema="luz"] .contextMenu div.item[role="menuitem"] > span > .left > svg {
+    display: none;
+}
+body[data-tema="luz"] .contextMenu div.item[role="menuitem"] > span > .right {
+    opacity: 1 !important;
+    color: var(--luz-mudo);
+}
+body[data-tema="luz"] .contextMenu div.item[role="menuitem"] > span > .right > svg {
+    width: 14px;
+    height: 14px;
+    min-width: 14px !important;
+}
+/* caixa do submenu: igual a principal; abre 4 px ao lado, com a 1a linha na altura da linha-mae
+   (o inline poe 14 px acima; o padding de 6 deixa a 1a linha 8 px acima: margin-top 8) */
+body[data-tema="luz"] .contextMenu .submenu {
+    min-width: 220px;
+    max-width: 360px;
+    margin-top: 8px;
+    padding: 6px;
+    border: 0;
+    border-radius: var(--luz-raio-menu);
+    background-color: var(--luz-pop-opaco);
+    box-shadow: inset 0 0 0 1px var(--luz-borda), var(--luz-sombra-pop);
+    cursor: default;
+}
+body[data-tema="luz"] .contextMenu .submenu[style^="right"] {
+    margin-right: -4px;
+}
+body[data-tema="luz"] .contextMenu .submenu[style^="left"] {
+    margin-left: -4px;
+}
+/* botoes lado a lado (GROUP_*): ficam com icone, monocromo, 18 px, rotulo 11 px */
+body[data-tema="luz"] .contextMenu .group {
+    border-top-color: var(--luz-linha);
+    border-bottom-color: var(--luz-linha);
+}
+body[data-tema="luz"] .contextMenu .group > div:not(:last-child) {
+    border-right-color: var(--luz-linha);
+}
+body[data-tema="luz"] .contextMenu div.group[role="menuitem"] {
+    font-size: 11px;
+    font-weight: 400 !important;
+    outline: none;
+}
+body[data-tema="luz"] .contextMenu div.group[role="menuitem"] > span.item {
+    border-radius: var(--luz-raio-item);
+}
+body[data-tema="luz"] .contextMenu div.group[role="menuitem"]:not(.disabled) > span.item:hover,
+body[data-tema="luz"] .contextMenu div.group[role="menuitem"].highlighted > span.item {
+    background-color: var(--luz-hover);
+}
+body[data-tema="luz"] .contextMenu div.group[role="menuitem"] > span.item > svg {
+    width: 18px;
+    height: 18px;
+    min-width: 18px !important;
+    color: var(--luz-texto-60) !important;
+    opacity: 1 !important;
+}
+/* letra digitada (busca no menu) */
+body[data-tema="luz"] .contextMenu .search {
+    background-color: var(--luz-pop-opaco);
+    color: var(--luz-mudo);
+    border: 1px solid var(--luz-borda);
+    border-radius: var(--luz-raio-selo);
+    opacity: 1;
+}
+/* correcao ortografica (SpellCheckMenu): as mesmas linhas, sem icone */
+body[data-tema="luz"] .contextMenu > div[role="button"] {
+    box-sizing: border-box;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: var(--luz-raio-item);
+}
+body[data-tema="luz"] .contextMenu > div[role="button"]:hover {
+    background-color: var(--luz-hover);
+}
+body[data-tema="luz"] .contextMenu > div[role="button"] > span > svg {
+    display: none;
+}
+/* ===== /MENU DO BOTAO DIREITO ===== */
 /* LUZ:FIM */

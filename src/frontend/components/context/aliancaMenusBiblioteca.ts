@@ -32,12 +32,11 @@ import { criarItensDoCulto } from "./aliancaMenuCulto"
 import { tela } from "../../utils/aliancaTela"
 import { menuClick } from "./menuClick"
 
-const VERMELHO = "#f21a27"
-
 const ITENS: { [id: string]: ContextMenuItem } = {
     alianca_roteiro: { label: "＋ Adicionar ao roteiro", translate: false },
-    alianca_agora: { label: "Mostrar agora (sem pôr no roteiro)", icon: "play", iconColor: VERMELHO, color: VERMELHO, translate: false },
-    alianca_agora_item: { label: "Mostrar agora", icon: "play", iconColor: VERMELHO, color: VERMELHO, translate: false },
+    // leva K (menus): sem o vermelho, que e estado "no ar" e nao acao de por no ar; o rotulo curto cabe na linha de 28 px
+    alianca_agora: { label: "Mostrar agora", icon: "play", translate: false },
+    alianca_agora_item: { label: "Mostrar agora", icon: "play", translate: false },
     alianca_subir: { label: "Mover para cima", icon: "up", iconColor: "#93f190", translate: false },
     alianca_descer: { label: "Mover para baixo", icon: "down", iconColor: "#93f190", translate: false },
     alianca_tirar: { label: "Tirar do roteiro", icon: "delete", iconColor: "#ff6b54", translate: false },
@@ -66,7 +65,9 @@ const ITENS: { [id: string]: ContextMenuItem } = {
         translate: false,
         get style() {
             return get(tela) === "mostrar" ? "display: none;" : ""
-        }
+        },
+        // leva K (menus): texto vermelho-claro so no que o Ctrl+Z nao desfaz (vai para a Lixeira do Windows)
+        color: "var(--luz-vermelho-claro)"
     },
     // cabine 26/nov ("achei uma musica sem letra, queria apagar o show assim como apago midia"): pergunta antes (JanelaApagarShow); Ctrl+Z desfaz
     alianca_apagar_show: { label: "Apagar da biblioteca", icon: "delete", iconColor: "#ff6b54", translate: false }
@@ -218,7 +219,7 @@ function alvoDoItem(contextElem: HTMLElement | null): HTMLElement | null {
     return (contextElem.querySelector(".card") as HTMLElement | null) || (contextElem.querySelector("button") as HTMLElement | null) || contextElem
 }
 
-/** "Mostrar agora (sem pôr no roteiro)": o que o clique da biblioteca fazia antes da fatia 6, sem tocar no roteiro */
+/** "Mostrar agora" (sem pôr no roteiro): o que o clique da biblioteca fazia antes da fatia 6, sem tocar no roteiro */
 function mostrarAgora(classe: string, contextElem: HTMLElement | null) {
     if (get(outLocked)) return void newToast(MOTIVO_TRAVADA)
     if (classe === "#show_drawer") {

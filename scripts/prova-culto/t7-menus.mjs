@@ -3,7 +3,7 @@
 //   node scripts/prova-culto/t7-menus.mjs <pasta-de-prints>
 //   A. clique simples em Mostrar so seleciona: show, efeito/sobreposicao, versiculo -> zero escritas em outputs, nada no ar. MIDIA (B1): vai ao ar com um clique
 //   B. duplo clique nao dispara 2x: na biblioteca e no roteiro (zero escritas, o roteiro nao muda)
-//   C. botao direito numa linha de show: Editar / ＋ roteiro / Mostrar agora, sem "Busca rapida"; Mostrar agora vai ao ar SEM pôr no roteiro; repetido < 400 ms conta 1x
+//   C. botao direito numa linha de show: Editar / ＋ roteiro / Mostrar agora, sem "Busca rapida"; Mostrar agora vai ao ar SEM pôr no roteiro; repetido < 400 ms conta 1x (leva K: linhas de 28 px, texto na mesma coluna, sem icone, submenu alinhado)
 //   D. botao direito numa midia (sem Mostrar agora, A11) e num efeito (Mostrar agora poe no ar, o roteiro nao muda); saida travada recusa
 //   E. botao direito num item do roteiro: Editar, Mostrar agora, Mover, Tirar do roteiro
 //   F. botao direito num bloco: Editar titulo (cursor no titulo), Mover, Novo bloco, Tirar
@@ -30,6 +30,8 @@ async function direito(x, y) {
     await esperar(400)
 }
 const menu = () => dom(`(()=>{const m=document.querySelector('.contextMenu'); return m? m.innerText.split(String.fromCharCode(10)).map(s=>s.trim()).filter(Boolean):null})()`)
+// leva K: medidas das linhas visiveis do menu aberto (altura, coluna do texto, icones visiveis fora o chevron e o check, cor e peso)
+const linhasDoMenu = () => dom(`(()=>{const m=document.querySelector('.contextMenu'); if(!m) return null; return [...m.querySelectorAll(':scope > div[role=menuitem]')].filter(r=>getComputedStyle(r).display!=='none').map(r=>{const t=r.matches('.item')? r.querySelector('.left') : r.querySelector('span.item > p'); const g=document.createRange(); g.selectNodeContents(t); const q=[...g.getClientRects()].find(x=>x.width>0); const icones=[...r.querySelectorAll('svg')].filter(s=>!s.closest('.submenu') && !s.closest('.right') && !(s.getAttribute('style')||'').includes('min-width: 0.7rem') && s.getBoundingClientRect().width>0).length; const b=r.getBoundingClientRect(); return {txt:t.innerText.trim(), h:Math.round(b.height), rowLeft:Math.round(b.left), left:q?Math.round(q.left):null, icones, cor:getComputedStyle(r).color, peso:getComputedStyle(r).fontWeight}})})()`)
 async function itemDoMenu(texto) {
     const a = await localizar(j, `[...document.querySelectorAll('.contextMenu > div')].find(d=>d.innerText.includes(${JSON.stringify(texto)}))`)
     if (!a.ok) throw new Error("item do menu nao achado: " + texto + " :: " + a.motivo)
@@ -53,6 +55,14 @@ const limpar = () =>
 const projeto = () => dom(`get(S.projects)[get(S.activeProject)].shows.map(s=>(s.type||"show")+":"+s.id+":"+(s.name||"")).join("|")`)
 const tamanho = () => dom(`get(S.projects)[get(S.activeProject)].shows.length`)
 async function noDaArvore(nome) {
+    // leva J: Shows, Midia e Biblia viraram abas fixas da biblioteca (data-aba); o resto mora na arvore da aba Ferramentas
+    const ABA = { Shows: "shows", Mídia: "media", Bíblia: "scripture" }[nome] || "ferramentas"
+    const aba = await localizar(j, `document.querySelector('[data-acao=biblioteca-abas] [data-aba=${ABA}]')`)
+    if (aba.ok) {
+        await clicarEm(j, aba.x, aba.y)
+        await esperar(900)
+        if (ABA !== "ferramentas") return
+    }
     await j.ev(`let e=document.querySelector('[data-acao=arvore]'); while(e){ if(e.scrollTop) e.scrollTop=0; e=e.parentElement } await esp(200); return 1`)
     const buscar = () => localizar(j, `[...document.querySelectorAll('[data-acao=arvore] button')].find(b=>b.innerText.split(String.fromCharCode(10)).join(' ').includes(${JSON.stringify(nome)}))`)
     let a = await buscar()
@@ -126,8 +136,27 @@ window.__n=0; window.__m=0; window.__sig=''; S.outputs.subscribe((o)=>{window.__
     { const a = await localizar(j, `document.querySelectorAll('[data-regiao=biblioteca] .linha[data-show]')[5]`)
       await direito(a.x, a.y)
       const m = await menu()
-      ok("C1 o menu da linha de show tem Editar, ＋ roteiro e Mostrar agora, e o titulo", !!m && m.includes("Editar") && m.some((t) => t.includes("Adicionar ao roteiro")) && m.some((t) => t.startsWith("Mostrar agora (sem pôr no roteiro)")), JSON.stringify(m))
+      ok("C1 o menu da linha de show tem Editar, ＋ roteiro e Mostrar agora, e o titulo", !!m && m.includes("Editar") && m.some((t) => t.includes("Adicionar ao roteiro")) && m.includes("Mostrar agora"), JSON.stringify(m))
       ok("C2 sem o item antigo \"Busca rápida\" do FreeShow", !!m && !m.some((t) => /busca/i.test(t)))
+      // leva K (menus, opcao A): linhas de 28 px, o texto de todas na mesma coluna (inclusive a linha de submenu), nenhum icone visivel, nada vermelho
+      { const l = await linhasDoMenu()
+        ok("C1b linhas de 28 px", !!l && l.length >= 4 && l.every((x) => x.h === 28), JSON.stringify(l))
+        ok("C1c o texto de todas as linhas comeca na mesma coluna (8 px de padding), com a de submenu", !!l && new Set(l.map((x) => x.left)).size === 1 && l.every((x) => x.left - x.rowLeft === 8), JSON.stringify(l?.map((x) => [x.txt, x.left, x.rowLeft])))
+        ok("C1d nenhum icone visivel nas linhas (fica so o chevron do submenu)", !!l && l.every((x) => x.icones === 0), JSON.stringify(l?.map((x) => [x.txt, x.icones])))
+        ok("C1e Mostrar agora sem vermelho (#f21a27) e peso 400", !!l && l.some((x) => x.txt === "Mostrar agora" && x.cor !== "rgb(242, 26, 39)" && x.peso === "400"), JSON.stringify(l?.map((x) => [x.txt, x.cor, x.peso]))) }
+      // a linha de submenu (com culto aberto): o submenu abre 4 px ao lado, com a 1a linha na altura da linha-mae
+      { const sub = await dom(`!!document.querySelector('.contextMenu > div.item[role=menuitem]')`)
+        if (!sub) ok("C1f sem culto: Adicionar ao roteiro e item simples (sem submenu para medir)", true)
+        else {
+          const r = await localizar(j, `document.querySelector('.contextMenu > div.item[role=menuitem]')`)
+          await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y })
+          await esperar(600)
+          const g = await dom(`(()=>{const m=document.querySelector('.contextMenu'), pai=m.querySelector(':scope > div.item[role=menuitem]'), s=pai.querySelector('.submenu'); if(!s) return null; const l1=[...s.querySelectorAll(':scope > div[role=menuitem]')].find(d=>getComputedStyle(d).display!=='none'); const a=pai.getBoundingClientRect(), b=s.getBoundingClientRect(), c=m.getBoundingClientRect(), d=l1?.getBoundingClientRect(); return {paiTopo:Math.round(a.top), linha1Topo:d?Math.round(d.top):null, linha1H:d?Math.round(d.height):null, vao:Math.round(b.left-c.right), fundoPai:getComputedStyle(pai).backgroundColor}})()`)
+          ok("C1f submenu: 1a linha na altura da linha-mae, 4 px ao lado, 28 px, a mae com hover", !!g && Math.abs(g.linha1Topo - g.paiTopo) <= 1 && Math.abs(g.vao - 4) <= 1 && g.linha1H === 28 && g.fundoPai !== "rgba(0, 0, 0, 0)", JSON.stringify(g))
+          await print("01b-menu-show-submenu")
+          await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x - 60, y: r.y - 40 })
+          await esperar(400)
+        } }
       await print("01-menu-show")
       await clicarItem("Mostrar agora")
       const n1 = await escritas()
@@ -208,9 +237,11 @@ window.__n=0; window.__m=0; window.__sig=''; S.outputs.subscribe((o)=>{window.__
     { const a = await localizar(j, `document.querySelector('[data-regiao=biblioteca] [class*="#effect_card"]')`)
       await direito(a.x, a.y)
       await print("03-menu-efeito")
-      await clicarItem("Mostrar agora")
+      // sem o item, a falha fica registrada e o roteiro segue para E/F (antes o throw parava tudo aqui)
+      const tem = (await menu())?.includes("Mostrar agora")
+      if (tem) await clicarItem("Mostrar agora")
       const ar = await noAr()
-      ok("D4 Mostrar agora num efeito poe o efeito no ar", ar.some((x) => x.e || x.ov), JSON.stringify(ar))
+      ok("D4 Mostrar agora num efeito poe o efeito no ar", !!tem && ar.some((x) => x.e || x.ov), tem ? JSON.stringify(ar) : "o menu do efeito nao tem Mostrar agora: " + JSON.stringify(await menu()))
       await limpar() }
     // achado 8: Ctrl+Enter na busca de Sobreposicoes manda a primeira ao ar (o PR lista Ctrl+Enter como caminho para o ar)
     { const nome = await dom(`(()=>{const o=Object.values(get(S.overlays)).find(x=>x.name&&x.name.length>3); return o?o.name:null})()`)
