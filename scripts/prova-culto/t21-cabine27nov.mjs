@@ -17,14 +17,17 @@ async function foto(nome) {
 }
 const limpar = () => j.ev(`S.outLocked.set(false); S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a}); await esp(400); return 1`)
 const slideNoAr = () => j.ev(`const o=Object.values(get(S.outputs)).find(o=>!o.stageOutput&&o.out?.slide); return o?.out?.slide ? {id:o.out.slide.id, index:o.out.slide.index} : null`)
+// leva J: Shows, Midia e Biblia sao abas fixas da biblioteca (data-aba); a aba so "abre" se o store mudou para ela
 async function aba(nome) {
-    await j.ev(`let e=document.querySelector('[data-acao=arvore]'); while(e){ if(e.scrollTop) e.scrollTop=0; e=e.parentElement } await esp(200); return 1`)
-    const a = await localizar(j, `[...document.querySelectorAll('[data-acao=biblioteca] button, [data-acao=arvore] button')].find(b=>b.innerText.trim().startsWith(${JSON.stringify(nome)}))`)
+    const id = { Shows: "shows", Mídia: "media", Bíblia: "scripture" }[nome]
+    if (!id) throw new Error("aba desconhecida: " + nome)
+    const a = await localizar(j, `document.querySelector('[data-acao=biblioteca-abas] [data-aba=${id}]')`)
     if (a.ok) await clicarEm(j, a.x, a.y)
     await esperar(900)
-    return a.ok
+    return a.ok && (await j.ev(`return get(S.activeDrawerTab)`)) === id
 }
 
+let bibliaAntes = null
 try {
     await j.ev(`MODO("culto"); await esp(600); return 1`)
     await limpar()
@@ -33,8 +36,13 @@ try {
     const showId = await j.ev(`const ids=Object.keys(get(S.shows)).filter(id=>!get(S.shows)[id].private); return ids[0]||""`)
     const T = await j.ev(`const m=await import(U("utils/aliancaTocarNoAr")); await m.tocarShowNoAr(${JSON.stringify(showId)}); await esp(900); return 1`).catch((e) => String(e))
     ok("A uma musica foi ao ar antes", !!(await slideNoAr()), String(T))
+    // o NVI do perfil de prova e um recorte de 3 versiculos por capitulo: A/A2/A3 andam ate o 6o versiculo, entao usa uma Biblia inteira do perfil (a ARA), se houver
+    bibliaAntes = await j.ev(`return get(S.drawerTabsData).scripture?.activeSubTab || null`)
+    const inteira = await j.ev(`return Object.keys(get(S.scriptures)).find(k=>k==="ara") || null`)
+    if (inteira) await j.ev(`S.drawerTabsData.update(a=>{a.scripture={...(a.scripture||{}), activeSubTab:${JSON.stringify(inteira)}}; return a}); await esp(300); return 1`)
     ok("A aba Biblia abre", await aba("Bíblia"))
-    for (let t = 0; t < 20 && !(await j.ev(`return !!document.querySelector('[data-regiao=biblioteca] .verse')`)); t++) await esperar(500)
+    for (let t = 0; t < 20 && (await j.ev(`return document.querySelectorAll('[data-regiao=biblioteca] .verse').length`)) < 6; t++) await esperar(500)
+    ok("A o capitulo aberto tem pelo menos 6 versiculos (o teste anda ate o 6o)", (await j.ev(`return document.querySelectorAll('[data-regiao=biblioteca] .verse').length`)) >= 6, String(inteira))
     let v = await localizar(j, `document.querySelectorAll('[data-regiao=biblioteca] .verse')[2]`)
     ok("A versiculo visivel", v.ok, v.motivo)
     await clicarEm(j, v.x, v.y, 1)
@@ -99,7 +107,16 @@ try {
     ok("B botao ＋ roteiro na Biblia", btn.ok, btn.motivo)
     if (btn.ok && antes >= 0) {
         await clicarEm(j, btn.x, btn.y)
-        await esperar(1500)
+        await esperar(900)
+        // leva J (revisao M1): o "＋ roteiro" pergunta o bloco; a ULTIMA opcao (o ultimo bloco, ou "No roteiro" sem blocos) poe no fim do roteiro
+        const op = await localizar(j, `[...document.querySelectorAll('[data-acao=lista-de-blocos] [role=option]')].slice(-1)[0]`)
+        ok("B o seletor de bloco abriu", op.ok, op.motivo)
+        if (op.ok) {
+            await clicarEm(j, op.x, op.y)
+            await esperar(500)
+            if (await j.ev(`return !!document.querySelector('[data-acao=lista-de-blocos]')`)) await tecla(j, "Enter")
+        }
+        await esperar(1200)
         const depois = await j.ev(`const p=get(S.projects)[get(S.activeProject)]; const l=p?.shows||[]; const u=l[l.length-1]; return {n:l.length, nome:get(S.shows)[u?.id]?.name||""}`)
         ok("B o trecho entrou no fim do roteiro", depois.n === antes + 1, JSON.stringify(depois) + " antes=" + antes)
         await j.ev(`const h=await import(U("components/helpers/history")); h.undo?.(); await esp(300); h.undo?.(); await esp(300); return 1`).catch(() => {})
@@ -295,6 +312,7 @@ try {
     ok("sem excecao", false, String(e?.stack || e))
 } finally {
     await limpar().catch(() => {})
+    if (bibliaAntes) await j.ev(`S.drawerTabsData.update(a=>{a.scripture={...(a.scripture||{}), activeSubTab:${JSON.stringify(bibliaAntes)}}; return a}); return 1`).catch(() => {})
     await j.enviar("Emulation.clearDeviceMetricsOverride", {}).catch(() => {})
     console.log(falhas.length ? `\nT21: ${falhas.length} FALHA(S): ${falhas.join(" | ")}` : "\nT21: tudo ok")
     process.exit(falhas.length ? 1 : 0)

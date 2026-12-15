@@ -2,7 +2,7 @@
 // ContextMenu/ContextItem/ContextChild.svelte e Icon.svelte estao no fecho e nao mudam; o bloco depende do inline deles. Esta guarda prova que
 //   1) o bloco existe, dentro do LUZ, e todo seletor dele comeca por body[data-tema="luz"] .contextMenu (a janela de saida nunca o ve);
 //   2) !important so nas propriedades que hoje vem em style= inline (color, opacity, min-width, font-weight, display, fill);
-//   3) os seletores da opcao A (sem icone nas linhas, o check no fim) continuam e o inline de que dependem nao mudou sem aviso;
+//   3) os seletores da opcao A (sem icone nas linhas, o check no fim, GROUP_* como linhas comuns) continuam e o inline de que dependem nao mudou sem aviso;
 //   4) so tokens: nenhuma cor solta nem raio em px.
 import { readFileSync } from "fs"
 import { join } from "path"
@@ -30,10 +30,10 @@ describe("leva K: o bloco do menu no luz.css", () => {
         expect(css.indexOf(FIM)).toBeLessThan(css.indexOf("/* LUZ:FIM */"))
         expect(bloco.length).toBeGreaterThan(2000)
     })
-    it('todo seletor comeca por body[data-tema="luz"] .contextMenu', () => {
+    it('todo seletor comeca por body[data-tema="luz"] (com no maximo o [data-tela] da tela) e mora em .contextMenu', () => {
         const sel = seletoresDe(bloco)
         expect(sel.length).toBeGreaterThan(20)
-        for (const s of sel) expect(s.startsWith('body[data-tema="luz"] .contextMenu'), s).toBe(true)
+        for (const s of sel) expect(/^body\[data-tema="luz"\](\[data-tela="[a-z]+"\])? \.contextMenu\b/.test(s), s).toBe(true)
     })
     it("!important so nas propriedades que vem em style= inline", () => {
         const PERMITIDAS = ["color", "opacity", "min-width", "font-weight", "display", "fill"]
@@ -44,12 +44,12 @@ describe("leva K: o bloco do menu no luz.css", () => {
     it("so tokens: nenhuma cor (hex, rgb, hsl) nem raio em px", () => {
         expect(semComentario.match(/#[0-9a-fA-F]{3,8}\b/g) || []).toEqual([])
         expect(semComentario.match(/\b(rgba?|hsla?)\(/g) || []).toEqual([])
-        for (const [p, v] of declaracoes(semComentario)) if (p === "border-radius") expect(v, p).toMatch(/^var\(--luz-/)
+        for (const [p, v] of declaracoes(semComentario)) if (p === "border-radius") expect(v === "0" || /^var\(--luz-/.test(v), `${p}: ${v}`).toBe(true)
         const usados = new Set([...bloco.matchAll(/var\((--luz-[a-z0-9-]+)/g)].map((m) => m[1]))
         for (const t of usados) expect(css.includes(t + ":"), t).toBe(true)
     })
     it("as medidas da rodada 1: linha de 28 px, padding 0 8, raio de item, hover --luz-hover, chevron de 14", () => {
-        const linha = semComentario.slice(semComentario.indexOf('.contextMenu div[role="menuitem"]:not(.group) {'))
+        const linha = semComentario.slice(semComentario.indexOf('.contextMenu div[role="menuitem"] {'))
         const corpo = linha.slice(0, linha.indexOf("}"))
         expect(corpo).toContain("height: 28px;")
         expect(corpo).toContain("padding: 0 8px;")
@@ -65,7 +65,7 @@ describe("leva K: o bloco do menu no luz.css", () => {
 
 describe("leva K, opcao A: sem icone nas linhas (o inline de que depende)", () => {
     it("os dois seletores que escondem o icone continuam", () => {
-        expect(semComentario).toMatch(/div\[role="menuitem"\]:not\(\.group\) > span\.item > svg:not\(\[style\*="min-width: 0\.7rem"\]\) \{\s*display: none;/)
+        expect(semComentario).toMatch(/div\[role="menuitem"\] > span\.item > svg:not\(\[style\*="min-width: 0\.7rem"\]\) \{\s*display: none;/)
         expect(semComentario).toMatch(/div\.item\[role="menuitem"\] > span > \.left > svg \{\s*display: none;/)
     })
     it("o check vai para o fim da linha", () => {
@@ -87,5 +87,27 @@ describe("leva K, opcao A: sem icone nas linhas (o inline de que depende)", () =
         const item = ler("src/frontend/components/context/ContextItem.svelte")
         expect(item).toMatch(/<div on:click=\{contextItemClick\}[^>]*class:group[^>]*role="menuitem">/)
         expect(item).toContain('<span class="item"')
+    })
+})
+
+describe("leva K, revisao do Andre (15/dez): os botoes GROUP_* viram linhas comuns", () => {
+    it("a caixa do grupo deixa de ser fila de botoes e as linhas valem para os itens do grupo (sem :not(.group))", () => {
+        expect(semComentario).toMatch(/\.contextMenu > \.group:not\(\[role\]\) \{\s*display: block;\s*padding: 0;\s*margin: 0;\s*border: 0;/)
+        expect(semComentario).not.toContain(':not(.group)')
+        expect(semComentario).toMatch(/div\.group\[role="menuitem"\] > span\.item \{\s*flex-direction: row;\s*padding: 0;/)
+    })
+    it("nenhum icone do grupo fica de pe (nada de svg com tamanho proprio no grupo)", () => {
+        expect(semComentario).not.toMatch(/div\.group\[role="menuitem"\] > span\.item > svg \{/)
+    })
+    it("o atalho do grupo vem do data-title do span.item, a direita; o Del do Remover grupo so no Mostrar", () => {
+        expect(semComentario).toMatch(/div\.group\[role="menuitem"\] > span\.item::after \{\s*content: attr\(data-title\);[^}]*margin-inline-start: auto;/)
+        expect(semComentario).toContain('body[data-tema="luz"][data-tela="mostrar"] .contextMenu div.group[role="menuitem"][data-title="Remover grupo do layout"] > span.item::after {')
+    })
+    it("o inline de que o atalho depende: o ContextItem poe o atalho no data-title do span.item do grupo", () => {
+        const item = ler("src/frontend/components/context/ContextItem.svelte")
+        expect(item).toContain('<span class="item" data-title={group && !menu?.tooltip ? `${shortcut}` : customTitle || ""}>')
+        expect(item).toContain("data-title={translateText(menu?.tooltip || \"\")}")
+        expect(ler("public/lang/pt_BR.json")).toContain('"remove_group": "Remover grupo do layout"')
+        expect(ler("src/frontend/utils/shortcuts.ts")).toMatch(/Delete: \(\) => \(get\(contextActive\) \|\| \(naoEMostrar\(\) && get\(selected\)\.id === "slide"\) \? null : deleteAction\(get\(selected\), "remove"\)\)/)
     })
 })
