@@ -12,6 +12,7 @@ import { actions, activeFocus, activeProject, activeRename, activeShow, activeTi
 import { isMainWindow, isOutputWindow, newToast } from "../../utils/common"
 import { indiceDaFoto, mesmoSlideDaFoto, podeTerFoto, tirarFoto } from "../../utils/aliancaFoto"
 import { destinoRecusaTecla } from "../../utils/aliancaModo"
+import { intercalarLingua, separarModeloDaLingua, temConteudoNaLingua } from "../../utils/aliancaLinguaSaida"
 import { destinoDoEnvio, recusarNoModo, semDesvio } from "../../utils/aliancaSoRetorno"
 import { aceitaNoModo, oQueRecusou } from "../../utils/aliancaSoRetornoLogica"
 import { resolverFim } from "../../utils/aliancaMidiaNaSaidaLogica"
@@ -1755,7 +1756,21 @@ export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles
         if (get(templates)[templateId]) template = get(templates)[templateId]
     }
 
+    // AliancaShow, leva K (segunda lingua): com a lingua ligada NESTA saida (style.aliancaLingua, escrito pelo Visual) e o modelo apontando o
+    // irmao (settings.aliancaLingua), o slide que tem a lingua usa o irmao (caixa mais alta, PT menor). Sem isso: o modelo de sempre.
+    const lingua = isScripture ? "" : (currentStyle as any).aliancaLingua
+    const irmaoId = (template?.settings as any)?.aliancaLingua
+    if (lingua && irmaoId && get(templates)[irmaoId] && temConteudoNaLingua(slideDoOut(outSlide), lingua)) template = get(templates)[irmaoId]
+
     return template
+}
+
+/** AliancaShow, leva K: o slide que esta (ou iria) no ar: o da foto, senao o do show (mesma conta de getOutputLines) */
+function slideDoOut(outSlide: OutSlide | null): Slide | null {
+    if (!outSlide?.id || outSlide.id === "temp" || outSlide.id === "tempText") return null
+    if (outSlide.foto?.slide) return outSlide.foto.slide
+    const ref = _show(outSlide.id).layouts([outSlide.layout]).ref()[0]
+    return _show(outSlide.id).slides([ref?.[outSlide.index ?? -1]?.id]).get()[0] || null
 }
 
 export function slideHasAutoSizeItem(slide: Slide | Template) {
@@ -1771,7 +1786,10 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
     const customDynamicValues = isDrawerScripture ? outSlide.customDynamicValues : slideDynamicValues
 
     const template = getStyleTemplate(outSlide, currentStyle, customDynamicValues)
-    const templateItems = template.items || []
+    // AliancaShow, leva K: no irmao da segunda lingua, a caixa da traducao sai do merge (vira so o estilo do pedaco intercalado)
+    const lingua = !isDrawerScripture && (template?.settings as any)?.aliancaLinguaIrmao ? (currentStyle as any)?.aliancaLingua || "" : ""
+    const doIrmao = lingua ? separarModeloDaLingua(template.items || []) : null
+    const templateItems = doIrmao ? (doIrmao.itens as Item[]) : template.items || []
     const mode = template?.settings?.mode
 
     // console.log("[DEBUG - setTemplateStyle]", {
@@ -1784,8 +1802,9 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
     //     outputId
     // })
 
-    const newItems = mergeWithTemplate(slideItems || [], templateItems, true, true, false, mode, customDynamicValues) || []
+    let newItems = mergeWithTemplate(slideItems || [], templateItems, true, true, false, mode, customDynamicValues) || []
     newItems.push(...getSlideItemsFromTemplate(template.settings || {}))
+    if (doIrmao) newItems = intercalarLingua(newItems, slideDoOut(outSlide), lingua, doIrmao.estilo)
 
     // console.log("[DEBUG - setTemplateStyle] After merge", {
     //     newItemsCount: newItems.length,
