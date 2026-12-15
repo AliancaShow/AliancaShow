@@ -72,3 +72,46 @@ describe("catchErrors (ligarErrosSoltos)", () => {
         expect(gravar).toHaveBeenCalledTimes(3) // o filtrado nao chega a gravar
     })
 })
+
+describe("ponte da partida (isProd, antes do catchErrors)", () => {
+    it("liga um ouvinte que nunca lanca e chama aoErro com a mensagem; o catchErrors tira a ponte e liga os dele (uma ponte so)", async () => {
+        vi.resetModules()
+        const mod = await import("./aliancaErroSolto")
+        const on = vi.spyOn(process, "on").mockImplementation((() => process) as any)
+        const off = vi.spyOn(process, "removeListener").mockImplementation((() => process) as any)
+        const aoErro = vi.fn()
+        mod.ligarPonteDeErro(aoErro)
+        mod.ligarPonteDeErro(aoErro)
+        expect(on.mock.calls.filter((c) => c[0] === "uncaughtException")).toHaveLength(1)
+        const ponte = on.mock.calls[0][1] as (e: unknown) => void
+        expect(() => ponte(null)).not.toThrow()
+        const erro = new Error("antes do LOADED")
+        expect(() => ponte(erro)).not.toThrow()
+        expect(aoErro).toHaveBeenLastCalledWith("antes do LOADED", erro)
+        expect(mod.ponteDeErroLigada()).toBe(true)
+        mod.ligarErrosSoltos(() => {})
+        expect(off).toHaveBeenCalledWith("uncaughtException", ponte)
+        expect(mod.ponteDeErroLigada()).toBe(false)
+        expect(on.mock.calls.map((c) => c[0])).toEqual(["uncaughtException", "uncaughtException", "unhandledRejection"])
+    })
+    it("o LOADED solta a ponte mesmo sem catchErrors (dev ou isProd falso); soltar duas vezes nao quebra", async () => {
+        vi.resetModules()
+        const mod = await import("./aliancaErroSolto")
+        vi.spyOn(process, "on").mockImplementation((() => process) as any)
+        const off = vi.spyOn(process, "removeListener").mockImplementation((() => process) as any)
+        mod.ligarPonteDeErro(() => {})
+        mod.soltarPonteDeErro()
+        mod.soltarPonteDeErro()
+        expect(off).toHaveBeenCalledTimes(1)
+        expect(mod.ponteDeErroLigada()).toBe(false)
+    })
+    it("um aoErro que lanca nao escapa", async () => {
+        vi.resetModules()
+        const mod = await import("./aliancaErroSolto")
+        const on = vi.spyOn(process, "on").mockImplementation((() => process) as any)
+        mod.ligarPonteDeErro(() => {
+            throw new Error("console quebrado")
+        })
+        expect(() => (on.mock.calls[0][1] as any)("x")).not.toThrow()
+    })
+})

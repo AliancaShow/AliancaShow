@@ -33,8 +33,37 @@ export function criarTratarErroSolto(deps: DepsErroSolto) {
     }
 }
 
-/** os dois ouvintes do processo (so no app empacotado: catchErrors) */
+/**
+ * A PONTE (ligada na partida pelo init.ts com o MESMO `isProd` que liga o catchErrors): o catchErrors so liga depois do LOADED. Antes disso uma
+ * excecao solta caia no ouvinte padrao do Electron, que abre a caixa "A JavaScript error occurred in the main process" e TRAVA o processo
+ * principal ate alguem clicar OK. A ponte e um ouvinte que nunca lanca: a excecao ja foi ao quedas.log (uncaughtExceptionMonitor); a ponte
+ * chama `aoErro` (o init.ts poe no console e abre uma caixa que NAO trava, uma vez). Sai no LOADED (soltarPonteDeErro, em todo caso) e no
+ * catchErrors (ligarErrosSoltos): dali em diante o comportamento e o de sempre.
+ */
+let ponte: ((err: unknown) => void) | null = null
+export function ligarPonteDeErro(aoErro: (mensagem: string, err: unknown) => void) {
+    if (ponte) return
+    ponte = (err: unknown) => {
+        try {
+            aoErro(textoDoErro(err).mensagem, err)
+        } catch {
+            // nunca lanca
+        }
+    }
+    process.on("uncaughtException", ponte)
+}
+export function soltarPonteDeErro() {
+    if (!ponte) return
+    process.removeListener("uncaughtException", ponte)
+    ponte = null
+}
+export function ponteDeErroLigada(): boolean {
+    return !!ponte
+}
+
+/** os dois ouvintes do processo (so no app empacotado: catchErrors). Tira a ponte da partida, se houver */
 export function ligarErrosSoltos(tratar: (err: unknown, tipo?: TipoDeErroSolto) => unknown) {
+    soltarPonteDeErro()
     process.on("uncaughtException", (err) => {
         tratar(err)
     })

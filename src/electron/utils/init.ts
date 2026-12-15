@@ -1,5 +1,6 @@
-import { app, screen, type BrowserWindow } from "electron"
+import { app, dialog, screen, type BrowserWindow } from "electron"
 import { isProd, isWindows, setAutoProfile } from ".."
+import { ligarPonteDeErro, soltarPonteDeErro } from "../IPC/aliancaErroSolto"
 import { catchErrors } from "../IPC/responsesMain"
 import { OutputHelper } from "../output/OutputHelper"
 import { appDataPath } from "../data/store"
@@ -12,6 +13,9 @@ export function parseCommandLineArgs() {
     // leva K: o registro de queda liga aqui porque esta e a primeira chamada nossa no topo do index.ts (antes do ready: o crashReporter
     // precisa disso). O index.ts e do fecho da ancora; a sessao so comeca no ready, na instancia que tem a trava
     ligarRegistroDeQueda(appDataPath)
+    // leva K (ponte): com o MESMO isProd que liga o catchErrors (mainWindowInitialize), uma excecao solta antes do LOADED nao abre a caixa do
+    // Electron que trava o principal; vai ao quedas.log (registro), ao console e a uma caixa que nao trava (uma vez)
+    if (isProd) ligarPonteDeErro(erroNaPartida)
 
     const result: { profile?: string } = {}
     if (!isProd) return result
@@ -28,8 +32,31 @@ export function parseCommandLineArgs() {
     return result
 }
 
+let erroNaPartidaMostrado = false
+/** a falha na partida nunca fica muda: console e uma caixa NAO modal (showMessageBox assincrono: o processo principal segue), uma vez */
+function erroNaPartida(mensagem: string) {
+    console.error("[registro] excecao solta antes da tela carregar (o app segue):", mensagem)
+    if (erroNaPartidaMostrado) return
+    erroNaPartidaMostrado = true
+    const mostrar = () =>
+        dialog
+            .showMessageBox({
+                type: "error",
+                title: "AliançaShow",
+                message: "O AliançaShow teve um erro ao abrir.",
+                detail: `${mensagem}\n\nO erro foi salvo no registro de quedas. Se a tela não abrir, feche e abra o AliançaShow de novo.`,
+                buttons: ["OK"],
+                noLink: true
+            })
+            .catch((e) => console.error("[registro] caixa do erro na partida", e))
+    if (app.isReady()) mostrar()
+    else app.whenReady().then(mostrar, () => {})
+}
+
 // get LOADED message from frontend
 export function mainWindowInitialize() {
+    // a ponte da partida sai no LOADED em todo caso (com ou sem catchErrors): dali em diante o comportamento e o de sempre
+    soltarPonteDeErro()
     // AliancaShow (A2): desligar/reiniciar o Windows com o app aberto grava antes de fechar
     ligarFimDeSessao()
 
