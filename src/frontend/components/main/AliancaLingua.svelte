@@ -3,15 +3,18 @@
     // ja usa para o PT, ou colada), cortada em secoes; a direita os slides PT na ordem do arranjo, sem repeticao, com a sugestao automatica
     // (secao com parte pelos blocos da leva H, depois linha com linha). Faixa de corte entre cartoes (arrastar ou ▲▼), Alt+↑/↓ move a linha,
     // clicar numa secao aplica no cartao marcado, "tentar linha a linha" desfaz um bloco. Rascunho de maquina so nas linhas vazias ("máq").
-    // Nada e gravado ate "Gravar" (uma entrada de historico: Ctrl+Z desfaz). A conta: utils/aliancaLinguaAlinhar.ts.
+    // Nada e gravado ate "Gravar" (uma entrada de historico: Ctrl+Z desfaz, depois de fechar). A conta: utils/aliancaLinguaAlinhar.ts.
+    // Revisao: cada resposta da internet/maquina leva a `sessao` em que foi pedida (fechar/abrir outra musica no meio descarta o resultado);
+    // Gravar so regrava os cartoes mexidos (o "rev" dos outros fica).
     import { tick } from "svelte"
     import { showsCache } from "../../stores"
+    import { lotePartes } from "../../utils/aliancaPartesLote"
     import { loadShows } from "../helpers/setShow"
     import { escFechou } from "../../utils/aliancaToque"
     import { editorDaLingua } from "../../utils/aliancaLinguaEstado"
-    import { fecharEditorDaLingua, gravarLingua, internetDaLingua, medirNaoCabe, tirarLingua } from "../../utils/aliancaLingua"
+    import { FalhaDaMaquina, fecharEditorDaLingua, gravarLingua, internetDaLingua, medirNaoCabe, tirarLingua } from "../../utils/aliancaLingua"
     import { CODIGOS_LINGUA, type CodigoLingua } from "../../utils/aliancaLinguaSaida"
-    import { alinhar, aplicarSecao, cartoesDoShow, escreverBloco, escreverLinha, linhaALinha, linhasUsadas, moverCorte, moverLinha, porMaquina, rodape, secoesDoOriginal, selosDoCartao, vagas, vaziasParaMaquina, type Cartao, type SecaoOriginal } from "../../utils/aliancaLinguaAlinhar"
+    import { alinhar, aplicarSecao, cartoesDoShow, cartoesMudados, escreverBloco, escreverLinha, linhaALinha, linhasUsadas, moverCorte, moverLinha, porMaquina, rodape, secoesDoOriginal, selosDoCartao, vagas, vaziasParaMaquina, type Cartao, type SecaoOriginal } from "../../utils/aliancaLinguaAlinhar"
     import { NOMES_PT, type GrupoGlobal } from "../../utils/aliancaPartesLogica"
 
     function portal(no: HTMLElement) {
@@ -43,13 +46,25 @@
     let colado = ""
     let resultados: any[] = []
 
+    /** a musica/lingua aberta agora: o que volta da internet depois de trocar (ou fechar) e descartado */
+    let sessao = 0
+    /** os cartoes como abriram (ou como foram gravados): Gravar so regrava os que mudaram */
+    let abertura: Cartao[] = []
+    const PAUSA_DA_MAQUINA = 350
+    const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
+    $: loteRodando = $lotePartes.fase === "rodando" || $lotePartes.fase === "aplicando"
+
     $: abrir($editorDaLingua)
     async function abrir(e: typeof $editorDaLingua) {
         if (!e) {
             aberto = null
+            sessao++
+            ocupado = false
             return
         }
         if (aberto && aberto.showId === e.showId && aberto.codigo === e.codigo) return
+        sessao++
+        ocupado = false
         aberto = e
         codigo = e.codigo
         await loadShows([e.showId])
@@ -64,6 +79,7 @@
             return
         }
         cartoes = cartoesDoShow(s, codigo)
+        abertura = cartoes
         secoes = []
         sobrando = new Set()
         marcado = 0
@@ -81,6 +97,8 @@
     }
     function trocarLingua(c: CodigoLingua) {
         if (c === codigo || !aberto) return
+        sessao++
+        ocupado = false
         codigo = c
         aberto = { ...aberto, codigo: c }
         recarregar()
@@ -124,12 +142,18 @@
             erro = "Digite o título original (o nome em inglês da música)."
             return
         }
+        if (loteRodando) {
+            erro = "O “Organizar partes” está buscando letras agora: espere terminar (duas buscas juntas fazem os sites recusarem)."
+            return
+        }
+        const minha = sessao
         ocupado = true
         erro = ""
         mensagem = "Buscando…"
         resultados = []
         try {
             const r = await internetDaLingua.perguntar({ acao: "buscar", titulo: titulo.trim(), artista: artista.trim() })
+            if (minha !== sessao) return
             if (!r) erro = "A busca não respondeu (sem internet?). Cole a letra."
             else if (r.bloqueado) erro = "O site recusou a busca agora (muitas consultas). Tente daqui a pouco ou cole a letra."
             else {
@@ -138,17 +162,20 @@
             }
             mensagem = ""
         } catch (e) {
+            if (minha !== sessao) return
             erro = "A busca falhou: " + String((e as any)?.message || e)
             mensagem = ""
         }
         ocupado = false
     }
     async function pegar(res: any) {
+        const minha = sessao
         ocupado = true
         erro = ""
         mensagem = "Trazendo a letra…"
         try {
             const r = await internetDaLingua.perguntar({ acao: "pegar", resultado: res })
+            if (minha !== sessao) return
             if (!r?.texto) {
                 erro = r?.bloqueado ? `${res.source || "O site"} recusou agora. Tente outro resultado ou cole a letra.` : `${res.source || "O site"} não trouxe a letra. Tente outro resultado ou cole.`
                 mensagem = ""
@@ -157,38 +184,49 @@
                 resultados = []
             }
         } catch (e) {
+            if (minha !== sessao) return
             erro = "Não deu para trazer a letra: " + String((e as any)?.message || e)
             mensagem = ""
         }
         ocupado = false
     }
 
-    // ---- maquina (secundario): so linhas vazias
+    // ---- maquina (secundario): so linhas vazias. Uma linha por vez com pausa; o limite (429) para tudo; toda falha e dita
     async function rascunho() {
         const vazias = vaziasParaMaquina(cartoes)
         if (!vazias.length) {
             mensagem = "Nenhuma linha vazia (o rascunho só preenche o que falta)."
             return
         }
+        const minha = sessao
         ocupado = true
         erro = ""
         mensagem = `Rascunho automático: 0 de ${vazias.length}…`
         const respostas: { i: number; j: number; texto: string | null }[] = []
         let falhas = 0
+        let motivo = ""
+        let parou = false
         for (const [k, v] of vazias.entries()) {
+            if (k > 0) await esperar(PAUSA_DA_MAQUINA)
+            if (minha !== sessao) return
             try {
                 respostas.push({ ...v, texto: await internetDaLingua.traduzir(v.pt, codigo) })
             } catch (e) {
                 falhas++
+                motivo = String((e as any)?.message || e)
                 respostas.push({ ...v, texto: null })
-                if (falhas >= 3 && respostas.every((r) => !r.texto)) break
+                if (e instanceof FalhaDaMaquina && e.limite) parou = true
+                else if (falhas >= 3 && respostas.every((r) => !r.texto)) parou = true
             }
+            if (minha !== sessao) return
             mensagem = `Rascunho automático: ${k + 1} de ${vazias.length}…`
+            if (parou) break
         }
         const feitas = respostas.filter((r) => r.texto && r.texto.trim()).length
+        const semResposta = vazias.length - feitas
         if (feitas) mudar(porMaquina(cartoes, respostas))
         mensagem = feitas ? `Rascunho de máquina em ${feitas} ${feitas === 1 ? "linha" : "linhas"} (cinza, “máq”). Revise antes do culto.` : ""
-        if (!feitas) erro = "O rascunho automático não respondeu (sem internet?): nada mudou."
+        if (semResposta) erro = `${semResposta} ${semResposta === 1 ? "linha ficou" : "linhas ficaram"} sem rascunho${parou ? " (parou)" : ""}: ${motivo || "sem resposta"}.${feitas ? "" : " Nada mudou."}`
         ocupado = false
     }
 
@@ -197,9 +235,11 @@
         if (!aberto) return
         const medidos = medirNaoCabe(cartoes)
         naoCabem = medidos
-        if (gravarLingua(aberto.showId, codigo, cartoes, origem, medidos.size)) {
+        const mexidos = cartoesMudados(abertura, cartoes)
+        if (gravarLingua(aberto.showId, codigo, mexidos, origem, medidos.size)) {
             mexeu = false
-            mensagem = `Gravado. ${medidos.size ? `${medidos.size} ${medidos.size === 1 ? "slide passa" : "slides passam"} da caixa (selo “não cabe”).` : ""} Ctrl+Z desfaz.`
+            abertura = cartoes
+            mensagem = `Gravado (${mexidos.length} ${mexidos.length === 1 ? "slide" : "slides"}). ${medidos.size ? `${medidos.size} ${medidos.size === 1 ? "slide passa" : "slides passam"} da caixa (selo “não cabe”).` : ""} Feche e use Ctrl+Z para desfazer.`
         }
     }
     function tirar() {
@@ -265,7 +305,14 @@
         // o editor e modal: as teclas do telao (setas, espaco, F1...) nao passam enquanto ele esta aberto
         const alvo = e.target as HTMLElement
         const campo = alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA")
-        if (!campo && !(e.ctrlKey && (e.key === "z" || e.key === "y"))) e.stopImmediatePropagation()
+        // Ctrl+Z/Y do app (desfazer o historico) fica para depois de fechar: com o editor aberto os cartoes na tela nao seriam relidos.
+        // Dentro de um campo o desfazer do proprio campo continua (nao ha preventDefault la)
+        const desfazer = (e.ctrlKey || e.metaKey) && ["z", "y"].includes(e.key.toLowerCase())
+        if (desfazer && !campo) {
+            e.preventDefault()
+            mensagem = "Ctrl+Z desfaz o que foi gravado depois de fechar o editor."
+        }
+        if (!campo || desfazer) e.stopImmediatePropagation()
     }
 </script>
 
@@ -294,7 +341,7 @@
                 <div class="painel" data-acao="lingua-painel-buscar">
                     <input class="edit campo" placeholder="Título original (ex.: I Surrender)" bind:value={titulo} data-acao="lingua-titulo" on:keydown={(e) => (e.stopPropagation(), e.key === "Enter" && buscar())} />
                     <input class="edit campo curto" placeholder="Artista (ex.: Hillsong)" bind:value={artista} data-acao="lingua-artista" on:keydown={(e) => (e.stopPropagation(), e.key === "Enter" && buscar())} />
-                    <button type="button" class="bt pri" disabled={ocupado} data-acao="lingua-buscar-ir" on:click={buscar}>Buscar</button>
+                    <button type="button" class="bt pri" disabled={ocupado || loteRodando} title={loteRodando ? "O “Organizar partes” está buscando letras agora: espere terminar" : ""} data-acao="lingua-buscar-ir" on:click={buscar}>Buscar</button>
                     <span class="mudo">a mesma busca de letras do app (Genius e Ultimate Guitar)</span>
                     {#if resultados.length}
                         <div class="resultados" data-acao="lingua-resultados">
@@ -367,7 +414,7 @@
                 <span data-acao="lingua-rodape">{textoRodape}</span>
                 <button type="button" class="bt sec mini2" data-acao="lingua-tirar" title="Apaga só esta língua desta música (Ctrl+Z desfaz)" on:click={tirar}>Tirar o {codigo.toUpperCase()} desta música</button>
                 <span class="esp" />
-                <span class="kbd">Enter: próxima linha · Alt+↑/↓: mover a linha para o slide vizinho · Ctrl+Z desfaz o que foi gravado</span>
+                <span class="kbd">Enter: próxima linha · Alt+↑/↓: mover a linha para o slide vizinho · Ctrl+Z (depois de fechar) desfaz o que foi gravado</span>
             </div>
         </div>
     </div>
