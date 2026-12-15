@@ -178,3 +178,15 @@ describe("desejadoDaSaida e a coluna 2ª língua (§4)", () => {
         expect(pend.aoMudar({ ...noAr, tel: { ...noAr.tel, out: { slide: { id: "show", layout: "l", index: 2 } } } }).map((e: any) => e.campo)).toContain("aliancaLingua")
     })
 })
+
+describe("filtro da biblioteca", () => {
+    it("Sem EN / Com EN: so musicas, pela lingua; sem filtro devolve igual", async () => {
+        const { filtrarPorLingua } = await import("./aliancaLinguaLogica")
+        const linhas = [{ id: "a" }, { id: "b" }, { id: "p" }]
+        const musica = (id: string) => id !== "p"
+        const tem = (id: string) => id === "a"
+        expect(filtrarPorLingua(linhas, "", musica, tem)).toBe(linhas)
+        expect(filtrarPorLingua(linhas, "com", musica, tem).map((l) => l.id)).toEqual(["a"])
+        expect(filtrarPorLingua(linhas, "sem", musica, tem).map((l) => l.id)).toEqual(["b"])
+    })
+})

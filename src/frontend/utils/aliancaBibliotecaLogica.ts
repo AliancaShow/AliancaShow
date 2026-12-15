@@ -17,17 +17,7 @@ type Categorias = { [id: string]: { icon?: string | null; isArchive?: boolean } 
  * categoria ou com categoria que não existe mais). Ficam de fora: show privado, categoria arquivada (Bíblia,
  * "Converted") e categoria que o perfil não pode ver (`acesso[categoria] === "none"`). Ordem por nome (pt, sem acento/caixa).
  */
-export function listarBiblioteca(e: {
-    shows: { [id: string]: EntradaDoIndice } | null | undefined
-    categorias: Categorias
-    acesso: { [categoria: string]: string | undefined } | null | undefined
-    tipo: TipoDaBiblioteca
-    soSemLetra?: boolean
-    ehSemLetraDe: (id: string) => boolean
-    /** leva K: "sem" = so musicas sem a 2a lingua; "com" = so as que tem. Apresentacoes nunca entram com o filtro ligado */
-    lingua?: "" | "sem" | "com"
-    temLinguaDe?: (id: string) => boolean
-}): LinhaDaBiblioteca[] {
+export function listarBiblioteca(e: { shows: { [id: string]: EntradaDoIndice } | null | undefined; categorias: Categorias; acesso: { [categoria: string]: string | undefined } | null | undefined; tipo: TipoDaBiblioteca; soSemLetra?: boolean; ehSemLetraDe: (id: string) => boolean }): LinhaDaBiblioteca[] {
     const musicas = categoriasDeMusica(e.categorias as Parameters<typeof categoriasDeMusica>[0])
     const acesso = e.acesso || {}
     const saida: LinhaDaBiblioteca[] = []
@@ -40,7 +30,6 @@ export function listarBiblioteca(e: {
         if ((e.tipo === "musicas") !== ehMusica) continue
         const semLetra = ehMusica && e.ehSemLetraDe(id)
         if (e.soSemLetra && !semLetra) continue
-        if (e.lingua && (!ehMusica || (e.lingua === "com") !== !!e.temLinguaDe?.(id))) continue
         saida.push({ id, nome: s.name || "", categoria: s.category || null, semLetra })
     }
     return saida.sort((a, b) => a.nome.localeCompare(b.nome, "pt", { sensitivity: "base" }) || a.id.localeCompare(b.id))

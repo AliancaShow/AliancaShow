@@ -5,9 +5,9 @@
     import { onDestroy } from "svelte"
     import { activeProfile, activeProject, drawerTabsData, outLocked, activeShow, categories, editingProjectTemplate, projects, selected, shows, showsCache, textCache } from "../../stores"
     import { aplicarRecorte, recorteDeShows } from "../../utils/aliancaArvoreLogica"
-    import { buscaDaBiblioteca, linguaNaBiblioteca, soSemLetraNaBiblioteca } from "../../utils/aliancaBibliotecaEstado"
-    import { linguaDaCobertura } from "../../utils/aliancaLinguaEstado"
-    import { lerIndice, temLingua } from "../../utils/aliancaLinguaLogica"
+    import { buscaDaBiblioteca, soSemLetraNaBiblioteca } from "../../utils/aliancaBibliotecaEstado"
+    import { linguaDaCobertura, linguaNaBiblioteca } from "../../utils/aliancaLinguaEstado"
+    import { filtrarPorLingua, lerIndice, temLingua } from "../../utils/aliancaLinguaLogica"
     import { special } from "../../stores"
     import { idsNoCulto, listarBiblioteca, textoVazio, type LinhaDaBiblioteca } from "../../utils/aliancaBibliotecaLogica"
     import { categoriasDeMusica, ehSemLetra } from "../../utils/aliancaSemLetraLogica"
@@ -38,7 +38,7 @@
     // 26/nov (cabine): sem o "Musicas / Apresentacoes" do funil (repetia as categorias da arvore). "Todos" = os dois tipos; a categoria recorta;
     // "Sem letra" e "Sem categoria" sao os filtros. Antes, com uma categoria aberta, o tipo do funil era ignorado e a lista parecia sem filtro.
     $: base = aplicarRecorte(
-        [...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "musicas", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe, lingua: filtroLingua, temLinguaDe }), ...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "apresentacoes", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe, lingua: filtroLingua, temLinguaDe })].sort((a, b) => a.nome.localeCompare(b.nome, "pt", { sensitivity: "base" }) || a.id.localeCompare(b.id)),
+        filtrarPorLingua([...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "musicas", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe }), ...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "apresentacoes", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe })].sort((a, b) => a.nome.localeCompare(b.nome, "pt", { sensitivity: "base" }) || a.id.localeCompare(b.id)), filtroLingua, (id) => musicasCat.has($shows[id]?.category || ""), temLinguaDe),
         recorte,
         $categories
     )

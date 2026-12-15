@@ -12,8 +12,6 @@ export const abaLateral = writable<AbaLateral>("culto")
 export const buscaDaBiblioteca = writable("")
 export const tipoDaBiblioteca = writable<TipoDaBiblioteca>("musicas")
 export const soSemLetraNaBiblioteca = writable(false)
-/** leva K: "Sem EN" / "Com EN" (so aparece com a segunda lingua ligada ou "Ver cobertura"); "" = sem filtro */
-export const linguaNaBiblioteca = writable<"" | "sem" | "com">("")
 
 let iniciado = false
 

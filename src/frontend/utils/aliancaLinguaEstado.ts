@@ -13,3 +13,7 @@ export const verCobertura = writable(false)
 export const linguaDaCobertura = derived([segundaLingua, ultimaLingua, verCobertura], ([l, u, v]) => l || (v ? u : null))
 /** o editor de alinhamento aberto: a musica e a lingua; null = fechado */
 export const editorDaLingua = writable<{ showId: string; codigo: CodigoLingua } | null>(null)
+
+/** o filtro "Sem EN" / "Com EN" da biblioteca (so vale com a lingua ligada ou "Ver cobertura"); "" = sem filtro */
+export type FiltroDeLingua = "" | "sem" | "com"
+export const linguaNaBiblioteca = writable<FiltroDeLingua>("")

@@ -255,3 +255,12 @@ export function irmaoDoModelo(modelo: any, nome: string): any {
     irmao.items = itens
     return irmao
 }
+
+/**
+ * o filtro "Sem EN" / "Com EN" da biblioteca sobre as linhas ja listadas: com o filtro ligado so entram musicas
+ * (apresentacao nao tem segunda lingua), as que tem ("com") ou nao tem ("sem") a lingua no indice
+ */
+export function filtrarPorLingua<T extends { id: string }>(linhas: T[], filtro: "" | "sem" | "com", ehMusica: (id: string) => boolean, temLinguaDe: (id: string) => boolean): T[] {
+    if (!filtro) return linhas
+    return linhas.filter((l) => ehMusica(l.id) && (filtro === "com") === temLinguaDe(l.id))
+}
