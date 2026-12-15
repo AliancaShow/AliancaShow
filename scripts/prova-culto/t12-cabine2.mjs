@@ -1,6 +1,8 @@
 // Rodada da cabine, 18/nov, fase 2 (C1-C6, D1): fumaca com cliques e teclas REAIS (nunca force) contra o Show de dev (CDP, FS_CDP_PORTA).
 //   node scripts/prova-culto/t12-cabine2.mjs <pasta-de-prints>
-//   C1 cartao de midia: thumb = ao ar; faixa do nome so seleciona; ＋ com alvo de 38 px; duracao; no ar = cartao vermelho; clique no que ja esta no ar REINICIA (2o clique < 700 ms ignorado)
+//   C1 cartao de midia: thumb = ao ar; faixa do nome so seleciona; duracao; no ar = cartao vermelho; clique no que ja esta no ar REINICIA (2o clique < 700 ms ignorado)
+//      leva J: o ＋ do cartao saiu (punha no fim do roteiro sem perguntar). A midia vai ao roteiro pelo botao direito → Adicionar ao roteiro → bloco;
+//      o canto do thumb mostra so o selo ✓ quando ja esta no roteiro (sem clique)
 import { mkdirSync, writeFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 import { join as juntar } from "node:path"
@@ -45,8 +47,7 @@ try {
     ok("C1 faixa do nome de 30 px logo abaixo do thumb, dentro do cartao", pe && th && Math.abs(pe.h - 30) <= 1 && pe.y >= th.y + th.h - 1 && pe.y <= th.y + th.h + 4, JSON.stringify({ th, pe }))
     const eng = await caixa(`${cartao("v1")}.querySelector('.eng')`)
     ok("C1 engrenagem de 24 px alinhada a direita na faixa do nome", eng && Math.abs(eng.w - 24) <= 1 && eng.x + eng.w <= pe.x + pe.w + 1 && eng.y >= pe.y, JSON.stringify(eng))
-    const mais = await caixa(`${cartao("v1")}.querySelector('.mais')`)
-    ok("C1 alvo do ＋ de 38 x 38 no canto inferior direito do thumb", mais && Math.abs(mais.w - 38) <= 1 && Math.abs(mais.h - 38) <= 1 && Math.abs(mais.x + mais.w - (th.x + th.w)) <= 1 && Math.abs(mais.y + mais.h - (th.y + th.h)) <= 1, JSON.stringify({ mais, th }))
+    ok("C1 (leva J) o cartao nao tem mais o ＋ (nem o selo ✓ enquanto nao esta no roteiro)", (await dom(`!${cartao("v1")}.querySelector('.mais')`)) === true)
     const dur = await dom(`${cartao("v1")}.querySelector('.dur')?.innerText`)
     ok("C1 duracao do video no canto superior (m:ss)", /^[0-9]+:[0-9][0-9]/.test(dur || ""), String(dur))
     ok("C1 video em repeticao ganha o ↻ ao lado da duracao", (await dom(`!!${cartao("v1")}.querySelector('[data-acao=midia-repete]')`)) === true)
@@ -61,13 +62,27 @@ try {
     await clicarEm(j, pe.x + 30, pe.y + 15)
     await esperar(700)
     ok("C1 clicar na faixa do nome NAO manda ao ar", (await fundo()) === null, String(await fundo()))
-    // ---------- ＋ com o alvo de 38 px: clicar numa parte do alvo FORA do quadrado de 26 px (6 px para cima e para a esquerda) ainda cai no ＋
+    // ---------- leva J: botao direito → Adicionar ao roteiro → bloco (o f3 nao tem blocos: uma vaga so, "No roteiro")
     const r0 = await nRoteiro()
-    await clicarEm(j, mais.x + 5, mais.y + 5)
-    await esperar(700)
-    ok("C1 clicar no alvo de 38 px (fora dos 26 px visiveis) poe no roteiro e NAO manda ao ar", (await nRoteiro()) === r0 + 1 && (await fundo()) === null, JSON.stringify({ r0, r1: await nRoteiro(), f: await fundo() }))
-    await esperar(300)
-    ok("C1 depois de adicionado o ＋ vira ✓ verde", (await dom(`${cartao("v1")}.querySelector('.mais').classList.contains('ok')`)) === true)
+    {
+        const cx = th.x + th.w / 2, cy = th.y + th.h / 2
+        await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: cx, y: cy })
+        await j.enviar("Input.dispatchMouseEvent", { type: "mousePressed", x: cx, y: cy, button: "right", clickCount: 1 })
+        await j.enviar("Input.dispatchMouseEvent", { type: "mouseReleased", x: cx, y: cy, button: "right", clickCount: 1 })
+        await esperar(500)
+        const item = `[...document.querySelectorAll('.contextMenu div')].reverse().find(d=>d.children.length<4 && d.innerText.trim().startsWith("Adicionar ao roteiro"))`
+        const a = await localizar(j, item)
+        if (!a.ok) throw new Error("menu do cartao sem 'Adicionar ao roteiro': " + a.motivo)
+        await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: a.x, y: a.y })
+        await esperar(600)
+        const vaga = await localizar(j, `[...document.querySelectorAll('.contextMenu div')].filter(d=>d.children.length<4 && d.innerText.trim() && !d.innerText.includes("Adicionar ao roteiro") && d.getBoundingClientRect().left > ${a.x})[0]`)
+        if (!vaga.ok) throw new Error("submenu de blocos nao abriu: " + vaga.motivo)
+        await clicarEm(j, vaga.x, vaga.y)
+        await esperar(900)
+    }
+    ok("C1 botao direito → Adicionar ao roteiro → bloco: poe no roteiro e NAO manda ao ar", (await nRoteiro()) === r0 + 1 && (await fundo()) === null, JSON.stringify({ r0, r1: await nRoteiro(), f: await fundo() }))
+    const mais = await caixa(`${cartao("v1")}.querySelector('.mais')`)
+    ok("C1 no roteiro: o selo ✓ verde no canto inferior direito do thumb (sem clique)", !!mais && (await dom(`${cartao("v1")}.querySelector('[data-acao=midia-no-roteiro]')?.classList.contains('ok')`)) === true && Math.abs(mais.x + mais.w - (th.x + th.w)) <= 1 && Math.abs(mais.y + mais.h - (th.y + th.h)) <= 1, JSON.stringify({ mais, th }))
 
     // ---------- thumb: clique simples vai ao ar
     await clicarEm(j, th.x + th.w / 2, th.y + th.h / 2)
@@ -182,47 +197,51 @@ try {
     ok("C3 Desligar volta ao cabecalho NO AR, nos mesmos y", (await dom(`!document.querySelector('[data-acao=faixa-so-retorno]') && document.querySelector('[data-acao=topo-no-ar]').innerText.includes('NO AR')`)) === true && y3.tela === y0.tela && y3.transporte === y0.transporte, JSON.stringify(y3))
     await j.ev(`S.outputs.update(a=>{delete a.ret_c3; return a}); return 1`)
 
-    // ---------- C6: a arvore (4 raizes; clicar na raiz = tudo; filhos direto)
+    // ---------- C6: a biblioteca. Desde 26/nov (4174d31) as 4 raizes sao ABAS fixas na barra (AliancaBibliotecaAbas) e a arvore mostra so o que mora na
+    // aba aberta; o filtro "Sem categoria" foi para o funil. A regra da C6 continua: aba = tudo dela, filhos direto embaixo.
     const arv = () => dom(`[...document.querySelectorAll('[data-acao=arvore] button')].map(b=>b.innerText.split(String.fromCharCode(10)).join(' ').trim())`)
-    const raizes = () => dom(`[...document.querySelectorAll('[data-acao=arvore] .no')].map(b=>b.dataset.no).join(',')`)
-    const clicarNo = async (sel) => { const a = await localizar(j, `document.querySelector('[data-acao=arvore] ${sel}')`); if (!a.ok) throw new Error("no da arvore: " + sel + " " + a.motivo); await clicarEm(j, a.x, a.y); await esperar(900) }
+    const abas = () => dom(`[...document.querySelectorAll('[data-acao=biblioteca-abas] [data-aba]')].map(b=>b.dataset.aba).join(',')`)
+    const abaLigada = () => dom(`document.querySelector('[data-acao=biblioteca-abas] [aria-selected=true]')?.dataset.aba || ""`)
+    const clicarEmSel = async (expr, oque) => { const a = await localizar(j, expr); if (!a.ok) throw new Error(oque + ": " + a.motivo); await clicarEm(j, a.x, a.y); await esperar(900) }
+    const clicarNo = (sel) => clicarEmSel(`document.querySelector('[data-acao=arvore] ${sel}')`, "no da arvore " + sel)
+    const clicarAba = (id) => clicarEmSel(`document.querySelector('[data-acao=biblioteca-abas] [data-aba=${id}]')`, "aba " + id)
     const aba = () => dom(`get(S.activeDrawerTab)+":"+(get(S.drawerTabsData)[get(S.activeDrawerTab)]?.activeSubTab||"")`)
     await j.ev(`S.activeDrawerTab.set("shows"); S.drawerTabsData.update(a=>{a.shows={...a.shows,activeSubTab:"all"};return a}); await esp(900); return 1`)
-    ok("C6 so quatro raizes: Shows, Midia, Biblia, Ferramentas", (await raizes()) === "shows,media,scripture,ferramentas", await raizes())
-    const textosShows = (await arv()).join("|")
-    ok("C6 sem \"Tudo\", \"Sem etiqueta\", \"Categorias\" nem botao largo \"Nova categoria\" na arvore", !/Tudo|Sem etiqueta|Categorias|Nova categoria/.test(textosShows) && /＋ categoria/.test(textosShows), textosShows)
-    ok("C6 Shows selecionado (tudo): fundo claro na propria raiz", (await dom(`document.querySelector('[data-acao=arvore] [data-no=shows]').classList.contains('on')`)) === true)
+    ok("C6 quatro abas fixas: Shows, Midia, Biblia, Ferramentas", (await abas()) === "shows,media,scripture,ferramentas", await abas())
+    ok("C6 Shows (tudo): a aba Shows ligada e \"Todos\" marcado na arvore", (await abaLigada()) === "shows" && (await dom(`!!document.querySelector('[data-acao=arvore] [data-no=shows].on')`)) === true, (await arv()).join("|"))
     await print("c6-shows")
-    // filtro "Sem categoria" no cabecalho da lista
-    const chip = await dom(`document.querySelector('[data-acao=filtro-sem-categoria]')?.innerText.replace(/\s+/g,' ')`)
-    const chipTxt = (chip || "").split(/\s+/).join(' ').trim()
-    ok("C6 \"Sem categoria · N\" aparece no cabecalho da lista com a raiz selecionada (N > 0)", /^Sem categoria [0-9]+$/.test(chipTxt) && Number(chipTxt.split(' ').pop()) > 0, chipTxt)
+    // filtro "Sem categoria" no funil da lista
+    const abrirFunil = () => clicarEmSel(`document.querySelector('[data-acao=biblioteca-filtro]')`, "funil")
+    await abrirFunil()
+    const chipTxt = ((await dom(`document.querySelector('[data-acao=filtro-sem-categoria]')?.innerText`)) || "").split(/\s+/).join(" ").trim()
+    ok("C6 \"Sem categoria N\" aparece no funil com Shows (tudo) aberto (N > 0)", /^Sem categoria [0-9]+$/.test(chipTxt) && Number(chipTxt.split(" ").pop()) > 0, chipTxt)
     const todos = await dom(`document.querySelectorAll('[data-regiao=biblioteca] [data-show]').length`)
-    const c = await localizar(j, `document.querySelector('[data-acao=filtro-sem-categoria]')`)
-    await clicarEm(j, c.x, c.y); await esperar(900)
-    ok("C6 clicar no filtro mostra so os sem categoria", (await aba()) === "shows:unlabeled" && (await dom(`document.querySelectorAll('[data-regiao=biblioteca] [data-show]').length`)) < todos, `${await aba()} ${todos}`)
+    await clicarEmSel(`document.querySelector('[data-acao=filtro-sem-categoria]')`, "filtro sem categoria")
+    ok("C6 ligar o filtro mostra so os sem categoria", (await aba()) === "shows:unlabeled" && (await dom(`document.querySelectorAll('[data-regiao=biblioteca] [data-show]').length`)) < todos, `${await aba()} ${todos}`)
     await print("c6-sem-categoria")
-    await clicarEm(j, c.x, c.y); await esperar(700)
-    ok("C6 clicar de novo volta a tudo", (await aba()) === "shows:all")
+    if (!(await dom(`!!document.querySelector('[data-acao=filtro-sem-categoria]')`))) await abrirFunil()
+    await clicarEmSel(`document.querySelector('[data-acao=filtro-sem-categoria]')`, "filtro sem categoria")
+    ok("C6 desligar volta a tudo", (await aba()) === "shows:all", await aba())
+    await j.ev(`document.body.dispatchEvent(new MouseEvent("mousedown",{bubbles:true})); await esp(200); return 1`)
     // Ferramentas
-    await clicarNo("[data-no=ferramentas]")
+    await clicarAba("ferramentas")
     const filhosF = await arv()
-    ok("C6 Ferramentas abre com Modelos, Funcoes, Calendario e Sobreposicoes dentro", ["Modelos", "Funções", "Calendário", "Sobreposições"].every((n) => filhosF.includes(n)), filhosF.join("|"))
+    ok("C6 Ferramentas abre o 1o filho (Modelos) com Modelos, Funcoes, Calendario e Sobreposicoes na arvore", (await aba()).startsWith("templates") && ["Modelos", "Funções", "Calendário", "Sobreposições"].every((n) => filhosF.includes(n)), filhosF.join("|"))
     await print("c6-ferramentas")
     await clicarNo("[data-no=overlays]")
-    ok("C6 Sobreposicoes (filho de Ferramentas) abre a aba de sobreposicoes", (await aba()).startsWith("overlays:"), await aba())
+    ok("C6 Sobreposicoes (filho de Ferramentas) abre a aba de sobreposicoes", (await aba()).startsWith("overlays:") && (await abaLigada()) === "ferramentas", await aba())
     // Midia: Audio, Entradas e Online dentro
-    await clicarNo("[data-no=media]")
-    ok("C6 Midia selecionada = todas as midias (sub-aba all)", (await aba()) === "media:all", await aba())
+    await clicarAba("media")
+    ok("C6 Midia = todas as midias (sub-aba all)", (await aba()) === "media:all", await aba())
     const textosMidia = (await arv()).join("|")
-    ok("C6 dentro de Midia: Audio, Entradas e Online (sem o rotulo \"Pastas de midia\" nem a linha \"Midias\")", /Áudio/.test(textosMidia) && /Entradas/.test(textosMidia) && /Online/.test(textosMidia) && !/Pastas de mídia|Pastas$|Tudo/.test(textosMidia) && !(await arv()).includes("Mídias"), textosMidia)
+    ok("C6 dentro de Midia: Audio, Entradas e Online (sem o rotulo \"Pastas de midia\")", /Áudio/.test(textosMidia) && /Entradas/.test(textosMidia) && /Online/.test(textosMidia) && !/Pastas de mídia/.test(textosMidia), textosMidia)
     await print("c6-midia")
     await clicarNo("[data-no=audio]")
-    ok("C6 Audio (filho de Midia) abre a aba de audio e a raiz Midia segue aberta", (await aba()).startsWith("audio") && (await dom(`document.querySelector('[data-acao=arvore] [data-no=media]').getAttribute('aria-expanded')`)) === "true", await aba())
+    ok("C6 Audio (filho de Midia) abre a aba de audio e a aba Midia segue ligada", (await aba()).startsWith("audio") && (await abaLigada()) === "media", await aba())
     await clicarNo("[data-no=inputs]")
     const filtrosEntradas = await dom(`[...document.querySelectorAll('[data-regiao=biblioteca] button')].map(b=>b.innerText.trim())`)
     ok("C6 Entradas e UMA linha so, e a lista traz o filtro de tipo (Cameras, Telas, NDI)", (await aba()) === "media:inputs" && ["Câmeras", "Telas", "NDI"].every((n) => filtrosEntradas.includes(n)), filtrosEntradas.join("|"))
-    await clicarNo("[data-no=shows]")
+    await clicarAba("shows")
     await esperar(300)
     // achado 5 (PR #40): sub-aba vazia ou categoria que nao existe mais cai em "tudo", nao na 1a categoria
     const sub = (tab) => dom(`get(S.drawerTabsData).${tab}?.activeSubTab ?? ""`)
@@ -232,7 +251,7 @@ try {
     }
     await j.ev(`S.activeDrawerTab.set("shows"); S.drawerTabsData.update(a=>{a.shows={...a.shows,activeSubTab:"all"};return a}); await esp(500); return 1`)
     // achado 6: Modelos e Calendario abertos mostram as sub-abas/acoes deles (nada preso)
-    await clicarNo("[data-no=ferramentas]")
+    await clicarAba("ferramentas")
     await clicarNo("[data-no=templates]")
     const textosModelos = (await dom(`document.querySelector('[data-acao=arvore]').innerText`)).split(String.fromCharCode(10)).join(" | ")
     ok("C6 Modelos aberto mostra as sub-abas (Tudo) e \"Nova categoria\" dentro da arvore", /Tudo/.test(textosModelos) && /categoria/i.test(textosModelos) && (await dom(`!!document.querySelector('[data-acao=arvore] .neto')`)) === true, textosModelos)
@@ -241,7 +260,7 @@ try {
     const textosCal = (await dom(`document.querySelector('[data-acao=arvore]').innerText`)).split(String.fromCharCode(10)).join(" | ")
     ok("C6 Calendario aberto mostra as duas sub-abas e \"Importar calendario\"", /Importar/i.test(textosCal) && /Eventos/.test(textosCal) && /agenda/i.test(textosCal), textosCal)
     await print("c6-calendario")
-    await clicarNo("[data-no=shows]")
+    await clicarAba("shows")
     await esperar(300)
 
     // ---------- C5: menu "＋ Adicionar item ▾" ancorado na barra do Editar

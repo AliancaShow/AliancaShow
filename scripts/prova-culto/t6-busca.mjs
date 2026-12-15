@@ -2,10 +2,12 @@
 //   node scripts/prova-culto/t6-busca.mjs <pasta-de-prints>
 //   A. Ctrl+K abre com o foco no campo, Ctrl+K fecha; o Esc fecha, NAO limpa o telao e arma a espera dos 700 ms (o segundo Esc logo em seguida nao limpa)
 //   B. teclado do telao fica de fora: espaco e setas dentro da busca nao mexem no slide no ar
-//   C. musica: titulo e trecho da letra; setas movem a marca; Enter poe no roteiro (zero escritas em outputs); Ctrl+Enter poe no roteiro e manda o 1o slide ao ar
+//   C. musica: titulo e trecho da letra; setas movem a marca; Enter abre o seletor "Adicionar em qual bloco?" (Esc nao muda nada; respondido, entra
+//      no FIM do bloco escolhido; zero escritas em outputs); Ctrl+Enter (o mesmo do ▶) manda o 1o slide ao ar e NAO poe no roteiro (leva J)
 //   D. saida travada: Ctrl+Enter e Enter de versiculo recusam, a busca fica aberta e nada escreve em outputs
 //   E. versiculo: "Rm 8:28", "Romanos 8 28" e "Jo 3.16"; Enter manda ao ar (uma escrita no tempo da trava de 400 ms, mesmo com Enter repetido); Ctrl+Enter so abre na Biblia
-//   F. Editar: Enter num show abre no editor ("Aberto da biblioteca") e Ctrl+Enter poe no roteiro, sem nenhuma escrita em outputs; Enter de versiculo so abre; ainda em Editar
+//   F. Editar: Enter num show abre no editor ("Aberto da biblioteca") e Ctrl+Enter pergunta o bloco e poe no roteiro, sem nenhuma escrita em outputs;
+//      Enter de versiculo so abre; ainda em Editar
 //   H. correcoes da revisao (T6_SO=H roda so esta secao): Enter no debounce, selecao estavel, foco, repeticao, livro, Biblia carregando
 //      H7/H8 (leva E): nada encontrado: a linha da internet e o Enter dado com a lista ainda vazia
 //   G. acoes: "config" abre Configuracoes, "telas" abre a aba Telas; de uma pagina, Enter num show abre em Mostrar e nao manda ao ar
@@ -37,6 +39,20 @@ const digitar = async (txt) => {
 const linhas = () => dom(`[...document.querySelectorAll('[data-acao=spotlight] .linha')].map(l=>({c:l.dataset.resultado,t:l.dataset.tipo,n:l.querySelector('.nome')?.innerText,d:l.querySelector('.detalhe')?.innerText||"",sel:l.classList.contains('sel')}))`)
 const limpar = async () => { await j.ev(`S.activePopup.set(null); S.quickSearchActive.set(false); S.outLocked.set(false); S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a}); S.outputCache.set(null); return 1`); await esperar(900) }
 const projetoIds = () => dom(`get(S.projects)[get(S.activeProject)].shows.map(s=>s.id)`)
+// leva J: o seletor "Adicionar em qual bloco?" (aliancaEscolherBloco). O Ctrl+K segura o Enter por 600 ms depois de fechar (enterDepoisDeFechar):
+// a resposta vem depois disso. Sem bloco marcado, a seta para baixo marca o primeiro.
+const seletorAberto = () => dom(`!!document.querySelector('[data-acao=lista-de-blocos]')`)
+const tituloDoSeletor = () => dom(`document.body.innerText.includes("Adicionar em qual bloco?") ? "Adicionar em qual bloco?" : ""`)
+async function responderSeletor() {
+    await esperar(800)
+    if (!(await dom(`!!document.querySelector('[data-acao=lista-de-blocos] [aria-selected=true]')`))) await tecla(j, "ArrowDown")
+    const bloco = await dom(`document.querySelector('[data-acao=lista-de-blocos] [aria-selected=true]')?.innerText.trim() || ""`)
+    await tecla(j, "Enter")
+    await esperar(900)
+    return bloco
+}
+// o item entrou no FIM de um bloco: logo depois dele vem um cabecalho (section) ou o fim da lista
+const noFimDeUmBloco = (id) => dom(`(()=>{const l=get(S.projects)[get(S.activeProject)].shows; const i=l.map(s=>s.id).lastIndexOf(${JSON.stringify(id)}); return i>=0 && (i===l.length-1 || l[i+1].type==="section")})()`)
 
 try {
     await j.enviar("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
@@ -94,7 +110,7 @@ for (const id of ids.slice(0,6)) { const t=(get(S.textCache)[id]||""); const nom
     await digitar(alvoShow[0].nome)
     let l = await linhas()
     ok("C1 achou o show pelo titulo", l.some((x) => x.c === "show:" + alvoShow[0].id), JSON.stringify(l.map((x) => x.n)))
-    ok("C2 cada musica tem ＋ roteiro e ▶ (em Mostrar)", await dom(`[...document.querySelectorAll('[data-acao=spotlight] [data-tipo=show]')].every(l=>l.querySelector('[data-acao=spotlight-roteiro]') && l.querySelector('[data-acao=spotlight-tocar]'))`))
+    ok("C2 cada musica tem ▶ e nao tem mais o ＋ roteiro (leva J: o roteiro e pelo Enter, com o bloco)", await dom(`(()=>{const ls=[...document.querySelectorAll('[data-acao=spotlight] [data-tipo=show]')]; return ls.length>0 && ls.every(l=>l.querySelector('[data-acao=spotlight-tocar]') && !l.querySelector('[data-acao=spotlight-roteiro]'))})()`))
     await print("busca-musica-1920")
     if (letra) {
         await digitar(letra.palavra)
@@ -116,23 +132,36 @@ for (const id of ids.slice(0,6)) { const t=(get(S.textCache)[id]||""); const nom
         const i2 = (await linhas()).findIndex((x) => x.sel)
         ok("C4 seta para baixo move a marca e seta para cima volta", i0 === 0 && i1 === 1 && i2 === 0, `${i0}/${i1}/${i2}`)
     } else console.log("C4 pulado: so 1 resultado")
-    // Enter = roteiro, zero escritas em outputs
+    // Enter = pergunta o bloco (leva J); zero escritas em outputs
+    ok("C4b a barra diz 'pôr no roteiro…' e Ctrl+Enter 'mandar ao ar'", await dom(`(()=>{const t=document.querySelector('[data-acao=spotlight] .dicas').innerText; return t.includes('pôr no roteiro') && t.includes('mandar ao ar')})()`))
     const e0 = await escritas()
     const antesRot = await projetoIds()
     await tecla(j, "Enter")
     await esperar(900)
+    ok("C5 Enter fecha a busca e abre o seletor 'Adicionar em qual bloco?'", !(await aberta()) && (await seletorAberto()) && /Adicionar em qual bloco\?/.test(await tituloDoSeletor()), await tituloDoSeletor())
+    ok("C5b ... e nada entrou antes da resposta", (await projetoIds()).length === antesRot.length)
+    await print("busca-seletor-1920")
+    await esperar(700)
+    await tecla(j, "Escape")
+    await esperar(700)
+    ok("C6 Esc no seletor fecha e o roteiro nao muda", !(await seletorAberto()) && JSON.stringify(await projetoIds()) === JSON.stringify(antesRot))
+    await ctrlK()
+    await digitar(alvoShow[0].nome)
+    await tecla(j, "Enter")
+    await esperar(400)
+    const bloco = await responderSeletor()
     const depRot = await projetoIds()
-    ok("C5 Enter poe o show no fim do roteiro", depRot.length === antesRot.length + 1 && depRot.at(-1) === alvoShow[0].id, `${antesRot.length}->${depRot.length}`)
-    ok("C6 Enter fechou a busca", !(await aberta()))
-    ok("C7 Enter nao escreveu em outputs", (await escritas()) === e0, `${e0}->${await escritas()}`)
-    // Ctrl+Enter = roteiro + 1o slide no ar
+    ok("C6b respondido: o show entra no FIM do bloco escolhido", depRot.length === antesRot.length + 1 && depRot.includes(alvoShow[0].id) && (await noFimDeUmBloco(alvoShow[0].id)) && !(await seletorAberto()), `bloco=${bloco} ${antesRot.length}->${depRot.length}`)
+    ok("C7 o Enter (busca e seletor) nao escreveu em outputs", (await escritas()) === e0, `${e0}->${await escritas()}`)
+    // Ctrl+Enter = 1o slide no ar, sem roteiro (o mesmo do ▶)
+    const antesC8 = await projetoIds()
     await ctrlK()
     await digitar(alvoShow[1].nome)
     await tecla(j, "Enter", { ctrl: true })
     await esperar(1500)
     const ar = await noAr()
     ok("C8 Ctrl+Enter manda o 1o slide ao ar", !!ar && ar.startsWith(alvoShow[1].id + "#"), String(ar))
-    ok("C9 ... e o show entrou no roteiro", (await projetoIds()).includes(alvoShow[1].id))
+    ok("C9 ... e NAO pos no roteiro nem abriu o seletor", JSON.stringify(await projetoIds()) === JSON.stringify(antesC8) && !(await seletorAberto()))
     await limpar()
 
     // ---------- D (travada)
@@ -228,8 +257,10 @@ for (const id of ids.slice(0,6)) { const t=(get(S.textCache)[id]||""); const nom
     await digitar(alvoShow[2].nome)
     const rot2 = (await projetoIds()).length
     await tecla(j, "Enter", { ctrl: true })
-    await esperar(900)
-    ok("F7 Ctrl+Enter poe no roteiro (Editar)", (await projetoIds()).length === rot2 + 1)
+    await esperar(400)
+    ok("F7a Ctrl+Enter em Editar pergunta o bloco", await seletorAberto())
+    const blocoF = await responderSeletor()
+    ok("F7 respondido, o show entra no fim do bloco e continua em Editar", (await projetoIds()).length === rot2 + 1 && (await noFimDeUmBloco(alvoShow[2].id)) && (await dom(`get(T.tela)==="editar"`)), `bloco=${blocoF}`)
     await print("busca-editar-1920")
     await ctrlK()
     await digitar("Jo 3.16")
