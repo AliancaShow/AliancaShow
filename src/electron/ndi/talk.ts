@@ -3,6 +3,8 @@ import type { Message } from "../../types/Socket"
 import { CaptureHelper } from "../capture/CaptureHelper"
 import { confirmarJanela, listarJanelas, resolverJanelaSalva } from "./aliancaFontesJanela"
 import { NdiReceiver } from "./NdiReceiver"
+import { chaveDaFonte } from "./aliancaFontesLogica"
+import { migalha } from "../utils/aliancaMigalhas"
 
 export async function receiveNDI(e: Electron.IpcMainEvent, msg: Message) {
     let data
@@ -45,11 +47,13 @@ type Assinar = { pagina: string; token: string; fonte: any; teto: number }
 const fonteAoVivo = {
     ALIANCA_FONTE_ASSINAR: (wc: Electron.WebContents, d: Assinar) => {
         vigiar(wc)
+        migalha("fonte-on", chaveDaFonte(d?.fonte) || "?")
         const r = NdiReceiver.fontes.assinar(wc.id, d?.pagina, d?.token, d?.fonte, d?.teto)
         if (!r.ok) console.error("[AliancaShow] fonte ao vivo recusada:", r.motivo, JSON.stringify(d?.fonte))
         return undefined
     },
     ALIANCA_FONTE_SOLTAR: (wc: Electron.WebContents, d: { pagina: string; token: string }) => {
+        migalha("fonte-off", "janela " + wc.id)
         NdiReceiver.fontes.soltar(wc.id, d?.pagina, d?.token)
         return undefined
     },

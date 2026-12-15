@@ -55,3 +55,34 @@ describe("exitApp espera a gravacao do main", () => {
         expect(m.ordem).toEqual(["closeAllOutputs"])
     })
 })
+
+// leva K (registro de queda): a origem do fechar e o X com a tela principal caida
+describe("callClose e a origem do fechar", () => {
+    it("X normal: preventDefault (o renderer grava e responde) e origem 'x'", async () => {
+        const { callClose } = await import("./close")
+        const mig = await import("./aliancaMigalhas")
+        const e = { preventDefault: vi.fn() } as any
+        callClose(e)
+        expect(e.preventDefault).toHaveBeenCalled()
+        expect(mig.origemDoFechar().origem).toBe("x")
+    })
+    it("tela principal caida: o X fecha direto (sem preventDefault), origem 'x-sem-tela'", async () => {
+        const { callClose } = await import("./close")
+        const mig = await import("./aliancaMigalhas")
+        mig.definirPrincipalSemTela(true)
+        const e = { preventDefault: vi.fn() } as any
+        callClose(e)
+        expect(e.preventDefault).not.toHaveBeenCalled()
+        expect(mig.origemDoFechar().origem).toBe("x-sem-tela")
+    })
+    it("exitApp: grava 'fechou' antes do app.exit de 500 ms", async () => {
+        const { exitApp } = await import("./close")
+        const mig = await import("./aliancaMigalhas")
+        const passos: string[] = []
+        mig.quandoSairDeVez((p) => passos.push(p))
+        await exitApp()
+        await vi.advanceTimersByTimeAsync(600)
+        expect(passos).toEqual(["app.exit depois de 500 ms"])
+        expect(mig.origemDoFechar().caminho).toEqual(["exitApp", "app.exit depois de 500 ms"])
+    })
+})

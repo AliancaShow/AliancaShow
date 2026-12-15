@@ -12,6 +12,7 @@ import { OutputHelper } from "../output/OutputHelper"
 import { ALIANCA_FONTE_ESTADO, FontesAoVivo, type GrandioseNdi } from "./aliancaFontesNdi"
 import { getStore } from "../data/store"
 import { NdiSender } from "./NdiSender"
+import { migalha } from "../utils/aliancaMigalhas"
 
 let warned = false
 const loadGrandiose = async () => {
@@ -41,11 +42,13 @@ function nomesNdiDoApp(): string[] {
 /** o gc() do V8 sem a flag de linha de comando (o index.ts e do fecho): so para fechar a conexao de um receptor NDI solto (M1) */
 let gcDoV8: (() => void) | null = null
 function coletarLixo() {
+    migalha("gc-forcado")
     if (!gcDoV8) {
         setFlagsFromString("--expose-gc")
         gcDoV8 = runInNewContext("gc")
     }
     gcDoV8!()
+    migalha("gc-ok")
 }
 
 export class NdiReceiver {

@@ -12,11 +12,14 @@
     import { alturaDaLista, arrastarLista, principal } from "../../utils/aliancaAvisosLogica"
     import { falhaAlta } from "../../utils/aliancaFalha"
     import { ligarFontesAoVivo } from "../../utils/aliancaFontesAoVivo"
+    import { ligarRegistroDeQuedaNaTela } from "../../utils/aliancaRegistroQuedaTela"
     import { onMount } from "svelte"
     import AliancaDivisoria from "./AliancaDivisoria.svelte"
 
     // leva I1: a camera da rede / janela de programa que cai no telao vira aviso aqui
     onMount(ligarFontesAoVivo)
+    // leva K: o aviso "fechou sozinho" da execucao anterior e as migalhas da tela (registro de queda)
+    onMount(ligarRegistroDeQuedaNaTela)
 
     $: atual = principal($avisos)
     $: aviso = atual.aviso

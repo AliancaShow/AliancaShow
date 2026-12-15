@@ -13,6 +13,7 @@ import { deleteFile, deleteFileAsync, doesPathExist, doesPathExistAsync, fileCon
 import { checkIfMatching, clone, wait } from "../utils/helpers"
 import { marcarGravacaoPropria, renameShows } from "../utils/shows"
 import { chavesLevesPresentes, juntarNaFila } from "./aliancaGravacaoLogica"
+import { migalha } from "../utils/aliancaMigalhas"
 
 // Full-file stores that use real edit timestamps instead of file mtime for cloud sync comparison.
 // Prevents sync writes from falsely flagging stores as newer.
@@ -29,10 +30,14 @@ export async function save(data: SaveData) {
     if (isSaving) return juntarNaFila(fila, data)
     isSaving = true
 
+    const tipo = data.customTriggers?.aliancaLeve ? "leve" : "completo"
+    migalha("salvar", tipo)
     try {
         if (data.customTriggers?.aliancaLeve) await salvarLeve(data)
         else await salvarCompleto(data)
+        migalha("salvou", tipo)
     } catch (err) {
+        migalha("salvar-falhou", tipo)
         console.error("[salvar] erro inesperado:", err)
         if (!data.customTriggers?.reset) {
             const falha: FalhaDeGravacao = { chave: "geral", arquivo: "", erro: String((err as any)?.message || err) }

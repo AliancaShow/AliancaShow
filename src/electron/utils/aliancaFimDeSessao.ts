@@ -4,6 +4,7 @@ import { app } from "electron"
 import { getMainWindow, isWindows } from ".."
 import { decidirFimDeSessao, TETO_FIM_DE_SESSAO_MS } from "./aliancaFimDeSessaoLogica"
 import { exitApp, saveAndClose } from "./close"
+import { marcarFechar, vaiSairDeVez } from "./aliancaMigalhas"
 
 let jaPediu = false
 /** B6: a janela que ja tem os ouvintes (o LOADED pode chegar de novo com reload do renderer: nunca liga duas vezes) */
@@ -11,11 +12,15 @@ let janelaLigada: unknown = null
 function pedirFechar(origem: string) {
     if (jaPediu) return
     jaPediu = true
+    marcarFechar("sistema:" + origem)
     saveAndClose() // Main.CLOSE com true: o front grava tudo e fecha sempre (save.ts, fechar do sistema)
     setTimeout(() => {
         console.error("[fim-de-sessao] o app nao fechou em " + TETO_FIM_DE_SESSAO_MS / 1000 + " s (" + origem + "); fecho assim mesmo")
         exitApp()
-        setTimeout(() => app.exit(0), 5000)
+        setTimeout(() => {
+            vaiSairDeVez("fim-de-sessao app.exit")
+            app.exit(0)
+        }, 5000)
     }, TETO_FIM_DE_SESSAO_MS)
 }
 export function ligarFimDeSessao() {

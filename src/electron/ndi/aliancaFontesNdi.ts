@@ -9,6 +9,7 @@
 // Receptor conectado recebe a rede mesmo sem video() (revisao M1): 60 s sem token, a referencia sai do mapa e o GC fecha a conexao.
 // Uma fonte NDI que so manda quadro quando a imagem muda (captura de tela, alguns HX) fica "sem imagem" depois de 5 s parada (B10).
 // A mesma camera usada como fundo (end:) e como item (nome:) abre 2 receptores. Aceito no desenho.
+import { migalha } from "../utils/aliancaMigalhas"
 import { chaveDaFonte, ehChaveDeJanela, ehEstadoLocal, ehFontePropria, estadoDaFonte, filtrarProprias, origemDaChave, TabelaDeFontes, type Estado, type FonteAoVivo } from "./aliancaFontesLogica"
 
 export const ALIANCA_QUADRO = "ALIANCA_QUADRO"
@@ -248,9 +249,11 @@ export class FontesAoVivo {
                 if (this.erros.get(chave) === "sem_ndi") this.erros.delete(chave)
                 const origem = origemDaChave(chave)
                 let prazo: ReturnType<typeof setTimeout> | null = null
+                migalha("ndi-receber", chave)
                 try {
                     const rx = await Promise.race([Promise.resolve(g.receive({ source: origem, colorFormat: g.COLOR_FORMAT_RGBX_RGBA, allowVideoFields: false })), new Promise<never>((_, rej) => (prazo = setTimeout(() => rej(new Error("o receive() do NDI nao respondeu em 10 s")), CRIAR_PRAZO_MS)))])
                     alvo.rx = rx
+                    migalha("ndi-receptor-ok", chave)
                     this.contagem.receptoresCriados++
                     this.contagem.criadosPorChave[chave] = (this.contagem.criadosPorChave[chave] || 0) + 1
                 } finally {
@@ -341,6 +344,7 @@ export class FontesAoVivo {
             this.ociosoDesde.set(chave, desde)
             if (agora - desde < (this.deps.ociosoMs ?? OCIOSO_MS) || this.receptores.get(chave)?.criando) continue
             soltouReceptor = soltouReceptor || !!this.receptores.get(chave)?.rx
+            migalha("ndi-receptor-solto", chave)
             this.receptores.delete(chave)
             this.ociosoDesde.delete(chave)
             this.contagem.receptoresSoltos++

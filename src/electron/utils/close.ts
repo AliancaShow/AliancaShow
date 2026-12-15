@@ -10,16 +10,21 @@ import { gravacaoEmAndamento } from "../data/save"
 import { RtmpStreamer } from "../streaming/RtmpStreamer"
 import { stopApiListener } from "./api"
 import { stopMidi } from "./midi"
+import { marcarFechar, principalEstaSemTela, vaiSairDeVez } from "./aliancaMigalhas"
 
 export let dialogClose = false // is unsaved
 export function callClose(e: Electron.Event) {
     if (dialogClose) return
+    // leva K: a tela principal caiu (render-process-gone): nao ha renderer para gravar e responder o Main.CLOSE; o X fecha direto
+    if (principalEstaSemTela()) return marcarFechar("x-sem-tela")
+    marcarFechar("x")
     e.preventDefault()
 
     sendMain(Main.CLOSE, false)
 }
 
 export function saveAndClose() {
+    marcarFechar("saveAndClose")
     sendMain(Main.CLOSE, true)
 }
 
@@ -29,6 +34,7 @@ let isExiting = false
 export async function exitApp() {
     if (isExiting) return
     isExiting = true
+    marcarFechar("exitApp")
 
     console.info("Closing app!")
 
@@ -69,6 +75,7 @@ export async function exitApp() {
 
         // shouldn't need to use exit!
         setTimeout(() => {
+            vaiSairDeVez("app.exit depois de 500 ms")
             app.exit()
         }, 500)
     } catch (err) {
@@ -78,6 +85,7 @@ export async function exitApp() {
 }
 
 export function closeMain() {
+    marcarFechar("closeMain")
     dialogClose = true
     mainWindow?.close()
 }

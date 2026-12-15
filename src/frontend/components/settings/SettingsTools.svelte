@@ -5,6 +5,7 @@
     import { activePopup, dataPath, outputs, popupData, settingsTab } from "../../stores"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import { abrirPastaDoRegistro } from "../../utils/aliancaRegistroQuedaTela"
 
     $: openedTab = $settingsTab
 
@@ -60,6 +61,8 @@
         <MaterialButton variant="outlined" icon="folder" on:click={openAppData} small>
             <T id="actions.open_app_data_folder" />
         </MaterialButton>
+        <!-- leva K: sessao.json, quedas.log, main.log e dumps/ (registro de queda) -->
+        <MaterialButton variant="outlined" icon="folder" on:click={abrirPastaDoRegistro} title="Abre a pasta registro: quedas.log, main.log, sessao.json e os minidumps" small>Abrir registro de quedas</MaterialButton>
         <!-- in settings>Files we can press "Open in system" on the user data folder, so we don't need this! - but it makes sense to have it next to "Open app data folder" -->
         <MaterialButton variant="outlined" icon="folder" on:click={openUserData} small>
             <T id="actions.open_user_data_folder" />

@@ -2,11 +2,17 @@ import { app, screen, type BrowserWindow } from "electron"
 import { isProd, isWindows, setAutoProfile } from ".."
 import { catchErrors } from "../IPC/responsesMain"
 import { OutputHelper } from "../output/OutputHelper"
+import { appDataPath } from "../data/store"
 import { ligarFimDeSessao } from "./aliancaFimDeSessao"
+import { ligarRegistroDeQueda } from "./aliancaRegistroQueda"
 import { detectNewFiles } from "./files"
 import { initSpotify } from "./spotify"
 
 export function parseCommandLineArgs() {
+    // leva K: o registro de queda liga aqui porque esta e a primeira chamada nossa no topo do index.ts (antes do ready: o crashReporter
+    // precisa disso). O index.ts e do fecho da ancora; a sessao so comeca no ready, na instancia que tem a trava
+    ligarRegistroDeQueda(appDataPath)
+
     const result: { profile?: string } = {}
     if (!isProd) return result
 

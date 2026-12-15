@@ -5,6 +5,7 @@
 // O icone (sha1 do PNG do appIcon) protege contra hwnd reaproveitado e contra outro programa com o mesmo titulo.
 import { createHash } from "crypto"
 import { BrowserWindow, desktopCapturer } from "electron"
+import { migalha } from "../utils/aliancaMigalhas"
 import { filtrarJanelas, guardarPorUmTempo, resolverJanela, type JanelaListada, type JanelaSalva, type Resolucao } from "./aliancaJanelaLogica"
 
 export type JanelaDoPopup = JanelaListada & { iconeUrl: string; miniatura: string }
@@ -29,6 +30,7 @@ function sha1(png: Buffer): string {
 }
 
 async function fontes(comMiniatura: boolean) {
+    migalha("captura-janelas", comMiniatura ? "com miniatura" : "sem miniatura")
     return desktopCapturer.getSources({ types: ["window"], fetchWindowIcons: true, thumbnailSize: comMiniatura ? { width: 320, height: 180 } : { width: 0, height: 0 } })
 }
 

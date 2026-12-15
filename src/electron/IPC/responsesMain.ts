@@ -46,6 +46,8 @@ import { testarLixeira } from "../sirvo/limpeza"
 import { materialEstado, materialLiberarLimpeza, materialLimpar, materialParar, materialSincronizar } from "../sirvo/material"
 import { sirvoAmbiente, sirvoApagarChave, sirvoChamar, sirvoSalvarChave, sirvoTemChave } from "../sirvo/sirvo"
 import { sendToMain } from "./main"
+import { erroFiltrado } from "../utils/aliancaMigalhas"
+import { textoDoErro } from "../utils/aliancaRegistroQuedaLogica"
 
 // no need to await Promise returns here
 // AliancaShow (leva F, F4): o canal proprio da busca de letra com rotulos do "organizar partes"
@@ -513,22 +515,41 @@ const ERROR_FILTER = [
     "ERR_INTERNET_DISCONNECTED", // internet disconnected
     "First argument to DataView constructor must be an ArrayBuffer" // mp4box issue
 ]
+/**
+ * leva K: o handler NUNCA lanca. Antes `err.message.includes` (com `throw "texto"` ou `throw null`) ou um logError que falhasse ao gravar o
+ * error_log.json lancavam DENTRO do handler, e o Node encerrava o processo com codigo 7, calado. Os erros do filtro deixam de sumir:
+ * contam no registro de queda (aliancaRegistroQueda.ts; a primeira de cada padrao vai ao quedas.log). A excecao inteira o registro ja
+ * pegou antes (uncaughtExceptionMonitor).
+ */
+export function tratarErroSolto(err: unknown, tipo: "Uncaught Exception" | "Unhandled Rejection" = "Uncaught Exception") {
+    try {
+        const { mensagem } = textoDoErro(err)
+        const padrao = ERROR_FILTER.find((a) => mensagem.includes(a))
+        if (padrao) return erroFiltrado(padrao, mensagem)
+        logError(createLog(err, tipo), "main")
+    } catch (e) {
+        try {
+            console.error("[registro] o handler de erro do main falhou (o app segue):", textoDoErro(e).mensagem)
+        } catch {
+            // nada: o handler nunca lanca
+        }
+    }
+}
 export function catchErrors() {
-    process.on("uncaughtException", (err) => {
-        if (ERROR_FILTER.find((a) => err.message.includes(a))) return
-        logError(createLog(err), "main")
-    })
+    process.on("uncaughtException", (err) => tratarErroSolto(err))
+    process.on("unhandledRejection", (motivo) => tratarErroSolto(motivo, "Unhandled Rejection"))
 }
 
-export function createLog(err: Error) {
+export function createLog(err: unknown, tipo = "Uncaught Exception") {
+    const t = textoDoErro(err)
     return {
         time: new Date(),
         os: process.platform || "Unknown",
         version: getVersion(),
-        type: "Uncaught Exception",
+        type: tipo,
         source: "See stack",
-        message: err.message,
-        stack: err.stack
+        message: t.mensagem,
+        stack: t.pilha
     } as ErrorLog
 }
 
