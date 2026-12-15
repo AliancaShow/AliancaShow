@@ -29,6 +29,8 @@ export function prepararColagem(refs: Ref[], novoId: () => string): Ref[] {
         const c: any = copiaDoItem(ref as any)
         delete c.index
         delete c.played
+        // revisão B9: a seleção do roteiro traz o nome de EXIBIÇÃO do show; o show tem o nome dele (o FreeShow apagava ao duplicar)
+        if ((c.type || "show") === "show") delete c.name
         if (c.type === "section") {
             c.id = novoId()
             if (c.data && typeof c.data === "object") {
@@ -49,6 +51,16 @@ export function prepararColagem(refs: Ref[], novoId: () => string): Ref[] {
 export const soSecoes = (refs: Ref[]): boolean => refs.length > 0 && refs.every((r) => ehSecao(r))
 
 export type Destino = { indice: number } | { recusa: string }
+
+/**
+ * Revisão M3: os índices da seleção que ainda apontam para o MESMO item (id igual). A lista anda (o Sirvo pôs uma música acima) e o
+ * `selected` guarda o índice velho: só vale o que confere. `mudou` = havia seleção e nada conferiu (nunca cai calado no fim).
+ */
+export function indicesConferidos(lista: { id: string }[], sel: { id?: string; index?: number }[] | null | undefined): { indices: number[]; mudou: boolean } {
+    const dados = (sel || []).filter((d) => d && Number.isInteger(d.index))
+    const indices = dados.filter((d) => lista[d.index!]?.id === d.id).map((d) => d.index!)
+    return { indices, mudou: dados.length > 0 && indices.length < dados.length }
+}
 
 export const ESCOLHA_O_BLOCO = "Escolha o bloco: botão direito num item ou bloco → Colar aqui."
 
@@ -84,7 +96,11 @@ export function textoDoColado(bloco: string | null, itens: number, ondeBloco: st
 }
 
 /** o que conferir depois de colar: o que pode ter sumido deste computador */
-export type Conferir = { tipo: "show" | "arquivo" | "overlay" | "effect"; chave: string; nome: string }
+export type Conferir = {
+    tipo: "show" | "arquivo" | "overlay" | "effect"
+    chave: string
+    nome: string
+}
 const ARQUIVO = ["video", "image", "audio", "pdf", "ppt"]
 export function oQueConferir(refs: Ref[]): Conferir[] {
     const l: Conferir[] = []
@@ -92,7 +108,12 @@ export function oQueConferir(refs: Ref[]): Conferir[] {
         const t = r.type || "show"
         const nome = String(r.name || r.id || "")
         if (t === "show") l.push({ tipo: "show", chave: r.id, nome })
-        else if (ARQUIVO.includes(t) && !/^https?:/i.test(r.id)) l.push({ tipo: "arquivo", chave: r.id, nome: nome.split(/[\\/]/).pop() || nome })
+        else if (ARQUIVO.includes(t) && !/^https?:/i.test(r.id))
+            l.push({
+                tipo: "arquivo",
+                chave: r.id,
+                nome: nome.split(/[\\/]/).pop() || nome
+            })
         else if (t === "overlay") l.push({ tipo: "overlay", chave: r.id, nome })
         else if (t === "effect") l.push({ tipo: "effect", chave: r.id, nome })
     }

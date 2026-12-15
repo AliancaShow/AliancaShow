@@ -18,7 +18,7 @@ import { activePage, activeProject, clipboard, editingProjectTemplate, effects, 
 import { newToast } from "./common"
 import { falhaAlta } from "./aliancaFalha"
 import { gravarNoDisco } from "./aliancaGravarShow"
-import { destinoDoColar, itensDoBloco, nomeDoBloco, oQueConferir, prepararColagem, soSecoes, textoDoColado, textoDoCopiado, textoDosAusentes, type Conferir } from "./aliancaColarRoteiroLogica"
+import { destinoDoColar, indicesConferidos, itensDoBloco, nomeDoBloco, oQueConferir, prepararColagem, soSecoes, textoDoColado, textoDoCopiado, textoDosAusentes, type Conferir } from "./aliancaColarRoteiroLogica"
 import { ehSecao, secaoDe } from "./aliancaRoteiroBlocosLogica"
 import { getAccess } from "./profile"
 
@@ -101,7 +101,10 @@ export function copiarItens(contextElem: Element | null) {
     if (mudou) return void newToast("O roteiro mudou. Abra o menu de novo.")
     if (indice === null) return void falhaAlta("roteiro-copiar", "Copiar fora de um item do roteiro")
     const sel = get(selected)
-    const indices: number[] = sel.id === "show" && Array.isArray(sel.data) && sel.data.some((d: any) => d?.index === indice) ? sel.data.map((d: any) => d?.index).filter((i: any) => Number.isInteger(i) && lista[i]) : [indice]
+    const daSelecao = sel.id === "show" && Array.isArray(sel.data) && sel.data.some((d: any) => d?.index === indice) ? indicesConferidos(lista, sel.data as any[]) : null
+    // revisão M3: a seleção é conferida pelo id; se a lista andou, recusa em vez de copiar outros itens
+    if (daSelecao?.mudou) return void newToast("O roteiro mudou. Selecione de novo.")
+    const indices: number[] = daSelecao ? daSelecao.indices : [indice]
     indices.sort((x, y) => x - y)
     const refs = clone(indices.map((i) => lista[i]))
     guardar(refs, false)
@@ -121,7 +124,7 @@ export async function duplicarBiblias(refs: any[]): Promise<{ id: string; show: 
     if (faltam.length) {
         falhaAlta("roteiro-colar", `a passagem da Biblia nao abriu para duplicar: ${faltam.join(", ")}`)
         const nome = todos[faltam[0]]?.name || "da Bíblia"
-        newToast(`Não colei: a passagem “${nome}” não abriu neste computador.`)
+        newToast(`Nada entrou: a passagem “${nome}” não abriu neste computador.`)
         return null
     }
     const novos: { id: string; show: any }[] = []
@@ -149,8 +152,10 @@ async function ausentes(lista: Conferir[]): Promise<string[]> {
             else if (c.tipo === "arquivo") {
                 try {
                     if (!(await requestMain(Main.FILE_INFO, c.chave))) fora.push(c.nome)
-                } catch {
-                    // não deu para conferir: não acusa
+                } catch (erro) {
+                    // revisão B4: não deu para conferir: falha alta (nunca calado) e o aviso conta como ausente
+                    falhaAlta("roteiro-colar", `nao deu para conferir o arquivo ${c.chave}: ${erro}`)
+                    fora.push(c.nome)
                 }
             }
         })
@@ -158,34 +163,46 @@ async function ausentes(lista: Conferir[]): Promise<string[]> {
     return fora
 }
 
-/** a posição de referência da seleção (o último item selecionado do roteiro) */
-function lugarDaSelecao(dados: any[] | null): number | null {
+/** a posição de referência da seleção (o último item selecionado do roteiro), conferida pelo id (revisão M3) */
+function lugarDaSelecao(dados: any[] | null, lista: any[]): { lugar: number | null; mudou: boolean } {
     const sel = dados || (get(selected).id === "show" ? (get(selected).data as any[]) : [])
-    const indices = (sel || []).map((d: any) => d?.index).filter((i: any) => Number.isInteger(i))
-    return indices.length ? Math.max(...indices) : null
+    const { indices, mudou } = indicesConferidos(lista, sel)
+    return { lugar: indices.length ? Math.max(...indices) : null, mudou }
 }
 
 async function colar(data: any[], bloco: boolean, lugar: number | null) {
     const a = aberto()
-    if (!a) return void newToast("Não colei: abra um culto primeiro.")
-    if (!a.modelo && soLeitura(a.projeto)) return void newToast("Não colei: este culto é só leitura.")
-    if (a.projeto.sectionsLocked) return void newToast("Não colei: o roteiro está travado.")
+    if (!a) return void newToast("Nada foi colado: abra um culto primeiro.")
+    if (!a.modelo && soLeitura(a.projeto)) return void newToast("Nada foi colado: este culto é só leitura.")
+    if (a.projeto.sectionsLocked) return void newToast("Nada foi colado: o roteiro está travado.")
     const lista: any[] = a.projeto.shows || []
     const destino = destinoDoColar(lista, bloco, lugar)
     if ("recusa" in destino) return void newToast(destino.recusa)
     const novos = prepararColagem(clone(data), () => uid(5))
-    if (!novos.length) return void newToast("Não colei: não há o que colar.")
+    if (!novos.length) return void newToast("Nada foi colado: não há o que colar.")
     const biblias = await duplicarBiblias(novos)
     if (!biblias) return
     // a lista pode ter mudado enquanto a Bíblia abria
     const agora = aberto()
-    if (!agora || agora.id !== a.id || (agora.projeto.shows || []) !== lista) return void newToast("Não colei: o roteiro mudou enquanto eu preparava. Cole de novo.")
+    if (!agora || agora.id !== a.id || (agora.projeto.shows || []) !== lista) return void newToast("Nada foi colado: o roteiro mudou durante a preparação. Cole de novo.")
     if (biblias.length) {
-        history({ id: "SHOWS", newData: { data: biblias, semLimpar: true }, location: { page: "show" } })
+        history({
+            id: "SHOWS",
+            newData: { data: biblias, semLimpar: true },
+            location: { page: "show" }
+        })
         for (const b of biblias) gravarNoDisco(b.id)
     }
     const nova = [...lista.slice(0, destino.indice), ...novos, ...lista.slice(destino.indice)]
-    history({ id: "UPDATE", newData: { key: "shows", data: nova }, oldData: { id: a.id }, location: { page: "show", id: a.modelo ? "project_template" : "project_key" } })
+    history({
+        id: "UPDATE",
+        newData: { key: "shows", data: nova },
+        oldData: { id: a.id },
+        location: {
+            page: "show",
+            id: a.modelo ? "project_template" : "project_key"
+        }
+    })
     const s = secaoDe(nova, destino.indice - 1)
     const onde = bloco ? (destino.indice > 0 && s >= 0 ? nomeDoBloco(nova[s]) : null) : s >= 0 ? nomeDoBloco(nova[s]) : null
     let aviso = textoDoColado(bloco ? nomeDoBloco(novos[0]) : null, novos.length, onde)
@@ -220,6 +237,7 @@ export function colarNoRoteiro(data: any[], modo: "colar" | "duplicar"): void {
     if (get(activePage) !== "show") return void newToast("Abra o Mostrar para colar no roteiro.")
     if (!Array.isArray(data) || !data.length) return
     const bloco = modo === "colar" && temBlocoCopiado() && data === get(clipboard).data
-    const lugar = lugarDaSelecao(modo === "duplicar" ? data : null)
+    const { lugar, mudou } = lugarDaSelecao(modo === "duplicar" ? data : null, aberto()?.projeto?.shows || [])
+    if (mudou) return void newToast("O roteiro mudou. Selecione de novo.")
     colar(data, bloco, lugar).catch((erro) => falhaAlta("roteiro-colar", erro))
 }
