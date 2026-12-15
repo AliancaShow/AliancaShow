@@ -191,6 +191,13 @@ try {
         await esperar(1500)
         const n0 = await itensDoRoteiro()
         await tecla(j, "Enter", teclaDoRoteiro)
+        // leva J (roteiro): o Enter do roteiro abre o seletor "Adicionar em qual bloco?"; sem nada marcado, ↓ marca o primeiro e Enter escolhe
+        const seletor = await esperarAte(() => j.ev(`return !!document.querySelector("[data-acao=lista-de-blocos]")`), 4000)
+        ok(`I ${s} "jo 3 16" + ${teclaDoRoteiro.ctrl ? "Ctrl+" : ""}Enter: o seletor do bloco abre`, seletor)
+        if (seletor) {
+            if (!(await j.ev(`return !!document.querySelector("[data-acao=lista-de-blocos] .sel")`))) await tecla(j, "ArrowDown")
+            await tecla(j, "Enter")
+        }
         const entrou = await esperarAte(async () => (await itensDoRoteiro()) === n0 + 1, 8000)
         ok(`I ${s} "jo 3 16" + ${teclaDoRoteiro.ctrl ? "Ctrl+" : ""}Enter: entrou um item no roteiro`, entrou, `${n0} -> ${await itensDoRoteiro()}`)
         const ultimo = JSON.parse(await ultimoDoRoteiro())
