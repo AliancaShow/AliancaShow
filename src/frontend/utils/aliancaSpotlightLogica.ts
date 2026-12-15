@@ -2,6 +2,8 @@
 // O que faz cada tecla, a referencia de versiculo ("Rm 8:28", "Romanos 8 28", "Jo 3.16"), as acoes do app e a trava de repeticao moram aqui;
 // os efeitos (abrir, pôr no roteiro, mandar ao ar) estao em aliancaSpotlight.ts.
 
+import { REGRA_DO_EMPATE, type RegraDoEmpate } from "./aliancaBibliaEmpate"
+
 export type TelaDoSpotlight = "mostrar" | "editar" | "pagina"
 /** "web": leva E (E6), a linha "Buscar … na internet" que aparece quando a busca termina sem nada */
 export type TipoDeResultado = "show" | "midia" | "audio" | "versiculo" | "acao" | "web"
@@ -106,16 +108,18 @@ export type ReferenciaBiblica = {
 }
 
 /** o numero do livro para o que se digitou (abreviatura, nome inteiro ou o comeco do nome, a partir de 3 letras); `null` se nao e livro */
-export function acharLivro(prefixo: number | null, palavra: string): Livro | null {
+export function acharLivro(prefixo: number | null, palavra: string, regra: RegraDoEmpate = REGRA_DO_EMPATE): Livro | null {
     const p = normalizar(palavra).replace(/ /g, "")
     if (!p) return null
     // "Jó" com acento nao e "Jo" (João): a unica abreviatura que o acento distingue
     if (!prefixo && String(palavra).normalize("NFC").trim().toLowerCase() === "jó") return LIVROS[17]
     const chave = (prefixo ? String(prefixo) : "") + p
     const nomeDe = (l: Livro) => normalizar(l.nome).replace(/ /g, "")
-    // leva K (André 15/dez, "jo + Enter abre Jó em todo lugar"; REGRA_DO_EMPATE "nomeSempre" em aliancaBibliaLivrosLogica): o nome inteiro
-    // vale antes da abreviatura ("jo" e Jó; João e "joao"). Era o contrario na leva J. O unico empate da tabela e o "jo"
-    const exato = LIVROS.find((l) => nomeDe(l) === chave) || LIVROS.find((l) => l.abrevs.includes(chave))
+    // leva K: a MESMA chave do painel (REGRA_DO_EMPATE em aliancaBibliaEmpate). "nomeSempre" (André 15/dez): o nome inteiro vale antes da
+    // abreviatura ("jo" e Jó; João e "joao"). As outras regras deixam o Ctrl+K como o painel: sigla primeiro. O unico empate da tabela e o "jo"
+    const porNome = LIVROS.find((l) => nomeDe(l) === chave)
+    const porSigla = LIVROS.find((l) => l.abrevs.includes(chave))
+    const exato = regra === "nomeSempre" ? porNome || porSigla : porSigla || porNome
     if (exato) return exato
     // o comeco do nome ("rom" = Romanos); numerado so com o numero ("1 cor"). Abaixo de 3 letras so a abreviatura da lista vale
     if (p.length < 3) return null
@@ -127,7 +131,7 @@ export function acharLivro(prefixo: number | null, palavra: string): Livro | nul
  * "Rm 8:28", "Romanos 8 28", "Jo 3.16", "1 Co 13:4-7", "Salmos 23". `null` quando nao e uma referencia (nao e livro, ou falta o capitulo).
  * Capitulo ou versiculo zero nao existe. Versiculo final menor que o inicial vira so o inicial.
  */
-export function lerReferencia(texto: string): ReferenciaBiblica | null {
+export function lerReferencia(texto: string, regra: RegraDoEmpate = REGRA_DO_EMPATE): ReferenciaBiblica | null {
     const t = String(texto ?? "")
         .normalize("NFC")
         .trim()
@@ -136,7 +140,7 @@ export function lerReferencia(texto: string): ReferenciaBiblica | null {
     const m = /^(?:(?:([123])\s*[ºªo°.]?|([Ii]{1,3})[\s.])\s*)?([A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+){0,3})\.?\s*(\d{1,3})(?:\s*[:.,;]\s*|\s+)?(?:(\d{1,3})(?:\s*[-–a]\s*(\d{1,3})|((?:\s*,\s*\d{1,3})+))?)?$/.exec(t)
     if (!m) return null
     const prefixo = m[1] ? Number(m[1]) : m[2] ? m[2].length : null
-    const livro = acharLivro(prefixo, m[3])
+    const livro = acharLivro(prefixo, m[3], regra)
     if (!livro) return null
     const capitulo = Number(m[4])
     if (!capitulo) return null

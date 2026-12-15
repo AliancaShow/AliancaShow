@@ -537,13 +537,16 @@
 
         if (apiResults.type === "reference") {
             // Handle reference search results
-            if (!apiResults.found && !apiResults.book) {
-                // leva K (A4/A5): recusou (ambiguo, incompleto): uma linha por opcao; nenhuma vai ao ar sozinha
+            if (Array.isArray(apiResults.opcoes) || (!apiResults.found && !apiResults.book)) {
+                // leva K (A4/A5): o servidor manda SEMPRE as opcoes do painel (tambem no ok): uma linha por opcao, a mesma lista da conta local
+                // ("jo 3 16" → Jó 3:16 e João 3:16). Capitulo sem versiculo ("jo 3", motivo faltaVersiculo) so abre o capitulo: nunca projeta.
+                // Nenhuma linha vai ao ar sozinha: projetar e so o toque
+                const soCapitulo = apiResults.motivo === "faltaVersiculo"
                 const linhas: SearchItem[] = []
                 for (const o of apiResults.opcoes || []) {
                     if (!o?.book || !o.chapter) continue
                     const nome = o.bookName || String(o.book)
-                    if (!o.verses?.length) linhas.push({ reference: `${o.book}.${o.chapter}`, referenceFull: `${nome} ${o.chapter}`, verseText: "", soAbre: true })
+                    if (soCapitulo || !o.verses?.length) linhas.push({ reference: `${o.book}.${o.chapter}`, referenceFull: `${nome} ${o.chapter}`, verseText: "", soAbre: true })
                     else for (const v of o.verses) linhas.push({ reference: `${o.book}.${o.chapter}.${v}`, referenceFull: `${nome} ${o.chapter}:${v}`, verseText: "" })
                 }
                 searchResults = linhas

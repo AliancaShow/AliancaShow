@@ -85,17 +85,29 @@ return (await p) === null`)
     l = await lidos()
     ok("Biblia que nao carrega: aviso e nada no ar", !(await noAr()) && l.escritas === 0 && l.toasts.some((t) => /não carregou/.test(t)), JSON.stringify(l))
 
-    // 4. importacao (Planning Center): o show "Avisos" vazio fica QUIETO; a referencia certa vira show
+    // 4. importacao (Planning Center): nada vai ao ar, entao TODO motivo fica quieto na hora; no fim, UM aviso resumido, so com o que parecia
+    // referencia e nao virou Bíblia. "Salmos 23" (capitulo sem versiculo) continua virando o show do capitulo
     await limpar()
     await marca()
-    const avisos = await j.ev(`const B=await import(U("components/drawer/bible/scripture")); const r=await B.generateScriptureShowFromReference("Avisos"); return r === null`)
+    const gerar = (t) => j.ev(`const B=await import(U("components/drawer/bible/scripture")); const r=await B.generateScriptureShowFromReference(${JSON.stringify(t)}); return r ? JSON.stringify(r.slides||{}) : null`)
+    const nulos = []
+    for (const t of ["Avisos", "Oferta", "Daniel", "ma 5", "joao 33 16"]) if ((await gerar(t)) !== null) nulos.push(t)
     l = await lidos()
-    ok('importacao "Avisos": nenhum show e nenhum aviso', avisos && l.toasts.length === 0, JSON.stringify(l.toasts))
-    const amb = await j.ev(`const B=await import(U("components/drawer/bible/scripture")); const r=await B.generateScriptureShowFromReference("ma 5"); return r === null`)
+    ok('importacao "Avisos", "Oferta", "Daniel", "ma 5", "joao 33 16": nenhum show e nenhum aviso na hora', nulos.length === 0 && l.toasts.length === 0, JSON.stringify({ nulos, t: l.toasts }))
+    const show = await gerar("joao 3 16")
+    ok('importacao "joao 3 16": o show tem o texto de João 3:16', !!show && show.includes("amou o mundo"))
+    const sl = await gerar("Salmos 23")
+    ok('importacao "Salmos 23": vira o show do capitulo inteiro (como antes)', !!sl && /pastor/i.test(sl) && sl.length > 1000, String(sl).slice(0, 120))
+    await esperar(2200)
     l = await lidos()
-    ok('importacao "ma 5" (ambiguo): nenhum show, com aviso', amb && l.toasts.some((t) => /Nada foi ao ar/.test(t)), JSON.stringify(l.toasts))
-    const show = await j.ev(`const B=await import(U("components/drawer/bible/scripture")); const r=await B.generateScriptureShowFromReference("joao 3 16"); return JSON.stringify(r?.slides||{}).includes("amou o mundo")`)
-    ok('importacao "joao 3 16": o show tem o texto de João 3:16', show)
+    const resumo = l.toasts.filter((t) => /^Importação: /.test(t))
+    ok("importacao: UM aviso resumido no fim, com ma 5 e joao 33 16 e sem Avisos/Oferta/Daniel", resumo.length === 1 && l.toasts.length === 1 && /2 referências não viraram/.test(resumo[0]) && /ma 5/.test(resumo[0]) && /joao 33 16/.test(resumo[0]) && !/Avisos|Oferta|Daniel/.test(resumo[0]), JSON.stringify(l.toasts))
+    // so nome de show, nenhuma referencia: nenhum aviso nem no fim
+    await marca()
+    for (const t of ["Avisos", "Daniel", "Rute"]) await gerar(t)
+    await esperar(2200)
+    l = await lidos()
+    ok("importacao so com nomes (Avisos, Daniel, Rute): nenhum aviso nem no fim", l.toasts.length === 0, JSON.stringify(l.toasts))
     ok("importacao: nada no ar", !(await noAr()))
 } catch (e) {
     ok("sem excecao", false, String(e?.stack || e))

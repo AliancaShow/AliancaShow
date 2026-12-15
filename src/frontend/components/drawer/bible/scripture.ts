@@ -2094,12 +2094,14 @@ function buildRouteBibleUrl(referenceLabel: string, translation = "") {
 // AliancaShow (leva K, A3): a referencia que vem de fora (API start_scripture, Companion, importacao do Planning Center) passa pela MESMA conta
 // do painel (gancho resolverReferenciaBiblica = aliancaBibliaLivrosLogica.resolverReferencia), nao pelo bookSearch da json-bible ("Jo" virava Jó
 // por acaso, livro inexistente abria o capitulo 1, capitulo sem versiculo ia inteiro ao ar). Ambiguo ou incompleto RECUSA alto: toast + console,
-// nada ao ar. Na importacao (`deImportacao`), o nome de show que nao e referencia ("Avisos") fica quieto.
+// nada ao ar. Na importacao (`deImportacao`) nada vai ao ar: TODO motivo fica quieto (so console) e, no fim da importacao, UM aviso resumido
+// lista so os itens que pareciam referencia e nao viraram Bíblia (avisoDaImportacao). Nela o capitulo sem versiculo ("Salmos 23") continua
+// virando o show do capitulo, como antes: a recusa do capitulo vale so para o pedido de fora que vai ao ar (decisao do coordenador, 15/dez).
 export async function resolveScriptureReference(referenceText: string, scriptureId = "", deImportacao = false) {
     const recusar = (texto: string, motivo = "") => {
         console.warn("[biblia]", texto, motivo)
-        const quieto = deImportacao && (motivo === "nenhumLivro" || motivo === "naoEReferencia")
-        if (!quieto) newToast(`Bíblia (pedido de fora): ${texto.replace(/[.\s]+$/, "")}. Nada foi ao ar.`)
+        if (deImportacao) anotarRecusaDaImportacao(String(referenceText ?? ""), texto, motivo)
+        else newToast(`Bíblia (pedido de fora): ${texto.replace(/[.\s]+$/, "")}. Nada foi ao ar.`)
         return null
     }
     if (typeof referenceText !== "string" || !referenceText.trim()) return recusar("o pedido veio sem referência", "naoEReferencia")
@@ -2114,7 +2116,7 @@ export async function resolveScriptureReference(referenceText: string, scripture
         const bible = await loadJsonBible(activeScriptureId)
         if (!bible) return recusar(`a Bíblia ${activeScriptureId} não carregou`)
 
-        const r = gancho("resolverReferenciaBiblica", () => ({ ok: false, motivo: "naoEReferencia", texto: "a busca de livros não está ligada nesta janela", opcoes: [] }))(referenceText, bible.data?.books || [])
+        const r = gancho("resolverReferenciaBiblica", () => ({ ok: false, motivo: "naoEReferencia", texto: "a busca de livros não está ligada nesta janela", opcoes: [] }))(referenceText, bible.data?.books || [], undefined, !deImportacao)
         if (!r.ok) return recusar(r.texto, r.motivo)
 
         let verses = r.versiculos
@@ -2131,6 +2133,33 @@ export async function resolveScriptureReference(referenceText: string, scripture
         console.error("Error resolving scripture reference:", err)
         return recusar(`erro ao ler a referência: ${err instanceof Error ? err.message : String(err)}`)
     }
+}
+
+// ---- AliancaShow (leva K, revisao A3): o aviso UNICO da importacao. As chamadas da importacao (responsesMain, project.ts) vem uma depois da
+// outra; o aviso sai quando elas param (ESPERA_DO_AVISO_DA_IMPORTACAO_MS sem nova recusa) e so se houver algo util: um item que parecia
+// referencia (tem numero, ou o motivo e ambiguo/nao existe/varios trechos) e nao virou Bíblia. "Avisos", "Oferta", "Daniel" nunca entram.
+const ESPERA_DO_AVISO_DA_IMPORTACAO_MS = 1500
+let recusasDaImportacao: { pedido: string; texto: string }[] = []
+let relogioDoAviso: ReturnType<typeof setTimeout> | null = null
+function anotarRecusaDaImportacao(pedido: string, texto: string, motivo: string) {
+    const util = motivo === "ambiguo" || motivo === "naoExiste" || motivo === "variosTrechos" || ((motivo === "" || motivo === "faltaVersiculo") && /\d/.test(pedido))
+    if (!util) return
+    recusasDaImportacao.push({ pedido: pedido.trim(), texto: texto.replace(/[.\s]+$/, "") })
+    if (relogioDoAviso) clearTimeout(relogioDoAviso)
+    relogioDoAviso = setTimeout(avisoDaImportacao, ESPERA_DO_AVISO_DA_IMPORTACAO_MS)
+}
+export function avisoDaImportacao() {
+    if (relogioDoAviso) clearTimeout(relogioDoAviso)
+    relogioDoAviso = null
+    const lista = recusasDaImportacao
+    recusasDaImportacao = []
+    if (!lista.length) return
+    const primeiros = lista
+        .slice(0, 3)
+        .map((r) => `"${r.pedido}" (${r.texto})`)
+        .join("; ")
+    const mais = lista.length > 3 ? ` e mais ${lista.length - 3}` : ""
+    newToast(`Importação: ${lista.length === 1 ? "1 referência não virou" : `${lista.length} referências não viraram`} Bíblia: ${primeiros}${mais}. Ficaram sem o texto da Bíblia.`)
 }
 
 export async function generateScriptureShowFromReference(referenceText: string) {

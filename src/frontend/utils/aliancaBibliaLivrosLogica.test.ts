@@ -3,7 +3,8 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { _bookSearch } from "json-bible/lib/search"
 import { desempatar, interpretarBusca, lerTrecho, linhasDaLista, montarChaves, numerosDoId, podeUsarOEnter, REGRA_DO_EMPATE, RECUSAR_CAPITULO_SEM_VERSICULO_DE_FORA, referenciasDaBusca, resolverReferencia, separarBusca, sugerirLivros, textoAoEscolher, type Busca } from "./aliancaBibliaLivrosLogica"
-import { LIVROS } from "./aliancaSpotlightLogica"
+import { acharLivro, LIVROS, lerReferencia } from "./aliancaSpotlightLogica"
+import type { RegraDoEmpate } from "./aliancaBibliaEmpate"
 
 // So NOMES e abreviaturas dos livros das Biblias embutidas (bundled-bibles, .fsb nao versionados), sem texto biblico.
 const NVI_TXT =
@@ -325,6 +326,13 @@ describe("leva J: guarda do fonte (o campo não é reescrito enquanto se digita)
         expect(fonte).not.toMatch(/searchValue\s*=\s*multiReference\.referenceLabel/)
         expect(fonte).not.toMatch(/\.autocompleted/)
     })
+    it("revisao K: o Enter de composicao (IME, tecla morta) sai antes da guarda; a lista nunca abre para cima (sai do painel)", () => {
+        const enter = fonte.slice(fonte.indexOf("// revisao (A2)"))
+        expect(enter.indexOf("if (e.isComposing || e.keyCode === 229) return")).toBeGreaterThan(0)
+        expect(enter.indexOf("if (e.isComposing || e.keyCode === 229) return")).toBeLessThan(enter.indexOf("recusaDoEnter()"))
+        expect(fonte).not.toMatch(/paraCima/)
+        expect(fonte).not.toMatch(/\.sugestoesBiblia[^{]*\{[^}]*\bbottom:/)
+    })
     it("o Enter da busca passa pela guarda antes do roteiro e do ar, e continua chamando bibliaNoRoteiro", () => {
         const ramo = fonte.slice(fonte.indexOf('if (e.target?.closest(".search")) {'))
         expect(ramo.indexOf("recusaDoEnter()")).toBeGreaterThan(-1)
@@ -509,6 +517,12 @@ describe("leva K (A1): resolverReferencia, a referência que vem de fora", () =>
         expect(r("joao 3 16")).toMatchObject({ ok: true, livro: 43, capitulo: 3, versiculos: [16], rotulo: "João 3:16" })
         expect(r("1jo 4:8")).toMatchObject({ ok: true, livro: 62 })
         expect(r("jo 3 16")).toMatchObject({ ok: true, livro: 18, rotulo: "Jó 3:16" })
+        // o ok tambem leva as opcoes do painel (o celular lista Jó 3:16 e João 3:16, como a conta local)
+        expect(r("jo 3 16").opcoes.map((o) => [o.livro, o.capitulo, o.versiculos])).toEqual([
+            [18, 3, [16]],
+            [43, 3, [16]]
+        ])
+        expect(r("joao 3 16").opcoes.map((o) => o.livro)).toEqual([43])
         const KJV = NVI.map((l, i) => ({ ...l, name: i === 42 ? "John" : i === 17 ? "Job" : l.name }))
         expect(resolverReferencia("John 3:16", KJV)).toMatchObject({ ok: true, livro: 43 })
     })
@@ -523,8 +537,14 @@ describe("leva K (A1): resolverReferencia, a referência que vem de fora", () =>
         expect(ma).toMatchObject({ ok: false, motivo: "ambiguo" })
         expect(!ma.ok && ma.opcoes.map((o) => o.livro)).toEqual([40, 41]) // sem Malaquias (4 capítulos)
         expect(r("jo")).toMatchObject({ ok: false, motivo: "faltaCapitulo" })
-        expect(r("rm 8")).toMatchObject({ ok: false, motivo: "faltaVersiculo", opcoes: [{ livro: 45, rotulo: "Romanos 8:1", capitulo: 8, versiculos: [1] }] })
-        expect(r("jo 3")).toMatchObject({ ok: false, motivo: "faltaVersiculo" })
+        // as opcoes do "falta o versículo" sao os capitulos (versiculos vazios): o celular so abre, nunca projeta um versiculo inventado
+        expect(r("rm 8")).toMatchObject({ ok: false, motivo: "faltaVersiculo", opcoes: [{ livro: 45, rotulo: "Romanos 8", capitulo: 8, versiculos: [] }] })
+        const jo3 = r("jo 3")
+        expect(jo3).toMatchObject({ ok: false, motivo: "faltaVersiculo" })
+        expect(jo3.opcoes.map((o) => [o.livro, o.capitulo, o.versiculos])).toEqual([
+            [18, 3, []],
+            [43, 3, []]
+        ])
         expect(r("joao 99")).toMatchObject({ ok: false, motivo: "naoExiste" })
         expect(r("jo 99")).toMatchObject({ ok: false, motivo: "naoExiste" })
         expect(r("joao 3:16; 4:1")).toMatchObject({ ok: false, motivo: "variosTrechos" })
@@ -535,5 +555,43 @@ describe("leva K (A1): resolverReferencia, a referência que vem de fora", () =>
     })
     it("com a recusa do capítulo desligada, o capítulo inteiro passa (versículos vazios)", () => {
         expect(resolverReferencia("rm 8", NVI, "nomeSempre", false)).toMatchObject({ ok: true, livro: 45, capitulo: 8, versiculos: [] })
+    })
+})
+
+describe("leva K: painel, pedido de fora e Ctrl+K seguem a MESMA regra do empate", () => {
+    // toda sigla e todo nome da tabela, para cada regra: o livro do Ctrl+K (acharLivro/lerReferencia) e o 1o do painel (interpretarBusca);
+    // com a regra em vigor, o pedido de fora (resolverReferencia) abre o mesmo. Se a chave mudar so num lugar, este teste reprova
+    const tabela = LIVROS.map((l, i) => ({ number: i + 1, name: l.nome }))
+    const chaves = montarChaves(tabela)
+    const digitados = [
+        ...new Set(
+            LIVROS.flatMap((l) => [
+                ...l.abrevs,
+                l.nome
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .toLowerCase()
+            ])
+        )
+    ].filter((x) => !/^\d/.test(x) && !/\s/.test(x))
+    const regras: RegraDoEmpate[] = ["listarFora", "nomeFora", "nomeSempre"]
+    for (const regra of regras)
+        it(`com ${regra}: o Ctrl+K e o painel abrem o mesmo livro em toda sigla e nome`, () => {
+            const diferentes = digitados.filter((x) => {
+                const b = interpretarBusca(x, chaves, "painel", regra)
+                const painel = b.tipo === "livro" ? b.escolhido?.numero : undefined
+                return acharLivro(null, x, regra)?.n !== painel || lerReferencia(`${x} 3:1`, regra)?.livro !== painel
+            })
+            expect(diferentes).toEqual([])
+        })
+    it("com a regra em vigor, o pedido de fora abre o mesmo livro que o painel e o Ctrl+K", () => {
+        const diferentes = digitados.filter((x) => {
+            const b = interpretarBusca(x, chaves)
+            const painel = b.tipo === "livro" ? b.escolhido?.numero : undefined
+            const fora = resolverReferencia(`${x} 1:1`, tabela)
+            return !fora.ok || fora.livro !== painel || acharLivro(null, x)?.n !== painel
+        })
+        expect(diferentes).toEqual([])
+        expect(acharLivro(null, "jo")?.n).toBe(18)
     })
 })

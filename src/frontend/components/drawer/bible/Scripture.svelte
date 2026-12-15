@@ -751,12 +751,15 @@
             }
         }
     }
-    // se faltam 120 px ate o fim da janela, a lista abre acima do campo
-    let paraCima = false
+    // revisao (A1): a lista abre SEMPRE para baixo, como o .pop do mesmo painel (AliancaBibliotecaPainel: "para cima saia do painel
+    // (overflow: hidden) e sumia atras dos slides"). Painel baixo: a lista encolhe ate o fim do PAINEL (nao da janela) e rola por dentro
+    let alturaMax: number | null = null
     $: if (listaAberta) medirEspaco()
     function medirEspaco() {
-        const caixa = campoDaBusca()?.getBoundingClientRect()
-        paraCima = !!caixa && window.innerHeight - caixa.bottom < 120
+        const campo = campoDaBusca()
+        const caixa = campo?.getBoundingClientRect()
+        const painel = campo?.closest(".painelBib")?.getBoundingClientRect()
+        alturaMax = caixa && painel ? Math.max(40, Math.floor(painel.bottom - caixa.bottom - 6 - 8)) : null
     }
 
     async function escolher(linha: LinhaDaLista) {
@@ -1124,6 +1127,8 @@
         }
 
         if (e.key === "Enter") {
+            // revisao (A2): Enter que fecha uma composicao (IME, tecla morta) nao e envio: a busca ainda esta congelada e mandaria a anterior
+            if (e.isComposing || e.keyCode === 229) return
             // Enter in search to add to project or play
             if (e.target?.closest(".search")) {
                 // leva J (B1): nos dois sentidos do enterSwapped, texto ambiguo, errado ou ainda abrindo nao manda nada (antes ia a selecao anterior)
@@ -1330,7 +1335,7 @@
 <svelte:window on:keydown={keydown} on:mouseup={mouseup} />
 
 <!-- leva K: a lista da busca, logo abaixo do campo (o no vai para a .buscaCaixa do cabecalho; nao ocupa lugar no fluxo) -->
-<div class="sugestoesBiblia" class:paraCima id="sugestoesBiblia" role="listbox" aria-label="Livros e referências" data-acao="sugestoes-biblia" hidden={!listaAberta} bind:this={listaElem} use:ancorar>
+<div class="sugestoesBiblia" style:max-height={alturaMax === null ? null : `min(${alturaMax}px, calc(6px + 6 * 28px + 6px + 2 * 20px))`} id="sugestoesBiblia" role="listbox" aria-label="Livros e referências" data-acao="sugestoes-biblia" hidden={!listaAberta} bind:this={listaElem} use:ancorar>
     {#if listaAberta}
         {#if avisoDoEnter}
             <div class="recusa" role="presentation">{avisoDoEnter}</div>
@@ -1625,10 +1630,6 @@
     }
     .sugestoesBiblia[hidden] {
         display: none;
-    }
-    .sugestoesBiblia.paraCima {
-        top: auto;
-        bottom: calc(100% + 6px);
     }
     .sugestoesBiblia .recusa {
         padding: 5px 8px;

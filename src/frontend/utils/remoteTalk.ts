@@ -237,15 +237,16 @@ export const receiveREMOTE: any = {
         try {
             if (searchType === "reference") {
                 // AliancaShow (leva K, A4): a mesma conta do painel (gancho resolverReferenciaBiblica), nao o bookSearch da json-bible ("jo" virava
-                // Jó por acaso). Recusou (ambiguo, incompleto, nao existe): found:false com o motivo e as opcoes, para o celular listar
+                // Jó por acaso). As `opcoes` vao SEMPRE (tambem no ok): "jo 3 16" lista Jó 3:16 e João 3:16, como a conta local do celular; capitulo
+                // sem versiculo ("jo 3") vem com versiculos vazios e la so abre o capitulo. Recusou: found:false com o motivo
                 const livros = jsonBible.data?.books || []
                 const r = gancho("resolverReferenciaBiblica", () => ({ ok: false, motivo: "naoEReferencia", texto: "a busca de livros não está ligada nesta janela", opcoes: [] }))(searchTerm, livros)
                 const nomeDo = (n: number) => livros.find((b: any) => Number(b.number) === n)?.name || null
+                const opcoes = r.opcoes.map((o) => ({ book: o.livro, bookName: nomeDo(o.livro), chapter: o.capitulo, verses: o.versiculos }))
                 if (r.ok) {
-                    msg.data.searchResults = { type: "reference", book: r.livro, bookName: nomeDo(r.livro), chapter: r.capitulo, verses: r.versiculos }
+                    msg.data.searchResults = { type: "reference", book: r.livro, bookName: nomeDo(r.livro), chapter: r.capitulo, verses: r.versiculos, opcoes }
                 } else {
                     console.warn("[biblia] celular:", r.texto)
-                    const opcoes = r.opcoes.map((o) => ({ book: o.livro, bookName: nomeDo(o.livro), chapter: o.capitulo, verses: o.versiculos }))
                     msg.data.searchResults = { type: "reference", found: false, motivo: r.motivo, texto: r.texto, opcoes }
                 }
             } else {

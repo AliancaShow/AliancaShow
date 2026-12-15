@@ -19,6 +19,7 @@
  *   da leva J no painel (João primeiro). Os outros empates do mesmo tipo estao no teste ("empates sigla x nome").
  */
 import { conferirLivro, LIVROS, normalizar } from "./aliancaSpotlightLogica"
+import { REGRA_DO_EMPATE, type RegraDoEmpate } from "./aliancaBibliaEmpate"
 
 export type LivroDaBiblia = { number: number | string; name: string; abbreviation?: string; chapters?: { number: number | string; verses?: { number: number | string; endNumber?: number | string }[] }[] }
 
@@ -194,14 +195,8 @@ export function sugerirLivros(chaves: ChavesDoLivro[], prefixo: number | null, p
     return opcoes.sort((a, b) => a.nivel - b.nivel || a.numero - b.numero)
 }
 
-/**
- * PERGUNTA RESPONDIDA (André 15/dez): sigla curta e nome exato empatam ("jo" = sigla de João e nome de Jó). Uma chave so.
- * - "listarFora": painel como na leva J (sigla primeiro); de fora (celular, API) o empate vira lista e nada vai ao ar;
- * - "nomeFora": painel como na leva J; de fora o nome vem primeiro;
- * - "nomeSempre": o nome vem primeiro em todo lugar (a decisao).
- */
-export type RegraDoEmpate = "listarFora" | "nomeFora" | "nomeSempre"
-export const REGRA_DO_EMPATE: RegraDoEmpate = "nomeSempre"
+// a regra do empate (REGRA_DO_EMPATE, "nomeSempre") mora em aliancaBibliaEmpate, lida tambem pelo Ctrl+K
+export { REGRA_DO_EMPATE, type RegraDoEmpate }
 export type Onde = "painel" | "fora"
 
 /** o nome inteiro exato (nivel 2) passa na frente da sigla exata (nivel 1) quando a regra manda; so reordena, nao tira ninguem */
@@ -480,7 +475,8 @@ export function linhasDaLista(busca: Busca, chaves: ChavesDoLivro[], textoDoCamp
 export const RECUSAR_CAPITULO_SEM_VERSICULO_DE_FORA = true
 
 export type MotivoDaRecusa = "nenhumLivro" | "naoEReferencia" | "ambiguo" | "faltaCapitulo" | "faltaVersiculo" | "naoExiste" | "variosTrechos"
-export type Resolvida = { ok: true; livro: number; nome: string; capitulo: number; /** vazio = o capitulo inteiro (so com RECUSAR_CAPITULO_SEM_VERSICULO_DE_FORA = false) */ versiculos: number[]; rotulo: string } | { ok: false; motivo: MotivoDaRecusa; texto: string; opcoes: ReferenciaRapida[] }
+/** `opcoes` (tambem no ok): a lista que o painel mostraria ("jo 3 16" → Jó 3:16 e João 3:16; "jo 3" → Jó 3 e João 3, so capitulos), para o celular listar */
+export type Resolvida = { ok: true; livro: number; nome: string; capitulo: number; /** vazio = o capitulo inteiro (so com RECUSAR_CAPITULO_SEM_VERSICULO_DE_FORA = false ou recusarCapitulo false) */ versiculos: number[]; rotulo: string; opcoes: ReferenciaRapida[] } | { ok: false; motivo: MotivoDaRecusa; texto: string; opcoes: ReferenciaRapida[] }
 
 /**
  * A mesma conta do painel para quem pede de fora: nada de "capitulo 1" inventado, nada de livro adivinhado. Ambiguo ou incompleto recusa
@@ -507,7 +503,8 @@ export function resolverReferencia(texto: string, livros: LivroDaBiblia[] | null
     if (alvo.multiplo) return recusa("variosTrechos", `${alvo.rotulo} tem mais de um trecho: de fora vai um capítulo por vez`)
     const t = alvo.trechos[0]
     if (!t.numeros.length && recusarCapitulo) {
-        return recusa("faltaVersiculo", `falta o versículo: ${alvo.rotulo} poria o capítulo inteiro no ar; escreva ${alvo.rotulo}:1`, [{ livro: alvo.livro, rotulo: `${alvo.rotulo}:1`, capitulo: t.capitulo, versiculos: [1] }])
+        // as opcoes sao os CAPITULOS (versiculos vazios): no celular a linha so abre o capitulo, nunca projeta um versiculo inventado
+        return recusa("faltaVersiculo", `falta o versículo: ${alvo.rotulo} poria o capítulo inteiro no ar; escreva ${alvo.rotulo}:1`, referenciasDaBusca(busca, chaves))
     }
-    return { ok: true, livro: alvo.livro, nome: alvo.nome, capitulo: t.capitulo, versiculos: t.numeros, rotulo: alvo.rotulo }
+    return { ok: true, livro: alvo.livro, nome: alvo.nome, capitulo: t.capitulo, versiculos: t.numeros, rotulo: alvo.rotulo, opcoes: referenciasDaBusca(busca, chaves) }
 }
