@@ -137,6 +137,18 @@ export const DADOS_TRAVADOS = {
 }
 
 export const EXCECOES = {
+    "src/frontend/components/main/popups/ChangeOutputValues.svelte": {
+        motivo: "leva J (aprovo André 14/dez): recusa a cabine ao gravar valores manuais de saida com janela (popupData.recusarCabine; sem a checagem falha alto); NDI nao consulta",
+        sha: "609dac1edde247e5270ebec697173876fc78ea8920b4be428f12539d498e107f"
+    },
+    "src/frontend/components/settings/Screens.svelte": {
+        motivo: "leva J (aprovo André 14/dez): prop recusar (assincrona): escolher monitor da cabine e recusado antes de gravar; abrir nao grava screen",
+        sha: "0a771ad7aba7f990cbd0b943159038547f6b39229ae381111b995f22044e90e0"
+    },
+    "src/electron/output/helpers/OutputBounds.ts": {
+        motivo: "leva J (aprovo André 14/dez): Alinhar com a tela pula a cabine e avisa (so janelas visiveis)",
+        sha: "da13de89acc39ebb79d617c184c27855fc4606808d17a4dc61ef393b71968078"
+    },
     "src/frontend/components/drawer/live/NDIStream.svelte": {
         motivo: "leva I1 (aprovo André 14/dez): fonte ao vivo da janela: assinatura por token (e.sender no main), desenho sincrono com confirmacao por seq, segura 2 s e limpa, tetos de qps por lugar, captura de janela de programa (fechada/minimizada/reabriu com botao). Roda na janela de saida",
         sha: "dd44762c67390d07db2f41e5fe9a16885832ec149b38be227be2d934ac9453ac"
@@ -154,8 +166,8 @@ export const EXCECOES = {
         sha: "c7076565501af04a06643571b8f1f9e0196a1594d7c713b41c1e1132dcddb4be"
     },
     "src/frontend/components/main/popups/AliancaVarias.svelte": {
-        motivo: "teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): class edit no textarea e nos dois select (espaco e Backspace digitam, nao mexem no telao)",
-        sha: "0bcb7cfa9ad63ded68d0087d2d5f2d221bfa542c2ef7526f2d7c52bbc96072fd"
+        motivo: "teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): class edit no textarea e nos dois select (espaco e Backspace digitam, nao mexem no telao) | leva J (aprovo André 14/dez): lista de blocos no lugar do fim/depois; escolha guardada por cabecalhoId; bloco conferido antes de criar",
+        sha: "bf37f29ca285f273a926e726497b2b865bb660a944f99944404238595c13cf79"
     },
     "src/frontend/utils/aliancaSirvoMaterial.ts": {
         motivo: "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): caminhosVivos inclui showsCache e devolve null se algum store nao puder ser lido; a limpeza nao roda nesse caso (antes o erro era engolido e material em uso podia ir para a Lixeira)",
@@ -166,8 +178,8 @@ export const EXCECOES = {
         sha: "3e12097417240c528eb9ded68f9d8b34a1347410c51ac0885688c0712e3081d8"
     },
     "src/frontend/utils/aliancaSirvoMusicas.ts": {
-        motivo: "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): letra, grupo e nome vindos do Sirvo passam por aliancaTextoExterno ao montar o rascunho (o slide e desenhado como HTML); a regra de leitura da letra (slidesDaLetra, espelho do Sirvo) nao muda",
-        sha: "f2199415ce53621ebd3a0c1c42292a76e69418a2c09e374ffd1dd7bbb7234742"
+        motivo: "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): letra, grupo e nome vindos do Sirvo passam por aliancaTextoExterno ao montar o rascunho (o slide e desenhado como HTML); a regra de leitura da letra (slidesDaLetra, espelho do Sirvo) nao muda | leva J (aprovo André 14/dez): ordem das musicas dentro do bloco e do Show (sync do Sirvo nao desfaz)",
+        sha: "9ccd7dc18cd7a3a23fa2af9c9a6cfe0d987820c0dbc8b22b094f6abe6787051c"
     },
     "src/frontend/components/slide/Zoomed.svelte": {
         motivo: "teste 13 (\"aprovo posição-sobra\", André 24/nov): \"Posição quando sobra espaço\" (alignPosition) não tinha efeito. O alignStyle passa a vir DEPOIS do bloco de centro no style, e com classe `alinhado` (align fora de center) a .slide perde a margem automática. Com align center (padrão de todas as saídas) o resultado é o mesmo de antes",
@@ -286,8 +298,8 @@ export const EXCECOES = {
         sha: "af0ba9c1200de72bba4738b4008dd0503b3a312346f2e5d580182148e40dca0b"
     },
     "src/electron/output/helpers/OutputVisibility.ts": {
-        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): a saida presa ao MONITOR. `resolveOutputBounds` consulta o registro da saida (aliancaMonitorSaida): screen = monitor inteiro, aliancaMonitor = tamanho proprio dentro do monitor; monitor ausente nao move (antes caia calado nas coordenadas soltas e a janela ia para o monitor que o Windows pos no lugar). `toggleOutput` com o monitor ausente esconde a janela, mantem a saida ligada e avisa (vale com force). Config antiga (sem screen e sem aliancaMonitor) segue o caminho de sempre. Nada do que a saida desenha muda",
-        sha: "96205aa9f9e300eaaf976148d4025163a126745c5e611bb1fd0d14ba56dce600"
+        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): a saida presa ao MONITOR. `resolveOutputBounds` consulta o registro da saida (aliancaMonitorSaida): screen = monitor inteiro, aliancaMonitor = tamanho proprio dentro do monitor; monitor ausente nao move (antes caia calado nas coordenadas soltas e a janela ia para o monitor que o Windows pos no lugar). `toggleOutput` com o monitor ausente esconde a janela, mantem a saida ligada e avisa (vale com force). Config antiga (sem screen e sem aliancaMonitor) segue o caminho de sempre. Nada do que a saida desenha muda | leva J (aprovo André 14/dez): toggle deixa de esconder saida que cobre a janela principal (sai amountCovered/error.display); passa force e boot ao aoAlternar",
+        sha: "138533b38afeb4f32fe9587b03428fb4533e46df64377df8e9a7b60b347c6b12"
     },
     "src/frontend/IPC/responsesMain.ts": {
         motivo: "cabine-6 (aprovado pelo André 25/nov, \"aprovo selecionar-tela\"): ToMain.ALERT ignora \"error.display\" (a janela que bloqueia quando o telao nao liga); o aviso de saida fora do ar no pe ja diz qual saida caiu. Uma linha; nada do que a saida desenha muda",
@@ -338,8 +350,8 @@ export const EXCECOES = {
         sha: "d011ce1db11bcbb02f375f2d3add7d2988843eb07eec8a0c02057f303d9c951d"
     },
     "src/frontend/utils/aliancaVarias.ts": {
-        motivo: "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): o 'depois do item aberto' so usa o indice do activeShow se ele aponta para este culto (id na posicao); senao entra no fim | aprovo 1 (aprovo André 30/nov, Aprovo 1 a 5): o no fim das Varias musicas entra antes do rodape Fora do roteiro (posicaoDeEntradaNoCulto + posicaoNoBloco, a conta do + roteiro)",
-        sha: "21f7b8b291475c4ddf2cac0cfefa1f7f06b3809696755ea0743786266ac8706e"
+        motivo: "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): o 'depois do item aberto' so usa o indice do activeShow se ele aponta para este culto (id na posicao); senao entra no fim | aprovo 1 (aprovo André 30/nov, Aprovo 1 a 5): o no fim das Varias musicas entra antes do rodape Fora do roteiro (posicaoDeEntradaNoCulto + posicaoNoBloco, a conta do + roteiro) | leva J (aprovo André 14/dez): Varias musicas poe no bloco escolhido (porNoBloco)",
+        sha: "e46822d264931ba93926bf6a4915569c7a690fcd1981d62581229aba281f29c1"
     },
     "src/frontend/App.svelte": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a raiz da pagina (index.html -> main.ts -> App.svelte), vigiada desde a Onda 3. Mudou desde a ancora nas fatias ja aprovadas: AliancaTela no lugar de MenuBar/StatusIndicator/QuickSearch, AliancaSpotlight, iniciarSegueTeclado; os imports estao classificados em APP_ENTRA/PODAS e o ramo da saida ({#if output}<MainOutput/>, ContextMenu, TooltipManager) e o mesmo",
@@ -398,8 +410,8 @@ export const EXCECOES = {
         sha: "de16eac4369d02f758dd35bb87f62ac8d9891a681dfa2f1701f55520add3f64a"
     },
     "src/frontend/components/helpers/clipboard.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): naoSaiDoProjeto, registrarRemocaoDeMusicasSirvo, registrarTirados e copiaSemSirvo por gancho (aliancaGanchos), com a reserva do FreeShow; a janela principal registra as mesmas funcoes",
-        sha: "43ee1b63861a8d6ce1a057da69f0fa8e4e7cae7bf48dee367280903b5be78575"
+        motivo: "corte C3 (aprovo corte, André 28/nov): naoSaiDoProjeto, registrarRemocaoDeMusicasSirvo, registrarTirados e copiaSemSirvo por gancho (aliancaGanchos), com a reserva do FreeShow; a janela principal registra as mesmas funcoes | leva J (aprovo André 14/dez): colar/duplicar show no roteiro passam pelo gancho colarNoRoteiro (bloco, ids novos, por id)",
+        sha: "0eb59001cf67ac241f7adda2152e1ebf9eeac2a9e0383ce67661239a27352a89"
     },
     "src/frontend/components/main/popups/Color.svelte": {
         motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow)",
@@ -529,12 +541,12 @@ export const NOVOS_NO_FECHO = {
         sha: "04922194a3ab7c1baca3ccf0e3934775d3f9b3d3640e0c560945ef655c4da25a"
     },
     "src/electron/output/aliancaMonitorSaida.ts": {
-        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo (processo principal): registro por saida, estado DESCONECTADO, escutadores de monitor e o canal com a janela principal | leva G (aprovo André 9/dez): G9 passa as outras saidas e a cabine ao acharMonitor, aviso renumerado uma vez por saida+numero, perdidas apos display-removed, saidas apagadas/desabilitadas fora",
-        sha: "ac81016f713793c23341d6013f7b83db87f67f3338bbe403e3bfe9680a1d92d8"
+        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo (processo principal): registro por saida, estado DESCONECTADO, escutadores de monitor e o canal com a janela principal | leva G (aprovo André 9/dez): G9 passa as outras saidas e a cabine ao acharMonitor, aviso renumerado uma vez por saida+numero, perdidas apos display-removed, saidas apagadas/desabilitadas fora | leva J (aprovo André 14/dez): cabineAtual unica (getNormalBounds minimizada, cache 1.5 s), canal ALIANCA_MONITOR_CABINE, ligar nunca esconde (aviso fixo), gesto/arrasto recusa a cabine com MOVE corretivo, janela principal no telao so avisa, barra vermelha sem piscar",
+        sha: "2a011dea0bd46a67aa052895cc8e7afe14601aab9e5909ed4b53ffca1b4047f0"
     },
     "src/electron/output/aliancaMonitorLogica.ts": {
-        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo: logica pura (destinoDaSaida, monitorDaJanela), com testes | leva G (aprovo André 9/dez): G9 o Display.id muda ao reiniciar o Windows: acharMonitor acha pelo numero e, se sumiu, pelo nome (unico; nunca a cabine; nao logo apos display-removed; so numero EXISTENTE de outra saida prova outro aparelho)",
-        sha: "70633e9895c973c4d6f6d52c6f7c6e18993daecc97fda109c55588df0fb33aac"
+        motivo: "cabine-6 (aprovado pelo André 23/nov no PC da igreja, \"aprovo monitor-desconectado\"): arquivo novo: logica pura (destinoDaSaida, monitorDaJanela), com testes | leva G (aprovo André 9/dez): G9 o Display.id muda ao reiniciar o Windows: acharMonitor acha pelo numero e, se sumiu, pelo nome (unico; nunca a cabine; nao logo apos display-removed; so numero EXISTENTE de outra saida prova outro aparelho) | leva J (aprovo André 14/dez): regra unica da cabine (estaNaCabine por id do monitor ou centro/area; decidirExibicao); numero salvo que virou cabine so troca se o nome acha outro monitor",
+        sha: "87ff2810ad6bd4465b57482ea7c46f175e913d50b87bce67b4581b60d49615b1"
     },
     "src/frontend/utils/aliancaSaidaDoEditorLogica.ts": {
         motivo: "editor-telao (aprovado pelo André 25/nov, \"aprovo editor-telao\"): arquivo novo: funcao pura saidaDoEditor (qual saida da a proporcao do editor), com testes; entra no fecho via TemplateSlide.svelte | papeis-saida (aprovado pelo André 25/nov, \"aprovo papeis-saida\"): vira a regra unica telaPrincipal (escolhida em Telas, senao a primeira de slides com janela, retorno nunca); sem imports (aliancaTransporteLogica saiu do fecho)",
@@ -545,12 +557,12 @@ export const NOVOS_NO_FECHO = {
         sha: "64099c8d1703fbb1252387591a5af9c6a203ea602322f517553196a80dce00be"
     },
     "src/frontend/components/main/AliancaSpotlight.svelte": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a busca rapida da janela principal (o App a monta em {:else if $loaded}). Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta) | leva E (aprovo André 7/dez): E6: a linha Buscar ... na internet entra na lista como Resultado (listaComInternet) quando a busca terminou; a fila do Enter espera a busca em andamento. A saida nunca monta este arquivo | leva E (aprovo André 7/dez), revisao: o Enter dado com a lista vazia e a busca ainda rodando entra na fila e age quando a busca termina (a linha da internet)",
-        sha: "a5068713fec9dcd6f0fe8597d1491753693833890ee8ddcd1021776a0539b2be"
+        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a busca rapida da janela principal (o App a monta em {:else if $loaded}). Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta) | leva E (aprovo André 7/dez): E6: a linha Buscar ... na internet entra na lista como Resultado (listaComInternet) quando a busca terminou; a fila do Enter espera a busca em andamento. A saida nunca monta este arquivo | leva E (aprovo André 7/dez), revisao: o Enter dado com a lista vazia e a busca ainda rodando entra na fila e age quando a busca termina (a linha da internet) | leva J (aprovo André 14/dez): sai o botao + roteiro; textos do ROTULO (▶ so poe no ar)",
+        sha: "305790a795e82805086a188342e16b1c1ea4bf112b901ae5dc311a7dac90c910"
     },
     "src/frontend/utils/aliancaPrincipal.ts": {
-        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3 | corte C4 (aprovo corte, André 28/nov): registra os 13 ganchos do C4 | corte C5 (aprovo corte, André 28/nov): registra os 4 ganchos de atalho | corte C6 (aprovo corte, André 28/nov): registra os 6 ganchos do C6 e importa o aliancaMenusEditar (efeito de topo) | revisao do Fable 28/nov (dentro do aprovo corte): os ganchos sao montados como `Ganchos` inteiro (o compilador reprova gancho nao registrado)",
-        sha: "3ed4b8fd3cb4f15e48d4083a66d7922cf88f519d561dd3d0dc53213e392e3b01"
+        motivo: "corte C1 (aprovo corte, André 28/nov): arquivo novo, so reexporta (na ordem antiga do startup.ts) o que o startupMain liga; podado na ancora | corte C3 (aprovo corte, André 28/nov): registrarGanchosDaPrincipal registra as funcoes reais dos ganchos do C3 | corte C4 (aprovo corte, André 28/nov): registra os 13 ganchos do C4 | corte C5 (aprovo corte, André 28/nov): registra os 4 ganchos de atalho | corte C6 (aprovo corte, André 28/nov): registra os 6 ganchos do C6 e importa o aliancaMenusEditar (efeito de topo) | revisao do Fable 28/nov (dentro do aprovo corte): os ganchos sao montados como `Ganchos` inteiro (o compilador reprova gancho nao registrado) | leva J (aprovo André 14/dez): registra o gancho colarNoRoteiro",
+        sha: "7ed4311667d61c0fd6a746224ce2629840524d6141a50df1f21b57393fa39dd7"
     },
     "src/frontend/utils/aliancaMidiaNaSaidaLogica.ts": {
         motivo: "corte C2 (aprovo corte, André 28/nov): arquivo novo, puro: a conta de pasta de midia que a saida usa, movida de aliancaPastasMidiaLogica sem mudar o corpo",
@@ -561,8 +573,8 @@ export const NOVOS_NO_FECHO = {
         sha: "39ca9cebec4656a556cf7eed77cd040a9cc2f635b131195c68a964a5bb080f3a"
     },
     "src/frontend/utils/aliancaGanchos.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): arquivo novo: o registro de ganchos. So import type dos modulos do AliancaShow (nenhuma aresta no fecho) e falhaAlta; gancho sem registro avisa alto e roda a reserva do FreeShow | corte C4 (aprovo corte, André 28/nov): os 13 ganchos do C4 (so tipos) | corte C5 (aprovo corte, André 28/nov): os 4 ganchos de atalho (so tipos) | corte C6 (aprovo corte, André 28/nov): os 6 ganchos do C6 (so tipos)",
-        sha: "517d7ae3da9c8cb6b3b5aa32d078b499d61916d8f8ffc4caee0aa00f4ab26af4"
+        motivo: "corte C3 (aprovo corte, André 28/nov): arquivo novo: o registro de ganchos. So import type dos modulos do AliancaShow (nenhuma aresta no fecho) e falhaAlta; gancho sem registro avisa alto e roda a reserva do FreeShow | corte C4 (aprovo corte, André 28/nov): os 13 ganchos do C4 (so tipos) | corte C5 (aprovo corte, André 28/nov): os 4 ganchos de atalho (so tipos) | corte C6 (aprovo corte, André 28/nov): os 6 ganchos do C6 (so tipos) | leva J (aprovo André 14/dez): declara o gancho colarNoRoteiro",
+        sha: "7bb68ffc50ebd06f5137e9a9aabf625f946593dad29323e537b72acd34a54c94"
     },
     "src/frontend/utils/aliancaCruzadoLogica.ts": {
         motivo: "leva E (aprovo André 7/dez): E3 arquivo novo, puro (com testes): esperaParaMostrar, atrasoSemAutoSize, quemSomeDeVez; entra no fecho via SlideContent/SlideItemTransition/Transition | leva G (aprovo André 9/dez): G2 funcoes puras ehItemDeFundo, trocaDeFundo, duracaoDeEntrada, atrasoDeSegurar (teto 2,5 s), entraSemFade, planoDoFundo, fundoDoIndice, seguradasCobertas",
@@ -574,8 +586,8 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "9617bde18ca852f4da63ef60cd26c1f23a85e8e513c6b9ebc33de2892b838317"
-export const SHA_NOVOS = "af868e133fb633c35f5ae89cad676aa322f2873e109ec34aa625d85a68ef5b05"
+export const SHA_EXCECOES = "3ff5f5f44a7bd514274d1adeb00c12f4fa88788163e2fbda2d53d9425565e0ac"
+export const SHA_NOVOS = "7ccd001711489dba0b2e684bce077d4b91fbe26768f8a8232e11196e072c7920"
 export const SHA_TRAVADOS = "30b3ae349eeb1a8ab104f0b526d2a36b17766ac1fa14d0d6d96cea3d9551b4ba"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
