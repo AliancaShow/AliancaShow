@@ -10,6 +10,14 @@ const falhas = []
 const ok = (n, c, x = "") => (console.log(`${c ? "ok   " : "FALHA"} ${n}${x ? " :: " + x : ""}`), c || falhas.push(n))
 const j = await abrir("principal", { buffer: true })
 await j.enviar("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
+// revisao K (t38 2 em 4, 15/dez): a lista so abre com o foco no campo, e o foco da PAGINA some quando a janela perde o foco do SO (outro
+// agente abrindo a janela dele na mesma area de trabalho): focusout sem relatedTarget, a lista fecha, e as teclas da CDP chegam assim
+// mesmo. Era a fumaca dependendo de quem esta na frente da tela, nao o app (a sonda reproduziu: outra janela por cima fecha a lista; a
+// volta do foco a reabre, caso O abaixo). Com a emulacao de foco a pagina se comporta como a janela do operador, que digita nela
+const emulou = await j.enviar("Emulation.setFocusEmulationEnabled", { enabled: true }).then(
+    () => true,
+    (e) => (console.log("emulacao de foco:", e?.message || e), false)
+)
 await esperar(600)
 
 const campo = () => j.ev(`return document.querySelector("input.drawer_search")?.value ?? null`)
@@ -180,6 +188,15 @@ try {
     await esperar(800)
     ok("H as colunas nao mudam de lugar", topo1 === (await topoDasColunas()), `${topo1} / ${await topoDasColunas()}`)
     ok("H 'joão 3 16': uma linha so, 'João 3:16'", JSON.stringify(await opcoes()) === JSON.stringify(["João 3:16"]), JSON.stringify(await opcoes()))
+
+    // O (revisao K): a janela perde o foco do SO (outra janela por cima): a lista fecha; o foco volta: a lista reabre com as mesmas linhas,
+    // sem tecla nenhuma. Os eventos sao os que o Chromium manda nesse caso (focusout/focusin no campo, sem relatedTarget)
+    ok("O emulacao de foco ligada (a fumaca nao depende de quem esta na frente da tela)", emulou)
+    const antesO = await opcoes()
+    await j.ev(`const c=document.querySelector("input.drawer_search"); c.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null })); await esp(150); return 1`)
+    ok("O janela sem foco: a lista fecha", !(await listaVisivel()))
+    await j.ev(`const c=document.querySelector("input.drawer_search"); c.dispatchEvent(new FocusEvent("focusin", { bubbles: true, relatedTarget: null })); await esp(150); return 1`)
+    ok("O foco de volta: a lista reabre com as mesmas linhas, sem tecla", (await listaVisivel()) && JSON.stringify(await opcoes()) === JSON.stringify(antesO) && antesO.length > 0, JSON.stringify([antesO, await opcoes()]))
 
     // I (rodada 1): clicar num versiculo tira o foco do campo e fecha a lista
     const verso = await localizar(j, `document.querySelector("[data-regiao=biblioteca] .main.scripture .verses .verse, [data-regiao=biblioteca] .main.scripture .verse")`)
