@@ -3,6 +3,7 @@
 // sobraram) pergunta o bloco antes. A janela é a "confirm" (JanelaConfirmar, livre) no modo lista; a lista é AliancaListaDeBlocos (o mesmo
 // componente do "Várias músicas"). A conta (quais blocos, rótulos, qual vem marcado) está em aliancaRoteiroBlocosLogica.ts.
 //   - fechar sem escolher (Esc, clique fora) = null; o foco volta para quem abriu (campo da Bíblia, busca da Mídia...);
+//   - leva K: escolherBlocoComFim diz COMO terminou (escolheu / fechou / outraJanela / naoAbriu), para o show novo (aliancaShowNovoNoBloco).
 //   - sem culto (modelo, só leitura, nenhum aberto) a janela nem abre: vale o motivo de sempre.
 import { get } from "svelte/store"
 import { seletorAberto } from "./aliancaSeletorAberto"
@@ -46,34 +47,51 @@ export function opcoesDoCulto(projetoId: string | null): OpcaoBloco[] {
 
 export const destinoDaOpcao = (o: OpcaoBloco): DestinoDoRoteiro => (o.cabecalhoId ? { cabecalhoId: o.cabecalhoId } : { semBlocos: true })
 
+export type PedidoDoSeletor = { subtitulo: string; projetoId?: string; nome?: string | null; semPreSelecao?: boolean }
+
+/**
+ * Leva K (B2.4): COMO o seletor terminou.
+ *   escolheu    = o operador escolheu um bloco;
+ *   fechou      = `activePopup` virou null sem escolha (Esc, clique fora... ou o `activePopup.set(null)` de um criador: quem chama decide);
+ *   outraJanela = `activePopup` virou OUTRA janela com o seletor aberto;
+ *   naoAbriu    = nem abriu (sem culto, janela aberta, culto sumido): o motivo já foi dito em toast.
+ */
+export type FimDoSeletor = { como: "escolheu"; escolha: EscolhaDeBloco } | { como: "fechou" | "outraJanela" | "naoAbriu" }
+
 /**
  * Abre o seletor e devolve o bloco escolhido (null = cancelou ou não dá). `projetoId` = outro culto (E4); sem ele, o culto aberto.
- * `nome` = o bloco de mesmo nome vem marcado quando há exatamente um (E4).
+ * `nome` = o bloco de mesmo nome vem marcado quando há exatamente um (E4). `semPreSelecao` = nada marcado, nem com um bloco só (leva K).
  */
-export function escolherBloco(pedido: { subtitulo: string; projetoId?: string; nome?: string | null }): Promise<EscolhaDeBloco | null> {
+export async function escolherBloco(pedido: PedidoDoSeletor): Promise<EscolhaDeBloco | null> {
+    const r = await escolherBlocoComFim(pedido)
+    return r.como === "escolheu" ? r.escolha : null
+}
+
+/** o mesmo seletor, dizendo como terminou (leva K, B2.4: o show novo distingue "o operador fechou" de "outra janela fechou/abriu") */
+export function escolherBlocoComFim(pedido: PedidoDoSeletor): Promise<FimDoSeletor> {
     if (!pedido.projetoId) {
         const motivo = motivoSemCulto()
         if (motivo) {
             newToast(`Não entrou no roteiro: ${motivo}`)
-            return Promise.resolve(null)
+            return Promise.resolve({ como: "naoAbriu" })
         }
     }
     if (get(activePopup)) {
         newToast("Feche a janela aberta antes de pôr no roteiro.")
-        return Promise.resolve(null)
+        return Promise.resolve({ como: "naoAbriu" })
     }
     const projetoId = pedido.projetoId || get(activeProject)!
     const opcoes = opcoesDoCulto(projetoId)
     if (!opcoes.length) {
         newToast("Não entrou no roteiro: o culto não existe mais")
-        return Promise.resolve(null)
+        return Promise.resolve({ como: "naoAbriu" })
     }
-    const quemAbriu = document.activeElement as HTMLElement | null
+    const quemAbriu = (typeof document !== "undefined" ? document.activeElement : null) as HTMLElement | null
     return new Promise((resolve) => {
         let feito = false
         let armado = false
         let soltar = () => {}
-        const fim = (v: EscolhaDeBloco | null) => {
+        const fim = (v: FimDoSeletor) => {
             if (feito) return
             feito = true
             soltar()
@@ -90,19 +108,19 @@ export function escolherBloco(pedido: { subtitulo: string; projetoId?: string; n
             titulo: "Adicionar em qual bloco?",
             subtitulo: pedido.subtitulo,
             opcoes,
-            marcada: preSelecao(opcoes, pedido.nome)
+            marcada: preSelecao(opcoes, pedido.nome, !!pedido.semPreSelecao)
         }
         popupData.set({
             blocos,
             trigger: (i: number) => {
                 const o = opcoes[i]
-                fim(o ? { destino: destinoDaOpcao(o), projetoId, nome: o.nome } : null)
+                fim(o ? { como: "escolheu", escolha: { destino: destinoDaOpcao(o), projetoId, nome: o.nome } } : { como: "fechou" })
             }
         })
         seletorAberto.set(true)
         activePopup.set("confirm")
         soltar = activePopup.subscribe((v) => {
-            if (armado && v !== "confirm") fim(null)
+            if (armado && v !== "confirm") fim({ como: v ? "outraJanela" : "fechou" })
         })
         armado = true
     })

@@ -96,6 +96,11 @@ describe("blocosDoMenu e preSelecao (leva J, fatia 2)", () => {
         expect(r).toEqual([{ cabecalhoId: null, indice: -1, nome: SEM_BLOCOS, rotulo: SEM_BLOCOS, noAr: false, soNoShow: false }])
         expect(preSelecao(r)).toBe(0)
     })
+    it("leva K (B2.3): semPreSelecao = nada marcado, nem com uma linha só, nem com bloco no ar ou nome igual", () => {
+        expect(preSelecao(blocosDoMenu([it_("a"), fim()]), null, true)).toBeNull()
+        expect(preSelecao(blocosDoMenu([sec("a")]), null, true)).toBeNull()
+        expect(preSelecao(blocosDoMenu([cab("a"), sec("op")], { blocoNoAr: "a" }), "op", true)).toBeNull()
+    })
     it("sem bloco no ar e sem nome: nenhuma marcada", () => {
         expect(preSelecao(blocosDoMenu([sec("a"), sec("b")]))).toBeNull()
     })

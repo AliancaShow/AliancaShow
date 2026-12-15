@@ -27,6 +27,8 @@ import "../components/context/aliancaMenusEditar"
 import { cargaDoDropNoCulto, marcadoDoArrasto } from "./aliancaGaveta"
 import { juntarFotosPeloGancho as juntarFotos } from "./aliancaMarcadosNoBloco"
 import { colarNoRoteiro } from "./aliancaColarRoteiro"
+import { showNovoNoRoteiro } from "./aliancaShowNovoNoBloco"
+import { resolverReferencia as resolverReferenciaBiblica } from "./aliancaBibliaLivrosLogica"
 import { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
 import { ajusteProprio, alvosDoMenu, moverArrastados } from "./aliancaPastasMidia"
 import { aplicarNosStores } from "./aliancaPastasMidiaEstado"
@@ -73,7 +75,11 @@ export function registrarGanchosDaPrincipal(): void {
         juntarSelecao,
         chaveDeMusica,
         // leva J: Ctrl+V e Ctrl+D no roteiro
-        colarNoRoteiro
+        colarNoRoteiro,
+        // leva K (B1): show novo pergunta o bloco
+        showNovoNoRoteiro,
+        // leva K (A2): referencia biblica de fora
+        resolverReferenciaBiblica
     }
     registrarGanchos(todos)
 }

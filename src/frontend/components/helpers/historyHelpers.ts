@@ -7,6 +7,8 @@ import { translateText } from "../../utils/language"
 import { updateThemeValues } from "../../utils/updateSettings"
 import { EMPTY_CATEGORY, EMPTY_EFFECT, EMPTY_EVENT, EMPTY_LAYOUT, EMPTY_PLAYER_VIDEO, EMPTY_PROJECT, EMPTY_PROJECT_FOLDER, EMPTY_SECTION, EMPTY_SLIDE, EMPTY_STAGE, EMPTY_TAG } from "../../values/empty"
 import { getWeekNumber } from "../drawer/calendar/calendar"
+import { gancho } from "../../utils/aliancaGanchos"
+import { newToast } from "../../utils/common"
 import { audioFolders, categories, mediaFolders, outputs, overlayCategories, templateCategories, templates } from "./../../stores"
 import { clone, keysToID, sortByName } from "./array"
 import { addToPos } from "./mover"
@@ -359,10 +361,12 @@ export const _updaters = {
             data.timestamps.modified = Date.now()
             return replaceEmptyValues(data, replacer)
         },
-        select: (id: string, data: any) => {
-            // add to current(stored) project
+        select: (id: string, data: any, initializing: boolean) => {
+            // AliancaShow (leva K, B1): so o SOLTAR no roteiro (dropActions: `replacePlaceholder` no remember) poe no projeto aqui, no lugar do
+            // soltar. Todo outro "criar show" com remember vai ao gancho showNovoNoRoteiro (ultima linha): fila, seletor sem marca; nunca poe sozinho.
+            const r = data.remember
             const showRef: any = { id, type: "show" }
-            if (data.remember?.project && get(projects)[data.remember.project]?.shows) {
+            if (r && "replacePlaceholder" in r && r.project && get(projects)[r.project]?.shows) {
                 projects.update((p) => {
                     if (data.remember.index !== undefined && p[data.remember.project].shows.length > data.remember.index) {
                         if (data.remember.replacePlaceholder) {
@@ -420,6 +424,9 @@ export const _updaters = {
                     return a
                 })
             }, 10)
+
+            // AliancaShow (leva K, B1): ULTIMA linha. Refazer (initializing false) nao pergunta; a reserva (sem a janela principal) so avisa
+            if (initializing && r?.project && !("replacePlaceholder" in r)) gancho("showNovoNoRoteiro", ({ nome }) => newToast(`Não entrou no roteiro: ${nome} ficou na biblioteca`))({ id, nome: data.data?.name || "", projetoId: r.project })
         },
         deselect: (id: string, data: any) => {
             if (get(activeShow)?.id === id) activeShow.set(null)

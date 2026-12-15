@@ -153,8 +153,10 @@ export function blocosDoMenu(lista: Item[], opcoes: { blocoNoAr?: string | null;
 /**
  * A linha que já vem marcada: com UMA opção, ela; com `nome` (E4), o bloco de mesmo nome quando há EXATAMENTE um; senão o bloco no ar; senão
  * nenhuma (Enter sem escolha não põe nada: nunca adivinhar o Louvor).
+ * Leva K (B2.3): `semPreSelecao` = nada marcado, nem com um bloco só (o show novo: o seletor sempre pede uma seta antes do Enter).
  */
-export function preSelecao(opcoes: OpcaoBloco[], nome?: string | null): number | null {
+export function preSelecao(opcoes: OpcaoBloco[], nome?: string | null, semPreSelecao = false): number | null {
+    if (semPreSelecao) return null
     if (opcoes.length === 1) return 0
     if (nome) {
         const alvo = nome.trim().toLocaleLowerCase("pt-BR")

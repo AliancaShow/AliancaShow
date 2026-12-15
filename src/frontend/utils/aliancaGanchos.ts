@@ -7,7 +7,7 @@
 //   - Este arquivo so importa TIPOS dos modulos do AliancaShow (`import type`): a ancora nao segue import de tipo, entao nada entra no fecho.
 //     O unico import de valor e o aliancaFalha (ja no fecho; so svelte/store).
 //   - Gancho chamado SEM registro (janela de saida, ou antes da partida) nunca lanca: avisa ALTO (falhaAlta, uma origem por gancho) e roda a
-//     RESERVA que quem chama passou: o comportamento do FreeShow sem o AliancaShow naquele ponto (mesma assinatura da funcao real).
+//     RESERVA que quem chama passou: o comportamento seguro daquele ponto (FreeShow, ou recusar), sem o AliancaShow (mesma assinatura da funcao real).
 //   - Registrar o mesmo gancho duas vezes e erro (falhaAlta): uma implementacao so.
 import type { acaoDoMenuAlianca, itensDoMenuAlianca, mostrarMandarSoNoMenu, tagsDeMidiaDoMenu } from "../components/context/aliancaMenusItens"
 import type { abaEscondidaNaContagem, dividirAbertoAgora, fecharDividirOuLista, listaDaGavetaAberta } from "./aliancaAtalhos"
@@ -17,6 +17,8 @@ import type { cancelarEdicao, cortarAoMeio, cortarNoCursor, guardarRetrato, junt
 import type { cargaDoDropNoCulto, marcadoDoArrasto } from "./aliancaGaveta"
 import type { juntarFotosPeloGancho } from "./aliancaMarcadosNoBloco"
 import type { colarNoRoteiro } from "./aliancaColarRoteiro"
+import type { showNovoNoRoteiro } from "./aliancaShowNovoNoBloco"
+import type { resolverReferencia } from "./aliancaBibliaLivrosLogica"
 import type { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
 import type { ajusteProprio, alvosDoMenu, moverArrastados } from "./aliancaPastasMidia"
 import type { aplicarNosStores } from "./aliancaPastasMidiaEstado"
@@ -64,6 +66,10 @@ export type Ganchos = {
     chaveDeMusica: typeof chaveDeMusica
     // leva J: Ctrl+V e Ctrl+D no roteiro (clipboard.ts)
     colarNoRoteiro: typeof colarNoRoteiro
+    // leva K (B1): o show criado com remember pergunta o bloco (historyHelpers.select → fila, seletor sem marca)
+    showNovoNoRoteiro: typeof showNovoNoRoteiro
+    // leva K (A2): referencia biblica de fora (API, Companion, celular, importacao): a mesma conta do painel, sem bookSearch
+    resolverReferenciaBiblica: typeof resolverReferencia
 }
 export type NomeDoGancho = keyof Ganchos
 
@@ -80,12 +86,12 @@ export function registrarGanchos(g: Partial<Ganchos>): void {
     }
 }
 
-/** a funcao do gancho; sem registro, avisa alto e roda a `reserva` (o comportamento do FreeShow, mesma assinatura) */
+/** a funcao do gancho; sem registro, avisa alto e roda a `reserva` (mesma assinatura): o comportamento seguro daquele ponto (FreeShow, ou recusar) */
 export function gancho<N extends NomeDoGancho>(nome: N, reserva: Ganchos[N]): Ganchos[N] {
     const f = registrados[nome]
     if (f) return f as Ganchos[N]
     return ((...args: unknown[]) => {
-        falhaAlta("gancho-sem-registro:" + nome, "o gancho " + nome + " foi chamado sem a janela principal ter registrado; usei o comportamento do FreeShow")
+        falhaAlta("gancho-sem-registro:" + nome, "o gancho " + nome + " foi chamado sem a janela principal ter registrado; usei o comportamento seguro daquele ponto (FreeShow, ou recusar)")
         return (reserva as (...a: unknown[]) => unknown)(...args)
     }) as unknown as Ganchos[N]
 }
