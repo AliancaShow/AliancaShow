@@ -230,7 +230,9 @@ export const TEXTO_DO_PROBLEMA: { [k in Exclude<ProblemaDoModelo, null>]: string
 /** o que do modelo de musica o irmao copia (sem o ponteiro para o irmao): mudou = o irmao esta velho */
 export function assinaturaDoModelo(m: any): string {
     const settings = { ...(m?.settings || {}) }
+    // o ponteiro para o irmao e o modelo do 1o slide nao contam: o irmao nao copia nenhum dos dois
     delete settings.aliancaLingua
+    delete settings.firstSlideTemplate
     return hashCurto(JSON.stringify({ items: m?.items || [], settings }))
 }
 
