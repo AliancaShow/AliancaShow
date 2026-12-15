@@ -11,6 +11,13 @@
 //   C7  roteiro: "Ver cobertura" mostra o selo EN / sem; desligado, nada
 //   C8  editor: busca (falsa) + pegar + encaixar pelas secoes, Alt+Seta move a linha, rascunho de maquina (falso) so nas vazias, Gravar
 //       (uma entrada de historico, slide.aliancaLinguas gravado)
+// Revisao (16/dez):
+//   C8b rascunho de maquina com uma linha falhando: a falha e dita no editor (nao calada); Gravar sobe timestamps.modified (B1)
+//   C8c resposta da maquina que chega depois de trocar de musica no editor nao cai na outra musica
+//   C9  desligada: trocar de slide (sobe modified/used) NAO regrava o indice em special nem zera o "nao cabe" (B2)
+//   C10 coluna "não" no Visual (nenhuma saida mostra): pilula vermelha, nunca ambar calada
+//   C11 modelo com firstSlideTemplate: o irmao do 1o slide e criado e o slide 1 sai com a lingua no modelo do 1o slide
+//   C12 ligar a lingua mede de novo o "nao cabe" das musicas que vem (musica longa = nao cabe, pilula vermelha)
 //   Prints em Dev_AliancaShow\leva-k-lingua-*.png (FS_PRINTS muda a pasta)
 import { mkdirSync, rmSync, copyFileSync } from "node:fs"
 import { join } from "node:path"
@@ -31,6 +38,8 @@ const MUS = "t42musica"
 const SEM = "t42semen"
 const PASSOU = "t42passou"
 const COMP = "t42completa"
+const LONGA = "t42longa"
+const CAPA = "t42capa"
 const PROJ = "t42projeto"
 const TL = "t42letras"
 
@@ -210,6 +219,20 @@ await fotoRegiao(j, join(PRINTS, "leva-k-lingua-pilula-off.png"))
 const estiloOff2 = await j.ev(`return JSON.stringify(get(S.styles)[get(S.outputs).default.style])`)
 ok("C6 estilo sem aliancaLingua", !/aliancaLingua/.test(estiloOff2))
 
+// ------------------------------------------------------------- C9: desligada, ir ao ar nao grava o indice (B2)
+const b2 = await j.ev(`${OUT}
+L.refazerIndice(); await esp(100)
+S.special.update(s=>{const i={...s.aliancaLinguasIndice}; if(i[${JSON.stringify(MUS)}]?.en) i[${JSON.stringify(MUS)}]={...i[${JSON.stringify(MUS)}], en:{...i[${JSON.stringify(MUS)}].en, naoCabe:1}}; return {...s, aliancaLinguasIndice:i}})
+const ref=get(S.special).aliancaLinguasIndice; const m0=get(S.showsCache)[${JSON.stringify(MUS)}].timestamps
+const {setOutput}=O
+for (const k of [0,1,2,0]) { setOutput("slide",{id:${JSON.stringify(MUS)},layout:"L",index:k}); await esp(400) }
+await esp(1500)
+const depois=get(S.special).aliancaLinguasIndice
+return JSON.stringify({mesmo: depois===ref, naoCabe: depois[${JSON.stringify(MUS)}]?.en?.naoCabe, modAntes:m0?.modified, modDepois:get(S.showsCache)[${JSON.stringify(MUS)}].timestamps?.modified})`)
+const B2 = JSON.parse(b2)
+ok("C9 desligada: trocar de slide nao regrava o indice (special intocado) e o nao cabe fica", B2.mesmo === true && B2.naoCabe === 1, b2)
+await j.ev(`S.special.update(s=>{const i={...s.aliancaLinguasIndice}; if(i[${JSON.stringify(MUS)}]?.en) i[${JSON.stringify(MUS)}]={...i[${JSON.stringify(MUS)}], en:{...i[${JSON.stringify(MUS)}].en, naoCabe:0}}; return {...s, aliancaLinguasIndice:i}}); return 1`)
+
 // ------------------------------------------------------------- C7: roteiro
 const selosDe = () => j.avaliar(`return JSON.stringify([...document.querySelectorAll('[data-acao="lingua-selo"]')].map(s=>s.dataset.tipo+":"+s.innerText))`)
 ok("C7 desligada e sem cobertura: nenhum selo no roteiro", (await selosDe()) === "[]", await selosDe())
@@ -274,28 +297,91 @@ await clicarSel('[data-cartao$="s0"] .ch')
 await clicarSel('[data-secao="0"]')
 v = JSON.parse(await vals())
 ok("C8 clicar na secao aplica no cartao marcado", JSON.stringify(v.slice(0, 4)) === JSON.stringify(["I surrender to You", "All that I am", "Take my heart", "Make Your home in me"]), JSON.stringify(v))
-// apaga a ultima linha e pede o rascunho: so ela e preenchida
-await j.avaliar(`const i=document.querySelector('[data-linha-trad="2:1"]'); i.value=""; i.dispatchEvent(new Event("input",{bubbles:true})); return 1`)
+// apaga duas linhas e pede o rascunho: so elas; a maquina falha numa (C8b: a falha e dita)
+await j.ev(`${OUT} L.internetDaLingua.traduzir = async (t, c) => { window.__t42.traduziu++; if (/Faz morada/.test(t)) throw new Error("rede caiu (teste)"); return "MT: " + t }; return 1`)
+await j.avaliar(`for (const k of ["2:1","1:1"]) { const i=document.querySelector('[data-linha-trad="'+k+'"]'); i.value=""; i.dispatchEvent(new Event("input",{bubbles:true})) } return 1`)
 await clicarSel('[data-acao="lingua-maquina"]')
-await esperar(800)
+await esperar(1800)
 v = await vals()
-ok("C8 rascunho de maquina so na linha vazia", JSON.parse(v)[5] === "MT: Digno de louvor" && JSON.parse(v)[4] === "Holy, holy is the Lord", v)
+ok("C8 rascunho de maquina so nas linhas vazias", JSON.parse(v)[5] === "MT: Digno de louvor" && JSON.parse(v)[4] === "Holy, holy is the Lord" && JSON.parse(v)[3] === "", v)
+const erroMaq = await j.avaliar(`const e=document.querySelector('[data-acao="lingua-erro"]'); return e ? e.innerText : null`)
+ok("C8b falha parcial da maquina dita no editor", /1 linha ficou sem rascunho/.test(erroMaq || "") && /rede caiu/.test(erroMaq || ""), erroMaq)
+await j.avaliar(`const i=document.querySelector('[data-linha-trad="1:1"]'); i.value="Make Your home in me"; i.dispatchEvent(new Event("input",{bubbles:true})); return 1`)
 const maq = await j.avaliar(`return document.querySelectorAll('input.e.maq').length`)
 ok("C8 linha de maquina marcada (cinza, máq)", maq === 1, String(maq))
 await j.foto(join(PRINTS, "leva-k-lingua-editor-maquina.png"))
 const hist0 = await j.ev(`return get(S.undoHistory).length`)
+const mod0 = await j.ev(`return get(S.showsCache)[${JSON.stringify(SEM)}].timestamps?.modified ?? null`)
 await clicarSel('[data-acao="lingua-gravar"]')
 await esperar(900)
 const gravado = await j.ev(`const s=get(S.showsCache)[${JSON.stringify(SEM)}]; return JSON.stringify({s0:s.slides.s0.aliancaLinguas, s2:s.slides.s2.aliancaLinguas, meta:s.meta.aliancaLinguas, h:get(S.undoHistory).length})`)
 ok("C8 Gravar: slide.aliancaLinguas.en nos 3 slides, maquina marcada, titulo original guardado", /I surrender to You/.test(gravado) && /"maquina":\[false,true\]/.test(gravado) && /I Surrender/.test(gravado), gravado)
 ok("C8 Gravar = uma entrada de historico", JSON.parse(gravado).h === hist0 + 1, `${hist0} -> ${JSON.parse(gravado).h}`)
+const mod1 = await j.ev(`return get(S.showsCache)[${JSON.stringify(SEM)}].timestamps?.modified ?? null`)
+ok("C8b Gravar sobe timestamps.modified (B1)", typeof mod1 === "number" && mod1 !== mod0 && mod1 > Date.now() - 60000, `${mod0} -> ${mod1}`)
 await clicarSel('[data-acao="lingua-fechar"]')
 ok("C8 fechar", !(await ed()))
+
+// C8c: rascunho lento na musica A; troca para B no meio: nada de A cai em B
+await j.ev(`${OUT} L.internetDaLingua.traduzir = async (t) => { await esp(700); return "MT-A: " + t }; L.abrirEditorDaLingua(${JSON.stringify(MUS)}, "en"); await esp(1200); return 1`)
+await clicarSel('[data-acao="lingua-maquina"]')
+await j.ev(`${OUT} L.abrirEditorDaLingua(${JSON.stringify(COMP)}, "en"); await esp(3000); return 1`)
+const outra = await vals()
+ok("C8c resposta atrasada da musica A nao cai na musica B", !/MT-A/.test(outra) && /Holy, holy is the Lord/.test(outra), outra)
+await j.ev(`${OUT} L.fecharEditorDaLingua(); await esp(300); return 1`)
+
+// ------------------------------------------------------------- C10: nenhuma saida mostra = vermelho
+const c10 = await j.ev(`${OUT} L.ligarLingua("en"); await esp(500); const vid=get(S.special).aliancaVisualAtivo
+VA.mudarLinha(vid,"default",(l)=>{l.lingua="nao"}); await esp(800)
+let e={}; const p=L.estadoDaPilula.subscribe(x=>e=x); p()
+const r=JSON.stringify({problema:e.problema, vermelho:e.vermelho, estilo:get(S.styles)[get(S.outputs).default.style].aliancaLingua||null})
+VA.mudarLinha(vid,"default",(l)=>{l.lingua="sim"}); await esp(500); return r`)
+ok("C10 coluna \"não\": pilula vermelha (nenhuma saida mostra)", /nenhuma saída/.test(c10) && /"vermelho":true/.test(c10), c10)
+
+// ------------------------------------------------------------- C11: firstSlideTemplate
+const c11 = await j.ev(`${OUT}
+const capa=JSON.parse(JSON.stringify(get(S.templates)[${JSON.stringify(TL)}])); delete capa.settings.aliancaLingua; capa.name="T42 Capa"; capa.items[0].style=capa.items[0].style.replace("top:132px","top:300px")
+S.templates.update(a=>({...a,${JSON.stringify(CAPA)}:capa, ${JSON.stringify(TL)}:{...a[${JSON.stringify(TL)}], settings:{...a[${JSON.stringify(TL)}].settings, firstSlideTemplate:${JSON.stringify(CAPA)}}}}))
+await esp(300)
+const antes=L.problemaDoModeloNasSaidas()
+const n=L.criarIrmaosQueFaltam(); await esp(300)
+return JSON.stringify({antes, n, depois:L.problemaDoModeloNasSaidas(), irmaoCapa:get(S.templates)[${JSON.stringify(CAPA)}].settings.aliancaLingua||null})`)
+ok("C11 1o slide sem irmao acusa; criar faz o irmao do modelo do 1o slide", /1º slide/.test(c11) && /"n":1/.test(c11) && /"depois":null/.test(c11) && !/"irmaoCapa":null/.test(c11), c11)
+await noAr(MUS, 1)
+await noAr(MUS, 0)
+const t11 = await textoSaida()
+// a caixa do modelo do 1o slide esta em top 300 (o de musica, 132): o PT do slide 1 comeca em >= 280 (em px de 1080)
+const topo11 = await saida.avaliar(`const t=[...document.querySelectorAll(".textContainer")].filter(x=>/EU ME RENDO/i.test(x.textContent)).map(x=>x.getBoundingClientRect()).filter(r=>r.height>0).map(r=>r.top); return t.length ? Math.round(Math.max(...t) / (innerHeight/1080)) : null`)
+ok("C11 slide 1 com firstSlideTemplate sai com a lingua, no modelo do 1o slide", /I surrender to You/.test(t11) && topo11 !== null, `${t11.replace(/\n/g, " | ")} :: topo ${topo11}`)
+await noAr(MUS, 1)
+const topo11b = await saida.avaliar(`const t=[...document.querySelectorAll(".textContainer")].filter(x=>/TOMA O MEU/i.test(x.textContent)).map(x=>x.getBoundingClientRect()).filter(r=>r.height>0).map(r=>r.top); return t.length ? Math.round(Math.max(...t) / (innerHeight/1080)) : null`)
+// o modelo do 1o slide tem a caixa 168 px (300 - 132) mais abaixo
+ok("C11 slide 1 no modelo do 1o slide (caixa mais abaixo); slide 2 no de musica", topo11b !== null && topo11 - topo11b >= 120, `topo slide 1 ${topo11}, slide 2 ${topo11b}`)
+await noAr(MUS, 0)
+copyFileSync(await foto("c11-capa"), join(PRINTS, "leva-k-lingua-saida-primeiro-slide.png"))
+await j.ev(`S.templates.update(a=>{const s={...a[${JSON.stringify(TL)}].settings}; delete s.firstSlideTemplate; a[${JSON.stringify(TL)}]={...a[${JSON.stringify(TL)}], settings:s}; return a}); return 1`)
+
+// ------------------------------------------------------------- C12: ligar mede de novo o "nao cabe"
+const longo = (n) => `This is a very long translated line number ${n} that keeps going and going so that it wraps across the projector box more than once`
+const ptL = ["Primeira linha", "Segunda linha", "Terceira linha", "Quarta linha"]
+const showLonga = { name: "T42 Longa", category: "song", settings: { activeLayout: "L", template: null }, timestamps: { created: Date.now(), modified: null, used: null }, meta: {}, quickAccess: {}, slides: { s0: { group: "Verso", globalGroup: "verse", color: null, settings: {}, notes: "", items: [caixa(ptL)], aliancaLinguas: { en: { linhas: ptL.map((_, i) => longo(i)) } } } }, layouts: { L: { name: "L", notes: "", slides: [{ id: "s0" }] } }, media: {} }
+const c12 = await j.ev(`${OUT} L.ligarLingua(null); await esp(300)
+S.shows.update(a=>({...a,${JSON.stringify(LONGA)}:{name:"T42 Longa",category:"song",timestamps:{}}})); S.showsCache.update(a=>({...a,${JSON.stringify(LONGA)}:${JSON.stringify(showLonga)}}))
+S.projects.update(a=>{a[${JSON.stringify(PROJ)}].shows=[...a[${JSON.stringify(PROJ)}].shows,{id:${JSON.stringify(LONGA)}}]; return a})
+S.special.update(sp=>{const i={...(sp.aliancaLinguasIndice||{})}; delete i[${JSON.stringify(LONGA)}]; return {...sp, aliancaLinguasIndice:i}})
+L.refazerIndice([${JSON.stringify(LONGA)}]); await esp(200)
+const antes=get(S.special).aliancaLinguasIndice[${JSON.stringify(LONGA)}]?.en?.naoCabe
+L.ligarLingua("en"); await esp(2500)
+let e={}; const p=L.estadoDaPilula.subscribe(x=>e=x); p()
+return JSON.stringify({antes, depois:get(S.special).aliancaLinguasIndice[${JSON.stringify(LONGA)}]?.en?.naoCabe, linhas:(e.linhas||[]).map(l=>l.nome+":"+l.motivo)})`)
+ok("C12 ligar mede de novo: a musica longa passa a 'nao cabe' e acende a pilula", /"antes":0/.test(c12) && /"depois":1/.test(c12) && /T42 Longa/.test(c12), c12)
 
 // ------------------------------------------------------------- limpeza
 await j.ev(`${OUT} L.ligarLingua(null); O.setOutput("slide",null); await esp(300)
 S.projects.update(a=>{delete a[${JSON.stringify(PROJ)}]; return a})
-for (const id of ${JSON.stringify([MUS, SEM, PASSOU, COMP])}) { S.showsCache.update(a=>{delete a[id]; return a}); S.shows.update(a=>{delete a[id]; return a}) }
+S.templates.update(a=>{delete a[${JSON.stringify(CAPA)}]; return a})
+S.special.update(sp=>{const i={...(sp.aliancaLinguasIndice||{})}; for (const id of ${JSON.stringify([MUS, SEM, PASSOU, COMP, LONGA])}) delete i[id]; return {...sp, aliancaLinguasIndice:i}})
+for (const id of ${JSON.stringify([MUS, SEM, PASSOU, COMP, LONGA])}) { S.showsCache.update(a=>{delete a[id]; return a}); S.shows.update(a=>{delete a[id]; return a}) }
 return 1`)
 console.log(falhas.length ? `\nt42: ${falhas.length} FALHA(S): ${falhas.join("; ")}` : "\nt42: tudo ok")
 process.exit(falhas.length ? 1 : 0)
