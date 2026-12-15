@@ -327,10 +327,9 @@ describe("leva J: guarda do fonte (o campo não é reescrito enquanto se digita)
         expect(g2).toBeGreaterThan(-1)
         expect(g2).toBeLessThan(faixa.indexOf("if (e.ctrlKey || e.metaKey || e.altKey) return"))
     })
-    it("revisao M1/M4: versículo comparado com Number(); dica do ＋ roteiro sem prometer o seletor; foco só volta se ninguém o pegou", () => {
+    it("revisao M1/M4: versículo comparado com Number(); dica do ＋ roteiro diz que o bloco é escolhido (seletor junto na leva39); foco só volta se ninguém o pegou", () => {
         expect(fonte).toMatch(/result\.verses\.includes\(Number\(a\.number\)\)/)
-        expect(fonte).not.toMatch(/você escolhe o bloco/)
-        expect(fonte).toMatch(/title="Pôr os versículos selecionados no roteiro, um versículo por slide/)
+        expect(fonte).toMatch(/title="Pôr os versículos selecionados no roteiro \(você escolhe o bloco\), um versículo por slide/)
         expect(fonte).toMatch(/agora === document\.body \|\| agora === searchElem/)
     })
     it("os botões da faixa não tiram o foco do campo; teclas da faixa em captura", () => {
