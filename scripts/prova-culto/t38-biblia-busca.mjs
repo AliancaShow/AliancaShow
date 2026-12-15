@@ -27,8 +27,8 @@ const limparSaidas = () => j.ev(`S.outLocked.set(false); S.outputs.update(a=>{Ob
 const trocarSentido = (v) => j.ev(`S.scriptureSettings.update(s=>({...s,enterSwapped:${v}})); await esp(200); return 1`)
 
 async function abrirBiblia() {
-    await j.ev(`let e=document.querySelector('[data-acao=arvore]'); while(e){ if(e.scrollTop) e.scrollTop=0; e=e.parentElement } await esp(200); return 1`)
-    const a = await localizar(j, `[...document.querySelectorAll('[data-acao=arvore] button')].find(b=>b.innerText.includes("Bíblia"))`)
+    // desde 26/nov as raizes da arvore sao abas fixas na barra da biblioteca (AliancaBibliotecaAbas): a Biblia e a aba data-aba=scripture
+    const a = await localizar(j, `document.querySelector('[data-acao=biblioteca-abas] [data-aba=scripture]')`)
     ok("a Biblia existe na arvore", a.ok, a.motivo)
     if (a.ok) await clicarEm(j, a.x, a.y)
     for (let t = 0; t < 20 && !(await j.ev(`return !!document.querySelector('[data-regiao=biblioteca] .books span')`)); t++) await esperar(500)

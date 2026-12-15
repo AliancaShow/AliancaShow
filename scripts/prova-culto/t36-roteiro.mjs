@@ -144,10 +144,11 @@ let PID = null
 const projetoId = () => j.ev(`${M} return get(M.sirvoMontagem).projetoId || null`)
 const nomeDe = `(s)=>s.id.startsWith("sirvo_t36r")?"["+s.id.slice(10)+"]":s.id==="sirvo_fim"?"[fim]":s.type==="section"?"<"+(s.name||"")+">":s.id`
 const lista = () => j.ev(`return (get(S.projects)[${JSON.stringify(PID)}]?.shows||[]).map(${nomeDe}).join(" ")`)
+// desde 23/nov o Toast.svelte esvazia o toastMessages na hora e passa cada mensagem para a linha de avisos (aliancaAvisos): o aviso mais novo e o
+// primeiro do historico
 const toast = async () => {
-    const t = await dom(`get(S.toastMessages).slice(-1)[0]||""`)
-    await j.ev(`S.toastMessages.set([]); return 1`)
-    return t
+    await esperar(300)
+    return j.ev(`const A=await import(U("utils/aliancaAvisos")); const t=get(A.historicoDeAvisos)[0]?.texto||""; A._zerarAvisos(); return t`)
 }
 const cab = (k) => `document.querySelector('[data-acao=lista-roteiro] button.bloco[data-id="${k === "fim" ? "sirvo_fim" : k.startsWith("sec:") ? k.slice(4) : "sirvo_t36r" + k}"]')`
 const linhaDoShow = (id) => `document.querySelector('.linha[data-show="${id}"]')`
@@ -297,7 +298,7 @@ try {
     await esperar(500)
     ok("C1 Enter numa música do Ctrl+K: o Ctrl+K fecha e o seletor abre", (await seletorAberto()) && !(await dom(`!!document.querySelector('.quicksearch')`)))
     // revisão M6: C2 só prova algo com o telão MOSTRANDO um slide (antes comparava null com null)
-    await j.ev(`const SS=await import(U("components/helpers/setShow")); await SS.loadShows([${JSON.stringify(X1)}]); const sc=get(S.showsCache)[${JSON.stringify(X1)}]; S.outputs.update(o=>{Object.values(o).forEach(x=>{ if(x.out) x.out.slide={id:${JSON.stringify(X1)}, layout: sc?.settings?.activeLayout, index:1} }); return o}); await esp(300); return 1`)
+    await j.ev(`const SS=await import(U("components/helpers/setShow")); await SS.loadShows([${JSON.stringify(X1)}]); const sc=get(S.showsCache)[${JSON.stringify(X1)}]; S.outputs.update(o=>{Object.values(o).forEach(x=>{ if(x.stageOutput) return; x.out=x.out||{}; x.out.slide={id:${JSON.stringify(X1)}, layout: sc?.settings?.activeLayout, index:1} }); return o}); await esp(300); return 1`)
     const noArAntes = await dom(`JSON.stringify(Object.values(get(S.outputs)).map(o=>o.out?.slide?.index ?? null))`)
     ok("C2a há um slide no ar antes das teclas", /1/.test(noArAntes), noArAntes)
     for (const k of [" ", "ArrowRight", "ArrowLeft", "PageDown"]) await tecla(j, k)
@@ -313,7 +314,8 @@ try {
     await j.enviar("Input.insertText", { text: nomeX2 })
     await esperar(900)
     await tecla(j, "Enter")
-    await esperar(500)
+    // o Ctrl+K segura qualquer Enter por 600 ms depois de executar (ESPERA_POS_FECHAR_MS, aliancaSpotlightLogica.ts): o Enter da escolha vem depois
+    await esperar(800)
     // nada marcado (culto sem bloco no ar, e mais de um bloco): ↓ marca o primeiro (Abertura)
     await tecla(j, "ArrowDown")
     await tecla(j, "Enter")
@@ -350,7 +352,8 @@ try {
     for (let t = 0; t < 20 && (await dom(`(${cab("c")})?.innerText.includes("pedindo ao Sirvo…")`)); t++) await esperar(300)
     const LE2 = await lista()
     ok("E2 a ordem nova chegou: Palavra (com os itens) subiu acima de Louvor; o pedindo acabou", LE2.indexOf("[c]") < LE2.indexOf("[b]") && LE2.indexOf(X1) > LE2.indexOf("[c]") && LE2.indexOf(X1) < LE2.indexOf("[b]"), LE2)
-    ok("E3 o Sirvo recebeu UMA escrita (p_bloco t36rc depois de t36ra)", (await noMain(`JSON.stringify(globalThis.__t36r.escritas)`)) === JSON.stringify([{ p_event: EV, p_bloco: "t36rc", p_depois_de: "t36ra" }]), await noMain(`JSON.stringify(globalThis.__t36r.escritas)`))
+    // o contrato do show_mover_bloco (o do painel Conduzir, anterior a leva J) e { p_bloco, p_depois_de }; o main junta a p_chave. Sem p_event.
+    ok("E3 o Sirvo recebeu UMA escrita (p_bloco t36rc depois de t36ra)", (await noMain(`JSON.stringify(globalThis.__t36r.escritas.map(e=>({p_bloco:e.p_bloco, p_depois_de:e.p_depois_de})))`)) === JSON.stringify([{ p_bloco: "t36rc", p_depois_de: "t36ra" }]), await noMain(`JSON.stringify(globalThis.__t36r.escritas)`))
     await esperar(600)
     await noMain(`globalThis.__t36r.recusar = true; 1`)
     await j.ev(`S.toastMessages.set([]); return 1`)
@@ -377,6 +380,12 @@ try {
 
     // ---------- G: ▶ da biblioteca só toca
     const antesG = await lista()
+    // o ▶ so fica visivel com o mouse em cima da linha (.linha:hover .tocar, AliancaShowsLista.svelte): passa o mouse na linha antes de procurar
+    {
+        const l = await localizar(j, linhaDoShow(X3))
+        if (l.ok) await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: l.x, y: l.y })
+        await esperar(250)
+    }
     const tocar = await localizar(j, `(${linhaDoShow(X3)}).querySelector('[data-acao=biblioteca-tocar]')`)
     if (tocar.ok) {
         await j.enviar("Input.dispatchMouseEvent", {
@@ -399,7 +408,8 @@ try {
         await j.enviar("Input.insertText", { text: nome })
         await esperar(900)
         await tecla(j, "Enter")
-        await esperar(500)
+        // o Ctrl+K segura qualquer Enter por 600 ms depois de executar (ESPERA_POS_FECHAR_MS): o Enter seguinte so conta depois disso
+        await esperar(800)
         return seletorAberto()
     }
     const sel = (id) => j.ev(`const l=get(S.projects)[${JSON.stringify(PID)}].shows; const i=l.findIndex(s=>s.id===${JSON.stringify(id)}); S.selected.set({id:"show", data:[{...l[i], index:i}]}); return i`)
@@ -509,14 +519,23 @@ try {
     const LI8 = await lista()
     const foiI8 = await arrastar(linhaDoShow(X2), cab("c"))
     ok("I8 depois de um arrasto de cabeçalho cancelado, a música solta no cabeçalho entra no bloco e o Sirvo não recebe escrita", foiI8 && (await noMain(`globalThis.__t36r.escritas.length`)) === escritasI8 && (await lista()) !== LI8 && !(await dom(`!!document.querySelector('[data-acao=lista-roteiro] [data-arrastando]')`)), `arrastou=${foiI8} ${await lista()}`)
-    // I9 (E4) "Adicionar no culto atual" pela biblioteca pergunta o bloco; Esc não muda nada
+    // I9 (E4) "Adicionar no culto atual" pergunta o bloco; Esc não muda nada. O item mora no menu de um item do ROTEIRO de um culto que NÃO é o
+    // atual (aliancaMenuCulto.ts: some quando o aberto já é o atual), nunca na linha da biblioteca: abre o culto f3 do perfil, usa o 1º item dele e volta
     const LI9 = await lista()
-    await menuEm(linhaDoShow(X3), "Adicionar no culto atual")
-    await esperar(500)
-    const abriuI9 = await seletorAberto()
-    await tecla(j, "Escape")
-    await esperar(400)
-    ok("I9 Adicionar no culto atual abre o seletor de bloco; Esc não muda nada", abriuI9 && (await lista()) === LI9, await lista())
+    const atualI9 = await j.ev(`const C=await import(U("utils/aliancaCultoAtual")); return C.cultoAtualDe()`)
+    await j.ev(`S.activeProject.set("f3"); await esp(900); return 1`)
+    let abriuI9 = false
+    try {
+        await menuEm(`document.querySelector('[data-acao=lista-roteiro] button.item[data-show]')`, "Adicionar no culto atual")
+        await esperar(500)
+        abriuI9 = await seletorAberto()
+        await tecla(j, "Escape")
+        await esperar(400)
+    } catch (e) {
+        console.log("     I9:", e.message)
+    }
+    await j.ev(`S.activeProject.set(${JSON.stringify(PID)}); await esp(900); return 1`)
+    ok("I9 Adicionar no culto atual abre o seletor de bloco; Esc não muda nada", abriuI9 && (await lista()) === LI9, `atual=${atualI9} ${await lista()}`)
     // I10 Várias: a janela mostra a lista de blocos do culto
     await j.ev(`S.activePopup.set("alianca_varias"); await esp(700); return 1`)
     const blocosI10 = await dom(`document.querySelectorAll('[data-acao=lista-de-blocos] [data-bloco], [data-acao=lista-de-blocos] li, [data-acao=lista-de-blocos] button').length`)

@@ -102,8 +102,9 @@ async function arrastar(caminhos, pontos, { soltar = true, aCada = null } = {}) 
         await j.enviar("Input.dispatchDragEvent", { type: soltar ? "drop" : "dragCancel", x: u.x, y: u.y, data })
     } else {
         await j.ev(`let i=document.getElementById("__t37in"); if(!i){ i=document.createElement("input"); i.type="file"; i.multiple=true; i.id="__t37in"; i.style.display="none"; document.body.appendChild(i) } return 1`)
-        const doc = await j.enviar("DOM.getDocument", { depth: 0 })
-        const no = await j.enviar("DOM.querySelector", { nodeId: doc.root.nodeId, selector: "#__t37in" })
+        // o enviar do cdp.mjs devolve a mensagem inteira ({ id, result }): os dados estao em .result
+        const doc = (await j.enviar("DOM.getDocument", { depth: 0 })).result
+        const no = (await j.enviar("DOM.querySelector", { nodeId: doc.root.nodeId, selector: "#__t37in" })).result
         await j.enviar("DOM.setFileInputFiles", { nodeId: no.nodeId, files: caminhos.map(win) })
         await j.ev(`const dt=new DataTransfer(); for (const f of document.getElementById("__t37in").files) dt.items.add(f); window.__t37dt=dt; window.__t37ant=null; return 1`)
         const ev = (tipo, p, extra = "") =>
@@ -123,9 +124,10 @@ alvo.dispatchEvent(new DragEvent(${JSON.stringify(tipo)},{bubbles:true,cancelabl
 }
 
 try {
-    // ---------- projeto de blocos (trancado: o .cobre aparece sem Sirvo)
+    // ---------- projeto de blocos (trancado: o .cobre aparece sem Sirvo). O roteiro (lista-roteiro) so existe no Mostrar: no Editar a coluna da
+    // esquerda e a lista de Slides/Modelos do editor
     await j.ev(`const sh=window.__t37.shows.filter(x=>(x.type||"show")==="show");
-S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0],sh[1],{id:"t37b",type:"section",name:"Palavra"},sh[2],{id:"t37c",type:"section",name:"Final"},sh[3]].filter(Boolean); a.f3.sectionsLocked=true; return a}); S.activeProject.set("f3"); T.trocarTela("edit","segmentado"); await esp(1200); return 1`)
+S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0],sh[1],{id:"t37b",type:"section",name:"Palavra"},sh[2],{id:"t37c",type:"section",name:"Final"},sh[3]].filter(Boolean); a.f3.sectionsLocked=true; return a}); S.activeProject.set("f3"); T.trocarTela("show","segmentado"); await esp(1200); return 1`)
     const cab = (n) => `document.querySelectorAll('[data-acao=lista-roteiro] [data-acao=solte-no-cabecalho]')[${n}]`
 
     // ---------- 0 sonda
@@ -297,7 +299,8 @@ const dt=new DataTransfer(); const b=alvo.querySelector("button")||alvo; b.dispa
         await j.ev(`T.trocarTela("show","segmentado"); await esp(900); return 1`)
         const noMostrar = await soltarNaCat()
         ok("H no Mostrar a música não muda de categoria e avisa", noMostrar !== "t37sc" && (await avisos()).some((t) => /No Mostrar a música não muda de categoria/.test(t)), String(noMostrar))
-        await j.ev(`T.trocarTela("edit","segmentado"); await esp(900); return 1`)
+        // cada tela guarda a sua aba da biblioteca: no Editar a aba volta a que era dele (Midia no perfil de prova). Reabre Shows ali
+        await j.ev(`T.trocarTela("edit","segmentado"); await esp(900); S.activeDrawerTab.set("shows"); await esp(900); return 1`)
         const noEditar = await soltarNaCat()
         ok("H no Editar troca a categoria e avisa com Ctrl+Z", noEditar === "t37sc" && (await avisos()).some((t) => /Música movida para a categoria "T37 Cat" · Ctrl\+Z desfaz/.test(t)), String(noEditar))
         // revisão M4.3: o Ctrl+Z que o aviso promete desfaz MESMO (o mesmo undo do atalho)
