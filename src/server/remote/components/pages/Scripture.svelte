@@ -12,6 +12,7 @@
     import ScriptureContent from "./ScriptureContent.svelte"
     import { sanitizeVerseText } from "../../../../common/scripture/sanitizeVerseText"
     import ScriptureContentTablet from "./ScriptureContentTablet.svelte"
+    import { chavesDaBiblia, livroDaBuscaCombinada, resultadosDaBusca } from "../../util/aliancaBuscaReferenciaLogica"
 
     export let tablet: boolean = false
 
@@ -244,7 +245,8 @@
     let searchValue = ""
     let debouncedSearchValue = "" // Actual value used for search (debounced)
     let searchInput: HTMLInputElement | null = null
-    type SearchItem = { reference: string; referenceFull: string; verseText: string }
+    /** `soAbre`: capitulo sem versiculo ("jo 3"): o toque abre o capitulo no celular, nao projeta (leva K, A5) */
+    type SearchItem = { reference: string; referenceFull: string; verseText: string; soAbre?: boolean }
     let searchResults: SearchItem[] = []
     let searchResult: SearchItem = { reference: "", referenceFull: "", verseText: "" }
     let usingExternalSearch = false
@@ -305,44 +307,40 @@
         searchInput.select()
     }
 
-    // Normalize book name for search (handles accented characters, spaces, dots)
-    const normalizeBookName = (name: string) =>
-        (name || "")
-            .toLowerCase()
-            .normalize("NFD")
-            .replace(/\p{Diacritic}/gu, "")
-            .replace(/\s/g, "")
-            .replace(/\./g, "")
-
-    // Regex for matching scripture references: "Book 3:16", "Book 3 16", "Book 3.16", "Book 3,16", "Book 1:1-3"
+    // Regex for a text that looks like a reference ("Book 3:16", "Book 3 16"): so para escolher o tipo da busca na API e nao marcar o texto.
+    // O LIVRO vem sempre da conta do painel (aliancaBuscaReferenciaLogica, leva K A5), nunca daqui.
     const REFERENCE_REGEX = /^(.+?)\s+(\d+)(?:[:.,]\s*(\d+)|\s+(\d+))?(?:-(\d+))?/
 
-    // Find a book in the books array using normalized search with Unicode normalization
-    function findBookInArray(books: any[], value: string): any {
-        const normalized = normalizeBookName(value)
-
-        // First try exact match
-        const exactMatch = books.find((book: any) => normalizeBookName(book.name) === normalized)
-        if (exactMatch) return exactMatch
-
-        // Then try starts with
-        const startsWithMatch = books.find((book: any) => normalizeBookName(book.name).startsWith(normalized))
-        if (startsWithMatch) return startsWithMatch
-
-        // Finally try contains
-        return books.find((book: any) => normalizeBookName(book.name).includes(normalized))
+    function livroPeloNumero(books: any[], numero: number | null): any {
+        if (numero === null) return null
+        return books.find((book: any) => Number(book.number) === numero) || null
     }
 
-    function findChapter(book: any, value: string): any {
-        const chapterNumber = parseInt(value, 10)
-        if (isNaN(chapterNumber) || chapterNumber < 1) return null
-        return book.chapters?.[chapterNumber - 1] || null
-    }
-
-    function findVerse(chapter: any, value: string): any {
-        const verseNumber = parseInt(value, 10)
-        if (isNaN(verseNumber) || verseNumber < 1) return null
-        return chapter.verses?.[verseNumber - 1] || null
+    /**
+     * As linhas de referencia para o texto (vazio = nao e referencia). Uma linha por versiculo pedido; capitulo sem versiculo = uma linha que
+     * so abre ("jo 3": Jó 3 e João 3). Biblia de API sem o capitulo no cache: pede o capitulo (o texto chega depois).
+     */
+    function linhasDaReferencia(books: any[], searchVal: string, scriptureId: string, isApi: boolean): SearchItem[] {
+        const linhas: SearchItem[] = []
+        for (const r of resultadosDaBusca(searchVal, chavesDaBiblia(books))) {
+            const book = livroPeloNumero(books, r.livro)
+            if (!book || r.capitulo === null) continue
+            const c = r.capitulo
+            if (!r.versiculos.length) {
+                linhas.push({ reference: `${book.number}.${c}`, referenceFull: `${book.name} ${c}`, verseText: "", soAbre: true })
+                continue
+            }
+            const chapter = book.chapters?.[c - 1]
+            for (const v of r.versiculos) {
+                const verse = chapter?.verses?.find((x: any) => Number(x.number) === v)
+                linhas.push({ reference: `${book.number}.${c}.${v}`, referenceFull: `${book.name} ${c}:${v}`, verseText: verse ? sanitizeVerseText(verse.text || "") : "" })
+            }
+            const requestKey = `${scriptureId}:${book.keyName}:${c}`
+            if (isApi && !chapter?.verses && book.keyName && !failedChapterRequests.has(requestKey)) {
+                send("GET_SCRIPTURE", { id: scriptureId, bookKey: book.keyName, chapterKey: c, bookIndex: book.number - 1, chapterIndex: c - 1 })
+            }
+        }
+        return linhas
     }
 
     /**
@@ -361,7 +359,7 @@
         for (let i = 0; i < words.length; i++) {
             // Single word
             const singleWord = words[i]
-            const book = findBookInArray(books, singleWord)
+            const book = livroPeloNumero(books, livroDaBuscaCombinada(chavesDaBiblia(books), singleWord))
             if (book) {
                 const textTerm = words
                     .filter((_, idx) => idx !== i)
@@ -375,7 +373,7 @@
             // Two words
             if (i < words.length - 1) {
                 const twoWords = `${words[i]} ${words[i + 1]}`
-                const book2 = findBookInArray(books, twoWords)
+                const book2 = livroPeloNumero(books, livroDaBuscaCombinada(chavesDaBiblia(books), twoWords))
                 if (book2) {
                     const textTerm = words
                         .filter((_, idx) => idx !== i && idx !== i + 1)
@@ -390,7 +388,7 @@
             // Three words
             if (i < words.length - 2) {
                 const threeWords = `${words[i]} ${words[i + 1]} ${words[i + 2]}`
-                const book3 = findBookInArray(books, threeWords)
+                const book3 = livroPeloNumero(books, livroDaBuscaCombinada(chavesDaBiblia(books), threeWords))
                 if (book3) {
                     const textTerm = words
                         .filter((_, idx) => idx !== i && idx !== i + 1 && idx !== i + 2)
@@ -462,96 +460,12 @@
             }
 
             const books = scripture.books
-            const referenceMatch = searchVal.match(REFERENCE_REGEX)
-
-            if (referenceMatch) {
-                const [, bookPart, chapterPart, versePart1, versePart2] = referenceMatch
-                const versePart = versePart1 || versePart2
-
-                const book = findBookInArray(books, bookPart)
-                if (book) {
-                    const chapterNumber = parseInt(chapterPart, 10)
-                    const verseNumber = versePart ? parseInt(versePart, 10) : null
-                    const chapter = findChapter(book, chapterPart)
-
-                    if (chapter) {
-                        if (versePart) {
-                            // Specific verse found in cache
-                            const verse = findVerse(chapter, versePart)
-                            if (verse) {
-                                searchResult = {
-                                    reference: `${book.number}.${chapterNumber}.${verse.number}`,
-                                    referenceFull: `${book.name} ${chapterNumber}:${verse.number}`,
-                                    verseText: sanitizeVerseText(verse.text || "")
-                                }
-                                searchResults = [searchResult]
-                                return
-                            }
-                        } else {
-                            // Whole chapter found in cache
-                            if (chapter.verses && chapter.verses.length > 0) {
-                                searchResults = chapter.verses.map((verse: any) => ({
-                                    reference: `${book.number}.${chapterNumber}.${verse.number}`,
-                                    referenceFull: `${book.name} ${chapterNumber}:${verse.number}`,
-                                    verseText: sanitizeVerseText(verse.text || "")
-                                }))
-                                if (searchResults.length > 0) {
-                                    searchResult = searchResults[0]
-                                    return
-                                }
-                            }
-                        }
-                    }
-
-                    // Book found but chapter/verse data not in cache
-                    // Check if chapter number is reasonable (most books don't have > 150 chapters)
-                    const isReasonableChapter = chapterNumber > 0 && chapterNumber <= 150
-
-                    if (isReasonableChapter) {
-                        // Construct reference and request data
-                        const requestKey = `${openedScriptureId}:${book.keyName}:${chapterNumber}`
-
-                        if (verseNumber) {
-                            searchResult = {
-                                reference: `${book.number}.${chapterNumber}.${verseNumber}`,
-                                referenceFull: `${book.name} ${chapterNumber}:${verseNumber}`,
-                                verseText: ""
-                            }
-                            searchResults = [searchResult]
-
-                            // Only send request if we haven't already failed on this chapter
-                            if (book.keyName && !failedChapterRequests.has(requestKey)) {
-                                send("GET_SCRIPTURE", {
-                                    id: openedScriptureId,
-                                    bookKey: book.keyName,
-                                    chapterKey: chapterNumber,
-                                    bookIndex: book.number - 1,
-                                    chapterIndex: chapterNumber - 1
-                                })
-                            }
-                            return
-                        } else if (chapterNumber) {
-                            searchResult = {
-                                reference: `${book.number}.${chapterNumber}.1`,
-                                referenceFull: `${book.name} ${chapterNumber}`,
-                                verseText: ""
-                            }
-                            searchResults = [searchResult]
-
-                            // Only send request if we haven't already failed on this chapter
-                            if (book.keyName && !failedChapterRequests.has(requestKey)) {
-                                send("GET_SCRIPTURE", {
-                                    id: openedScriptureId,
-                                    bookKey: book.keyName,
-                                    chapterKey: chapterNumber,
-                                    bookIndex: book.number - 1,
-                                    chapterIndex: chapterNumber - 1
-                                })
-                            }
-                            return
-                        }
-                    }
-                }
+            // leva K (A5): referencia pela conta do painel; ambiguo e empate viram uma linha por livro
+            const linhas = linhasDaReferencia(books, searchVal, openedScriptureId, true)
+            if (linhas.length) {
+                searchResults = linhas
+                searchResult = linhas[0]
+                return
             }
 
             // Try combined text + book search
@@ -581,44 +495,12 @@
 
         const books = scripture.books
 
-        // Try to parse as scripture reference first
-        const referenceMatch = searchVal.match(REFERENCE_REGEX)
-
-        if (referenceMatch) {
-            const [, bookPart, chapterPart, versePart1, versePart2] = referenceMatch
-            const versePart = versePart1 || versePart2 // Handle both patterns
-
-            const book = findBookInArray(books, bookPart)
-            if (book) {
-                const chapter = findChapter(book, chapterPart)
-                if (chapter) {
-                    if (versePart) {
-                        // Specific verse
-                        const verse = findVerse(chapter, versePart)
-                        if (verse) {
-                            searchResult = {
-                                reference: `${book.number}.${chapter.number}.${verse.number}`,
-                                referenceFull: `${book.name} ${chapter.number}:${verse.number}`,
-                                verseText: sanitizeVerseText(verse.text || "")
-                            }
-                            searchResults = [searchResult]
-                            return
-                        }
-                    } else {
-                        // Whole chapter
-                        searchResults =
-                            chapter.verses?.map((verse: any) => ({
-                                reference: `${book.number}.${chapter.number}.${verse.number}`,
-                                referenceFull: `${book.name} ${chapter.number}:${verse.number}`,
-                                verseText: sanitizeVerseText(verse.text || "")
-                            })) || []
-                        if (searchResults.length > 0) {
-                            searchResult = searchResults[0]
-                            return
-                        }
-                    }
-                }
-            }
+        // Try to parse as scripture reference first (leva K, A5: a conta do painel)
+        const linhas = linhasDaReferencia(books, searchVal, openedScriptureId, false)
+        if (linhas.length) {
+            searchResults = linhas
+            searchResult = linhas[0]
+            return
         }
 
         // Try combined text + book search
@@ -656,8 +538,16 @@
         if (apiResults.type === "reference") {
             // Handle reference search results
             if (!apiResults.found && !apiResults.book) {
-                searchResults = []
-                searchResult = { reference: "", referenceFull: "", verseText: "" }
+                // leva K (A4/A5): recusou (ambiguo, incompleto): uma linha por opcao; nenhuma vai ao ar sozinha
+                const linhas: SearchItem[] = []
+                for (const o of apiResults.opcoes || []) {
+                    if (!o?.book || !o.chapter) continue
+                    const nome = o.bookName || String(o.book)
+                    if (!o.verses?.length) linhas.push({ reference: `${o.book}.${o.chapter}`, referenceFull: `${nome} ${o.chapter}`, verseText: "", soAbre: true })
+                    else for (const v of o.verses) linhas.push({ reference: `${o.book}.${o.chapter}.${v}`, referenceFull: `${nome} ${o.chapter}:${v}`, verseText: "" })
+                }
+                searchResults = linhas
+                searchResult = linhas[0] || { reference: "", referenceFull: "", verseText: "" }
                 return
             }
 
@@ -695,6 +585,29 @@
             searchResults = results
             searchResult = results.length > 0 ? results[0] : { reference: "", referenceFull: "", verseText: "" }
         }
+    }
+
+    /** o toque numa linha: versiculo projeta; capitulo sem versiculo ("jo 3") so abre o capitulo no celular */
+    function tocarResultado(result: SearchItem) {
+        if (result.soAbre) abrirCapitulo(result.reference)
+        else playSearchVerse(result.reference)
+    }
+
+    function abrirCapitulo(reference: string) {
+        const [bookNum, chapterNum] = reference.split(".").map((x) => parseInt(x, 10))
+        if (!bookNum || !chapterNum) return
+        openScriptureSearch = false
+        searchValue = ""
+        debouncedSearchValue = ""
+        searchResults = []
+        searchResult = { reference: "", referenceFull: "", verseText: "" }
+        scriptureSearchResults.set(null)
+        if (tablet && usingExternalSearch) {
+            usingExternalSearch = false
+            awaitingExternalClear = true
+            dispatch("search-clear")
+        }
+        setTimeout(() => scriptureContentRef?.navigateToVerse?.(bookNum, chapterNum), 0)
     }
 
     function playSearchVerse(reference?: string) {
@@ -873,7 +786,7 @@
         <div class="search-scroll" style="flex: 1; overflow-y: auto; margin: 0.5rem 0;">
             {#if searchResults.length > 0}
                 {#each searchResults.slice(0, 20) as result}
-                    <div class="verse" role="button" tabindex="0" on:click={() => playSearchVerse(result.reference)} on:keydown={(e) => (e.key === "Enter" ? playSearchVerse(result.reference) : null)} style="margin-bottom: 0.5rem; cursor: pointer; padding: 0.5rem; border: 1px solid #333; border-radius: 0.25rem;">
+                    <div class="verse" role="button" tabindex="0" on:click={() => tocarResultado(result)} on:keydown={(e) => (e.key === "Enter" ? tocarResultado(result) : null)} style="margin-bottom: 0.5rem; cursor: pointer; padding: 0.5rem; border: 1px solid #333; border-radius: 0.25rem;">
                         <b style="color: white;">{result.referenceFull}</b>
                         <span style="display: block; margin-top: 0.25rem;">{@html highlightSearchTerm(result.verseText, searchValue)}</span>
                     </div>
@@ -922,7 +835,7 @@
                     <!-- Search Results for Tablet Mode -->
                     <div class="tablet-search-results">
                         {#each searchResults.slice(0, 50) as result}
-                            <div class="verse search-result" role="button" tabindex="0" on:click={() => playSearchVerse(result.reference)} on:keydown={(e) => (e.key === "Enter" ? playSearchVerse(result.reference) : null)}>
+                            <div class="verse search-result" role="button" tabindex="0" on:click={() => tocarResultado(result)} on:keydown={(e) => (e.key === "Enter" ? tocarResultado(result) : null)}>
                                 <b style="color: white;">{result.referenceFull}</b>
                                 <span style="display: block; margin-top: 0.25rem;">{@html highlightSearchTerm(result.verseText, searchValue)}</span>
                             </div>

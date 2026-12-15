@@ -20,6 +20,8 @@ import { history } from "../../helpers/history"
 import { getMediaStyle } from "../../helpers/media"
 import { getAllNormalOutputs, getFirstActiveOutput, setOutput } from "../../helpers/output"
 import { checkName } from "../../helpers/show"
+import { gancho } from "../../../utils/aliancaGanchos"
+import { newToast } from "../../../utils/common"
 
 export type BibleInstance = Awaited<ReturnType<typeof JsonBible>>
 export type BookInstance = Awaited<ReturnType<BibleInstance["getBook"]>>
@@ -2089,40 +2091,51 @@ function buildRouteBibleUrl(referenceLabel: string, translation = "") {
 }
 
 // convert text reference (e.g., "John 3:16") to actual reference (e.g., { book: "John", chapter: 3, verses: [16] })
-export async function resolveScriptureReference(referenceText: string, scriptureId = "") {
-    if (typeof referenceText !== "string" || !referenceText.trim()) return null
+// AliancaShow (leva K, A3): a referencia que vem de fora (API start_scripture, Companion, importacao do Planning Center) passa pela MESMA conta
+// do painel (gancho resolverReferenciaBiblica = aliancaBibliaLivrosLogica.resolverReferencia), nao pelo bookSearch da json-bible ("Jo" virava Jó
+// por acaso, livro inexistente abria o capitulo 1, capitulo sem versiculo ia inteiro ao ar). Ambiguo ou incompleto RECUSA alto: toast + console,
+// nada ao ar. Na importacao (`deImportacao`), o nome de show que nao e referencia ("Avisos") fica quieto.
+export async function resolveScriptureReference(referenceText: string, scriptureId = "", deImportacao = false) {
+    const recusar = (texto: string, motivo = "") => {
+        console.warn("[biblia]", texto, motivo)
+        const quieto = deImportacao && (motivo === "nenhumLivro" || motivo === "naoEReferencia")
+        if (!quieto) newToast(`Bíblia (pedido de fora): ${texto.replace(/[.\s]+$/, "")}. Nada foi ao ar.`)
+        return null
+    }
+    if (typeof referenceText !== "string" || !referenceText.trim()) return recusar("o pedido veio sem referência", "naoEReferencia")
 
     const id = scriptureId || get(drawerTabsData).scripture?.activeSubTab || ""
-    if (!id) return null
+    if (!id) return recusar("nenhuma Bíblia aberta na gaveta")
 
     // if collection of scriptures, use the first one
     const activeScriptureId = get(scriptures)[id]?.collection?.versions?.[0] || id
 
     try {
         const bible = await loadJsonBible(activeScriptureId)
-        if (!bible) return null
+        if (!bible) return recusar(`a Bíblia ${activeScriptureId} não carregou`)
 
-        const bookResult = bible.bookSearch(referenceText)
-        if (!bookResult?.book) return null
+        const r = gancho("resolverReferenciaBiblica", () => ({ ok: false, motivo: "naoEReferencia", texto: "a busca de livros não está ligada nesta janela", opcoes: [] }))(referenceText, bible.data?.books || [])
+        if (!r.ok) return recusar(r.texto, r.motivo)
 
-        const book = bookResult.book
-        const chapter = bookResult.chapter ? Number(bookResult.chapter) : 1
-        let verses = bookResult.verses || []
+        let verses = r.versiculos
         if (!verses.length) {
-            const bookData = await bible.getBook(book)
-            const chapterData = await bookData.getChapter(chapter)
+            // so com RECUSAR_CAPITULO_SEM_VERSICULO_DE_FORA = false: o capitulo inteiro, pedido de proposito
+            const bookData = await bible.getBook(r.livro)
+            const chapterData = await bookData.getChapter(r.capitulo)
             verses = (chapterData?.data?.verses || []).map((v) => Number(v.number)).filter(Boolean)
+            if (!verses.length) return recusar(`${r.rotulo} veio sem versículos`)
         }
 
-        return { id, book, chapter, verses }
+        return { id, book: r.livro, chapter: r.capitulo, verses }
     } catch (err) {
         console.error("Error resolving scripture reference:", err)
-        return null
+        return recusar(`erro ao ler a referência: ${err instanceof Error ? err.message : String(err)}`)
     }
 }
 
 export async function generateScriptureShowFromReference(referenceText: string) {
-    const resolved = await resolveScriptureReference(referenceText)
+    // importacao (Planning Center, ChurchApps): show vazio com nome de referencia; "Avisos" e afins ficam quietos
+    const resolved = await resolveScriptureReference(referenceText, "", true)
     if (!resolved) return null
 
     try {
