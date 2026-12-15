@@ -500,11 +500,10 @@
             />
         {:else}
             <!-- Transitioning item: render with animation wrapper inside {#key} -->
-            <!-- leva K: a vaga desta caixa (o velho e o novo dela somam numa caixa isolada logo depois desta âncora, aliancaCruzado.levarParaAVaga); só na Bíblia -->
+            <!-- leva K: a vaga desta caixa (o velho e o novo dela somam numa caixa isolada logo depois desta âncora, aliancaCruzado.levarParaAVaga); só na Bíblia. O {/if} cola no {#key}: sem o espaço entre os dois, a saída das músicas fica igual à da leva 40 -->
             {#if somaNaVaga}
                 <span class="vaga-ancora" style="display: none;" use:ancoraDaVaga={{ vaga: vagaDe(index), isolar: !temMistura(item) }}></span>
-            {/if}
-            {#key show}
+            {/if}{#key show}
                 {#if show}
                     <SlideItemTransition {grupoCruzado} vaga={somaNaVaga ? vagaDe(index) : null} segurarFundo={fundoDoIndice(segurarFundo, index)} {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} currentSlide={current.currentSlide} {item} outSlide={current.outSlide} lines={current.lines} currentStyle={current.currentStyle} let:customSlide let:customItem let:customLines let:customOut let:transition>
                         <Textbox
