@@ -5,7 +5,10 @@
     import { onDestroy } from "svelte"
     import { activeProfile, activeProject, drawerTabsData, outLocked, activeShow, categories, editingProjectTemplate, projects, selected, shows, showsCache, textCache } from "../../stores"
     import { aplicarRecorte, recorteDeShows } from "../../utils/aliancaArvoreLogica"
-    import { buscaDaBiblioteca, soSemLetraNaBiblioteca } from "../../utils/aliancaBibliotecaEstado"
+    import { buscaDaBiblioteca, linguaNaBiblioteca, soSemLetraNaBiblioteca } from "../../utils/aliancaBibliotecaEstado"
+    import { linguaDaCobertura } from "../../utils/aliancaLinguaEstado"
+    import { lerIndice, temLingua } from "../../utils/aliancaLinguaLogica"
+    import { special } from "../../stores"
     import { idsNoCulto, listarBiblioteca, textoVazio, type LinhaDaBiblioteca } from "../../utils/aliancaBibliotecaLogica"
     import { categoriasDeMusica, ehSemLetra } from "../../utils/aliancaSemLetraLogica"
     import { translateText } from "../../utils/language"
@@ -26,12 +29,16 @@
         const s = $shows[id]
         return !!s && ehSemLetra({ ehMusica: musicasCat.has(s.category || ""), carregado: $showsCache[id], textoDoCache: $textCache[id] })
     }
+    // leva K: "Sem EN" / "Com EN" (o filtro so vale com a lingua ligada ou "Ver cobertura"; o indice evita abrir 360 arquivos)
+    $: filtroLingua = $linguaDaCobertura ? $linguaNaBiblioteca : ""
+    $: indiceLingua = lerIndice($special)
+    $: temLinguaDe = (id: string) => !!$linguaDaCobertura && temLingua(indiceLingua[id]?.[$linguaDaCobertura])
     // C6: a arvore tambem recorta a lista: o filtro "Sem categoria" e cada categoria valem nos DOIS tipos (a raiz Shows = "tudo", o que os chips dizem)
     $: recorte = recorteDeShows($drawerTabsData.shows?.activeSubTab, $categories)
     // 26/nov (cabine): sem o "Musicas / Apresentacoes" do funil (repetia as categorias da arvore). "Todos" = os dois tipos; a categoria recorta;
     // "Sem letra" e "Sem categoria" sao os filtros. Antes, com uma categoria aberta, o tipo do funil era ignorado e a lista parecia sem filtro.
     $: base = aplicarRecorte(
-        [...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "musicas", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe }), ...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "apresentacoes", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe })].sort((a, b) => a.nome.localeCompare(b.nome, "pt", { sensitivity: "base" }) || a.id.localeCompare(b.id)),
+        [...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "musicas", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe, lingua: filtroLingua, temLinguaDe }), ...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "apresentacoes", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe, lingua: filtroLingua, temLinguaDe })].sort((a, b) => a.nome.localeCompare(b.nome, "pt", { sensitivity: "base" }) || a.id.localeCompare(b.id)),
         recorte,
         $categories
     )
@@ -39,7 +46,7 @@
 
     let lista: LinhaDaBiblioteca[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
-    $: filtrando = $buscaDaBiblioteca.trim().length > 1 || $soSemLetraNaBiblioteca || recorte.tipo !== "chips"
+    $: filtrando = $buscaDaBiblioteca.trim().length > 1 || $soSemLetraNaBiblioteca || !!filtroLingua || recorte.tipo !== "chips"
     $: atualizar(base, $buscaDaBiblioteca)
     function atualizar(linhas: LinhaDaBiblioteca[], q: string) {
         clearTimeout(timer)
