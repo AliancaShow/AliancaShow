@@ -766,8 +766,15 @@
     })
 
     /** o Enter / Ctrl+Enter da busca so manda o que o campo diz, ja aberto (senao a selecao ANTERIOR ia ao roteiro ou ao ar). Devolve o motivo da recusa */
+    /** o que o Enter vai mandar de fato: o activeScripture (o bibliaNoRoteiro e o playScripture leem o store, nao a tela) */
+    function selecaoQueVai() {
+        const vai = $activeScripture
+        if (!vai?.reference || vai.id !== previewBibleId) return { book: null, chapters: [], verses: [] }
+        return { book: vai.reference.book ?? null, chapters: vai.reference.chapters || [], verses: vai.reference.verses || [] }
+    }
     function recusaDoEnter(): string | null {
-        const veredito = podeUsarOEnter(busca, activeReference, { abrindo: abrindo > 0, bibliaCarregando: !books?.length })
+        // fumaca t38: confere a selecao que VAI (o store), nao so a da tela; se forem diferentes do que a faixa diz que abre, recusa alto
+        const veredito = podeUsarOEnter(busca, selecaoQueVai(), { abrindo: abrindo > 0, bibliaCarregando: !books?.length })
         if (!veredito.pode) {
             if (veredito.reabrir) referenceSearch(busca)
             return veredito.motivo
@@ -803,6 +810,12 @@
     }
     async function abrirDaBusca(b: Busca, searchId: number) {
         if (selectAllTimeout) clearTimeout(selectAllTimeout)
+        // fumaca t38 (14/dez): este caminho comeca DENTRO da rodada dos `$:` (o `$: recalcular`). No mesmo capitulo ("jo 3 1" → "jo 3 16")
+        // o openVerse gravava activeReference.verses sem nenhum await antes, e no Svelte 3 essa atribuicao nao refaz o `$:` (declarado antes)
+        // que copia a selecao para o activeScripture: a tela marcava o 16 e o roteiro/ar recebia o "selecionar tudo" do "jo 3".
+        // Esperar o tick joga o abrir numa rodada nova (aliancaBibliaFlushLogica.test.ts prova o mecanismo).
+        await tick()
+        if (searchId !== currentSearchId) return
         if (b.tipo !== "livro" || !b.alvo || !currentBibleData?.bibleData) return
         const alvo = b.alvo
 
