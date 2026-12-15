@@ -3,10 +3,11 @@
     // O teclado anda por ESTADO (o índice marcado), nunca pelo foco: o App tira o foco de todo botão a cada tecla (shortcuts.ts).
     //   teclado="janela" (seletor): ouvinte de janela em CAPTURA enquanto aberto, como o Ctrl+K:
     //     ↑ ↓ Home End andam; Enter põe (Enter segurado não conta); Esc fecha na 1ª vez;
-    //     Espaço, ← → PageUp PageDown são engolidos (não chegam ao slide no ar); F1–F6 e "." passam (emergência da cabine).
-    //   teclado="foco" (Várias): só age com o foco dentro da lista; a caixa de texto do Várias digita normal.
+    //     todo o resto é engolido (Espaço, ← →, Delete, Backspace, Ctrl+Z…: nada chega ao telão nem ao roteiro); F1–F6 e "." passam (emergência
+    //     da cabine). A Bíblia no ar (captura registrada antes) lê `seletorAberto` (aliancaSeletorAberto.ts) e não age.
+    //   teclado="foco" (Várias): só age com o foco dentro da lista (aí engole igual, menos Tab); Enter põe; a caixa de texto digita normal.
     import { createEventDispatcher } from "svelte"
-    import { andarNaLista, TECLAS_ENGOLIDAS, type OpcaoBloco } from "../../utils/aliancaRoteiroBlocosLogica"
+    import { andarNaLista, passaPeloSeletor, type OpcaoBloco } from "../../utils/aliancaRoteiroBlocosLogica"
 
     export let opcoes: OpcaoBloco[] = []
     export let marcada: number | null = null
@@ -31,35 +32,36 @@
         disparar("escolher", marcada)
     }
 
+    const engolir = (e: KeyboardEvent) => {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+    }
     function tecla(e: KeyboardEvent) {
+        // "foco" (Várias): só com o foco DENTRO da lista; aí, como no seletor, nada chega ao telão (revisão M5)
         if (teclado === "foco" && !lista?.contains(document.activeElement)) return
         if (e.isComposing) return
         const anda = andarNaLista(marcada, e.key, opcoes.length)
         if (anda !== null) {
-            e.preventDefault()
-            e.stopImmediatePropagation()
+            engolir(e)
             aviso = ""
             marcar(anda)
             return
         }
         if (e.key === "Enter") {
-            e.preventDefault()
-            e.stopImmediatePropagation()
+            engolir(e)
             // o Enter que abriu o seletor, segurado, não escolhe sozinho
             if (!e.repeat) escolher()
             return
         }
-        if (teclado !== "janela") return
-        if (e.key === "Escape") {
-            e.preventDefault()
-            e.stopImmediatePropagation()
+        if (e.key === "Escape" && teclado === "janela") {
+            engolir(e)
             disparar("fechar")
             return
         }
-        if (TECLAS_ENGOLIDAS.includes(e.key)) {
-            e.preventDefault()
-            e.stopImmediatePropagation()
-        }
+        // Tab sai da lista no Várias
+        if (teclado === "foco" && e.key === "Tab") return
+        // revisão M2: todo o resto é engolido (Delete/Backspace, Espaço, setas, Ctrl+Z…), menos F1–F6 e "."
+        if (!passaPeloSeletor(e.key)) engolir(e)
     }
 </script>
 
@@ -78,7 +80,8 @@
             on:mousedown|preventDefault
             on:click={() => {
                 marcar(i)
-                escolher()
+                // no Várias o clique só marca (o botão da janela põe); no seletor, clicar escolhe
+                if (teclado === "janela") escolher()
             }}
         >
             <span class="nome">{o.nome}</span>

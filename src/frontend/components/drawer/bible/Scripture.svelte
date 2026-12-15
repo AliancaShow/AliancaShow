@@ -30,6 +30,7 @@
     import Loader from "../../main/Loader.svelte"
     import Center from "../../system/Center.svelte"
     import { formatBibleText, getShortBibleName, getVerseIdParts, getVersePartLetter, joinRange, loadJsonBible, moveSelection, playScripture, scriptureRangeSelect, sortScriptureSelection, splitText, swapPreviewBible } from "./scripture"
+    import { seletorAberto } from "../../../utils/aliancaSeletorAberto"
 
     export let active: string | null
     export let searchValue: string
@@ -201,6 +202,7 @@
     }
     // o Ctrl+N (shortcuts.ts, fecho) cria o show da selecao: durante o emprestimo seria o capitulo inteiro, logo depois do item aberto
     function teclaNaEspera(e: KeyboardEvent) {
+        if ($seletorAberto) return
         if (!bibliaEmEspera() || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "n") return
         e.preventDefault()
         e.stopImmediatePropagation()
@@ -225,6 +227,8 @@
     const TECLAS_DA_BIBLIA = ["ArrowRight", "ArrowLeft", "PageDown", "PageUp", " "]
     function teclaComBibliaNoAr(e: KeyboardEvent) {
         if (!TECLAS_DA_BIBLIA.includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+        // leva J (revisão G1): com o seletor de bloco aberto a tecla é dele (ele engole; o telão não anda)
+        if ($seletorAberto) return
         if (!isActiveInOutput || !activeReference.book || $activeEdit.items.length) return
         const foco = document.activeElement as HTMLElement | null
         if (foco?.closest?.('input, textarea, select, [contenteditable="true"], .edit')) return
@@ -1191,13 +1195,7 @@
                                 {@const id = chapter.number.toString()}
                                 {@const isActive = activeReference.chapters?.find((cid) => cid?.toString() === id)}
 
-                                <span
-                                    {id}
-                                    data-item
-                                    class:isActive
-                                    on:click={(e) => toggleChapter(e, id)}
-                                    role="none"
-                                >
+                                <span {id} data-item class:isActive on:click={(e) => toggleChapter(e, id)} role="none">
                                     {chapter.number}
                                 </span>
                             {/each}

@@ -90,7 +90,14 @@ export const ordemDoSirvoNoProjeto = (lista: Item[]): string[] => lista.filter((
 // ----- leva J, fatia 2: o seletor "Adicionar em qual bloco?" e o submenu "Adicionar ao roteiro → bloco" -----
 
 /** uma linha do seletor/submenu. `cabecalhoId` null = "No roteiro (este culto não tem blocos)" */
-export type OpcaoBloco = { cabecalhoId: string | null; indice: number; nome: string; rotulo: string; noAr: boolean; soNoShow: boolean }
+export type OpcaoBloco = {
+    cabecalhoId: string | null
+    indice: number
+    nome: string
+    rotulo: string
+    noAr: boolean
+    soNoShow: boolean
+}
 
 export const SEM_BLOCOS = "No roteiro (este culto não tem blocos)"
 
@@ -105,9 +112,26 @@ export function blocosDoMenu(lista: Item[], opcoes: { blocoNoAr?: string | null;
         const papel = papelDoItem(item as ProjectShowRef)
         const nome = String(item!.name || "").trim() || "(sem nome)"
         const noAr = papel === "cabecalho" && !!opcoes.blocoNoAr && item!.id.slice(PREFIXO_SIRVO.length) === opcoes.blocoNoAr
-        base.push({ cabecalhoId: item!.id, indice: i, nome, rotulo: nome, noAr, soNoShow: !!opcoes.ligado && !papel })
+        base.push({
+            cabecalhoId: item!.id,
+            indice: i,
+            nome,
+            rotulo: nome,
+            noAr,
+            soNoShow: !!opcoes.ligado && !papel
+        })
     })
-    if (!base.length) return [{ cabecalhoId: null, indice: -1, nome: SEM_BLOCOS, rotulo: SEM_BLOCOS, noAr: false, soNoShow: false }]
+    if (!base.length)
+        return [
+            {
+                cabecalhoId: null,
+                indice: -1,
+                nome: SEM_BLOCOS,
+                rotulo: SEM_BLOCOS,
+                noAr: false,
+                soNoShow: false
+            }
+        ]
     const chave = (n: string) => n.toLocaleLowerCase("pt-BR")
     const vezes = new Map<string, number>()
     for (const o of base) vezes.set(chave(o.nome), (vezes.get(chave(o.nome)) || 0) + 1)
@@ -151,5 +175,9 @@ export function andarNaLista(atual: number | null, tecla: string, total: number)
     return null
 }
 
-/** as teclas que o seletor aberto engole (não podem chegar ao slide no ar); F1–F6 e "." passam (emergência da cabine) */
-export const TECLAS_ENGOLIDAS = [" ", "ArrowLeft", "ArrowRight", "PageUp", "PageDown"]
+/**
+ * Revisão M2: com o seletor aberto, TODA tecla é engolida (Espaço e setas não andam o telão; Delete/Backspace não tiram itens; Ctrl+Z não
+ * desfaz por baixo), menos a emergência da cabine: F1–F6 e "." passam. A lista é das que passam, não das engolidas.
+ */
+export const TECLAS_QUE_PASSAM = ["F1", "F2", "F3", "F4", "F5", "F6", "."]
+export const passaPeloSeletor = (tecla: string): boolean => TECLAS_QUE_PASSAM.includes(tecla)

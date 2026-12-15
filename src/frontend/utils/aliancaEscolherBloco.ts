@@ -5,6 +5,7 @@
 //   - fechar sem escolher (Esc, clique fora) = null; o foco volta para quem abriu (campo da Bíblia, busca da Mídia...);
 //   - sem culto (modelo, só leitura, nenhum aberto) a janela nem abre: vale o motivo de sempre.
 import { get } from "svelte/store"
+import { seletorAberto } from "./aliancaSeletorAberto"
 import { activePopup, activeProject, popupData, projects } from "../stores"
 import { newToast } from "./common"
 import { motivoSemCulto } from "./aliancaGaveta"
@@ -12,10 +13,19 @@ import { porNoBloco, type DestinoDoRoteiro, type RefDoRoteiro, type ResultadoDaP
 import { blocosDoMenu, preSelecao, type OpcaoBloco } from "./aliancaRoteiroBlocosLogica"
 import { sirvo, sirvoRoteiro } from "./aliancaSirvo"
 
-export type EscolhaDeBloco = { destino: DestinoDoRoteiro; projetoId: string; nome: string }
+export type EscolhaDeBloco = {
+    destino: DestinoDoRoteiro
+    projetoId: string
+    nome: string
+}
 
 /** o pedido que a JanelaConfirmar desenha no modo lista */
-export type PedidoDeBloco = { titulo: string; subtitulo: string; opcoes: OpcaoBloco[]; marcada: number | null }
+export type PedidoDeBloco = {
+    titulo: string
+    subtitulo: string
+    opcoes: OpcaoBloco[]
+    marcada: number | null
+}
 
 /** o bloco no ar do Sirvo, se este culto é o que o Show segue e o culto está ao vivo */
 function blocoNoArDe(projeto: any): string | null {
@@ -28,7 +38,10 @@ function blocoNoArDe(projeto: any): string | null {
 export function opcoesDoCulto(projetoId: string | null): OpcaoBloco[] {
     const projeto: any = projetoId ? (get(projects) as any)[projetoId] : null
     if (!projeto) return []
-    return blocosDoMenu(projeto.shows || [], { blocoNoAr: blocoNoArDe(projeto), ligado: !!projeto.sirvo?.eventId })
+    return blocosDoMenu(projeto.shows || [], {
+        blocoNoAr: blocoNoArDe(projeto),
+        ligado: !!projeto.sirvo?.eventId
+    })
 }
 
 export const destinoDaOpcao = (o: OpcaoBloco): DestinoDoRoteiro => (o.cabecalhoId ? { cabecalhoId: o.cabecalhoId } : { semBlocos: true })
@@ -64,13 +77,21 @@ export function escolherBloco(pedido: { subtitulo: string; projetoId?: string; n
             if (feito) return
             feito = true
             soltar()
+            seletorAberto.set(false)
+            // revisão B8: o pedido sai do popupData (um "confirm" futuro sem popupData novo não cai no modo lista)
+            if ((get(popupData) as any)?.blocos === blocos) popupData.set({})
             resolve(v)
             // D9: o foco volta para quem abriu (senão a próxima tecla vai para o body e as teclas do Mostrar agem)
             setTimeout(() => {
                 if (quemAbriu && document.contains(quemAbriu) && !get(activePopup)) quemAbriu.focus?.()
             }, 0)
         }
-        const blocos: PedidoDeBloco = { titulo: "Adicionar em qual bloco?", subtitulo: pedido.subtitulo, opcoes, marcada: preSelecao(opcoes, pedido.nome) }
+        const blocos: PedidoDeBloco = {
+            titulo: "Adicionar em qual bloco?",
+            subtitulo: pedido.subtitulo,
+            opcoes,
+            marcada: preSelecao(opcoes, pedido.nome)
+        }
         popupData.set({
             blocos,
             trigger: (i: number) => {
@@ -78,6 +99,7 @@ export function escolherBloco(pedido: { subtitulo: string; projetoId?: string; n
                 fim(o ? { destino: destinoDaOpcao(o), projetoId, nome: o.nome } : null)
             }
         })
+        seletorAberto.set(true)
         activePopup.set("confirm")
         soltar = activePopup.subscribe((v) => {
             if (armado && v !== "confirm") fim(null)
