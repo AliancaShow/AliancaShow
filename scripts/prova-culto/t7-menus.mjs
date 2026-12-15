@@ -3,7 +3,7 @@
 //   node scripts/prova-culto/t7-menus.mjs <pasta-de-prints>
 //   A. clique simples em Mostrar so seleciona: show, efeito/sobreposicao, versiculo -> zero escritas em outputs, nada no ar. MIDIA (B1): vai ao ar com um clique
 //   B. duplo clique nao dispara 2x: na biblioteca e no roteiro (zero escritas, o roteiro nao muda)
-//   C. botao direito numa linha de show: Editar / ＋ roteiro / Mostrar agora, sem "Busca rapida"; Mostrar agora vai ao ar SEM pôr no roteiro; repetido < 400 ms conta 1x
+//   C. botao direito numa linha de show: Editar / ＋ roteiro / Mostrar agora, sem "Busca rapida"; Mostrar agora vai ao ar SEM pôr no roteiro; repetido < 400 ms conta 1x (leva K: linhas de 28 px, texto na mesma coluna, sem icone, submenu alinhado)
 //   D. botao direito numa midia (sem Mostrar agora, A11) e num efeito (Mostrar agora poe no ar, o roteiro nao muda); saida travada recusa
 //   E. botao direito num item do roteiro: Editar, Mostrar agora, Mover, Tirar do roteiro
 //   F. botao direito num bloco: Editar titulo (cursor no titulo), Mover, Novo bloco, Tirar
@@ -30,6 +30,8 @@ async function direito(x, y) {
     await esperar(400)
 }
 const menu = () => dom(`(()=>{const m=document.querySelector('.contextMenu'); return m? m.innerText.split(String.fromCharCode(10)).map(s=>s.trim()).filter(Boolean):null})()`)
+// leva K: medidas das linhas visiveis do menu aberto (altura, coluna do texto, icones visiveis fora o chevron e o check, cor e peso)
+const linhasDoMenu = () => dom(`(()=>{const m=document.querySelector('.contextMenu'); if(!m) return null; return [...m.querySelectorAll(':scope > div[role=menuitem], :scope > .group > div[role=menuitem]')].filter(r=>getComputedStyle(r).display!=='none').map(r=>{const t=r.matches('.item')? r.querySelector('.left') : r.querySelector('span.item > p'); const g=document.createRange(); g.selectNodeContents(t); const q=[...g.getClientRects()].find(x=>x.width>0); const icones=[...r.querySelectorAll('svg')].filter(s=>!s.closest('.submenu') && !s.closest('.right') && !(s.getAttribute('style')||'').includes('min-width: 0.7rem') && s.getBoundingClientRect().width>0).length; const b=r.getBoundingClientRect(); return {txt:t.innerText.trim(), h:Math.round(b.height), rowLeft:Math.round(b.left), left:q?Math.round(q.left):null, icones, cor:getComputedStyle(r).color, peso:getComputedStyle(r).fontWeight}})})()`)
 async function itemDoMenu(texto) {
     const a = await localizar(j, `[...document.querySelectorAll('.contextMenu > div')].find(d=>d.innerText.includes(${JSON.stringify(texto)}))`)
     if (!a.ok) throw new Error("item do menu nao achado: " + texto + " :: " + a.motivo)
@@ -53,6 +55,16 @@ const limpar = () =>
 const projeto = () => dom(`get(S.projects)[get(S.activeProject)].shows.map(s=>(s.type||"show")+":"+s.id+":"+(s.name||"")).join("|")`)
 const tamanho = () => dom(`get(S.projects)[get(S.activeProject)].shows.length`)
 async function noDaArvore(nome) {
+    // leva J: Shows, Midia e Biblia viraram abas fixas da biblioteca (data-aba); Entradas, Audio e Online moram na arvore da aba Midia;
+    // o resto (Sobreposicoes, Modelos...) na arvore da aba Ferramentas
+    const RAIZ = { Shows: "shows", Mídia: "media", Bíblia: "scripture" }[nome]
+    const ABA = RAIZ || { Entradas: "media", Áudio: "media", Online: "media" }[nome] || "ferramentas"
+    const aba = await localizar(j, `document.querySelector('[data-acao=biblioteca-abas] [data-aba=${ABA}]')`)
+    if (aba.ok) {
+        await clicarEm(j, aba.x, aba.y)
+        await esperar(900)
+        if (RAIZ) return
+    }
     await j.ev(`let e=document.querySelector('[data-acao=arvore]'); while(e){ if(e.scrollTop) e.scrollTop=0; e=e.parentElement } await esp(200); return 1`)
     const buscar = () => localizar(j, `[...document.querySelectorAll('[data-acao=arvore] button')].find(b=>b.innerText.split(String.fromCharCode(10)).join(' ').includes(${JSON.stringify(nome)}))`)
     let a = await buscar()
@@ -126,8 +138,27 @@ window.__n=0; window.__m=0; window.__sig=''; S.outputs.subscribe((o)=>{window.__
     { const a = await localizar(j, `document.querySelectorAll('[data-regiao=biblioteca] .linha[data-show]')[5]`)
       await direito(a.x, a.y)
       const m = await menu()
-      ok("C1 o menu da linha de show tem Editar, ＋ roteiro e Mostrar agora, e o titulo", !!m && m.includes("Editar") && m.some((t) => t.includes("Adicionar ao roteiro")) && m.some((t) => t.startsWith("Mostrar agora (sem pôr no roteiro)")), JSON.stringify(m))
+      ok("C1 o menu da linha de show tem Editar, ＋ roteiro e Mostrar agora, e o titulo", !!m && m.includes("Editar") && m.some((t) => t.includes("Adicionar ao roteiro")) && m.includes("Mostrar agora"), JSON.stringify(m))
       ok("C2 sem o item antigo \"Busca rápida\" do FreeShow", !!m && !m.some((t) => /busca/i.test(t)))
+      // leva K (menus, opcao A): linhas de 28 px, o texto de todas na mesma coluna (inclusive a linha de submenu), nenhum icone visivel, nada vermelho
+      { const l = await linhasDoMenu()
+        ok("C1b linhas de 28 px", !!l && l.length >= 4 && l.every((x) => x.h === 28), JSON.stringify(l))
+        ok("C1c o texto de todas as linhas comeca na mesma coluna (8 px de padding), com a de submenu", !!l && new Set(l.map((x) => x.left)).size === 1 && l.every((x) => x.left - x.rowLeft === 8), JSON.stringify(l?.map((x) => [x.txt, x.left, x.rowLeft])))
+        ok("C1d nenhum icone visivel nas linhas (fica so o chevron do submenu)", !!l && l.every((x) => x.icones === 0), JSON.stringify(l?.map((x) => [x.txt, x.icones])))
+        ok("C1e Mostrar agora sem vermelho (#f21a27) e peso 400", !!l && l.some((x) => x.txt === "Mostrar agora" && x.cor !== "rgb(242, 26, 39)" && x.peso === "400"), JSON.stringify(l?.map((x) => [x.txt, x.cor, x.peso]))) }
+      // a linha de submenu (com culto aberto): o submenu abre 4 px ao lado, com a 1a linha na altura da linha-mae
+      { const sub = await dom(`!!document.querySelector('.contextMenu > div.item[role=menuitem]')`)
+        if (!sub) ok("C1f sem culto: Adicionar ao roteiro e item simples (sem submenu para medir)", true)
+        else {
+          const r = await localizar(j, `document.querySelector('.contextMenu > div.item[role=menuitem]')`)
+          await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x, y: r.y })
+          await esperar(600)
+          const g = await dom(`(()=>{const m=document.querySelector('.contextMenu'), pai=m.querySelector(':scope > div.item[role=menuitem]'), s=pai.querySelector('.submenu'); if(!s) return null; const l1=[...s.querySelectorAll(':scope > div[role=menuitem]')].find(d=>getComputedStyle(d).display!=='none'); const a=pai.getBoundingClientRect(), b=s.getBoundingClientRect(), c=m.getBoundingClientRect(), d=l1?.getBoundingClientRect(); return {paiTopo:Math.round(a.top), linha1Topo:d?Math.round(d.top):null, linha1H:d?Math.round(d.height):null, vao:Math.round(b.left-c.right), fundoPai:getComputedStyle(pai).backgroundColor}})()`)
+          ok("C1f submenu: 1a linha na altura da linha-mae, 4 px ao lado, 28 px, a mae com hover", !!g && Math.abs(g.linha1Topo - g.paiTopo) <= 1 && Math.abs(g.vao - 4) <= 1 && g.linha1H === 28 && g.fundoPai !== "rgba(0, 0, 0, 0)", JSON.stringify(g))
+          await print("01b-menu-show-submenu")
+          await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: r.x - 60, y: r.y - 40 })
+          await esperar(400)
+        } }
       await print("01-menu-show")
       await clicarItem("Mostrar agora")
       const n1 = await escritas()
@@ -149,6 +180,14 @@ window.__n=0; window.__m=0; window.__sig=''; S.outputs.subscribe((o)=>{window.__
       const idx = await dom(`document.querySelectorAll('[data-regiao=biblioteca] .linha[data-show]')[6].dataset.show`)
       await direito(a.x, a.y)
       await clicarItem("Adicionar ao roteiro")
+      // leva J: com culto aberto, "Adicionar ao roteiro" abre o submenu de blocos; a ULTIMA opcao (o ultimo bloco, ou "No roteiro" sem blocos) poe no fim
+      const sub = await dom(`[...document.querySelectorAll('.contextMenu .submenu div[role=menuitem]')].filter(d=>getComputedStyle(d).display!=='none').map(d=>d.innerText.trim())`)
+      if (sub && sub.length) {
+        const v = await localizar(j, `[...document.querySelectorAll('.contextMenu .submenu div[role=menuitem]')].filter(d=>getComputedStyle(d).display!=='none').slice(-1)[0]`)
+        ok("C7a o submenu de blocos abriu (" + sub.join(" / ") + ")", v.ok, v.motivo)
+        await clicarEm(j, v.x, v.y)
+        await esperar(700)
+      }
       ok("C7 ＋ roteiro poe no fim do roteiro e nao vai ao ar", (await tamanho()) === tam0 + 1 && (await dom(`get(S.projects)[get(S.activeProject)].shows.slice(-1)[0].id`)) === idx && (await escritas()) === 0, `tam=${await tamanho()} n=${await escritas()}`)
     }
 
@@ -158,6 +197,17 @@ window.__n=0; window.__m=0; window.__sig=''; S.outputs.subscribe((o)=>{window.__
       ok("C8 Editar abre o show em Editar (so o gesto troca a tela)", (await dom(`get(T.tela)`)) === "editar" && (await escritas()) === 0)
       await j.ev(`T.trocarTela("show","segmentado"); await esp(900); return 1`) }
     await limpar()
+    // leva K, revisao do Andre (15/dez): os botoes GROUP_* (Editar e Deletar slide no menu do slide) sao linhas comuns de 28 px, sem icone, com o atalho a direita
+    { const sl = await localizar(j, `document.querySelector('.slide')`)
+      await direito(sl.x, sl.y)
+      const l = await linhasDoMenu()
+      const txt = (l || []).map((x) => x.txt)
+      ok("C9 o menu do slide tem Editar no topo e Deletar slide no fim, como linhas", txt[0] === "Editar" && txt[txt.length - 1] === "Deletar slide", JSON.stringify(txt))
+      ok("C9b todas as linhas (com as do grupo) tem 28 px, o texto a 8 px e nenhum icone", !!l && l.length >= 6 && l.every((x) => x.h === 28 && x.left - x.rowLeft === 8 && x.icones === 0), JSON.stringify(l?.map((x) => [x.txt, x.h, x.left - x.rowLeft, x.icones])))
+      const ed = l?.find((x) => x.txt === "Editar"), del = l?.find((x) => x.txt === "Deletar slide")
+      ok("C9c Deletar slide (o Ctrl+Z desfaz) na cor normal do texto, peso 400, como Editar", !!ed && !!del && del.cor === ed.cor && del.peso === "400", JSON.stringify({ ed, del }))
+      ok("C9d a caixa do grupo nao e mais fila de botoes (uma linha por item)", await dom(`[...document.querySelectorAll('.contextMenu > .group')].every(g=>getComputedStyle(g).display==='block')`))
+      await fecharMenu() }
 
     // ---------- D: midia, efeito, versiculo; saida travada
     await noDaArvore("Mídia")
@@ -205,12 +255,31 @@ window.__n=0; window.__m=0; window.__sig=''; S.outputs.subscribe((o)=>{window.__
       await j.ev(`S.media.update(a=>{a[${JSON.stringify(caminho)}]={...a[${JSON.stringify(caminho)}],favourite:false}; return a}); await esp(300); return 1`)
       await limpar() }
     await noDaArvore("Sobreposições")
+    // leva J (revisao B6): o menu do efeito troca o "Mostrar agora" pelo "Adicionar ao roteiro" (com o bloco); ir ao ar e o ▶ do cartao
+    // a sub-aba da arvore fica gravada (o D4b abaixo deixa em "Tudo", que so mostra sobreposicoes): abre "Efeitos"
+    { const ef = await localizar(j, `[...document.querySelectorAll('[data-acao=arvore] button')].find(b=>b.innerText.split(String.fromCharCode(10))[0].trim()==="Efeitos")`)
+      if (ef.ok) { await clicarEm(j, ef.x, ef.y); await esperar(900) } }
     { const a = await localizar(j, `document.querySelector('[data-regiao=biblioteca] [class*="#effect_card"]')`)
+      const idEf = await dom(`(()=>{const c=document.querySelector('[data-regiao=biblioteca] [class*="#effect_card"]'); return c?.closest('[data-id]')?.dataset.id || c?.dataset.id || null})()`)
       await direito(a.x, a.y)
       await print("03-menu-efeito")
-      await clicarItem("Mostrar agora")
+      const m = await menu()
+      ok("D4 o menu do efeito tem Adicionar ao roteiro e Editar, sem Mostrar agora (leva J, B6)", !!m && m.includes("Adicionar ao roteiro") && m.includes("Editar") && !m.includes("Mostrar agora"), JSON.stringify(m))
+      // o ▶ do cartao manda o efeito ao ar
+      await fecharMenu()
+      const play = await localizar(j, `document.querySelector('[data-regiao=biblioteca] [class*="#effect_card"] [data-acao=tocar-ao-ar]')`)
+      if (play.ok) { await clicarEm(j, play.x, play.y); await esperar(800) }
       const ar = await noAr()
-      ok("D4 Mostrar agora num efeito poe o efeito no ar", ar.some((x) => x.e || x.ov), JSON.stringify(ar))
+      ok("D4a o ▶ do efeito poe o efeito no ar", play.ok && ar.some((x) => x.e || x.ov), play.ok ? JSON.stringify(ar) : play.motivo)
+      await limpar()
+      // Adicionar ao roteiro -> ultimo bloco (ou "No roteiro"): o efeito entra no fim do roteiro e nada vai ao ar
+      const n0 = await tamanho()
+      await direito(a.x, a.y)
+      await clicarItem("Adicionar ao roteiro")
+      const v = await localizar(j, `[...document.querySelectorAll('.contextMenu .submenu div[role=menuitem]')].filter(d=>getComputedStyle(d).display!=='none').slice(-1)[0]`)
+      if (v.ok) { await clicarEm(j, v.x, v.y); await esperar(700) }
+      const ultimo = await dom(`get(S.projects)[get(S.activeProject)].shows.slice(-1)[0]?.type || null`)
+      ok("D4c Adicionar ao roteiro no efeito: entra no fim do roteiro e nada vai ao ar", (await tamanho()) === n0 + 1 && ultimo === "effect" && !(await algoNoAr()) && (await escritas()) === 0, JSON.stringify({ n0, tam: await tamanho(), ultimo, idEf, sub: v.ok }))
       await limpar() }
     // achado 8: Ctrl+Enter na busca de Sobreposicoes manda a primeira ao ar (o PR lista Ctrl+Enter como caminho para o ar)
     { const nome = await dom(`(()=>{const o=Object.values(get(S.overlays)).find(x=>x.name&&x.name.length>3); return o?o.name:null})()`)
@@ -312,13 +381,15 @@ window.__n=0; window.__m=0; window.__sig=''; S.outputs.subscribe((o)=>{window.__
     await noDaArvore("Entradas")
     { const t = await localizar(j, `[...document.querySelectorAll('[data-regiao=biblioteca] button')].find(b=>b.innerText.split(String.fromCharCode(10))[0].trim()==="Telas")`)
       if (t.ok) { await clicarEm(j, t.x, t.y); await esperar(1500) } }
-    { const tela = await localizar(j, `document.querySelector('[data-regiao=biblioteca] [class*="#screen_card"]')`)
+    // a 1a Tela pode ser a propria janela do AliancaShow (.cabine: recusa de proposito, "mostraria a si mesma sem fim"); testa a 1a que nao e
+    const TELA = `[...document.querySelectorAll('[data-regiao=biblioteca] [class*="#screen_card"]')].find(c=>!c.querySelector('.cabine'))`
+    { const tela = await localizar(j, TELA)
       if (tela.ok) {
         await clicarEm(j, tela.x, tela.y); await esperar(700)
         ok("I1 clique simples numa Tela (Entradas): zero escritas em outputs e nada no ar", (await escritas()) === 0 && !(await algoNoAr()), `n=${await escritas()}`)
         await clicarEm(j, tela.x, tela.y, 1); await clicarEm(j, tela.x, tela.y, 2); await esperar(700)
         ok("I2 duplo clique numa Tela: nada no ar", (await escritas()) === 0 && !(await algoNoAr()))
-        const play = await localizar(j, `document.querySelector('[data-regiao=biblioteca] [class*="#screen_card"] [data-acao=tocar-ao-ar]')`)
+        const play = await localizar(j, `(${TELA})?.querySelector('[data-acao=tocar-ao-ar]')`)
         if (play.ok) {
           await clicarEm(j, play.x, play.y); await esperar(800)
           ok("I3 o ▶ da Tela manda a tela ao fundo da saida", await algoNoAr(), JSON.stringify(await noAr()))

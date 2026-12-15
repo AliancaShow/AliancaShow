@@ -175,3 +175,22 @@ describe("leva E (E4): o menu do item de um culto anterior", () => {
         for (const k of DO_CULTO_ANTERIOR) expect(NOVOS[k], k).toBeTruthy()
     })
 })
+
+describe("leva K (menus): Mostrar agora sem vermelho; vermelho-claro so no que o Ctrl+Z nao desfaz", () => {
+    const reg = readFileSync(join(__dirname, "aliancaMenusBiblioteca.ts"), "utf8").replace(/\r\n/g, "\n")
+    const bloco = (id: string) => reg.slice(reg.indexOf(`    ${id}: `), reg.indexOf("\n    alianca_", reg.indexOf(`    ${id}: `) + 1))
+    it('o rotulo de alianca_agora e "Mostrar agora", sem cor', () => {
+        expect(reg).toContain('alianca_agora: { label: "Mostrar agora", icon: "play", translate: false }')
+        expect(reg).toContain('alianca_agora_item: { label: "Mostrar agora", icon: "play", translate: false }')
+        expect(reg).not.toContain("(sem pôr no roteiro)\", icon")
+    })
+    it("nenhum item alianca_* tem o vermelho do no ar (#f21a27 ou --luz-vermelho)", () => {
+        expect(reg).not.toMatch(/#f21a27/i)
+        expect(reg).not.toContain("VERMELHO")
+        expect(reg).not.toMatch(/var\(--luz-vermelho\)/)
+    })
+    it("Apagar do computador (Lixeira do Windows, fora do Ctrl+Z) tem o texto em --luz-vermelho-claro", () => {
+        expect(bloco("alianca_apagar_pc")).toContain('color: "var(--luz-vermelho-claro)"')
+        for (const id of ["alianca_tirar_bib", "alianca_apagar_show", "alianca_tirar"]) expect(bloco(id), id).not.toMatch(/\bcolor:/)
+    })
+})

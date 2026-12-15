@@ -89,8 +89,8 @@ export const FORA_POR_DECISAO = {
  */
 export const TOPO_FORA_DO_FECHO = {
     "src/frontend/components/context/aliancaMenusBiblioteca.ts": {
-        motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens do botao direito da biblioteca e do roteiro nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida | leva D (aprovo antecipado André 1/dez): registra tambem os itens da categoria de midia (criarItensDaCategoria, modulo livre sem efeito de topo, com o mesmo Object.assign) e sai alianca_cat_props; Tirar da biblioteca e Apagar do computador somem no Mostrar (getter style) e destrutivo recusa no Mostrar; o Apagar confirma so na caixa unica do processo principal. O efeito de topo nao muda de natureza (o mesmo Object.assign e o mesmo listener) | leva D, revisao (aprovo antecipado André 1/dez): o Tirar confere a tela de novo depois da confirmacao (um aviso so se foi para o Mostrar) | leva E (aprovo André 7/dez): registra tambem os itens do culto anterior (criarItensDoCulto de aliancaMenuCulto.ts, modulo livre sem efeito de topo) no mesmo Object.assign: Mostrar na biblioteca e Adicionar no culto atual (E4). O efeito de topo nao muda de natureza",
-        sha: "3d0eeac61c5287241717074aa72100f94fabc29edcaeb0cb44641a22bcc9b323"
+        motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens do botao direito da biblioteca e do roteiro nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida | leva D (aprovo antecipado André 1/dez): registra tambem os itens da categoria de midia (criarItensDaCategoria, modulo livre sem efeito de topo, com o mesmo Object.assign) e sai alianca_cat_props; Tirar da biblioteca e Apagar do computador somem no Mostrar (getter style) e destrutivo recusa no Mostrar; o Apagar confirma so na caixa unica do processo principal. O efeito de topo nao muda de natureza (o mesmo Object.assign e o mesmo listener) | leva D, revisao (aprovo antecipado André 1/dez): o Tirar confere a tela de novo depois da confirmacao (um aviso so se foi para o Mostrar) | leva E (aprovo André 7/dez): registra tambem os itens do culto anterior (criarItensDoCulto de aliancaMenuCulto.ts, modulo livre sem efeito de topo) no mesmo Object.assign: Mostrar na biblioteca e Adicionar no culto atual (E4). O efeito de topo nao muda de natureza | leva K, menus (aprovo André 15/dez, leva-k-menus-fecho.diff): Mostrar agora sem o (sem pôr no roteiro) e sem vermelho; Apagar do computador em vermelho-claro (Ctrl+Z nao desfaz). So rotulo e cor; o efeito de topo nao muda",
+        sha: "c5ca2d3ea2ea4e2a5ddb035153bc6f37dc367faf237dc4ae0aa007ec797fe8fb"
     },
     "src/frontend/components/context/aliancaMenusEditar.ts": {
         motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens de Editar nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida",
@@ -596,7 +596,7 @@ export const NOVOS_NO_FECHO = {
 
 export const SHA_EXCECOES = "0b7d0bea19a7e463f2c4fac29b07123049c6404dcfc09588d85ededf219d51e2"
 export const SHA_NOVOS = "7ccd001711489dba0b2e684bce077d4b91fbe26768f8a8232e11196e072c7920"
-export const SHA_TRAVADOS = "30b3ae349eeb1a8ab104f0b526d2a36b17766ac1fa14d0d6d96cea3d9551b4ba"
+export const SHA_TRAVADOS = "ba652f22f2cb7c0fe69e024576487ec98e9c06a75e45a3f2c595003deafac743"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
 export const shaDasExcecoes = () => shaJson(EXCECOES)
