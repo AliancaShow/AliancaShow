@@ -230,8 +230,8 @@ export const EXCECOES = {
         sha: "d8ea6859563eb19ea94aa9c71de9cf7fc102fd02aa84e1eadf98cdd815b3c31c"
     },
     "src/frontend/components/helpers/output.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): ponto unico do desvio em setOutput; recusa o que nao e letra; expiracao de sobreposicao em semDesvio. Modo desligado: identico. + \"aprovo caixa-da-letra\" (André 24/nov): mergeWithTemplate poe a letra na 1a caixa LIVRE do modelo (ordemDaLetra: livre > forma > ligada) e as caixas que sobram guardam a camada do modelo; modelo cuja 1a caixa e livre: identico; Biblia: identico | corte C2 (aprovo corte, André 28/nov): resolverFim passa a vir de aliancaMidiaNaSaidaLogica (mesma funcao, so muda o caminho) | (aprovo André 30/nov, leva B logo): em setOutput (slide, !modo) o slide novo tira o logo (background.aliancaLogo) so das saidas outs, escrevendo direto no update",
-        sha: "6e07cf57069fc14eabcd9778dbe63cfc138da96d15a0323affc001a3d19b0fc5"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): ponto unico do desvio em setOutput; recusa o que nao e letra; expiracao de sobreposicao em semDesvio. Modo desligado: identico. + \"aprovo caixa-da-letra\" (André 24/nov): mergeWithTemplate poe a letra na 1a caixa LIVRE do modelo (ordemDaLetra: livre > forma > ligada) e as caixas que sobram guardam a camada do modelo; modelo cuja 1a caixa e livre: identico; Biblia: identico | corte C2 (aprovo corte, André 28/nov): resolverFim passa a vir de aliancaMidiaNaSaidaLogica (mesma funcao, so muda o caminho) | (aprovo André 30/nov, leva B logo): em setOutput (slide, !modo) o slide novo tira o logo (background.aliancaLogo) so das saidas outs, escrevendo direto no update | leva K, segunda lingua (aprovo André 15/dez, leva-k-lingua-fecho.diff): com style.aliancaLingua nesta saida e o modelo apontando o irmao (settings.aliancaLingua), a musica que tem a lingua em algum slide usa o irmao em todos e cada linha PT leva a traducao abaixo (intercalarLingua, modulo puro aliancaLinguaSaida.ts); Biblia e temp nunca; sem a lingua: identico",
+        sha: "ece07bec211e991ed585b5f168e12671f393697f2e7ed0f790ecee3bfc2ddc98"
     },
     "src/frontend/components/helpers/OutputHelper.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): setas leem a posicao do retorno no modo; automacao roda na janela propria. Modo desligado: identico | biblia-setas (aprovado pelo André 27/nov, \"Aprovo as duas\"): com a Biblia no ar (slide temp), advanceOutputs nao avanca a musica aberta; dispara o evento alianca:biblia-seta e quem anda o versiculo e a Biblia (janela principal). Sem Biblia no ar: identico | biblia-so-retorno (aprovado pelo André 27/nov, Aprovo os quatro): a guarda da Biblia no advanceOutputs olha saidaDeLeitura(id), a mesma saida que o avanco le (no modo so retorno, o retorno)",
@@ -492,6 +492,10 @@ export const EXCECOES = {
  * Todo arquivo de fecho(HEAD) menos fecho(ancora) tem de estar aqui. `sha` = SHA-256 do conteudo no HEAD com CRLF trocado por LF.
  */
 export const NOVOS_NO_FECHO = {
+    "src/frontend/utils/aliancaLinguaSaida.ts": {
+        motivo: "leva K, segunda lingua (aprovo André 15/dez, leva-k-lingua-fecho.diff): arquivo novo e puro (sem imports): intercala cada linha PT com a traducao, separa o modelo irmao e diz se a musica tem a lingua; sem a lingua devolve os mesmos itens. Entra no fecho por output.ts",
+        sha: "d4d1d54559dfe0ad517aacd1b1abbb6f269b0a91458c6d80192582a9b029e99b"
+    },
     "src/frontend/utils/aliancaCampoDeTexto.ts": {
         motivo: "teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): arquivo novo, puro e sem imports: ehCampoDeDigitar, a regra unica de quando a tecla e do campo; com testes. Entra no fecho via shortcuts.ts",
         sha: "9f657f588d1a1186ac6ba54cc22265b412e409af05b0a2c58cbb6a0ecd5bb246"
@@ -590,8 +594,8 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "c935585dc460d388232b86665e39a147be00309837868728402c249683fe8466"
-export const SHA_NOVOS = "7ccd001711489dba0b2e684bce077d4b91fbe26768f8a8232e11196e072c7920"
+export const SHA_EXCECOES = "8946ef16c8362d1b1b4f36ea7ded61f62b238f4b8125b65defaf923f926b892b"
+export const SHA_NOVOS = "86970620d13c5e1bbe46f7687725a096a08a2e6d625e8778e929c2b8ca3cd021"
 export const SHA_TRAVADOS = "30b3ae349eeb1a8ab104f0b526d2a36b17766ac1fa14d0d6d96cea3d9551b4ba"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
