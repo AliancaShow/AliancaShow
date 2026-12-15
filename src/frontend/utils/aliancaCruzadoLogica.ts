@@ -145,3 +145,108 @@ export function planoDoFundo(
     if (!indices.length) return { segurar: null, fimEntrada }
     return { segurar: { indices, atraso: atrasoDeSegurar(c.espera, duracao, atrasoEntrada), semFade: entraSemFade(c.agora, c.fimAnterior) }, fimEntrada }
 }
+
+// Leva K (15/dez, fade da Bíblia): o cruzado SOMA o velho e o novo de cada caixa. Cada caixa do slide (um índice) vive numa "vaga" isolada
+// (SlideContent: `.cruzado`, isolation) e as camadas que entram são compostas com `mix-blend-mode: plus-lighter`: com o velho a 1−s e o novo
+// a s, o que é IGUAL nos dois (painel, nome da versão, a parte igual da referência, a imagem do modelo) fica constante; o que muda dissolve.
+// Antes (source-over) o igual caía até ~25 % no meio do fade e a camada de baixo aparecia. Quem chama: SlideItemTransition.svelte.
+
+/** Só dá para somar quando a troca é só de opacidade (fade, none ou sem duração): slide/escala/giro mexem na posição e a soma passaria de 1 */
+export function trocaSoDeOpacidade(t: any): boolean {
+    if (!t) return true
+    const tipo = t.type || "fade"
+    return tipo === "fade" || tipo === "none" || !(Number(t.duration ?? 500) > 0)
+}
+
+/** A entrada que está em curso numa vaga: quando o fade começa e termina (ms, relógio do performance.now) e o jeito dele */
+export type EntradaNaVaga = { inicioFade: number; fim: number; duracao: number; easing: string; tipo: string; fundo: boolean }
+
+export function entradaNaVaga(t: any, agora: number, fundo = false): EntradaNaVaga {
+    const duracao = Number(t?.duration ?? 500) || 0
+    const inicioFade = agora + (Number(t?.delay) || 0)
+    return { inicioFade, fim: inicioFade + duracao, duracao, easing: t?.easing || "sine", tipo: t?.type || "fade", fundo }
+}
+
+/**
+ * Setas rápidas: o novo que chega enquanto o anterior ainda ENTRAVA (na espera do autosize ou no meio do fade) herda o horário dele: o atraso
+ * vira `inicioFade − agora` (negativo = começa no meio do fade, na mesma opacidade em que o anterior estava) e o anterior some quando o novo
+ * entra. O velho que estava inteiro continua saindo no ritmo dele, que já casava com o do anterior: a soma das opacidades fica 1 e a tela nunca
+ * fica só com o fundo. Devolve o atraso, ou null quando não herda (o anterior já entrou, outro tipo/duração/jeito, ou a imagem segurada do G2).
+ */
+export function atrasoHerdado(t: any, anterior: EntradaNaVaga | null | undefined, agora: number, fundo = false): number | null {
+    if (!t || !anterior || fundo || anterior.fundo) return null
+    if (agora >= anterior.fim) return null
+    if ((t.type || "fade") !== anterior.tipo || (Number(t.duration ?? 500) || 0) !== anterior.duracao || (t.easing || "sine") !== anterior.easing) return null
+    if (!trocaSoDeOpacidade(t)) return null
+    return anterior.inicioFade - agora
+}
+
+/** Folga (ms) do alinhamento: diferença maior entre o começo dos dois fades é de propósito (fadeInOffset gravado, showTimer) e fica */
+export const FOLGA_DO_ALINHAMENTO = 150
+
+/**
+ * O novo e o velho de uma vaga só somam 1 se os dois fades começam no MESMO instante. O novo nasce depois do velho começar a sair (os
+ * setTimeout do SlideContent e a montagem das caixas, dezenas de ms numa troca pesada), então começa atrasado. Devolve quanto ADIANTAR (ms,
+ * >= 0) cada um: só se adianta a que começaria depois (o Svelte tira a animação no fim que ele calculou; adiantar nunca passa desse fim).
+ */
+export function ajusteDoFade(inicioNovo: number, inicioVelho: number, folga = FOLGA_DO_ALINHAMENTO): { novo: number; velho: number } {
+    const d = inicioNovo - inicioVelho
+    if (!Number.isFinite(d) || Math.abs(d) > folga || d === 0) return { novo: 0, velho: 0 }
+    return d > 0 ? { novo: d, velho: 0 } : { novo: 0, velho: -d }
+}
+
+// ---------------------------------------------------------------- leva K, revisão (B1, M2, D2): QUANDO somar
+/** Item com mix-blend-mode próprio (campo `blend` ou escrito no estilo): mistura com o que está por baixo do slide, então não vai para caixa
+ * isolada nem soma (D2: o estilo também conta, não só o campo) */
+export function temMistura(item: any): boolean {
+    if (!item) return false
+    if (item.blend && item.blend !== "normal") return true
+    return /mix-blend-mode\s*:\s*(?!normal\b)[a-z-]+/i.test(String(item.style || ""))
+}
+
+/** A saída que está em curso numa vaga, do jeito que a soma precisa conferir */
+export type SaidaNaVaga = { tipo: string; duracao: number; easing: string; atraso: number; ocultar: number }
+
+export function descreverSaida(t: any, ocultarSeg: number | null | undefined = 0): SaidaNaVaga | null {
+    if (!t) return null
+    return { tipo: t.type || "fade", duracao: Number(t.duration ?? 500) || 0, easing: t.easing || "sine", atraso: Number(t.delay) || 0, ocultar: Number(ocultarSeg) || 0 }
+}
+
+/** Diferença máxima (ms) entre o atraso da entrada e o da saída para ainda somar (a do autosize é 490 contra 500) */
+export const FOLGA_DO_ATRASO = 60
+
+/**
+ * A regra (documentada, sem recuo calado): o novo só SOMA com o velho (plus-lighter) quando os dois fades são do mesmo jeito: só opacidade,
+ * mesma duração, mesmo easing, o mesmo atraso (±FOLGA_DO_ATRASO; na herança o atraso é o do anterior) e sem hideTimer no velho. Fora disso a
+ * vaga volta ao normal de antes (source-over): a soma passaria de 1 (o painel escurece, o branco estoura, cores viram outras).
+ * Com herança, só soma se a anterior somava (o atraso não é conferido de novo). Devolve null (soma) ou o motivo; `avisar` = é um recuo de verdade (vai para o registro uma vez), não só "não há o que somar".
+ */
+export function porQueNaoSoma(entrada: any, saida: SaidaNaVaga | null | undefined, o: { herdou?: boolean; anteriorSomava?: boolean; fundo?: boolean; mistura?: boolean; naCaixa?: boolean } = {}): { motivo: string; avisar: boolean } | null {
+    if (o.fundo) return { motivo: "imagem segurada do G2 (fica por baixo, normal)", avisar: false }
+    if (!saida) return { motivo: "nada saindo na vaga", avisar: false }
+    // 2ª revisão D1: quem herda o relógio herda também a decisão (a anterior no normal = o motivo dela já foi avisado)
+    if (o.herdou && !o.anteriorSomava) return { motivo: "a anterior (de quem herdou o relógio) não somava", avisar: false }
+    if (!entrada) return { motivo: "sem transição de entrada", avisar: false }
+    if (o.mistura) return { motivo: "item com mix-blend-mode próprio", avisar: true }
+    if (!o.naCaixa) return { motivo: "camada fora da caixa isolada da vaga", avisar: true }
+    const d = Number(entrada.duration ?? 500) || 0
+    if (d <= 1 || saida.duracao <= 1) return { motivo: "troca sem fade", avisar: false }
+    if (!trocaSoDeOpacidade(entrada) || !trocaSoDeOpacidade({ type: saida.tipo, duration: saida.duracao })) return { motivo: "transição que não é só opacidade", avisar: true }
+    if (d !== saida.duracao) return { motivo: `durações diferentes (entra ${d} ms, sai ${saida.duracao} ms)`, avisar: true }
+    if ((entrada.easing || "sine") !== saida.easing) return { motivo: `easings diferentes (${entrada.easing || "sine"} / ${saida.easing})`, avisar: true }
+    if (saida.ocultar > 0) return { motivo: "hideTimer no item que sai", avisar: true }
+    if (!o.herdou && Math.abs((Number(entrada.delay) || 0) - saida.atraso) > FOLGA_DO_ATRASO) return { motivo: `atrasos diferentes (entra ${Number(entrada.delay) || 0} ms, sai ${saida.atraso} ms)`, avisar: true }
+    return null
+}
+
+// ---------------------------------------------------------------- leva K, 2ª revisão: SÓ NA BÍBLIA (e a chave para desligar)
+/** A chave: false = a soma, a vaga e o relógio do Svelte saem de todo slide (tudo volta ao caminho da leva 40; o G2 da Bíblia da gaveta fica) */
+export const SOMA_CRUZADA_LIGADA = true
+/**
+ * A soma (vaga, caixa isolada, plus-lighter, relógio do Svelte) só vale para slides de Bíblia: o slide "temp" da gaveta ou um show cuja
+ * referência é "scripture" (o mesmo teste do getStyleTemplate, output.ts). Músicas, mídia e o resto seguem o caminho de antes, byte a byte.
+ */
+export function somaCruzadaNoSlide(outSlide: { id?: string } | null | undefined, show: { reference?: { type?: string } } | null | undefined): boolean {
+    if (!SOMA_CRUZADA_LIGADA || !outSlide) return false
+    return outSlide.id === "temp" || show?.reference?.type === "scripture"
+}

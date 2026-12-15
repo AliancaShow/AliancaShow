@@ -10,7 +10,11 @@
     import Textbox from "../../slide/Textbox.svelte"
     import { SlideTimeline } from "../../timeline/SlideTimeline"
     import SlideItemTransition from "../transitions/SlideItemTransition.svelte"
-    import { esperaParaMostrar, fundoDoIndice, planoDoFundo } from "../../../utils/aliancaCruzadoLogica"
+    import { esperaParaMostrar, fundoDoIndice, planoDoFundo, somaCruzadaNoSlide, temMistura } from "../../../utils/aliancaCruzadoLogica"
+    import { ancoraDaVaga, avisosParaORegistro } from "../../../utils/aliancaCruzado"
+    import { sendMain } from "../../../IPC/main"
+    import { Main } from "../../../../types/IPC/Main"
+    import type { VagaComCaixa } from "../../../utils/aliancaCruzado"
     import type { SegurarFundo } from "../../../utils/aliancaCruzadoLogica"
 
     export let outputId: string
@@ -138,6 +142,22 @@
     // AliançaShow leva E (E3): o grupo das caixas de texto deste slide para o "não empilhar textos" (aliancaCruzado.ts)
     // AliançaShow leva G (G2): `seguradas` = as imagens de tela cheia velhas que estão seguradas por baixo (SlideItemTransition as registra)
     const grupoCruzado = { seguradas: new Set<HTMLElement>() }
+    // AliançaShow leva K (fade da Bíblia): uma VAGA por índice. O velho e o novo da mesma caixa somam numa caixa isolada (.cruzado, plus-lighter,
+    // no SlideItemTransition) enquanto a troca dura: o que é igual nos dois lados não perde brilho no meio do fade. A caixa é criada fora do Svelte,
+    // logo depois da âncora do item: quando o item some (limpar, slide com menos caixas) o que ainda sai continua saindo. Vale para a Bíblia da
+    // gaveta, a do roteiro e as músicas. A imagem segurada do G2 continua por baixo, sem somar; item com mix-blend-mode próprio não isola nem soma
+    // (aliancaCruzadoLogica.temMistura). `espera` = o fadeInOffset gravado da troca em curso (revisão M3: o alinhamento o respeita)
+    const vagas = new Map<number, VagaComCaixa & { espera?: number }>()
+    // 2ª revisão: só nos slides de Bíblia (aliancaCruzadoLogica.somaCruzadaNoSlide, que também é a chave para desligar); no resto, vaga = null
+    // os avisos "[cruzado]" (recuos da soma) vão também ao main.log do registro de queda
+    avisosParaORegistro((linha) => sendMain(Main.LOG, linha))
+    $: somaNaVaga = somaCruzadaNoSlide(current?.outSlide, $showsCache[current?.outSlide?.id || ""])
+    let esperaDaTroca = 0
+    function vagaDe(indice: number) {
+        let v = vagas.get(indice)
+        if (!v) vagas.set(indice, (v = { espera: esperaDaTroca }))
+        return v
+    }
     // AliançaShow leva G (G2): a imagem de tela cheia do modelo não cruza, só o texto (aliancaCruzadoLogica.planoDoFundo)
     let segurarFundo: SegurarFundo | null = null
     let fimEntradaFundo: number | null = null
@@ -206,6 +226,13 @@
         return slideHasAutoSizeItem(customTemplate)
     }
 
+    // AliançaShow leva K (fade da Bíblia): a Bíblia da gaveta troca de versículo no MESMO slide "temp" (sem id nem index), então nada acima via
+    // troca e o G2 (a imagem de tela cheia do modelo segurada por baixo) não valia nela. Itens diferentes no "temp" = troca, como nos shows
+    function trocaDeVersiculo() {
+        if (outSlide?.id !== "temp" || current.outSlide?.id !== "temp") return false
+        return JSON.stringify(current.currentSlide?.items || null) !== JSON.stringify(currentSlide?.items || null)
+    }
+
     let isClearingToEmpty = false
     async function updateItems() {
         let betweenClearingTransition = transition.between || transition
@@ -257,6 +284,8 @@
         let currentTransitionDuration = transitionEnabled ? (itemTransitionDuration ?? currentTransition?.duration ?? 0) : 0
         // AliançaShow leva E (E3): cruzado por padrão (fadeInOffset não gravado = 0); um valor gravado é respeitado
         let waitToShow = esperaParaMostrar(currentTransitionDuration, currentTransition?.fadeInOffset)
+        esperaDaTroca = waitToShow
+        vagas.forEach((v) => (v.espera = waitToShow))
 
         // Identify items that are unchanged and have no real transition (to skip redraw)
         const newPersistentIndexes: number[] = []
@@ -294,7 +323,7 @@
         persistentItems = newPersistentItems
 
         // between
-        const isDifferentSlide = current.currentSlide?.id !== currentSlide?.id || current.outSlide?.index !== outSlide?.index || current.outSlide?.id !== outSlide?.id
+        const isDifferentSlide = current.currentSlide?.id !== currentSlide?.id || current.outSlide?.index !== outSlide?.index || current.outSlide?.id !== outSlide?.id || trocaDeVersiculo()
         if (isDifferentSlide && currentItems.length && currentSlide.items.length) transitioningBetween = true
         const fundo = planoDoFundo(currentItems, currentSlide.items, { entre: isDifferentSlide, limpando: isClearing, duracao: currentTransitionDuration, duracaoGlobal: transitionEnabled ? Number(betweenClearingTransition?.duration ?? 500) || 0 : 0, espera: waitToShow, atrasoEntrada: incomingNeedsAutoSize ? 500 : 0, agora: Date.now(), fimAnterior: fimEntradaFundo })
         segurarFundo = fundo.segurar
@@ -471,9 +500,12 @@
             />
         {:else}
             <!-- Transitioning item: render with animation wrapper inside {#key} -->
-            {#key show}
+            <!-- leva K: a vaga desta caixa (o velho e o novo dela somam numa caixa isolada logo depois desta âncora, aliancaCruzado.levarParaAVaga); só na Bíblia. O {/if} cola no {#key}: sem o espaço entre os dois, a saída das músicas fica igual à da leva 40 -->
+            {#if somaNaVaga}
+                <span class="vaga-ancora" style="display: none;" use:ancoraDaVaga={{ vaga: vagaDe(index), isolar: !temMistura(item) }}></span>
+            {/if}{#key show}
                 {#if show}
-                    <SlideItemTransition {grupoCruzado} segurarFundo={fundoDoIndice(segurarFundo, index)} {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} currentSlide={current.currentSlide} {item} outSlide={current.outSlide} lines={current.lines} currentStyle={current.currentStyle} let:customSlide let:customItem let:customLines let:customOut let:transition>
+                    <SlideItemTransition {grupoCruzado} vaga={somaNaVaga ? vagaDe(index) : null} segurarFundo={fundoDoIndice(segurarFundo, index)} {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} currentSlide={current.currentSlide} {item} outSlide={current.outSlide} lines={current.lines} currentStyle={current.currentStyle} let:customSlide let:customItem let:customLines let:customOut let:transition>
                         <Textbox
                             backdropFilter={current.slideData?.["backdrop-filter"] || ""}
                             chords={customItem.chords?.enabled}
