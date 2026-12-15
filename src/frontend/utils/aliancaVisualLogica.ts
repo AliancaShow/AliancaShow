@@ -309,14 +309,14 @@ export const chaveDaEscrita = (e: Escrita): string => (e.tipo === "estilo" ? `es
  * dividido por saidas que pedem coisas diferentes em alguma coluna, todas menos a primeira (a primeira fica com o estilo original).
  * O aplicador da a cada uma uma copia exata do estilo atual (desenha igual) com o nome da saida e so depois escreve. Nunca na carga.
  */
-export function saidasParaSeparar(v: Visual | null, outputs: Saidas, estilos: Estilos, estrito = false): string[] {
+export function saidasParaSeparar(v: Visual | null, outputs: Saidas, estilos: Estilos, estrito = false, lingua?: string | null): string[] {
     const r: string[] = []
     const porEstilo = new Map<string, string[]>()
     for (const s of saidasNormais(outputs)) {
         const est = estiloDaSaida(outputs[s.id], estilos)
         if (!est) {
             // estrito (depois da migracao Tela + Visual): toda saida normal tem estilo so dela, mesmo sem pedir nada
-            if (estrito || Object.values(desejadoDaSaida(v, s.id, outputs[s.id])).some((x) => x !== undefined)) r.push(s.id)
+            if (estrito || Object.values(desejadoDaSaida(v, s.id, outputs[s.id], {}, lingua)).some((x) => x !== undefined)) r.push(s.id)
             continue
         }
         porEstilo.set(est, [...(porEstilo.get(est) || []), s.id])
@@ -328,7 +328,8 @@ export function saidasParaSeparar(v: Visual | null, outputs: Saidas, estilos: Es
             r.push(...outras)
             continue
         }
-        const pedidoDe = (id: string) => estavelDoPedido(desejadoDaSaida(v, id, outputs[id]))
+        // leva K, revisao 4: com a lingua ligada, "sim" e "não" no mesmo estilo tambem separam (senao o campo seria pulado calado)
+        const pedidoDe = (id: string) => estavelDoPedido(desejadoDaSaida(v, id, outputs[id], {}, lingua))
         if (outras.some((id) => pedidoDe(id) !== pedidoDe(primeira))) r.push(...outras)
     }
     return r
@@ -513,6 +514,11 @@ export class Pendencias {
             }
         }
         return sai
+    }
+
+    /** tira uma pendencia pela chave ("estilo:<id>:<campo>"); true = havia */
+    tirar(chave: string): boolean {
+        return this.mapa.delete(chave)
     }
 
     cancelar(): number {
