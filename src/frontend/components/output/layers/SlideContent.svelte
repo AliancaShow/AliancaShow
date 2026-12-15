@@ -10,8 +10,10 @@
     import Textbox from "../../slide/Textbox.svelte"
     import { SlideTimeline } from "../../timeline/SlideTimeline"
     import SlideItemTransition from "../transitions/SlideItemTransition.svelte"
-    import { esperaParaMostrar, fundoDoIndice, planoDoFundo, temMistura } from "../../../utils/aliancaCruzadoLogica"
-    import { ancoraDaVaga } from "../../../utils/aliancaCruzado"
+    import { esperaParaMostrar, fundoDoIndice, planoDoFundo, somaCruzadaNoSlide, temMistura } from "../../../utils/aliancaCruzadoLogica"
+    import { ancoraDaVaga, avisosParaORegistro } from "../../../utils/aliancaCruzado"
+    import { sendMain } from "../../../IPC/main"
+    import { Main } from "../../../../types/IPC/Main"
     import type { VagaComCaixa } from "../../../utils/aliancaCruzado"
     import type { SegurarFundo } from "../../../utils/aliancaCruzadoLogica"
 
@@ -146,6 +148,10 @@
     // gaveta, a do roteiro e as músicas. A imagem segurada do G2 continua por baixo, sem somar; item com mix-blend-mode próprio não isola nem soma
     // (aliancaCruzadoLogica.temMistura). `espera` = o fadeInOffset gravado da troca em curso (revisão M3: o alinhamento o respeita)
     const vagas = new Map<number, VagaComCaixa & { espera?: number }>()
+    // 2ª revisão: só nos slides de Bíblia (aliancaCruzadoLogica.somaCruzadaNoSlide, que também é a chave para desligar); no resto, vaga = null
+    // os avisos "[cruzado]" (recuos da soma) vão também ao main.log do registro de queda
+    avisosParaORegistro((linha) => sendMain(Main.LOG, linha))
+    $: somaNaVaga = somaCruzadaNoSlide(current?.outSlide, $showsCache[current?.outSlide?.id || ""])
     let esperaDaTroca = 0
     function vagaDe(indice: number) {
         let v = vagas.get(indice)
@@ -494,11 +500,13 @@
             />
         {:else}
             <!-- Transitioning item: render with animation wrapper inside {#key} -->
-            <!-- leva K: a vaga desta caixa (o velho e o novo dela somam numa caixa isolada logo depois desta âncora, aliancaCruzado.levarParaAVaga) -->
-            <span class="vaga-ancora" use:ancoraDaVaga={{ vaga: vagaDe(index), isolar: !temMistura(item) }}></span>
+            <!-- leva K: a vaga desta caixa (o velho e o novo dela somam numa caixa isolada logo depois desta âncora, aliancaCruzado.levarParaAVaga); só na Bíblia -->
+            {#if somaNaVaga}
+                <span class="vaga-ancora" style="display: none;" use:ancoraDaVaga={{ vaga: vagaDe(index), isolar: !temMistura(item) }}></span>
+            {/if}
             {#key show}
                 {#if show}
-                    <SlideItemTransition {grupoCruzado} vaga={vagaDe(index)} segurarFundo={fundoDoIndice(segurarFundo, index)} {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} currentSlide={current.currentSlide} {item} outSlide={current.outSlide} lines={current.lines} currentStyle={current.currentStyle} let:customSlide let:customItem let:customLines let:customOut let:transition>
+                    <SlideItemTransition {grupoCruzado} vaga={somaNaVaga ? vagaDe(index) : null} segurarFundo={fundoDoIndice(segurarFundo, index)} {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} currentSlide={current.currentSlide} {item} outSlide={current.outSlide} lines={current.lines} currentStyle={current.currentStyle} let:customSlide let:customItem let:customLines let:customOut let:transition>
                         <Textbox
                             backdropFilter={current.slideData?.["backdrop-filter"] || ""}
                             chords={customItem.chords?.enabled}
@@ -535,11 +543,6 @@
 {/if}
 
 <style>
-    /* leva K: só marca o lugar da vaga (a caixa dela vem logo depois, criada pelo aliancaCruzado) */
-    .vaga-ancora {
-        display: none;
-    }
-
     /* park precompute textboxes far off-screen so they never flash during transitions */
     .autosize-precompute {
         position: absolute;

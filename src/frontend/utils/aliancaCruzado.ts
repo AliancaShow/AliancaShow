@@ -37,11 +37,26 @@ function reaproveitada(grupo: object, el: HTMLElement) {
 
 // ---------------------------------------------------------------- leva K (fade da Bíblia)
 // Recuo nunca calado (revisão M4): cada motivo vai uma vez para o console do app (o registro da sessão o guarda)
+// 2ª revisão (M-A): e também ao processo principal (SlideContent liga com Main.LOG: o main faz console.info, e o main.log do registro de
+// queda espelha os console.info que começam com "["), no máximo TETO_DE_AVISOS por sessão
 const avisados = new Set<string>()
+export const TETO_DE_AVISOS = 30
+let paraORegistro: ((linha: string) => void) | null = null
+let enviados = 0
+export function avisosParaORegistro(enviar: ((linha: string) => void) | null): void {
+    paraORegistro = enviar
+}
 export function avisarUmaVez(chave: string, mensagem: string): void {
     if (avisados.has(chave)) return
     avisados.add(chave)
     console.warn("[cruzado] " + mensagem)
+    if (!paraORegistro || enviados > TETO_DE_AVISOS) return
+    enviados++
+    try {
+        paraORegistro(enviados > TETO_DE_AVISOS ? `[cruzado] teto de ${TETO_DE_AVISOS} avisos na sessão: os próximos só no console da saída` : "[cruzado] " + mensagem)
+    } catch {
+        // o aviso nunca derruba a troca
+    }
 }
 
 const animacaoDoSvelte = (el: HTMLElement, qual: "primeira" | "ultima" = "ultima"): Animation | null => {
@@ -189,6 +204,8 @@ export function levarParaAVaga(el: HTMLElement, vaga: VagaComCaixa | null | unde
     if (!vaga) return false
     if (vaga.caixa && el.parentElement === vaga.caixa) return true
     if (el.parentElement?.classList.contains("cruzado")) return false
+    // 2ª revisão D4: item com mix-blend-mode próprio não entra numa caixa (ela pode estar isolada por uma soma em curso)
+    if (vaga.isolar === false) return false
     if (temQuadroEmbutido(el)) {
         avisarUmaVez("iframe", "camada com iframe/webview fica fora da caixa da vaga (não soma)")
         return false
@@ -212,6 +229,12 @@ export function somarNaCaixa(el: HTMLElement, vaga: VagaComCaixa, saindo: HTMLEl
     if (!caixa || el.parentElement !== caixa || vaga.isolar === false) {
         el.style.mixBlendMode = ""
         avisarUmaVez("somar-fora", "somar pedido para camada fora da caixa isolada: fica no normal")
+        return false
+    }
+    // 2ª revisão D3: a que sai tem de estar na MESMA caixa (âncora recriada ou camada que ficou fora: não soma)
+    if (!saindo || saindo.parentElement !== caixa) {
+        el.style.mixBlendMode = ""
+        avisarUmaVez("saindo-fora", "a camada que sai não está na mesma caixa: fica no normal")
         return false
     }
     for (const outra of Array.from(caixa.children) as HTMLElement[]) {

@@ -29,7 +29,7 @@
     // AliançaShow leva K (fade da Bíblia): a vaga desta caixa (um índice do slide, no SlideContent). O velho e o novo da caixa SOMAM dentro
     // dela (plus-lighter) e o novo que chega com o anterior ainda entrando herda o horário dele (aliancaCruzadoLogica.atrasoHerdado)
     export let vaga: {
-        entrando?: (EntradaNaVaga & { el: HTMLElement }) | null
+        entrando?: (EntradaNaVaga & { el: HTMLElement; somando?: boolean }) | null
         saindo?: HTMLElement | null
         saida?: SaidaNaVaga | null
         pendente?: { el: HTMLElement; saida: SaidaNaVaga | null } | null
@@ -217,14 +217,17 @@
             vaga.entrando = { ...entradaNaVaga(t, performance.now(), !!transitioning.fundoNaVaga), el }
         }
         const saindo = vaga.saindo?.isConnected && vaga.saindo.style.visibility !== "hidden" ? vaga.saindo : null
-        let porque = porQueNaoSoma(t, saindo ? vaga.saida : null, { herdou, fundo: !!transitioning.fundoNaVaga, mistura: temMistura(item), naCaixa })
+        let porque = porQueNaoSoma(t, saindo ? vaga.saida : null, { herdou, anteriorSomava: !!anterior?.somando, fundo: !!transitioning.fundoNaVaga, mistura: temMistura(item), naCaixa })
         // e o fade dele começa junto com o do velho que está saindo na vaga (a montagem atrasa o novo em dezenas de ms; a espera gravada fica)
         if (!porque && !herdou) alinhado = alinharComOVelho(el, saindo, vaga.espera)
         if (!porque && !alinhado) porque = { motivo: "começos dos fades não alinhados", avisar: true }
+        let somando = false
         if (porque) {
             el.style.mixBlendMode = ""
             if (porque.avisar) avisarUmaVez("normal:" + porque.motivo, "a vaga volta ao normal (sem soma): " + porque.motivo)
-        } else somarNaCaixa(el, vaga, saindo)
+        } else somando = somarNaCaixa(el, vaga, saindo)
+        // 2ª revisão D1: a próxima que herdar desta só soma se esta somou
+        if (vaga.entrando?.el === el) vaga.entrando.somando = somando
     }
 
     // G2: o fundo segurado fica fora do "não empilhar" (a imagem nova ainda pode estar pintando: Image.svelte faz 0,5 s de fade ao carregar) e
@@ -239,8 +242,10 @@
         const ocultar = $currentWindow === "output" || preview ? Number(transitioning?.item?.actions?.hideTimer) || 0 : 0
         if (el && seguradas && transitioningBetween && segurarFundo?.aqui) {
             // leva K: a imagem segurada fica inteira POR BAIXO da nova (normal, não soma)
-            el.style.mixBlendMode = ""
-            if (vaga) vaga.saindo = null
+            if (vaga) {
+                el.style.mixBlendMode = ""
+                vaga.saindo = null
+            }
             const lista = [...seguradas.add(el)].filter((s) => s.isConnected && s.style.visibility !== "hidden")
             seguradasCobertas(lista.map(inteira)).forEach((i) => (lista[i].style.visibility = "hidden"))
             seguradas.forEach((s) => (!s.isConnected || s.style.visibility === "hidden") && seguradas.delete(s))

@@ -219,11 +219,13 @@ export const FOLGA_DO_ATRASO = 60
  * A regra (documentada, sem recuo calado): o novo só SOMA com o velho (plus-lighter) quando os dois fades são do mesmo jeito: só opacidade,
  * mesma duração, mesmo easing, o mesmo atraso (±FOLGA_DO_ATRASO; na herança o atraso é o do anterior) e sem hideTimer no velho. Fora disso a
  * vaga volta ao normal de antes (source-over): a soma passaria de 1 (o painel escurece, o branco estoura, cores viram outras).
- * Devolve null (soma) ou o motivo; `avisar` = é um recuo de verdade (vai para o registro uma vez), não só "não há o que somar".
+ * Com herança, só soma se a anterior somava (o atraso não é conferido de novo). Devolve null (soma) ou o motivo; `avisar` = é um recuo de verdade (vai para o registro uma vez), não só "não há o que somar".
  */
-export function porQueNaoSoma(entrada: any, saida: SaidaNaVaga | null | undefined, o: { herdou?: boolean; fundo?: boolean; mistura?: boolean; naCaixa?: boolean } = {}): { motivo: string; avisar: boolean } | null {
+export function porQueNaoSoma(entrada: any, saida: SaidaNaVaga | null | undefined, o: { herdou?: boolean; anteriorSomava?: boolean; fundo?: boolean; mistura?: boolean; naCaixa?: boolean } = {}): { motivo: string; avisar: boolean } | null {
     if (o.fundo) return { motivo: "imagem segurada do G2 (fica por baixo, normal)", avisar: false }
     if (!saida) return { motivo: "nada saindo na vaga", avisar: false }
+    // 2ª revisão D1: quem herda o relógio herda também a decisão (a anterior no normal = o motivo dela já foi avisado)
+    if (o.herdou && !o.anteriorSomava) return { motivo: "a anterior (de quem herdou o relógio) não somava", avisar: false }
     if (!entrada) return { motivo: "sem transição de entrada", avisar: false }
     if (o.mistura) return { motivo: "item com mix-blend-mode próprio", avisar: true }
     if (!o.naCaixa) return { motivo: "camada fora da caixa isolada da vaga", avisar: true }
@@ -235,4 +237,16 @@ export function porQueNaoSoma(entrada: any, saida: SaidaNaVaga | null | undefine
     if (saida.ocultar > 0) return { motivo: "hideTimer no item que sai", avisar: true }
     if (!o.herdou && Math.abs((Number(entrada.delay) || 0) - saida.atraso) > FOLGA_DO_ATRASO) return { motivo: `atrasos diferentes (entra ${Number(entrada.delay) || 0} ms, sai ${saida.atraso} ms)`, avisar: true }
     return null
+}
+
+// ---------------------------------------------------------------- leva K, 2ª revisão: SÓ NA BÍBLIA (e a chave para desligar)
+/** A chave: false = a soma, a vaga e o relógio do Svelte saem de todo slide (tudo volta ao caminho da leva 40; o G2 da Bíblia da gaveta fica) */
+export const SOMA_CRUZADA_LIGADA = true
+/**
+ * A soma (vaga, caixa isolada, plus-lighter, relógio do Svelte) só vale para slides de Bíblia: o slide "temp" da gaveta ou um show cuja
+ * referência é "scripture" (o mesmo teste do getStyleTemplate, output.ts). Músicas, mídia e o resto seguem o caminho de antes, byte a byte.
+ */
+export function somaCruzadaNoSlide(outSlide: { id?: string } | null | undefined, show: { reference?: { type?: string } } | null | undefined): boolean {
+    if (!SOMA_CRUZADA_LIGADA || !outSlide) return false
+    return outSlide.id === "temp" || show?.reference?.type === "scripture"
 }

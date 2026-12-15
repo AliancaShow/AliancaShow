@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ajusteDoFade, atrasoDeSegurar, descreverSaida, FOLGA_DO_ATRASO, porQueNaoSoma, temMistura, atrasoHerdado, atrasoSemAutoSize, duracaoDeEntrada, ehItemDeFundo, entradaNaVaga, entraSemFade, esperaParaMostrar, FOLGA_DO_ALINHAMENTO, fundoDoIndice, planoDoFundo, quemSomeDeVez, seguradasCobertas, TETO_SEGURAR, trocaDeFundo, trocaSoDeOpacidade } from "./aliancaCruzadoLogica"
+import { ajusteDoFade, atrasoDeSegurar, descreverSaida, FOLGA_DO_ATRASO, porQueNaoSoma, SOMA_CRUZADA_LIGADA, somaCruzadaNoSlide, temMistura, atrasoHerdado, atrasoSemAutoSize, duracaoDeEntrada, ehItemDeFundo, entradaNaVaga, entraSemFade, esperaParaMostrar, FOLGA_DO_ALINHAMENTO, fundoDoIndice, planoDoFundo, quemSomeDeVez, seguradasCobertas, TETO_SEGURAR, trocaDeFundo, trocaSoDeOpacidade } from "./aliancaCruzadoLogica"
 
 describe("esperaParaMostrar (E3)", () => {
     it("sem fadeInOffset gravado: cruzado (0)", () => {
@@ -264,7 +264,18 @@ describe("porQueNaoSoma (M2: a regra documentada)", () => {
     it("mesmo fade nos dois lados: soma", () => {
         expect(porQueNaoSoma(fade, saida, base)).toBeNull()
         expect(porQueNaoSoma({ ...fade, delay: 490 }, descreverSaida({ ...fade, delay: 500 }), base)).toBeNull() // autosize
-        expect(porQueNaoSoma({ ...fade, delay: -200 }, saida, { ...base, herdou: true })).toBeNull()
+        expect(porQueNaoSoma({ ...fade, delay: -200 }, saida, { ...base, herdou: true, anteriorSomava: true })).toBeNull()
+    })
+    it("D1: com herança, só soma se a anterior somava", () => {
+        expect(porQueNaoSoma(fade, saida, { ...base, herdou: true, anteriorSomava: false })).toEqual({ motivo: expect.stringMatching(/não somava/), avisar: false })
+        expect(porQueNaoSoma(fade, saida, { ...base, herdou: true })?.avisar).toBe(false)
+    })
+    it("só na Bíblia: gaveta (temp) ou show com referência scripture", () => {
+        expect(somaCruzadaNoSlide({ id: "temp" }, null)).toBe(SOMA_CRUZADA_LIGADA)
+        expect(somaCruzadaNoSlide({ id: "abc" }, { reference: { type: "scripture" } })).toBe(SOMA_CRUZADA_LIGADA)
+        expect(somaCruzadaNoSlide({ id: "abc" }, {})).toBe(false)
+        expect(somaCruzadaNoSlide({ id: "abc" }, { reference: { type: "calendar" } })).toBe(false)
+        expect(somaCruzadaNoSlide(null, null)).toBe(false)
     })
     it("recusas, cada uma com o motivo", () => {
         expect(porQueNaoSoma(fade, saida, { ...base, fundo: true })?.avisar).toBe(false)

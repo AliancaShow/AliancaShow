@@ -1,7 +1,7 @@
 // Leva K, revisão M7: a caixa da vaga (aliancaCruzado.ts) num DOM de mentira (o projeto não tem jsdom nem happy-dom): criação depois da
 // âncora, saída quando esvazia, a soma só durante a troca (B1), âncora recriada e desmontagem no meio da troca (saída fechada, limpar, outro show)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { ancoraDaVaga, caixaDaVaga, levarParaAVaga, somarNaCaixa } from "./aliancaCruzado"
+import { ancoraDaVaga, avisarUmaVez, avisosParaORegistro, caixaDaVaga, levarParaAVaga, somarNaCaixa, TETO_DE_AVISOS } from "./aliancaCruzado"
 import type { VagaComCaixa } from "./aliancaCruzado"
 
 class No {
@@ -196,6 +196,42 @@ describe("caixa da vaga", () => {
         acao.update({ vaga, isolar: false })
         expect((vaga.caixa as any).style.isolation).toBe("isolate")
         expect(vaga.isolar).toBe(false)
+    })
+})
+
+describe("2ª revisão", () => {
+    it("D3: a que sai fora da caixa (caixa deixada para trás) não deixa a nova somar", async () => {
+        const { saida, vaga, acao } = montar()
+        const velha = camada()
+        levarParaAVaga(velha as any, vaga, true)
+        acao.destroy()
+        saida.children[0].remove()
+        const ancora2 = saida.appendChild(new No("SPAN"))
+        ancoraDaVaga(ancora2 as any, { vaga, isolar: true })
+        const nova = camada()
+        levarParaAVaga(nova as any, vaga)
+        expect(somarNaCaixa(nova as any, vaga, velha as any)).toBe(false)
+        expect(nova.style.mixBlendMode).toBe("")
+        expect((vaga.caixa as any).style.isolation).toBeUndefined()
+    })
+
+    it("D4: item com blend (isolar false) não entra na caixa", () => {
+        const { saida, vaga } = montar(false)
+        const c = saida.appendChild(camada())
+        expect(levarParaAVaga(c as any, vaga)).toBe(false)
+        expect(c.parentNode).toBe(saida)
+    })
+
+    it("M-A: os avisos vão ao registro, uma vez por motivo e com teto", () => {
+        const linhas: string[] = []
+        avisosParaORegistro((l) => linhas.push(l))
+        avisarUmaVez("teste-a", "um")
+        avisarUmaVez("teste-a", "um de novo")
+        expect(linhas).toEqual(["[cruzado] um"])
+        for (let k = 0; k < TETO_DE_AVISOS + 10; k++) avisarUmaVez("teste-" + k, "n" + k)
+        expect(linhas.length).toBe(TETO_DE_AVISOS + 1)
+        expect(linhas[linhas.length - 1]).toMatch(/teto/)
+        avisosParaORegistro(null)
     })
 })
 
