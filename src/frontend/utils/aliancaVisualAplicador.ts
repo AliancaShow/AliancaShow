@@ -20,7 +20,8 @@ import { clone } from "../components/helpers/array"
 import { avisar } from "./aliancaAvisos"
 import { aceitarCaminhosNaFoto } from "./aliancaConfigRascunho"
 import { falhaAlta } from "./aliancaFalha"
-import { CAMPOS_FISICOS, estavel, lerVisuais, migrar, migrarTela, nomeDoEstiloProprio, novoVisual as novoVisualPuro, Pendencias, planoDeEscrita, precisaDeEstiloProprio, saidasNormais, saidasParaSeparar, telaFisicaDe, VERSAO_TELA, visualAtivo, versoesDoModelo, type Aparencia, type QuantasVersoes, type Casa, type Coluna, type Escrita, type Problema, type Visual } from "./aliancaVisualLogica"
+import { segundaLingua } from "./aliancaLinguaEstado"
+import { CAMPO_LINGUA, CAMPOS_FISICOS, estavel, lerVisuais, migrar, migrarTela, nomeDoEstiloProprio, novoVisual as novoVisualPuro, Pendencias, planoDeEscrita, precisaDeEstiloProprio, saidasNormais, saidasParaSeparar, telaFisicaDe, VERSAO_TELA, visualAtivo, versoesDoModelo, type Aparencia, type QuantasVersoes, type Casa, type Coluna, type Escrita, type Problema, type Visual } from "./aliancaVisualLogica"
 
 /** o que espera o proximo slide (para a linha de origem nao acusar divergencia e Configuracoes > Visual dizer onde espera) */
 export const visualPendente: Writable<{
@@ -75,7 +76,7 @@ export function aplicarVisualAtivo(): void {
     const v = visualAtivo(get(special))
     // antes de escrever: quem divide estilo (ou nao tem) ganha um so dele, copia exata (nada muda na tela)
     for (const id of saidasParaSeparar(v, get(outputs), get(styles), migrouTela())) darEstiloProprio(id)
-    const plano = planoDeEscrita(v, get(outputs), get(styles), get(templates), get(stageShows))
+    const plano = planoDeEscrita(v, get(outputs), get(styles), get(templates), get(stageShows), get(segundaLingua))
     problemasDoVisual.set(plano.problemas)
     const ja = pendencias.registrar(plano.escritas, get(outputs))
     escrever(ja)
@@ -123,7 +124,7 @@ function comporAgora(): Escrita[] {
     const v = visualAtivo(get(special))
     for (const id of saidasParaSeparar(v, get(outputs), get(styles), migrouTela())) darEstiloProprio(id)
     const pend = pendencias.chaves()
-    const plano = planoDeEscrita(v, get(outputs), get(styles), get(templates), get(stageShows))
+    const plano = planoDeEscrita(v, get(outputs), get(styles), get(templates), get(stageShows), get(segundaLingua))
     problemasDoVisual.set(plano.problemas)
     // retorno e modelo seguem o D15 so quando vem de troca de Visual; aqui o estilo esta errado por fora: conserta tudo que nao esta pendente
     const escritas = plano.escritas.filter((e) => !pend.has(e.tipo === "estilo" ? `estilo:${e.estilo}:${e.campo}` : `retorno:${e.saida}`))
@@ -249,6 +250,20 @@ function migrarSePreciso() {
     ])
 }
 
+/**
+ * leva K, D1: a segunda lingua abre SEMPRE desligada. O campo pode ter ficado gravado no estilo (app fechado com a lingua ligada, queda):
+ * tira calado ANTES da conferencia (que acusaria "mudado por fora"), sem entrar no rascunho de Configuracoes.
+ */
+function limparLinguaDaPartida() {
+    if (get(segundaLingua)) return
+    const sujos = Object.entries(get(styles) || {}).filter(([, e]: any) => e && (e as any)[CAMPO_LINGUA] !== undefined)
+    if (!sujos.length) return
+    styles.update((a) => {
+        for (const [id] of sujos) if (a[id]) delete (a[id] as any)[CAMPO_LINGUA]
+        return a
+    })
+}
+
 /** migracao Tela + Visual: cada saida normal com estilo so dela; Tela fisica e aparencia LIDAS do estilo de hoje (nada muda na tela) */
 function migrarTelaSePreciso() {
     if (migrouTela()) return
@@ -342,6 +357,7 @@ export function iniciarVisual(): () => void {
             return
         }
         try {
+            limparLinguaDaPartida()
             migrarSePreciso()
             migrarTelaSePreciso()
             aplicarProblemas()
@@ -365,6 +381,19 @@ export function iniciarVisual(): () => void {
         )
         paradas.push(styles.subscribe(vigiar))
         paradas.push(special.subscribe(vigiar))
+        // leva K: ligar/desligar/trocar a segunda lingua reaplica (campo de modelo: com slide no ar entra no proximo slide, D15)
+        let linguaAntes = get(segundaLingua)
+        paradas.push(
+            segundaLingua.subscribe((l) => {
+                if (l === linguaAntes) return
+                linguaAntes = l
+                try {
+                    aplicarVisualAtivo()
+                } catch (e) {
+                    falhaAlta("segunda-lingua", e)
+                }
+            })
+        )
         // 25/nov: "Biblia com 2+ versoes" mora no modelo; mudou (inclusive por Ctrl+Z) -> reaplica o Visual
         let versoes = assinaturaDasVersoes()
         paradas.push(

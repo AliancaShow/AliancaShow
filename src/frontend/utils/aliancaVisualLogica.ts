@@ -43,13 +43,18 @@ export function versoesDoModelo(modelo: any): { [n: string]: string } {
 export const CAMPOS_FISICOS = ["aspectRatio", "fit", "lines", "volume", "blurAmount", "blurOpacity", "showAsFaded", "lineOpacity", "skipVirtualBreaks"] as const
 /** o que e do VISUAL alem dos modelos (o Look): camadas, fundo, transicao, creditos */
 export const CAMPOS_DE_APARENCIA = ["layers", "background", "backgroundImage", "clearStyleBackgroundOnText", "transition", "metadata"] as const
+/**
+ * Leva K (segunda lingua): o campo do estilo que liga a lingua numa saida ("en"/"es"; ausente = desligada, byte a byte o de hoje). Quem escreve
+ * e o aplicador, pela coluna "2ª língua" do Visual: so nas saidas "sim", so com a lingua ligada, nunca na NDI (D2). Espera o proximo slide (D15).
+ */
+export const CAMPO_LINGUA = "aliancaLingua"
 /** campos de modelo: so estes esperam o proximo slide (D15); camadas, fundo e transicao valem na hora, como o Look */
-export const CAMPOS_DE_MODELO: string[] = [...COLUNAS.map((c) => c.campo), ...COLUNAS_EXTRA.map((c) => c.campo)]
+export const CAMPOS_DE_MODELO: string[] = [...COLUNAS.map((c) => c.campo), ...COLUNAS_EXTRA.map((c) => c.campo), CAMPO_LINGUA]
 
 export type Aparencia = { [campo: string]: any }
 export type SaidaDoVisual = { [c in Coluna]?: Casa } & {
     [c in ColunaExtra]?: Casa
-} & { aparencia?: Aparencia }
+} & { aparencia?: Aparencia; /** leva K: a 2a lingua nesta saida. Ausente = "sim" (menos NDI, sempre "nao") */ lingua?: "sim" | "nao" }
 export type Visual = {
     id: string
     nome: string
@@ -211,10 +216,12 @@ function escolherCampos(de: any, campos: readonly string[]): Aparencia {
  * o que a saida PEDE ao estilo dela: campos da Tela fisica + modelos e aparencia do Visual. Chave presente com valor undefined = apagar o
  * campo do estilo ("Sem modelo"); chave ausente = nao mexer.
  */
-export function desejadoDaSaida(v: Visual | null, outputId: string, o: any, templates: Mapa = {}): { [campo: string]: any } {
+export function desejadoDaSaida(v: Visual | null, outputId: string, o: any, templates: Mapa = {}, lingua?: string | null): { [campo: string]: any } {
     const r: { [campo: string]: any } = {}
     const t = telaFisicaDe(o)
     if (t) for (const k of CAMPOS_FISICOS) if (k in t && t[k] !== undefined) r[k] = t[k]
+    // leva K: so quem passa a lingua (o aplicador) pede o campo; quem nao passa (telas que so olham divergencia) nao mexe nele
+    if (lingua !== undefined) r[CAMPO_LINGUA] = lingua && linguaNaSaida(v, outputId, o) ? lingua : undefined
     if (!v) return r
     for (const c of COLUNAS) {
         const casa = casaDe(v, outputId, c.id)
@@ -236,6 +243,13 @@ export function desejadoDaSaida(v: Visual | null, outputId: string, o: any, temp
     }
     if (ehObjeto(linha.aparencia)) for (const k of CAMPOS_DE_APARENCIA) if (k in linha.aparencia && linha.aparencia[k] !== undefined) r[k] = linha.aparencia[k]
     return r
+}
+
+/** leva K: a saida mostra a 2a lingua quando ligada? NDI nunca (D2, fixo); senao o que a coluna diz (ausente = sim) */
+export const saidaEhNdi = (o: any): boolean => !!o?.ndi
+export function linguaNaSaida(v: Visual | null, outputId: string, o: any): boolean {
+    if (saidaEhNdi(o)) return false
+    return v?.saidas?.[outputId]?.lingua !== "nao"
 }
 
 export const VERSAO_TELA = 1
@@ -338,7 +352,7 @@ export function nomeDoEstiloProprio(nomeDaSaida: string, estilos: Estilos): stri
  * o que ativar `v` escreveria. So devolve escrita que muda algo (valor atual diferente). Saida sem estilo ou estilo dividido com pedidos
  * diferentes nao gera escrita (o aplicador separa antes: `saidasParaSeparar`); nada e escrito calado num estilo que outra saida usa.
  */
-export function planoDeEscrita(v: Visual | null, outputs: Saidas, estilos: Estilos, templates: Mapa = {}, leiautes: Mapa = {}): { escritas: Escrita[]; problemas: Problema[] } {
+export function planoDeEscrita(v: Visual | null, outputs: Saidas, estilos: Estilos, templates: Mapa = {}, leiautes: Mapa = {}, lingua?: string | null): { escritas: Escrita[]; problemas: Problema[] } {
     const escritas: Escrita[] = []
     const problemas: Problema[] = []
     const porEstilo = new Map<string, string[]>()
@@ -360,7 +374,7 @@ export function planoDeEscrita(v: Visual | null, outputs: Saidas, estilos: Estil
                     })
             }
     for (const [est, ids] of porEstilo) {
-        const pedidos = ids.map((id) => desejadoDaSaida(v, id, outputs[id], templates))
+        const pedidos = ids.map((id) => desejadoDaSaida(v, id, outputs[id], templates, lingua))
         const campos = new Set(pedidos.flatMap((d) => Object.keys(d)))
         for (const campo of campos) {
             // alguem nao pede ou pede outra coisa: estilo dividido, separar antes (saidasParaSeparar)
