@@ -4,7 +4,7 @@
     // versiculos ("Rm 8:28") e acoes do app. Nao flutua: so existe aberto e fecha com Esc, clique fora ou ao escolher.
     //
     // Setas navegam; Enter = acao primaria, Ctrl+Enter = alternativa (o que cada uma faz e `acaoDaTecla` em aliancaSpotlightLogica.ts; a barra de
-    // baixo diz o que as duas fazem no resultado marcado). Em Mostrar o show vai ao roteiro com Enter (leva J: fecha e pergunta o bloco) e o 1o slide vai ao ar
+    // baixo diz o que as duas fazem no resultado marcado). Em Mostrar o show vai ao roteiro com Enter (leva J: pergunta o bloco) e o 1o slide ao ar
     // com Ctrl+Enter (leva J: sem pôr no roteiro), o
     // versiculo vai ao ar com Enter; em Editar nada vai ao ar. Esc fecha SEM limpar o telao (o Esc de `shortcuts.ts` fecha a busca e `aliancaToque`
     // arma os 700 ms para o proximo).
@@ -38,12 +38,7 @@
 
     // a lista plana, na ordem das secoes (a seta anda por ela). Leva E (E6): vazia e com a busca terminada, ganha a linha "Buscar … na internet"
     $: terminou = !buscando && !pendente && consultaDaLista === consulta.trim()
-    $: lista = listaComInternet(
-        SECOES.flatMap((s) => porSecao[s.id] || []),
-        consulta,
-        terminou,
-        () => linhaDaInternet(consulta)
-    )
+    $: lista = listaComInternet(SECOES.flatMap((s) => porSecao[s.id] || []), consulta, terminou, () => linhaDaInternet(consulta))
     $: marcado = indiceDaChave(lista, selChave)
     $: atual = lista[marcado] || null
 
@@ -285,9 +280,7 @@
                                 <span class="icone"><Icon id={r.icone || "slide"} size={1.1} white /></span>
                                 <span class="texto">
                                     <span class="nome">{r.titulo}</span>
-                                    {#if r.detalhe}<span class="detalhe"
-                                            >{#if r.tipo === "show"}{@html highlightText(r.detalhe, consulta)}{:else}{r.detalhe}{/if}</span
-                                        >{/if}
+                                    {#if r.detalhe}<span class="detalhe">{#if r.tipo === "show"}{@html highlightText(r.detalhe, consulta)}{:else}{r.detalhe}{/if}</span>{/if}
                                 </span>
                                 {#if r.atalho}<span class="atalho">{r.atalho}</span>{/if}
                                 {#if ehShow(r)}

@@ -23,15 +23,28 @@ describe("inserirNoBloco", () => {
         expect(r.lista.map((x: any) => x.id)).toEqual(["louvor", "a", "C:/v.mp4", "s", "palavra", "b", ID_RODAPE, "cauda"])
     })
     it("o último bloco acaba no rodapé", () => {
-        const r = inserirNoBloco(vivos, [{ id: "s", type: "show" }], { cabecalhoId: "palavra" }) as any
+        const r = inserirNoBloco(vivos, [{ id: "s", type: "show" }], {
+            cabecalhoId: "palavra"
+        }) as any
         expect(r.lista.map((x: any) => x.id)).toEqual(["louvor", "a", "palavra", "b", "s", ID_RODAPE, "cauda"])
     })
     it("culto sem blocos: antes do rodapé (ou no fim)", () => {
         expect((inserirNoBloco([{ id: "a", type: "show" }, rodape], [{ id: "s", type: "show" }], { semBlocos: true }) as any).pos).toBe(1)
         expect((inserirNoBloco([{ id: "a", type: "show" }], [{ id: "s", type: "show" }], { semBlocos: true }) as any).pos).toBe(1)
     })
+    it("revisão B3: escolheu 'sem blocos' e o culto ganhou blocos: recusa", () => {
+        expect(inserirNoBloco(vivos, [{ id: "s", type: "show" }], { semBlocos: true })).toEqual({
+            recusa: "o roteiro mudou e agora tem blocos. Escolha de novo."
+        })
+    })
     it("o bloco sumiu: recusa (nunca põe em outro lugar)", () => {
-        expect(inserirNoBloco(vivos, [{ id: "s", type: "show" }], { cabecalhoId: "sumiu" })).toEqual({ recusa: "o roteiro mudou e esse bloco não existe mais. Escolha de novo." })
+        expect(
+            inserirNoBloco(vivos, [{ id: "s", type: "show" }], {
+                cabecalhoId: "sumiu"
+            })
+        ).toEqual({
+            recusa: "o roteiro mudou e esse bloco não existe mais. Escolha de novo."
+        })
     })
     it("não muta a lista viva; conta o que já estava; show só com id e tipo; `data` vai junto (câmera, player)", () => {
         const copia = JSON.parse(JSON.stringify(vivos))

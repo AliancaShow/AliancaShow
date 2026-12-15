@@ -201,7 +201,10 @@ async function porNoRoteiro(marca: MarcaDoCapitulo | null, destino: DestinoDoRot
             falhaAlta("biblia-roteiro", `a Biblia nao respondeu em ${PRAZO_DA_MONTAGEM_MS / 1000} s (pedido cancelado)`)
             newToast("Não entrou no roteiro: a Bíblia não respondeu. As setas da Bíblia voltaram a andar; tente de novo.")
             // a selecao trocada pelo operador nesse meio tempo fica (como no "mudou" da montagem)
-            fim({ id: null, recusa: marca || mesmaReferencia(selecao, get(activeScripture).reference) ? null : "mudou" })
+            fim({
+                id: null,
+                recusa: marca || mesmaReferencia(selecao, get(activeScripture).reference) ? null : "mudou"
+            })
         }, PRAZO_DA_MONTAGEM_MS)
     })
     try {
@@ -272,7 +275,14 @@ async function montarCapitulo(minha: number, marca: MarcaDoCapitulo, destino: De
     if (abaDaGaveta() !== marca.aba) return outraBiblia()
 
     // o emprestimo: daqui ate o finally do porNoRoteiro o store e o capitulo inteiro (sincrono desde o `cancelado` acima: o vigia nao corre no meio)
-    const temp: Selecao = { id: marca.biblia, reference: { book: marca.livro, chapters: [marca.capitulo], verses: [versiculos] } }
+    const temp: Selecao = {
+        id: marca.biblia,
+        reference: {
+            book: marca.livro,
+            chapters: [marca.capitulo],
+            verses: [versiculos]
+        }
+    }
     emprestimo = { dono: minha, anterior: get(activeScripture), temp }
     toqueRecusado = false
     activeScripture.set(temp)
@@ -288,7 +298,12 @@ async function montarCapitulo(minha: number, marca: MarcaDoCapitulo, destino: De
     if (cancelado()) return NADA
     const antes = mexeu()
     if (antes) return antes
-    const falta = conferirCapitulo({ conteudo: conteudo?.[0], livro: marca.livro, capitulo: marca.capitulo, versiculos: versiculos.length })
+    const falta = conferirCapitulo({
+        conteudo: conteudo?.[0],
+        livro: marca.livro,
+        capitulo: marca.capitulo,
+        versiculos: versiculos.length
+    })
     if (falta) {
         newToast(falta)
         return NADA
@@ -324,7 +339,11 @@ function gravarNoRoteiro(show: NonNullable<Awaited<ReturnType<typeof getScriptur
 
     const id = uid()
     const nome = show.name || "Bíblia"
-    history({ id: "SHOWS", newData: { data: [{ id, show }], semLimpar: true }, location: { page: "show" } })
+    history({
+        id: "SHOWS",
+        newData: { data: [{ id, show }], semLimpar: true },
+        location: { page: "show" }
+    })
     gravarNoDisco(id)
     const r = porNoBloco([{ id, type: "show", name: nome }], destino)
     // a porta ja disse o motivo; o show criado fica na biblioteca e isso tambem nao pode ser calado
@@ -341,11 +360,6 @@ export function marcarCapituloDoMenu(marca: MarcaDoCapitulo | null) {
     capituloDoMenu = marca
 }
 
-/**
- * O clique num item da Biblia no botao direito (aliancaMenusItens.acaoDoMenuAlianca, antes da biblioteca, que nao tem destino para versiculos).
- * true = tratado aqui. "＋" nos versiculos: a selecao da tela (o botao direito num versiculo fora dela ja a trocou por ele); no capitulo: o
- * capitulo marcado inteiro. "Mostrar agora" durante a montagem do capitulo: recusado com aviso (o playScripture leria o emprestimo).
- */
 /**
  * Leva J: "Adicionar ao roteiro → bloco" do botão direito da Bíblia (o submenu; aliancaMenuRoteiro chama). true = era da Bíblia e foi tratado.
  */
@@ -364,6 +378,11 @@ export function bibliaNoBloco(contextElem: HTMLElement | null, destino: DestinoD
     return true
 }
 
+/**
+ * O clique num item da Biblia no botao direito (aliancaMenusItens.acaoDoMenuAlianca, antes da biblioteca, que nao tem destino para versiculos).
+ * true = tratado aqui. "＋" nos versiculos: a selecao da tela (o botao direito num versiculo fora dela ja a trocou por ele); no capitulo: o
+ * capitulo marcado inteiro. "Mostrar agora" durante a montagem do capitulo: recusado com aviso (o playScripture leria o emprestimo).
+ */
 export function bibliaNoMenu(chamada: { id: string; contextElem: HTMLElement | null }): boolean {
     const classe = classeDoMenu(chamada.contextElem?.classList)
     if (chamada.id === "alianca_agora" && classe.startsWith("#scripture")) return tocarEmEspera()

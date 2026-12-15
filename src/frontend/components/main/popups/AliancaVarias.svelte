@@ -66,13 +66,28 @@
     // A lista só ouve as teclas com o foco DENTRO dela (teclado="foco"): a caixa de texto continua digitando normal.
     const lerBlocos = (id: string | null, ..._deps: unknown[]) => (id ? opcoesDoCulto(id) : [])
     $: blocos = lerBlocos(projeto?.id || null, $projects)
-    let blocoMarcado: number | null = null
+    // revisão M4: a escolha é guardada pelo CABEÇALHO (o índice anda quando o Sirvo põe um bloco acima); sumiu = desmarca e avisa aqui dentro
+    const chaveDaOpcao = (o: { cabecalhoId?: string | null } | undefined) => (o ? o.cabecalhoId || "(sem blocos)" : null)
+    let blocoEscolhido: string | null = null
+    let avisoDoBloco = ""
     let blocosDe = ""
     $: if (projeto && blocosDe !== projeto.id) {
         blocosDe = projeto.id
-        blocoMarcado = preSelecao(blocos)
+        const i = preSelecao(blocos)
+        blocoEscolhido = i === null ? null : chaveDaOpcao(blocos[i])
     }
-    $: if (blocoMarcado !== null && !blocos[blocoMarcado]) blocoMarcado = null
+    $: blocoMarcado = blocoEscolhido === null ? null : ((i) => (i < 0 ? null : i))(blocos.findIndex((o) => chaveDaOpcao(o) === blocoEscolhido))
+    // só depende da lista (sem ciclo com blocoMarcado)
+    $: conferirEscolha(blocos)
+    function conferirEscolha(lista: typeof blocos) {
+        if (blocoEscolhido === null || lista.some((o) => chaveDaOpcao(o) === blocoEscolhido)) return
+        blocoEscolhido = null
+        avisoDoBloco = "O bloco escolhido saiu do roteiro. Escolha de novo."
+    }
+    function marcarBloco(i: number) {
+        blocoEscolhido = chaveDaOpcao(blocos[i])
+        avisoDoBloco = ""
+    }
 
     const rotuloDaMusica = (id: string) => {
         const s = $shows[id]
@@ -162,7 +177,7 @@
         {#if projeto}
             <div class="onde" data-acao="varias-blocos">
                 <span class="titulo">Em qual bloco? (entram no fim dele)</span>
-                <AliancaListaDeBlocos opcoes={blocos} bind:marcada={blocoMarcado} teclado="foco" />
+                <AliancaListaDeBlocos opcoes={blocos} marcada={blocoMarcado} teclado="foco" aviso={avisoDoBloco} on:marcar={(e) => marcarBloco(e.detail)} on:escolher={() => podeConfirmar && confirmar()} />
             </div>
         {:else}
             <p class="dica">Não há culto aberto (ou é um modelo): as músicas novas só entram na biblioteca.</p>
