@@ -46,8 +46,8 @@ import { testarLixeira } from "../sirvo/limpeza"
 import { materialEstado, materialLiberarLimpeza, materialLimpar, materialParar, materialSincronizar } from "../sirvo/material"
 import { sirvoAmbiente, sirvoApagarChave, sirvoChamar, sirvoSalvarChave, sirvoTemChave } from "../sirvo/sirvo"
 import { sendToMain } from "./main"
-import { erroFiltrado } from "../utils/aliancaMigalhas"
 import { textoDoErro } from "../utils/aliancaRegistroQuedaLogica"
+import { criarTratarErroSolto, ligarErrosSoltos, type TipoDeErroSolto } from "./aliancaErroSolto"
 
 // no need to await Promise returns here
 // AliancaShow (leva F, F4): o canal proprio da busca de letra com rotulos do "organizar partes"
@@ -508,39 +508,13 @@ export function logError(log: ErrorLog, key: "main" | "renderer" | "request" = "
     _store.ERROR_LOG?.set({ [key]: previousLog })
 }
 
-const ERROR_FILTER = [
-    "ENOENT: no such file or directory", // file/folder does not exist
-    "::internal::", // internal errors (v8 / partition_alloc)
-    "crash_reporter::DumpWithoutCrashing", // chromium crashes
-    "ERR_INTERNET_DISCONNECTED", // internet disconnected
-    "First argument to DataView constructor must be an ArrayBuffer" // mp4box issue
-]
-/**
- * leva K: o handler NUNCA lanca. Antes `err.message.includes` (com `throw "texto"` ou `throw null`) ou um logError que falhasse ao gravar o
- * error_log.json lancavam DENTRO do handler, e o Node encerrava o processo com codigo 7, calado. Os erros do filtro deixam de sumir:
- * contam no registro de queda (aliancaRegistroQueda.ts; a primeira de cada padrao vai ao quedas.log). A excecao inteira o registro ja
- * pegou antes (uncaughtExceptionMonitor).
- */
-export function tratarErroSolto(err: unknown, tipo: "Uncaught Exception" | "Unhandled Rejection" = "Uncaught Exception") {
-    try {
-        const { mensagem } = textoDoErro(err)
-        const padrao = ERROR_FILTER.find((a) => mensagem.includes(a))
-        if (padrao) return erroFiltrado(padrao, mensagem)
-        logError(createLog(err, tipo), "main")
-    } catch (e) {
-        try {
-            console.error("[registro] o handler de erro do main falhou (o app segue):", textoDoErro(e).mensagem)
-        } catch {
-            // nada: o handler nunca lanca
-        }
-    }
-}
+// leva K: o ERROR_FILTER mudou para aliancaRegistroQuedaLogica.ts (o registro de queda o conta); o handler blindado mora em aliancaErroSolto.ts
+export const tratarErroSolto = criarTratarErroSolto({ gravar: (err, tipo) => logError(createLog(err, tipo), "main") })
 export function catchErrors() {
-    process.on("uncaughtException", (err) => tratarErroSolto(err))
-    process.on("unhandledRejection", (motivo) => tratarErroSolto(motivo, "Unhandled Rejection"))
+    ligarErrosSoltos(tratarErroSolto)
 }
 
-export function createLog(err: unknown, tipo = "Uncaught Exception") {
+export function createLog(err: unknown, tipo: TipoDeErroSolto | string = "Uncaught Exception") {
     const t = textoDoErro(err)
     return {
         time: new Date(),

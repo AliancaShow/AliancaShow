@@ -4,7 +4,8 @@
     // (Esc/N cancela, Y ou Enter salva e sai); o Unsaved original segue intacto no fecho.
     // Leva B: "Sair sem salvar" perdeu o atalho Q (uma tecla perdia tudo desde o ultimo save); so o clique no botao. Um segundo clique
     // enquanto o primeiro ainda fecha nao conta (N1: fechar duas vezes rodava a nuvem e o CLOSE duas vezes).
-    import { onMount } from "svelte"
+    import { onDestroy, onMount } from "svelte"
+    import { avisarFecharCancelado } from "../../../utils/aliancaRegistroQuedaTela"
     import { activePopup, errorHasOccurred, saved } from "../../../stores"
     import { mostrarEsperaDoFechar } from "../../../utils/aliancaSalvarLogo"
     import { closeApp, fecharParouNoTeto, save, saveComplete } from "../../../utils/save"
@@ -13,6 +14,10 @@
     // a gravacao falhou durante a espera (save.ts volta `saved` a false e reabre esta janela): os botoes voltam a valer
     $: if (!$saved) fechando = false
     const cancelar = () => activePopup.set(null)
+    // leva K (registro de queda): saiu da janela sem sair (Cancelar, N, Esc, clique fora): o pedido de fechar do X deixa de valer
+    onDestroy(() => {
+        if (!fechando) avisarFecharCancelado()
+    })
     function salvarESair() {
         if (fechando) return
         fechando = true

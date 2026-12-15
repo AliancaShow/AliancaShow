@@ -1,9 +1,15 @@
 // riscos do fechar (item 4): o exitApp nao corta uma gravacao do main no meio; espera ate 5 s a fila (gravacaoEmAndamento)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const m = vi.hoisted(() => ({ gravando: false, ordem: [] as string[] }))
+const m = vi.hoisted(() => ({ gravando: false, ordem: [] as string[], janela: null as any }))
 vi.mock("electron", () => ({ app: { quit: vi.fn(), exit: vi.fn() }, ipcMain: { removeAllListeners: vi.fn() }, powerSaveBlocker: { stop: vi.fn() } }))
-vi.mock("..", () => ({ mainWindow: null, powerSaveBlockerId: null, resetMainWindow: vi.fn() }))
+vi.mock("..", () => ({
+    get mainWindow() {
+        return m.janela
+    },
+    powerSaveBlockerId: null,
+    resetMainWindow: vi.fn()
+}))
 vi.mock("../IPC/main", () => ({ sendMain: vi.fn(), sendToMain: vi.fn() }))
 vi.mock("../ndi/NdiReceiver", () => ({ NdiReceiver: { stopReceiversNDI: vi.fn() } }))
 vi.mock("../output/OutputHelper", () => ({ OutputHelper: { Lifecycle: { closeAllOutputs: vi.fn(async () => m.ordem.push("closeAllOutputs")) } } }))
@@ -18,6 +24,7 @@ beforeEach(() => {
     vi.useFakeTimers()
     m.gravando = false
     m.ordem = []
+    m.janela = null
 })
 afterEach(() => vi.useRealTimers())
 
@@ -58,22 +65,38 @@ describe("exitApp espera a gravacao do main", () => {
 
 // leva K (registro de queda): a origem do fechar e o X com a tela principal caida
 describe("callClose e a origem do fechar", () => {
-    it("X normal: preventDefault (o renderer grava e responde) e origem 'x'", async () => {
-        const { callClose } = await import("./close")
+    it("X normal: preventDefault (o renderer grava e responde); o X so PEDE (vira origem quando o fechar e confirmado)", async () => {
+        const { callClose, closeMain } = await import("./close")
         const mig = await import("./aliancaMigalhas")
+        m.janela = { isDestroyed: () => false, close: vi.fn(), webContents: { isCrashed: () => false } }
         const e = { preventDefault: vi.fn() } as any
         callClose(e)
         expect(e.preventDefault).toHaveBeenCalled()
-        expect(mig.origemDoFechar().origem).toBe("x")
+        expect(mig.origemDoFechar()).toEqual({ origem: "", caminho: [], pedido: "x" })
+        closeMain()
+        expect(mig.origemDoFechar()).toEqual({ origem: "x", caminho: ["x", "closeMain"] })
     })
-    it("tela principal caida: o X fecha direto (sem preventDefault), origem 'x-sem-tela'", async () => {
+    it("X cancelado: o pedido sai e um fechar depois (sinal) nao vira 'x'", async () => {
+        const { callClose, saveAndClose } = await import("./close")
+        const mig = await import("./aliancaMigalhas")
+        callClose({ preventDefault: vi.fn() } as any)
+        mig.cancelarFechar()
+        saveAndClose()
+        expect(mig.origemDoFechar().origem).toBe("saveAndClose")
+    })
+    it("tela principal caida (webContents.isCrashed): o X fecha direto, origem 'x-sem-tela'; recarregada, o X volta a pedir", async () => {
         const { callClose } = await import("./close")
         const mig = await import("./aliancaMigalhas")
-        mig.definirPrincipalSemTela(true)
+        let caida = true
+        m.janela = { isDestroyed: () => false, webContents: { isCrashed: () => caida } }
         const e = { preventDefault: vi.fn() } as any
         callClose(e)
         expect(e.preventDefault).not.toHaveBeenCalled()
         expect(mig.origemDoFechar().origem).toBe("x-sem-tela")
+        caida = false
+        const e2 = { preventDefault: vi.fn() } as any
+        callClose(e2)
+        expect(e2.preventDefault).toHaveBeenCalled()
     })
     it("exitApp: grava 'fechou' antes do app.exit de 500 ms", async () => {
         const { exitApp } = await import("./close")

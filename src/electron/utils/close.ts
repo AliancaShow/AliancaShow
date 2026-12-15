@@ -10,17 +10,27 @@ import { gravacaoEmAndamento } from "../data/save"
 import { RtmpStreamer } from "../streaming/RtmpStreamer"
 import { stopApiListener } from "./api"
 import { stopMidi } from "./midi"
-import { marcarFechar, principalEstaSemTela, vaiSairDeVez } from "./aliancaMigalhas"
+import { marcarFechar, pedidoDeFechar, vaiSairDeVez } from "./aliancaMigalhas"
 
 export let dialogClose = false // is unsaved
 export function callClose(e: Electron.Event) {
     if (dialogClose) return
-    // leva K: a tela principal caiu (render-process-gone): nao ha renderer para gravar e responder o Main.CLOSE; o X fecha direto
-    if (principalEstaSemTela()) return marcarFechar("x-sem-tela")
-    marcarFechar("x")
+    // leva K: a tela principal caiu (render-process-gone): nao ha renderer para gravar e responder o Main.CLOSE; o X fecha direto.
+    // Estado real (isCrashed), nao um flag: depois de recarregar a tela o X volta a pedir ao renderer (gravar antes de fechar)
+    if (rendererPrincipalCaiu()) return marcarFechar("x-sem-tela")
+    // o X so PEDE: o renderer ainda pode perguntar e o operador cancelar (a origem so vale quando o fechar e confirmado)
+    pedidoDeFechar("x")
     e.preventDefault()
 
     sendMain(Main.CLOSE, false)
+}
+
+function rendererPrincipalCaiu(): boolean {
+    try {
+        return !!mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.isCrashed()
+    } catch {
+        return false
+    }
 }
 
 export function saveAndClose() {

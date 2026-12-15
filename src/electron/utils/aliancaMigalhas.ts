@@ -24,33 +24,64 @@ export function migalhas(): Migalha[] {
     return anel.lista()
 }
 
-// ----- a origem do fechar: o primeiro passo ganha; os seguintes entram no caminho -----
+// ----- o fechar -----
+// PEDIDO (o X): o renderer ainda pode perguntar e o operador cancelar. Fica so na memoria; vira a origem se o fechar for confirmado em ate
+// PEDIDO_VALE_MS, e sai no cancelar (JanelaSair).
+// MARCA (closeMain, exitApp, saveAndClose, sistema, before-quit, quit, exit...): o fechar vai acontecer. A primeira marca grava "fechando" no
+// sessao.json na hora (uma gravacao pequena e sincrona por fechamento); uma marca do sistema grava de novo (desligamento = registro neutro).
 
+export const PEDIDO_VALE_MS = 120_000
+let pedido: { passo: string; em: number } | null = null
 let origem = ""
 const caminho: string[] = []
-export function marcarFechar(passo: string) {
+let aoMarcar: ((passo: string) => void) | null = null
+
+export function quandoMarcarFechar(fn: ((passo: string) => void) | null) {
+    aoMarcar = fn
+}
+
+/** o X: um pedido de fechar que o operador ainda pode cancelar */
+export function pedidoDeFechar(passo: string) {
     try {
-        if (!origem) origem = passo
-        if (caminho.length < 20 && caminho[caminho.length - 1] !== passo) caminho.push(passo)
+        pedido = { passo, em: Date.now() }
+        migalha("pedido-fechar", passo)
     } catch {
         // idem
     }
 }
-export function origemDoFechar(): { origem: string; caminho: string[] } {
-    return { origem, caminho: [...caminho] }
+
+/** o operador cancelou o fechar (JanelaSair): o pedido sai */
+export function cancelarFechar() {
+    if (!pedido) return
+    migalha("fechar-cancelado", pedido.passo)
+    pedido = null
 }
 
-// ----- a janela principal sem tela (render-process-gone): o X fecha direto, sem pedir ao renderer morto -----
-
-let principalSemTela = false
-export function definirPrincipalSemTela(v: boolean) {
-    principalSemTela = v
+/** o fechar vai acontecer: a primeira marca define a origem (o pedido recente, se houver) */
+export function marcarFechar(passo: string) {
+    try {
+        const primeira = !origem
+        if (primeira) {
+            const p = pedido && Date.now() - pedido.em <= PEDIDO_VALE_MS ? pedido.passo : ""
+            origem = p || passo
+            if (p) caminho.push(p)
+            pedido = null
+        }
+        if (caminho.length < 20 && caminho[caminho.length - 1] !== passo) caminho.push(passo)
+        if (primeira || passo.startsWith("sistema:")) aoMarcar?.(passo)
+    } catch {
+        // idem
+    }
 }
-export function principalEstaSemTela(): boolean {
-    return principalSemTela
+export function origemDoFechar(): { origem: string; caminho: string[]; pedido?: string } {
+    return pedido ? { origem, caminho: [...caminho], pedido: pedido.passo } : { origem, caminho: [...caminho] }
+}
+/** ha um fechar confirmado em andamento */
+export function fechandoDeVerdade(): boolean {
+    return !!origem
 }
 
-// ----- saida "de vez" (app.exit sem before-quit/quit): o registro grava o fim antes -----
+// ----- saida "de vez" (app.exit): o registro grava o fim antes -----
 
 let aoSairDeVez: ((passo: string) => void) | null = null
 export function quandoSairDeVez(fn: ((passo: string) => void) | null) {
@@ -66,27 +97,13 @@ export function vaiSairDeVez(passo: string) {
     }
 }
 
-// ----- erros engolidos pelo ERROR_FILTER (contagem; o registro le) -----
-
-let aoFiltrar: ((padrao: string, mensagem: string) => void) | null = null
-export function quandoFiltrarErro(fn: ((padrao: string, mensagem: string) => void) | null) {
-    aoFiltrar = fn
-}
-export function erroFiltrado(padrao: string, mensagem: string) {
-    try {
-        aoFiltrar?.(padrao, mensagem)
-    } catch {
-        // idem
-    }
-}
-
 /** so testes */
 export function _zerarMigalhas() {
     anel.limpar()
     ultima = ""
+    pedido = null
     origem = ""
     caminho.length = 0
-    principalSemTela = false
     aoSairDeVez = null
-    aoFiltrar = null
+    aoMarcar = null
 }

@@ -9,28 +9,32 @@
 //                excecao (a primeira de cada mensagem; as repetidas so contam), rejeicao.
 //   main.log     espelho do console.error/console.warn do processo principal (e dos console.info que comecam com "["), em lotes; gira em 1 MB.
 //   dumps/       minidumps locais (crashReporter, sem envio). Ficam so os 10 mais novos.
+// No dev (`electron .`, nao empacotado) a pasta e "registro-dev" (dentro do --user-data-dir, se houver): o dev nunca faz o instalado avisar.
 //
 // Regras: as migalhas nao tocam o disco (aliancaMigalhas.ts, so memoria); so a batida grava. Nada aqui pode lancar para quem chamou
-// (tudo blindado). Nunca letra nem dado pessoal: so ids e nomes de shows e de fontes.
-import { app, crashReporter, dialog, ipcMain, shell, type BrowserWindow, type WebContents } from "electron"
+// (tudo blindado). Nunca letra nem dado pessoal: so ids e nomes de shows e de fontes. Excecoes: so a PRIMEIRA de cada mensagem pede
+// gravacao, e as gravacoes forcadas sao no maximo 1 por segundo (uma excecao em laco nao vira E/S sincrona a cada vez); as repetidas e os
+// erros do ERROR_FILTER so contam na memoria e saem com a batida.
+import { app, crashReporter, dialog, ipcMain, powerMonitor, shell, type BrowserWindow, type WebContents } from "electron"
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "fs"
 import { join } from "path"
 import { format } from "util"
 import { getMainWindow } from ".."
 import { quedaDeVerdade } from "../output/aliancaVigiaLogica"
 import { OutputHelper } from "../output/OutputHelper"
-import { definirPrincipalSemTela, marcarFechar, migalha, migalhas, origemDoFechar, quandoFiltrarErro, quandoSairDeVez } from "./aliancaMigalhas"
-import { analisarSessaoAnterior, BATIDA_MS, blindado, Contador, curto, dumpsNovos, dumpsParaApagar, horaCurta, linhaJson, novaSessao, precisaGirar, textoDoErro, TETO_ARQUIVO, type Sessao } from "./aliancaRegistroQuedaLogica"
+import { cancelarFechar, fechandoDeVerdade, marcarFechar, migalha, migalhas, origemDoFechar, quandoMarcarFechar, quandoSairDeVez } from "./aliancaMigalhas"
+import { analisarSessaoAnterior, BATIDA_MS, blindado, Contador, curto, dumpsNovos, dumpsParaApagar, horaCurta, limparLinhaDoConsole, linhaJson, LoteDoConsole, novaSessao, padraoFiltrado, pastaDoRegistroPara, precisaGirar, textoDoErro, TETO_ARQUIVO, type Sessao } from "./aliancaRegistroQuedaLogica"
 
-export const PASTA_REGISTRO = "registro"
 /** canais crus (o preload nao filtra canal): a tela pede o aviso pendente, manda migalhas e pede para abrir a pasta */
 export const CANAL_AVISO = "ALIANCA_REGISTRO_QUEDA"
 export const CANAL_PEDIR_AVISO = "ALIANCA_REGISTRO_QUEDA_PEDIR"
 export const CANAL_ABRIR = "ALIANCA_REGISTRO_ABRIR"
 export const CANAL_MIGALHA = "ALIANCA_MIGALHA"
+export const CANAL_FECHAR_CANCELADO = "ALIANCA_FECHAR_CANCELADO"
 const MIGALHAS_DA_TELA = new Set(["pagina", "show", "editor"])
-const CONSOLE_PENDENTE_MAX = 400
 const CONSOLE_LOTE_MS = 2000
+/** gravacoes forcadas por excecao: no maximo uma a cada isto */
+export const DESCARGA_MIN_MS = 1000
 
 let ligado = false
 let dir = ""
@@ -43,6 +47,7 @@ let encerrando = false
 let avisoPendente: { aviso: string; quando: number } | null = null
 const tamanhos = new Map<string, number>()
 const excecoes = new Contador()
+const rejeicoes = new Contador()
 const filtrados = new Contador()
 const contadores: Record<string, number> = {}
 const conta = (k: string) => (contadores[k] = (contadores[k] || 0) + 1)
@@ -125,7 +130,7 @@ function bater() {
         sessao.ultimaBatida = Date.now()
         sessao.batidas++
         sessao.migalhas = migalhas()
-        sessao.contadores = { ...contadores, ...prefixar("excecao:", excecoes.paraObjeto()), ...prefixar("filtrado:", filtrados.paraObjeto()) }
+        sessao.contadores = { ...contadores, ...prefixar("excecao:", excecoes.paraObjeto()), ...prefixar("rejeicao:", rejeicoes.paraObjeto()), ...prefixar("filtrado:", filtrados.paraObjeto()) }
         const { origem, caminho } = origemDoFechar()
         sessao.origem = origem
         sessao.caminho = caminho
@@ -144,22 +149,49 @@ const prefixar = (p: string, o: Record<string, number>) => Object.fromEntries(Ob
 
 function fimDaSessao(estado: "fechando" | "fechou", codigo?: number | null) {
     if (!sessao) return
-    sessao.estado = estado
+    if (!(estado === "fechando" && sessao.estado === "fechou")) sessao.estado = estado
     if (codigo !== undefined) sessao.codigo = codigo
+    descarregarTudo()
+}
+
+// ---------------------------------------------------------------- descarga limitada (excecoes)
+
+/** linhas de excecao esperando a proxima descarga (ja limitadas: a primeira de cada mensagem, ate EXCECOES_INTEIRAS_MAX) */
+let quedasPendentes: string[] = []
+let ultimaDescarga = 0
+let descargaMarcada: NodeJS.Timeout | null = null
+/** grava tudo o que esta na memoria: linhas pendentes do quedas.log, o lote do console e a sessao */
+function descarregarTudo() {
+    ultimaDescarga = Date.now()
+    if (descargaMarcada) clearTimeout(descargaMarcada)
+    descargaMarcada = null
+    if (quedasPendentes.length) {
+        const txt = quedasPendentes.join("")
+        quedasPendentes = []
+        acrescentar(arqQuedas, txt)
+    }
+    descarregarConsole()
     bater()
+}
+/** descarga pedida por excecao: na hora se a ultima foi ha mais de DESCARGA_MIN_MS, senao uma so, marcada para quando der */
+function descargaLimitada() {
+    const falta = DESCARGA_MIN_MS - (Date.now() - ultimaDescarga)
+    if (falta <= 0) return descarregarTudo()
+    if (descargaMarcada) return
+    descargaMarcada = setTimeout(blindado(descarregarTudo), falta)
+    descargaMarcada.unref?.()
 }
 
 // ---------------------------------------------------------------- console do main -> main.log
 
-let pendentes: string[] = []
-let perdidas = 0
+const lote = new LoteDoConsole()
 let relogioConsole: NodeJS.Timeout | null = null
 function descarregarConsole() {
-    if (!pendentes.length && !perdidas) return
-    const texto = (perdidas ? `${new Date().toISOString()} [registro] ${perdidas} linhas do console perdidas (mais de ${CONSOLE_PENDENTE_MAX} num lote)\n` : "") + pendentes.join("")
-    pendentes = []
-    perdidas = 0
-    acrescentar(arqMain, texto)
+    if (lote.vazio) return
+    acrescentar(
+        arqMain,
+        lote.tirar((n) => `${new Date().toISOString()} [registro] ${n} linhas omitidas (enxurrada no console: ficaram o comeco e o fim)\n`)
+    )
 }
 function espelharConsole() {
     for (const nivel of ["error", "warn", "info"] as const) {
@@ -173,12 +205,8 @@ function espelharConsole() {
                     } catch {
                         txt = "(console ilegivel)"
                     }
-                    if (txt.length > 4000) txt = txt.slice(0, 4000) + "…"
-                    if (pendentes.length >= CONSOLE_PENDENTE_MAX) {
-                        pendentes.shift()
-                        perdidas++
-                    }
-                    pendentes.push(`${new Date().toISOString()} ${nivel.toUpperCase()} ${txt}\n`)
+                    // tokens (Authorization/Bearer...) redigidos e corpo longo (HTML, texto de resposta) cortado em 500 caracteres
+                    lote.por(`${new Date().toISOString()} ${nivel.toUpperCase()} ${limparLinhaDoConsole(txt.length > 20000 ? txt.slice(0, 20000) : txt)}\n`)
                     if (!relogioConsole) {
                         relogioConsole = setTimeout(() => {
                             relogioConsole = null
@@ -284,10 +312,9 @@ export function qualJanela(wc: WebContents | null | undefined): string {
 
 let dialogoAberto = false
 function telaPrincipalCaiu(win: BrowserWindow, motivo: string) {
-    definirPrincipalSemTela(true)
+    const em = Date.now()
     if (sessao) sessao.telaPrincipal = "caiu: " + motivo
     bater()
-    avisoPendente = { aviso: `A tela do AliançaShow parou às ${horaCurta(Date.now())} (${motivo}) e foi recarregada. Registro salvo.`, quando: Date.now() }
     if (dialogoAberto) return
     dialogoAberto = true
     // quebrar alto: a janela nao fica escura e muda. O que esta no telao segue no ar (cada saida tem o proprio processo)
@@ -308,13 +335,15 @@ function telaPrincipalCaiu(win: BrowserWindow, motivo: string) {
             if (response === 1) {
                 marcarFechar("fechar-sem-tela")
                 migalha("principal", "fechar sem tela")
-                win.close() // callClose deixa passar (principalEstaSemTela): sem renderer nao ha quem grave
+                win.close() // callClose deixa passar (webContents.isCrashed): sem renderer nao ha quem grave
                 return
             }
             migalha("principal", "recarregar")
             registrarQueda("principal-recarregar", {})
             try {
                 win.webContents.reload()
+                // so depois de recarregar de fato: a tela nova pede o aviso (CANAL_PEDIR_AVISO) e o mostra na linha de avisos
+                avisoPendente = { aviso: `A tela do AliançaShow parou às ${horaCurta(em)} (${motivo}) e foi recarregada. Registro salvo.`, quando: em }
             } catch (e) {
                 registrarQueda("principal-recarregar-falhou", { erro: textoDoErro(e).mensagem })
             }
@@ -364,12 +393,14 @@ function vigiarJanela(win: BrowserWindow) {
         "did-finish-load",
         blindado(() => {
             rotular()
-            if (rotulo === "principal") {
-                definirPrincipalSemTela(false)
-                if (sessao) sessao.telaPrincipal = "ok"
-            }
+            if (rotulo === "principal" && sessao) sessao.telaPrincipal = "ok"
         })
     )
+    // o Windows desligando/reiniciando/saindo (so a janela recebe): o fechar e do sistema. Grava ja (marcarFechar -> "fechando"); se o
+    // Windows encerrar o processo antes do fim, a proxima partida faz so um registro neutro, sem aviso ao operador
+    const sistema = blindado(() => marcarFechar("sistema:desligando"))
+    win.on("query-session-end" as any, sistema)
+    win.on("session-end" as any, sistema)
     win.once(
         "closed",
         blindado(() => {
@@ -408,7 +439,7 @@ function iniciarSessao() {
             pidVivo = false
         }
         registrarQueda("saida-anormal", { ...a.registro, dumps, pidAnteriorAindaExiste: pidVivo })
-        avisoPendente = { aviso: a.aviso, quando: agora }
+        if (a.aviso) avisoPendente = { aviso: a.aviso, quando: agora }
         consoleOriginal.warn("[registro] saida anormal da execucao anterior:", a.tipo)
     }
     podarDumps()
@@ -421,11 +452,27 @@ function iniciarSessao() {
     sessao = novaSessao(process.pid, versao, agora)
     registrarQueda("inicio", { pid: process.pid, versao, electron: process.versions.electron })
     gravarSessao()
-    const relogio = setInterval(bater, BATIDA_MS)
+    const relogio = setInterval(blindado(descarregarTudo), BATIDA_MS)
     relogio.unref?.()
 }
 
 function ligarEventos() {
+    // a primeira marca do fechar (e toda marca do sistema) grava "fechando" com a origem na hora: um fechar que trava ou e morto depois
+    // daqui aparece como "nao terminou de fechar" (ou, do sistema, como registro neutro), nunca como "fechou sozinho"
+    quandoMarcarFechar(
+        blindado((passo: string) => {
+            registrarQueda("fechar", { passo, ...origemDoFechar() })
+            fimDaSessao("fechando")
+        })
+    )
+    try {
+        powerMonitor.on(
+            "shutdown",
+            blindado(() => marcarFechar("sistema:desligando"))
+        )
+    } catch (e) {
+        queixa("powerMonitor", e)
+    }
     app.on(
         "before-quit",
         blindado(() => {
@@ -448,7 +495,6 @@ function ligarEventos() {
             marcarFechar("quit")
             registrarQueda("quit", { codigo, ...origemDoFechar() })
             fimDaSessao("fechou", typeof codigo === "number" ? codigo : 0)
-            descarregarConsole()
         })
     )
     app.on(
@@ -461,14 +507,12 @@ function ligarEventos() {
             marcarFechar("exit")
             registrarQueda("exit", { codigo, ...origemDoFechar() })
             fimDaSessao("fechou", codigo)
-            descarregarConsole()
         })
     )
     quandoSairDeVez(
         blindado((passo: string) => {
             registrarQueda("sair-de-vez", { passo, ...origemDoFechar() })
             fimDaSessao("fechou", 0)
-            descarregarConsole()
         })
     )
 
@@ -477,9 +521,11 @@ function ligarEventos() {
         blindado((_e: unknown, wc: WebContents, d: Electron.RenderProcessGoneDetails) => {
             const janela = qualJanela(wc)
             migalha("tela-caiu", `${janela} ${d?.reason}`)
-            registrarQueda("render-process-gone", { janela, motivo: d?.reason, codigo: d?.exitCode, encerrando })
+            const fechando = encerrando || fechandoDeVerdade()
+            registrarQueda("render-process-gone", { janela, motivo: d?.reason, codigo: d?.exitCode, fechando, ...(fechando ? { origem: origemDoFechar().origem } : {}) })
+            // fechando (X confirmado, sistema desligando, sinal): so a linha, nunca a caixa
+            if (janela !== "principal" || fechando || !quedaDeVerdade(d?.reason)) return descarregarTudo()
             descarregarConsole()
-            if (janela !== "principal" || encerrando || !quedaDeVerdade(d?.reason)) return bater()
             const win = getMainWindow()
             if (win) telaPrincipalCaiu(win, `${d?.reason}${d?.exitCode ? ", código " + d.exitCode : ""}`)
         })
@@ -515,6 +561,10 @@ function ligarEventos() {
         })
     )
     ipcMain.on(
+        CANAL_FECHAR_CANCELADO,
+        blindado(() => cancelarFechar())
+    )
+    ipcMain.on(
         CANAL_ABRIR,
         blindado(() => {
             shell.openPath(dir).then((erro) => erro && queixa("abrir a pasta do registro:", erro))
@@ -527,15 +577,32 @@ function ligarEventos() {
 /** teto de excecoes inteiras por execucao (ENOENT com caminhos diferentes sao mensagens diferentes): o resto so conta */
 const EXCECOES_INTEIRAS_MAX = 50
 let excecoesInteiras = 0
-/** a primeira excecao de cada mensagem vai inteira ao quedas.log; as repetidas so contam (na batida) */
-function excecao(evento: "excecao" | "rejeicao", err: unknown, origem?: string) {
+/**
+ * Uma excecao solta (monitor) ou rejeicao. Do ERROR_FILTER: so conta (memoria). A primeira de cada mensagem vira linha pendente e pede uma
+ * descarga limitada (no maximo 1 por segundo); as repetidas so contam e saem com a batida. Devolve se pediu descarga.
+ */
+function excecao(evento: "excecao" | "rejeicao", err: unknown, origem?: string): boolean {
     const t = textoDoErro(err)
-    const { vezes, primeira } = excecoes.contar(evento + ":" + t.mensagem)
+    const padrao = padraoFiltrado(t.mensagem)
+    if (padrao) {
+        filtrados.contar(padrao)
+        return false
+    }
+    const { vezes, primeira } = (evento === "excecao" ? excecoes : rejeicoes).contar(t.mensagem)
     migalha(evento, t.mensagem)
-    if (primeira && excecoesInteiras >= EXCECOES_INTEIRAS_MAX) conta("excecao-alem-do-teto")
-    else if (primeira && ++excecoesInteiras === EXCECOES_INTEIRAS_MAX) registrarQueda(evento, { origem, tipo: t.tipo, mensagem: t.mensagem, pilha: t.pilha, aviso: "teto de " + EXCECOES_INTEIRAS_MAX + " atingido: as proximas so contam" })
-    else if (primeira) registrarQueda(evento, { origem, tipo: t.tipo, mensagem: t.mensagem, pilha: t.pilha })
-    else if (vezes === 10 || vezes === 100 || vezes === 1000) registrarQueda(evento + "-repetida", { mensagem: t.mensagem, vezes })
+    if (!primeira) {
+        if (vezes === 10 || vezes === 100 || vezes === 1000) quedasPendentes.push(linhaJson(evento + "-repetida", { mensagem: t.mensagem, vezes }))
+        return false
+    }
+    if (excecoesInteiras >= EXCECOES_INTEIRAS_MAX) {
+        conta("excecao-alem-do-teto")
+        return false
+    }
+    excecoesInteiras++
+    const teto = excecoesInteiras === EXCECOES_INTEIRAS_MAX ? { aviso: "teto de " + EXCECOES_INTEIRAS_MAX + " atingido: as proximas so contam" } : {}
+    quedasPendentes.push(linhaJson(evento, { origem, tipo: t.tipo, mensagem: t.mensagem, pilha: t.pilha, ...teto }))
+    descargaLimitada()
+    return true
 }
 
 /**
@@ -547,7 +614,14 @@ export function ligarRegistroDeQueda(pasta: string) {
     if (ligado) return
     ligado = true
     try {
-        dir = join(pasta, PASTA_REGISTRO)
+        let userDataDir: string | null = null
+        try {
+            userDataDir = app.commandLine.getSwitchValue("user-data-dir") || null
+        } catch {
+            userDataDir = null
+        }
+        const p = pastaDoRegistroPara({ empacotado: !!app.isPackaged, userDataDir, pastaDeDados: pasta })
+        dir = join(p.base, p.nome)
         mkdirSync(dir, { recursive: true })
         arqSessao = join(dir, "sessao.json")
         arqQuedas = join(dir, "quedas.log")
@@ -563,21 +637,16 @@ export function ligarRegistroDeQueda(pasta: string) {
         "uncaughtExceptionMonitor",
         blindado((err: unknown, origem: string) => {
             excecao("excecao", err, origem)
-            descarregarConsole()
-            bater()
         })
     )
     process.on(
         "unhandledRejection",
         blindado((motivo: unknown) => {
-            excecao("rejeicao", motivo)
-            consoleOriginal.error("[registro] promessa rejeitada sem tratamento:", textoDoErro(motivo).mensagem)
-        })
-    )
-    quandoFiltrarErro(
-        blindado((padrao: string, mensagem: string) => {
-            const { primeira } = filtrados.contar(padrao)
-            if (primeira) registrarQueda("erro-filtrado", { padrao, mensagem: curto(mensagem, 300) })
+            // so a primeira de cada mensagem vai ao console (com a pilha: este ouvinte cala o aviso padrao do Node)
+            if (excecao("rejeicao", motivo)) {
+                const t = textoDoErro(motivo)
+                consoleOriginal.error("[registro] promessa rejeitada sem tratamento:", t.mensagem, t.pilha)
+            }
         })
     )
     app.whenReady()

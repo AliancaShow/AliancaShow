@@ -56,7 +56,7 @@ describe("analisarSessaoAnterior", () => {
         expect(a.anormal).toBe(true)
         if (!a.anormal) return
         expect(a.tipo).toBe("rodando")
-        expect(a.aviso).toBe("O AliançaShow fechou sozinho às 12:52. Registro salvo.")
+        expect(a.aviso).toBe("O AliançaShow fechou sozinho por volta de 12:52. Registro salvo.")
         expect(a.registro.migalhas).toEqual(migalhas)
         expect((a.registro.janela as any).segundos).toBe(44)
         expect(a.registro.pid).toBe(123)
@@ -214,5 +214,53 @@ describe("minidumps", () => {
     })
     it("os novos desde a partida da execucao que caiu", () => {
         expect(dumpsNovos(d, 4).sort()).toEqual(["b.dmp", "d.dmp"])
+    })
+})
+
+describe("leva K, revisao: data no aviso, desligamento, pasta do dev, console", async () => {
+    const L = await import("./aliancaRegistroQuedaLogica")
+    it("quandoTexto: hoje so a hora; outro dia com a data; sempre 'por volta de'", () => {
+        const agora = new Date(2026, 11, 20, 9, 0).getTime()
+        expect(L.quandoTexto(new Date(2026, 11, 20, 8, 5).getTime(), agora)).toBe("por volta de 08:05")
+        expect(L.quandoTexto(new Date(2026, 11, 15, 12, 52).getTime(), agora)).toBe("em 15/12 por volta de 12:52")
+        expect(L.quandoTexto(0, agora)).toBe("em hora desconhecida")
+    })
+    it("'rodando'/'fechando' com fechar do sistema: registro neutro 'sistema', sem aviso", () => {
+        const agora = Date.now()
+        for (const mudar of [
+            { estado: "rodando", origem: "sistema:desligando" },
+            { estado: "fechando", origem: "x", caminho: ["x", "closeMain", "sistema:query-session-end"] }
+        ]) {
+            const a = L.analisarSessaoAnterior(JSON.stringify({ ...L.novaSessao(1, "v", agora - 1000), ...mudar }), agora)
+            expect(a.anormal && a.tipo).toBe("sistema")
+            expect(a.anormal && a.aviso).toBeNull()
+        }
+        expect(L.fecharDoSistema("", ["x"])).toBe(false)
+    })
+    it("pastaDoRegistroPara: empacotado = registro; dev = registro-dev, no --user-data-dir se houver", () => {
+        expect(L.pastaDoRegistroPara({ empacotado: true, userDataDir: "C:/ud", pastaDeDados: "C:/ad" })).toEqual({ base: "C:/ad", nome: "registro" })
+        expect(L.pastaDoRegistroPara({ empacotado: false, userDataDir: "C:/ud", pastaDeDados: "C:/ad" })).toEqual({ base: "C:/ud", nome: "registro-dev" })
+        expect(L.pastaDoRegistroPara({ empacotado: false, userDataDir: null, pastaDeDados: "C:/ad" })).toEqual({ base: "C:/ad", nome: "registro-dev" })
+    })
+    it("limparLinhaDoConsole: redige Authorization/Bearer/tokens e corta em 500", () => {
+        const l = L.limparLinhaDoConsole(`Failed { headers: { Authorization: 'Bearer eyJhb.c-d_e' }, access_token: "xyz", url: "https://x?token=abc&y=1" }`)
+        expect(l).not.toMatch(/eyJhb|xyz|abc/)
+        expect(l).toContain("[redigido]")
+        expect(l).toContain("y=1")
+        expect(L.limparLinhaDoConsole("Authorization: Bearer abc123")).not.toContain("abc123")
+        expect(L.limparLinhaDoConsole("a\nb")).toBe("a ⏎ b")
+        expect(L.limparLinhaDoConsole("x".repeat(3000)).length).toBe(500)
+    })
+    it("LoteDoConsole: guarda o comeco e o fim e conta o meio", () => {
+        const lote = new L.LoteDoConsole(3, 2)
+        for (let i = 0; i < 10; i++) lote.por(i + ";")
+        expect(lote.tirar((n) => `[${n} omitidas];`)).toBe("0;1;2;[5 omitidas];8;9;")
+        expect(lote.vazio).toBe(true)
+        lote.por("a;")
+        expect(lote.tirar(() => "!")).toBe("a;")
+    })
+    it("padraoFiltrado", () => {
+        expect(L.padraoFiltrado("x ::internal:: y")).toBe("::internal::")
+        expect(L.padraoFiltrado("boom")).toBeNull()
     })
 })

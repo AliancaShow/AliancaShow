@@ -180,9 +180,9 @@ export type Analise =
     | { anormal: false; motivo: "primeira" | "normal" }
     | {
           anormal: true
-          tipo: "rodando" | "fechando" | "codigo" | "ilegivel"
-          /** o texto curto para o operador (sem detalhes tecnicos) */
-          aviso: string
+          tipo: "rodando" | "fechando" | "codigo" | "ilegivel" | "sistema"
+          /** o texto curto para o operador (sem detalhes tecnicos); null = registro neutro, sem aviso (o Windows desligando) */
+          aviso: string | null
           /** o registro que vai para o quedas.log */
           registro: Record<string, unknown>
       }
@@ -193,12 +193,29 @@ const hhmm = (ms: number) => {
 }
 export const horaCurta = hhmm
 
+/** "por volta de 12:52" (hoje) ou "em 15/12 por volta de 12:52" (outro dia). A hora vem da batida: ate 15 s antes da queda */
+export function quandoTexto(ms: number, agora: number): string {
+    if (!ms) return "em hora desconhecida"
+    const d = new Date(ms)
+    const h = new Date(agora)
+    const mesmoDia = d.getFullYear() === h.getFullYear() && d.getMonth() === h.getMonth() && d.getDate() === h.getDate()
+    const dia = String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0")
+    return (mesmoDia ? "" : "em " + dia + " ") + "por volta de " + hhmm(ms)
+}
+
+/** o fechar foi pedido pelo sistema (Windows desligando/reiniciando/saindo, Restart Manager) */
+export function fecharDoSistema(origem: unknown, caminho: unknown): boolean {
+    const eh = (p: unknown) => typeof p === "string" && p.startsWith("sistema:")
+    return eh(origem) || (Array.isArray(caminho) && caminho.some(eh))
+}
+
 /**
  * O sessao.json da execucao anterior (texto cru, ou null se nao existe). Anormal quando:
  *   - "rodando": ninguem marcou o fim (queda nativa, processo morto de fora, codigo 7, falta de luz);
  *   - "fechando": o fechar comecou e o processo nao chegou ao fim (travou fechando: os zumbis de 14/dez);
  *   - "fechou" com codigo diferente de 0;
  *   - ilegivel (gravacao cortada no meio).
+ * "rodando"/"fechando" com o fechar pedido pelo sistema: registro neutro ("sistema"), SEM aviso ao operador (o Windows desligou o PC).
  */
 export function analisarSessaoAnterior(txt: string | null, agora: number): Analise {
     if (txt === null || txt === undefined) return { anormal: false, motivo: "primeira" }
@@ -236,11 +253,12 @@ export function analisarSessaoAnterior(txt: string | null, agora: number): Anali
         contadores: s.contadores || {},
         migalhas
     }
-    const quando = vistoVivo ? hhmm(vistoVivo) : "?"
-    if (s.estado === "rodando") return { anormal: true, tipo: "rodando", aviso: `O AliançaShow fechou sozinho às ${quando}. Registro salvo.`, registro: { tipo: "rodando", ...comum } }
-    if (s.estado === "fechando") return { anormal: true, tipo: "fechando", aviso: `O AliançaShow não terminou de fechar às ${quando}. Registro salvo.`, registro: { tipo: "fechando", ...comum } }
+    const quando = quandoTexto(vistoVivo, agora)
+    if ((s.estado === "rodando" || s.estado === "fechando") && fecharDoSistema(s.origem, s.caminho)) return { anormal: true, tipo: "sistema", aviso: null, registro: { tipo: "sistema", ...comum } }
+    if (s.estado === "rodando") return { anormal: true, tipo: "rodando", aviso: `O AliançaShow fechou sozinho ${quando}. Registro salvo.`, registro: { tipo: "rodando", ...comum } }
+    if (s.estado === "fechando") return { anormal: true, tipo: "fechando", aviso: `O AliançaShow não terminou de fechar ${quando}. Registro salvo.`, registro: { tipo: "fechando", ...comum } }
     if (s.estado === "fechou" && s.codigo !== null && s.codigo !== undefined && s.codigo !== 0) {
-        return { anormal: true, tipo: "codigo", aviso: `O AliançaShow fechou com erro (código ${s.codigo}) às ${quando}. Registro salvo.`, registro: { tipo: "codigo", ...comum } }
+        return { anormal: true, tipo: "codigo", aviso: `O AliançaShow fechou com erro (código ${s.codigo}) ${quando}. Registro salvo.`, registro: { tipo: "codigo", ...comum } }
     }
     return { anormal: false, motivo: "normal" }
 }
@@ -256,4 +274,73 @@ export function dumpsParaApagar(dumps: { nome: string; mtime: number }[], manter
 /** os dumps gravados desde `desde` (a partida da execucao que caiu) */
 export function dumpsNovos(dumps: { nome: string; mtime: number }[], desde: number): string[] {
     return dumps.filter((d) => d.mtime >= desde).map((d) => d.nome)
+}
+
+/** os erros que o handler do main engole (antes em responsesMain.ts): o registro so os CONTA, na memoria (saem com a batida) */
+export const ERROR_FILTER = [
+    "ENOENT: no such file or directory", // file/folder does not exist
+    "::internal::", // internal errors (v8 / partition_alloc)
+    "crash_reporter::DumpWithoutCrashing", // chromium crashes
+    "ERR_INTERNET_DISCONNECTED", // internet disconnected
+    "First argument to DataView constructor must be an ArrayBuffer" // mp4box issue
+]
+export function padraoFiltrado(mensagem: string): string | null {
+    return ERROR_FILTER.find((a) => mensagem.includes(a)) || null
+}
+
+/**
+ * A pasta do registro. Empacotado: <pasta de dados>/registro. Dev (`electron .`, nao empacotado): "registro-dev", para que uma sessao de dev
+ * morta a forca nunca faca o instalado (mesma pasta de dados) avisar "fechou sozinho"; com --user-data-dir, dentro dele.
+ */
+export function pastaDoRegistroPara(o: { empacotado: boolean; userDataDir?: string | null; pastaDeDados: string }): { base: string; nome: string } {
+    if (o.empacotado) return { base: o.pastaDeDados, nome: "registro" }
+    return { base: o.userDataDir || o.pastaDeDados, nome: "registro-dev" }
+}
+
+/** uma linha do console para o main.log: tokens redigidos, corpo longo cortado */
+export const LINHA_CONSOLE_MAX = 500
+export function limparLinhaDoConsole(txt: string, max = LINHA_CONSOLE_MAX): string {
+    let s = String(txt)
+    s = s.replace(/\b(bearer|basic)\s+[A-Za-z0-9\-._~+/]+=*/gi, "$1 [redigido]")
+    s = s.replace(/(["']?(?:authorization|x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|senha|token)["']?\s*[:=]\s*)(["'])(?:(?!\2).)*\2/gi, "$1$2[redigido]$2")
+    s = s.replace(/(["']?(?:authorization|x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|senha|token)["']?\s*[:=]\s*)(?!["'\[])[^\s,;}&]+/gi, "$1[redigido]")
+    s = s.replace(/[\r\n]+/g, " ⏎ ")
+    return s.length > max ? s.slice(0, max - 1) + "…" : s
+}
+
+/**
+ * O lote do console entre duas descargas. Numa enxurrada guarda o COMECO (a causa costuma estar nas primeiras linhas) e o fim, e conta o
+ * meio que ficou de fora ("N linhas omitidas").
+ */
+export class LoteDoConsole {
+    private cabeca: string[] = []
+    private cauda: Anel<string>
+    private omitidas = 0
+    constructor(
+        private readonly cabecaMax = 300,
+        caudaMax = 100
+    ) {
+        this.cauda = new Anel<string>(caudaMax)
+    }
+    por(linha: string) {
+        if (this.cabeca.length < this.cabecaMax) {
+            this.cabeca.push(linha)
+            return
+        }
+        if (this.cauda.tamanho === this.cauda.capacidade) this.omitidas++
+        this.cauda.empurrar(linha)
+    }
+    get vazio() {
+        return !this.cabeca.length && !this.cauda.tamanho
+    }
+    /** o texto do lote e esvazia */
+    tirar(marca: (n: number) => string): string {
+        const partes = [...this.cabeca]
+        if (this.omitidas) partes.push(marca(this.omitidas))
+        partes.push(...this.cauda.lista())
+        this.cabeca = []
+        this.cauda.limpar()
+        this.omitidas = 0
+        return partes.join("")
+    }
 }

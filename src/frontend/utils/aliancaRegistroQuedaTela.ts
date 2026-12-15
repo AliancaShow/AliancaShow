@@ -12,6 +12,7 @@ export const CANAL_AVISO = "ALIANCA_REGISTRO_QUEDA"
 export const CANAL_PEDIR_AVISO = "ALIANCA_REGISTRO_QUEDA_PEDIR"
 export const CANAL_ABRIR = "ALIANCA_REGISTRO_ABRIR"
 export const CANAL_MIGALHA = "ALIANCA_MIGALHA"
+export const CANAL_FECHAR_CANCELADO = "ALIANCA_FECHAR_CANCELADO"
 const ESCUTA = "alianca-registro-queda"
 
 /** a migalha do item aberto: show = id + nome; midia e outros = tipo + nome do arquivo (sem a pasta) */
@@ -24,6 +25,15 @@ export function migalhaDoItem(ref: { id?: string; type?: string; name?: string }
             .split(/[\\/]/)
             .pop() || ""
     return `${tipo} ${arquivo}`
+}
+
+/** a janela "Sair" fechou sem sair (Cancelar, N, Esc): o X deixa de ser a origem de um fechar */
+export function avisarFecharCancelado() {
+    try {
+        ;(window as any).api?.send?.(CANAL_FECHAR_CANCELADO, {})
+    } catch (e) {
+        console.error("[AliancaShow] registro de queda: cancelar o fechar nao foi", e)
+    }
 }
 
 /** abre a pasta do registro (Configuracoes > Outros e o botao do aviso) */
