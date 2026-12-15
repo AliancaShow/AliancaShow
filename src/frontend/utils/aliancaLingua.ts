@@ -5,7 +5,6 @@ import { derived, get } from "svelte/store"
 import { uid } from "uid"
 import { activeProject, activeShow, categories, outputs, projects, shows, showsCache, special, styles, templates } from "../stores"
 import { history } from "../components/helpers/history"
-import { clone } from "../components/helpers/array"
 import { falhaAlta } from "./aliancaFalha"
 import { avisar } from "./aliancaAvisos"
 import { cultoAtualDe } from "./aliancaCultoAtual"
@@ -13,10 +12,10 @@ import { noAr } from "./aliancaModo"
 import { categoriasDeMusica } from "./aliancaSemLetraLogica"
 import { editorDaLingua, linguaDaCobertura, segundaLingua, ultimaLingua, verCobertura } from "./aliancaLinguaEstado"
 import { CODIGOS_LINGUA, type CodigoLingua } from "./aliancaLinguaSaida"
-import { entradaDoIndice, irmaoDoModelo, lerIndice, musicasComLingua, precisaRefazer, problemaDoModelo, TEXTO_DO_PROBLEMA, vermelhoDaPilula, type Cobertura, type IndiceDasLinguas, type ItemParaPilula } from "./aliancaLinguaLogica"
-import { paraGravar, type Cartao } from "./aliancaLinguaAlinhar"
+import { juntarTraducao, assinaturaDaLetra, assinaturaDoModelo, comNaoCabe, entradaDoIndice, irmaoDoModelo, lerIndice, modelosParaIrmao, musicasComLingua, precisaRefazer, problemaDoModelo, TEXTO_DO_PROBLEMA, vermelhoDaPilula, type Cobertura, type IndiceDasLinguas, type ItemParaPilula } from "./aliancaLinguaLogica"
+import { cartoesDoShow, paraGravar, showComLingua, showSemLingua, type Cartao } from "./aliancaLinguaAlinhar"
 import { internetDoLote } from "./aliancaPartesLote"
-import { translate } from "../components/main/popups/localization/translation"
+import { loadShows } from "../components/helpers/setShow"
 import { separarModeloDaLingua } from "./aliancaLinguaSaida"
 import { linguaNaSaida, saidasNormais, visualAtivo } from "./aliancaVisualLogica"
 
@@ -24,16 +23,22 @@ import { linguaNaSaida, saidasNormais, visualAtivo } from "./aliancaVisualLogica
 
 /** liga a lingua no projetor (ou desliga com null). Com slide no ar, entra no proximo slide (D15, pelo aplicador do Visual) */
 export function ligarLingua(codigo: CodigoLingua | null) {
+    const antes = get(segundaLingua)
     if (codigo) ultimaLingua.set(codigo)
     segundaLingua.set(codigo)
     if (codigo) verCobertura.set(false)
+    // revisao 8 (desenho §5): ao ligar, as musicas do culto daqui em diante sao medidas de novo (pega mudanca no modelo)
+    if (codigo && codigo !== antes) remedirNaoCabe(codigo).catch((e) => falhaAlta("segunda-lingua", e))
 }
 export const alternarCobertura = () => verCobertura.update((v) => !v)
 
 // ---------------------------------------------------------------- indice de cobertura
 
 let tIndice: ReturnType<typeof setTimeout> | null = null
-/** refaz as entradas dos shows carregados que mudaram (modified diferente). Grava em `special` so se algo mudou */
+/**
+ * refaz as entradas dos shows carregados cuja LETRA mudou (assinatura do PT + traducao; nunca timestamps: ir ao ar sobe `modified` a cada
+ * slide e nao pode regravar o settings). Grava em `special` so se alguma cobertura mudou. Ctrl+Z devolve a letra antiga = assinatura antiga.
+ */
 export function refazerIndice(forcar: string[] = []) {
     try {
         const cache: any = get(showsCache) || {}
@@ -42,8 +47,9 @@ export function refazerIndice(forcar: string[] = []) {
         for (const [id, show] of Object.entries(cache) as [string, any][]) {
             if (!show?.slides) continue
             const antiga = atual[id]
-            if (!forcar.includes(id) && !precisaRefazer(antiga, show.timestamps?.modified)) continue
-            const e = entradaDoIndice(show, antiga)
+            const assinatura = assinaturaDaLetra(show)
+            if (!forcar.includes(id) && !precisaRefazer(antiga, assinatura)) continue
+            const e = entradaDoIndice(show, antiga, assinatura)
             if (antiga && JSON.stringify(antiga) === JSON.stringify(e)) continue
             if (!novo) novo = { ...atual }
             // musica sem nenhuma lingua e que nao estava no indice: nao precisa entrar (o indice so cresce com quem tem)
@@ -61,10 +67,57 @@ export function iniciarLingua(): () => void {
         if (tIndice) clearTimeout(tIndice)
         tIndice = setTimeout(() => refazerIndice(), 800)
     })
+    // revisao 8: o irmao acompanha o modelo de musica (fundo, fonte, posicao): mudou o modelo -> o irmao e refeito, com aviso
+    let tModelo: ReturnType<typeof setTimeout> | null = null
+    const pararModelos = templates.subscribe(() => {
+        if (tModelo) clearTimeout(tModelo)
+        tModelo = setTimeout(refazerIrmaosVelhos, 800)
+    })
     return () => {
         parar()
+        pararModelos()
         if (tIndice) clearTimeout(tIndice)
+        if (tModelo) clearTimeout(tModelo)
     }
+}
+
+/** os irmaos cujo modelo de musica mudou depois de criados: refeitos no mesmo id (as saidas nao mudam de modelo), com aviso */
+export function refazerIrmaosVelhos(): number {
+    try {
+        const t: any = get(templates) || {}
+        const velhos = Object.entries(t).filter(([, m]: [string, any]) => {
+            const irmao = m?.settings?.aliancaLingua ? t[m.settings.aliancaLingua] : null
+            return irmao?.settings?.aliancaLinguaBase && irmao.settings.aliancaLinguaBase !== assinaturaDoModelo(m)
+        })
+        for (const [id] of velhos) criarModeloIrmao(id)
+        for (const [, m] of velhos as [string, any][]) avisar(`O modelo “${m?.name || ""}” mudou: o modelo da 2ª língua foi refeito a partir dele.`, "aviso", `lingua-irmao-refeito-${m?.settings?.aliancaLingua}`)
+        return velhos.length
+    } catch (e) {
+        falhaAlta("segunda-lingua", e)
+        return 0
+    }
+}
+
+/** mede de novo o "nao cabe" das musicas do culto do item no ar em diante (todas, sem nada no ar), com o irmao de hoje */
+export async function remedirNaoCabe(codigo: CodigoLingua): Promise<number> {
+    const irmao = irmaoDoProjetor()
+    if (!irmao) return 0
+    const { projeto, itens } = itensDoCulto()
+    const desde = indiceNoAr(projeto, itens) ?? 0
+    const ids = [...new Set(itens.slice(desde).filter((it) => it.ehMusica && it.id).map((it) => it.id))]
+    if (!ids.length) return 0
+    await loadShows(ids)
+    refazerIndice(ids)
+    let indice = lerIndice(get(special))
+    const comeco = indice
+    for (const id of ids) {
+        const show: any = (get(showsCache) as any)[id]
+        if (!show?.slides || !indice[id]?.[codigo]) continue
+        const n = medirNaoCabe(cartoesDoShow(show, codigo), irmao).size
+        indice = comNaoCabe(indice, id, codigo, n) || indice
+    }
+    if (indice !== comeco) special.update((sp: any) => ({ ...sp, aliancaLinguasIndice: indice }))
+    return ids.length
 }
 
 /** a cobertura de um show: do show carregado (fresca) ou do indice. null = sem a lingua */
@@ -102,16 +155,24 @@ export function indiceNoAr(projetoId: string | null, itens: ItemParaPilula[]): n
     return i >= 0 ? i : null
 }
 
-/** o problema do modelo nas saidas que mostram a lingua (o primeiro achado) */
+/**
+ * o problema do modelo nas saidas que mostram a lingua (o primeiro achado). Revisao 4: nenhuma saida mostrando (NDI, desligada, coluna
+ * "não") ou a musica sem modelo tambem e problema: a pilula nunca fica ambar com a lingua sem aparecer em lugar nenhum
+ */
 export function problemaDoModeloNasSaidas(): string | null {
     const o: any = get(outputs)
     const est: any = get(styles)
     const v = visualAtivo(get(special))
+    let mostram = 0
     for (const s of saidasNormais(o)) {
         if (o[s.id]?.enabled === false || !linguaNaSaida(v, s.id, o[s.id])) continue
-        const p = problemaDoModelo(est[o[s.id]?.style]?.template, get(templates) as any)
+        mostram++
+        const modelo = est[o[s.id]?.style]?.template
+        if (!modelo || !(get(templates) as any)[modelo]) return `${s.nome}: ${TEXTO_DO_PROBLEMA.semModelo}`
+        const p = problemaDoModelo(modelo, get(templates) as any)
         if (p) return `${s.nome}: ${TEXTO_DO_PROBLEMA[p]}`
     }
+    if (!mostram) return TEXTO_DO_PROBLEMA.nenhumaSaida
     return null
 }
 
@@ -141,14 +202,15 @@ export { linguaDaCobertura }
 
 // ---------------------------------------------------------------- modelo irmao
 
-/** cria o "<modelo> + 2ª língua" e liga ao modelo de musica. Devolve o id do irmao */
+/** cria (ou refaz, no mesmo id) o "<modelo> + 2ª língua" e liga ao modelo de musica. Devolve o id do irmao */
 export function criarModeloIrmao(modeloId: string): string | null {
     const m: any = (get(templates) as any)[modeloId]
     if (!m) {
         falhaAlta("segunda-lingua", `criarModeloIrmao: modelo "${modeloId}" não existe`)
         return null
     }
-    const id = uid()
+    const existente = m.settings?.aliancaLingua
+    const id = existente && (get(templates) as any)[existente] ? existente : uid()
     const irmao = irmaoDoModelo(m, `${m.name || "Modelo"} + 2ª língua`)
     templates.update((a: any) => {
         a[id] = irmao
@@ -167,11 +229,11 @@ export function criarIrmaosQueFaltam(): number {
     for (const s of saidasNormais(o)) {
         if (!linguaNaSaida(v, s.id, o[s.id])) continue
         const modeloId = est[o[s.id]?.style]?.template
-        const p = problemaDoModelo(modeloId, get(templates) as any)
-        if (!modeloId || feitos.has(modeloId) || !p) continue
-        if (p === "semIrmao" || p === "irmaoSumiu") {
-            criarModeloIrmao(modeloId)
-            feitos.add(modeloId)
+        // o de musica e o do 1o slide (revisao 9), sem irmao ou com irmao velho
+        for (const id of modelosParaIrmao(modeloId, get(templates) as any)) {
+            if (feitos.has(id)) continue
+            criarModeloIrmao(id)
+            feitos.add(id)
         }
     }
     return feitos.size
@@ -196,28 +258,14 @@ export function gravarLingua(showId: string, codigo: CodigoLingua, cartoes: Cart
             falhaAlta("segunda-lingua", `gravar: a música ${showId} não está carregada`)
             return false
         }
-        const novo = clone(show)
-        for (const c of cartoes) {
-            const sl = novo.slides?.[c.id]
-            if (!sl) continue
-            const dado = paraGravar(c)
-            const linguas = { ...(sl.aliancaLinguas || {}) }
-            if (dado) linguas[codigo] = dado
-            else delete linguas[codigo]
-            if (Object.keys(linguas).length) sl.aliancaLinguas = linguas
-            else delete sl.aliancaLinguas
-        }
-        if (origem && (origem.titulo || origem.artista || origem.fonte)) novo.meta = { ...(novo.meta || {}), aliancaLinguas: { ...(novo.meta?.aliancaLinguas || {}), [codigo]: { ...origem } } }
+        // `cartoes` = so os mexidos (revisao 7); `modified` sobe (revisao B1)
+        const novo = showComLingua(show, codigo, cartoes, origem, Date.now())
         history({ id: "UPDATE", newData: { data: novo }, oldData: { id: showId }, location: { page: "none", id: "show_key" } })
-        // o "nao cabe" medido pelo editor vai para o indice junto com o modified novo
+        // o "nao cabe" medido pelo editor vai para o indice junto com a assinatura nova
         setTimeout(() => {
             refazerIndice([showId])
-            special.update((s: any) => {
-                const i = lerIndice(s)
-                const e = i[showId]
-                if (!e?.[codigo]) return s
-                return { ...s, aliancaLinguasIndice: { ...i, [showId]: { ...e, [codigo]: { ...e[codigo], naoCabe } } } }
-            })
+            const i = comNaoCabe(lerIndice(get(special)), showId, codigo, naoCabe)
+            if (i && i !== lerIndice(get(special))) special.update((s: any) => ({ ...s, aliancaLinguasIndice: i }))
         }, 50)
         return true
     } catch (e) {
@@ -230,15 +278,8 @@ export function gravarLingua(showId: string, codigo: CodigoLingua, cartoes: Cart
 export function tirarLingua(showId: string, codigo: CodigoLingua): boolean {
     const show: any = (get(showsCache) as any)[showId]
     if (!show) return false
-    const novo = clone(show)
-    let mudou = false
-    for (const sl of Object.values(novo.slides || {}) as any[]) {
-        if (!sl?.aliancaLinguas?.[codigo]) continue
-        delete sl.aliancaLinguas[codigo]
-        if (!Object.keys(sl.aliancaLinguas).length) delete sl.aliancaLinguas
-        mudou = true
-    }
-    if (!mudou) return false
+    const novo = showSemLingua(show, codigo, Date.now())
+    if (!novo) return false
     history({ id: "UPDATE", newData: { data: novo }, oldData: { id: showId }, location: { page: "none", id: "show_key" } })
     setTimeout(() => refazerIndice([showId]), 50)
     avisar(`${codigo.toUpperCase()} tirado de “${show.name || ""}” · Ctrl+Z desfaz`, "info", `lingua-tirada-${showId}`)
@@ -253,7 +294,31 @@ export function tirarLingua(showId: string, codigo: CodigoLingua): boolean {
  */
 export const internetDaLingua = {
     perguntar: (pedido: { acao: "buscar"; titulo: string; artista: string } | { acao: "pegar"; resultado: any }): Promise<any> => internetDoLote.perguntar(pedido),
-    traduzir: (texto: string, codigo: CodigoLingua): Promise<string> => translate(texto, codigo, "pt")
+    traduzir: (texto: string, codigo: CodigoLingua): Promise<string> => traduzirMaquina(texto, codigo)
+}
+
+/** erro do rascunho de maquina; `limite` = o servico recusou por excesso (429): o editor para na hora */
+export class FalhaDaMaquina extends Error {
+    constructor(
+        msg: string,
+        public limite = false
+    ) {
+        super(msg)
+    }
+}
+
+/**
+ * revisao 6: o rascunho de maquina com embrulho proprio (translation.ts do FreeShow segue intocado): o texto vai INTEIRO e codificado
+ * (encodeURIComponent: "&", "#", "+" nao cortam a linha) e a resposta junta TODAS as frases (o servico parte "Santo! Santo é..." em duas)
+ */
+export async function traduzirMaquina(texto: string, codigo: CodigoLingua): Promise<string> {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=pt&tl=${codigo}&dt=t&q=${encodeURIComponent(texto)}`
+    const r = await fetch(url)
+    if (r.status === 429) throw new FalhaDaMaquina("o serviço de tradução recusou por excesso de pedidos", true)
+    if (!r.ok) throw new FalhaDaMaquina(`o serviço de tradução respondeu ${r.status}`)
+    const t = juntarTraducao(await r.json())
+    if (!t) throw new FalhaDaMaquina("o serviço de tradução respondeu vazio")
+    return t
 }
 
 // ---------------------------------------------------------------- "nao cabe" (medido de verdade, com a fonte instalada)

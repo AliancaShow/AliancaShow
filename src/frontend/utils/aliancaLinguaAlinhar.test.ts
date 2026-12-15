@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { alinhar, aplicarSecao, cartoesDoShow, escreverLinha, linhaALinha, linhasUsadas, moverCorte, moverLinha, paraGravar, porMaquina, rodape, secoesDoOriginal, secoesUnicas, selosDoCartao, vaziasParaMaquina, type Cartao } from "./aliancaLinguaAlinhar"
+import { cartoesMudados, showComLingua, showSemLingua, alinhar, aplicarSecao, cartoesDoShow, escreverLinha, linhaALinha, linhasUsadas, moverCorte, moverLinha, paraGravar, porMaquina, rodape, secoesDoOriginal, secoesUnicas, selosDoCartao, vaziasParaMaquina, type Cartao } from "./aliancaLinguaAlinhar"
 
 const sl = (linhas: string[], extra: any = {}) => ({ items: [{ type: "text", lines: linhas.map((l) => ({ text: [{ value: l }] })) }], ...extra })
 // "Rendido estou" (letra inventada para o teste): verso em 2 slides (pai + filho), refrao 1 slide (repetido no arranjo), ponte
@@ -178,3 +178,38 @@ describe("gravar", () => {
         expect(rodape(r2, "en")).toBe("4 de 4 slides com EN · 1 bloco · 1 PT mudou · nada passa da caixa")
     })
 })
+
+describe("gravar (revisao B1 e 7)", () => {
+    it("showComLingua sobe timestamps.modified e nao muda o original", () => {
+        const s0: any = show()
+        s0.timestamps = { created: 1, modified: null }
+        const cs = cartoesDoShow(s0, "en")
+        cs[0].trad = ["a", "b"]
+        const novo = showComLingua(s0, "en", [cs[0]], { titulo: "T" }, 12345)
+        expect(novo.timestamps).toEqual({ created: 1, modified: 12345 })
+        expect(novo.slides.v1.aliancaLinguas.en.linhas).toEqual(["a", "b"])
+        expect(novo.meta.aliancaLinguas.en.titulo).toBe("T")
+        expect(s0.timestamps.modified).toBeNull()
+        expect(s0.slides.v1.aliancaLinguas).toBeUndefined()
+    })
+    it("showSemLingua sobe modified; sem nada a tirar devolve null", () => {
+        const s0: any = show()
+        expect(showSemLingua(s0, "en", 5)).toBeNull()
+        s0.slides.c.aliancaLinguas = { en: { linhas: ["x", "y"] }, es: { linhas: ["z", "w"] } }
+        const novo = showSemLingua(s0, "en", 5)
+        expect(novo.timestamps.modified).toBe(5)
+        expect(novo.slides.c.aliancaLinguas).toEqual({ es: { linhas: ["z", "w"] } })
+    })
+    it("cartoesMudados: so os mexidos; cartao intocado guarda a base antiga (rev) porque nao e regravado", () => {
+        const s0: any = show()
+        s0.slides.c.aliancaLinguas = { en: { linhas: ["I surrender", "All to you"], base: ["EU ME RENDO", "TUDO ENTREGO"] } }
+        const antes = cartoesDoShow(s0, "en")
+        const depois = escreverLinha(antes, 0, 0, "Here I am")
+        const mexidos = cartoesMudados(antes, depois)
+        expect(mexidos.map((c) => c.id)).toEqual(["v1"])
+        const novo = showComLingua(s0, "en", mexidos, null, 1)
+        expect(novo.slides.c.aliancaLinguas.en.base).toEqual(["EU ME RENDO", "TUDO ENTREGO"])
+        expect(cartoesMudados(antes, antes)).toEqual([])
+    })
+})
+

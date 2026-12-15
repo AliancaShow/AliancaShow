@@ -428,3 +428,50 @@ export function linhasUsadas(secoes: SecaoOriginal[], cartoes: Cartao[]): Set<st
     secoes.forEach((s, i) => s.linhas.forEach((l, j) => usadas.has(normal(l)) && r.add(`${i}:${j}`)))
     return r
 }
+
+// ---------------------------------------------------------------- gravar (puro: aliancaLingua.ts so poe no historico)
+
+/**
+ * revisao 7: os cartoes que o operador mexeu desde a abertura (texto, bloco ou maquina). Os outros NAO sao regravados: guardam a `base`
+ * antiga (o "rev" continua) e o modo (o D8 nao vira bloco para sempre)
+ */
+export function cartoesMudados(antes: Cartao[], depois: Cartao[]): Cartao[] {
+    const chave = (c: Cartao) => JSON.stringify([c.trad.map((t) => String(t || "").trim()), c.bloco, c.maquina.map(Boolean)])
+    const porId = new Map(antes.map((c) => [c.id, chave(c)]))
+    return depois.filter((c) => porId.get(c.id) !== chave(c))
+}
+
+const comModified = (show: any, agora: number) => ({ ...show, timestamps: { ...(show.timestamps || {}), modified: agora } })
+
+/**
+ * o show com a lingua dos `cartoes` gravada (copia; o original nao muda). Revisao B1: sobe `timestamps.modified` (salvar logo da leva B,
+ * rastreio de nao salvos e o "mexido" do Sirvo dependem disso). Cartao vazio tira a lingua daquele slide.
+ */
+export function showComLingua(show: any, codigo: CodigoLingua, cartoes: Cartao[], origem: { titulo?: string; artista?: string; fonte?: string; url?: string } | null, agora: number): any {
+    const novo = comModified(JSON.parse(JSON.stringify(show)), agora)
+    for (const c of cartoes) {
+        const sl = novo.slides?.[c.id]
+        if (!sl) continue
+        const dado = paraGravar(c)
+        const linguas = { ...(sl.aliancaLinguas || {}) }
+        if (dado) linguas[codigo] = dado
+        else delete linguas[codigo]
+        if (Object.keys(linguas).length) sl.aliancaLinguas = linguas
+        else delete sl.aliancaLinguas
+    }
+    if (origem && (origem.titulo || origem.artista || origem.fonte)) novo.meta = { ...(novo.meta || {}), aliancaLinguas: { ...(novo.meta?.aliancaLinguas || {}), [codigo]: { ...origem } } }
+    return novo
+}
+
+/** o show sem a lingua `codigo` em nenhum slide (null = nao tinha nada). Sobe `modified` (B1) */
+export function showSemLingua(show: any, codigo: CodigoLingua, agora: number): any | null {
+    const novo = JSON.parse(JSON.stringify(show))
+    let mudou = false
+    for (const sl of Object.values(novo.slides || {}) as any[]) {
+        if (!sl?.aliancaLinguas?.[codigo]) continue
+        delete sl.aliancaLinguas[codigo]
+        if (!Object.keys(sl.aliancaLinguas).length) delete sl.aliancaLinguas
+        mudou = true
+    }
+    return mudou ? comModified(novo, agora) : null
+}

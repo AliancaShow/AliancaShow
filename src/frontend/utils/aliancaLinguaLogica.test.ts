@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { coberturaDoShow, entradaDoIndice, estadoDoSlide, irmaoDoModelo, musicasComLingua, precisaRefazer, problemaDoModelo, resumoDoRoteiro, seloDaCobertura, slidesDaMusica, vermelhoDaPilula, type Cobertura } from "./aliancaLinguaLogica"
+import { juntarTraducao, assinaturaDaLetra, assinaturaDoModelo, coberturaDoShow, comNaoCabe, entradaDoIndice, estadoDoSlide, irmaoDoModelo, modelosParaIrmao, musicasComLingua, precisaRefazer, problemaDoModelo, resumoDoRoteiro, seloDaCobertura, slidesDaMusica, vermelhoDaPilula, type Cobertura } from "./aliancaLinguaLogica"
 import { separarModeloDaLingua } from "./aliancaLinguaSaida"
 import { desejadoDaSaida, linguaNaSaida, Pendencias, planoDeEscrita, CAMPOS_DE_MODELO, type Visual } from "./aliancaVisualLogica"
 
@@ -46,18 +46,50 @@ describe("cobertura e indice", () => {
         expect(c).toMatchObject({ slides: 3, com: 3, faltam: 1, bloco: 0 })
         expect(coberturaDoShow(s, "es")).toMatchObject({ slides: 3, com: 0, faltam: 3 })
     })
-    it("entrada do indice: so linguas com algo; refaz com modificado; naoCabe medido so vale sem mudanca", () => {
+    it("entrada do indice: so linguas com algo; refaz pela assinatura da letra; naoCabe medido fica enquanto a letra for a mesma", () => {
         const e = entradaDoIndice(s)
-        expect(e.modificado).toBe(1)
+        expect(e.assinatura).toBe(assinaturaDaLetra(s))
         expect(e.en).toBeTruthy()
         expect(e.es).toBeUndefined()
-        expect(precisaRefazer(e, 1)).toBe(false)
-        expect(precisaRefazer(e, 2)).toBe(true)
-        expect(precisaRefazer(undefined, 1)).toBe(true)
+        expect(precisaRefazer(e, e.assinatura)).toBe(false)
+        expect(precisaRefazer(e, "outra")).toBe(true)
+        expect(precisaRefazer(undefined, e.assinatura)).toBe(true)
         const medida = { ...e, en: { ...e.en!, naoCabe: 2 } }
         expect(entradaDoIndice(s, medida).en!.naoCabe).toBe(2)
-        expect(entradaDoIndice({ ...s, timestamps: { modified: 5 } }, medida).en!.naoCabe).toBe(0)
-        expect(musicasComLingua({ a: e, b: { modificado: 1 }, c: e }, "en", (id) => id !== "c")).toBe(1)
+        expect(musicasComLingua({ a: e, b: { assinatura: "x" }, c: e }, "en", (id) => id !== "c")).toBe(1)
+    })
+    it("revisao B2: ir ao ar (timestamps.modified/used) NAO muda a assinatura nem zera o nao cabe", () => {
+        const e = entradaDoIndice(s)
+        const medida = { ...e, en: { ...e.en!, naoCabe: 2 } }
+        const noAr = { ...s, timestamps: { created: 1, modified: 99999, used: 99999 } }
+        expect(assinaturaDaLetra(noAr)).toBe(e.assinatura)
+        expect(precisaRefazer(medida, assinaturaDaLetra(noAr))).toBe(false)
+        expect(entradaDoIndice(noAr, medida).en!.naoCabe).toBe(2)
+    })
+    it("revisao B2: mudar o PT, a traducao ou o arranjo muda a assinatura (e o nao cabe recomeca); desfazer volta a assinatura antiga", () => {
+        const a0 = assinaturaDaLetra(s)
+        const outraTraducao = JSON.parse(JSON.stringify(s))
+        outraTraducao.slides.c.aliancaLinguas.en.linhas = ["x", "y"]
+        expect(assinaturaDaLetra(outraTraducao)).not.toBe(a0)
+        const outroPT = JSON.parse(JSON.stringify(s))
+        outroPT.slides.v.items[0].lines[0].text[0].value = "Mudou"
+        expect(assinaturaDaLetra(outroPT)).not.toBe(a0)
+        const outroArranjo = JSON.parse(JSON.stringify(s))
+        outroArranjo.layouts[Object.keys(outroArranjo.layouts)[0]].slides = [{ id: "c" }, { id: "v" }]
+        expect(assinaturaDaLetra(outroArranjo)).not.toBe(a0)
+        const medida = { ...entradaDoIndice(s), en: { ...entradaDoIndice(s).en!, naoCabe: 2 } }
+        expect(entradaDoIndice(outraTraducao, medida).en!.naoCabe).toBe(0)
+        // Ctrl+Z: o show volta igual = assinatura igual a de antes (o indice e refeito porque a assinatura gravada era a do "depois")
+        const depois = entradaDoIndice(outraTraducao)
+        expect(precisaRefazer(depois, assinaturaDaLetra(JSON.parse(JSON.stringify(s))))).toBe(true)
+        expect(entradaDoIndice(JSON.parse(JSON.stringify(s))).assinatura).toBe(a0)
+    })
+    it("comNaoCabe: so muda o que precisa", () => {
+        const i = { a: entradaDoIndice(s) }
+        expect(comNaoCabe(i, "a", "en", 0)).toBe(i)
+        expect(comNaoCabe(i, "a", "es", 1)).toBeNull()
+        expect(comNaoCabe(i, "a", "en", 3)!.a.en!.naoCabe).toBe(3)
+        expect(i.a.en!.naoCabe).toBe(0)
     })
 })
 
@@ -120,7 +152,7 @@ describe("modelo irmao", () => {
     }
     it("irmaoDoModelo: caixa 580, PT 76, caixa 2 marcada, sem capa", () => {
         const i = irmaoDoModelo(base, "Aliança Letras + 2ª língua")
-        expect(i.settings).toEqual({ aliancaLinguaIrmao: true })
+        expect(i.settings).toEqual({ aliancaLinguaIrmao: true, aliancaLinguaBase: assinaturaDoModelo(base) })
         expect(i.items[0].style).toContain("height: 580px")
         expect(i.items[0].lines[0].text[0].style).toContain("font-size: 76px")
         const sep = separarModeloDaLingua(i.items)
@@ -134,8 +166,33 @@ describe("modelo irmao", () => {
         expect(problemaDoModelo("m", { m: base })).toBe("semIrmao")
         expect(problemaDoModelo("m", { m: { ...base, settings: { aliancaLingua: "i" } } })).toBe("irmaoSumiu")
         expect(problemaDoModelo("m", { m: { ...base, settings: { aliancaLingua: "i" } }, i: base })).toBe("semCaixa")
-        expect(problemaDoModelo("m", { m: { ...base, settings: { aliancaLingua: "i" } }, i: irmao })).toBeNull()
+        const ligado = { ...base, settings: { ...base.settings, aliancaLingua: "i" } }
+        expect(problemaDoModelo("m", { m: ligado, i: irmao })).toBeNull()
         expect(problemaDoModelo("", {})).toBeNull()
+    })
+    it("revisao 8: o irmao fica velho quando o modelo de musica muda (o ponteiro para o irmao nao conta)", () => {
+        const irmao = irmaoDoModelo(base, "x")
+        const ligado = { ...base, settings: { ...base.settings, aliancaLingua: "i" } }
+        expect(assinaturaDoModelo(ligado)).toBe(assinaturaDoModelo(base))
+        const mudou = { ...ligado, items: [{ ...base.items[0], style: base.items[0].style.replace("top:132px", "top:200px") }] }
+        expect(problemaDoModelo("m", { m: mudou, i: irmao })).toBe("irmaoVelho")
+        expect(modelosParaIrmao("m", { m: mudou, i: irmao })).toEqual(["m"])
+        expect(modelosParaIrmao("m", { m: ligado, i: irmao })).toEqual([])
+    })
+    it("revisao 9: modelo com firstSlideTemplate: o do 1o slide tambem precisa de irmao", () => {
+        const capa = { name: "Capa", settings: {}, items: base.items }
+        const irmao = irmaoDoModelo(base, "x")
+        const ligado = { ...base, settings: { ...base.settings, aliancaLingua: "i" } }
+        const t: any = { m: ligado, i: irmao, capa }
+        expect(problemaDoModelo("m", t)).toBe("primeiroSemIrmao")
+        expect(modelosParaIrmao("m", t)).toEqual(["capa"])
+        t.capa = { ...capa, settings: { aliancaLingua: "ic" } }
+        t.ic = irmaoDoModelo(capa, "y")
+        expect(problemaDoModelo("m", t)).toBeNull()
+    })
+    it("revisao 11: o PT nunca cresce no irmao", () => {
+        const pequeno = { ...base, items: [{ ...base.items[0], lines: [{ align: "", text: [{ value: "", style: "font-size: 60px;" }] }] }] }
+        expect(irmaoDoModelo(pequeno, "x").items[0].lines[0].text[0].style).toContain("font-size: 60px")
     })
 })
 
@@ -190,3 +247,12 @@ describe("filtro da biblioteca", () => {
         expect(filtrarPorLingua(linhas, "sem", musica, tem).map((l) => l.id)).toEqual(["b"])
     })
 })
+
+describe("rascunho de maquina (revisao 6)", () => {
+    it("juntarTraducao junta todas as frases (o servico parte o texto)", () => {
+        expect(juntarTraducao([[["Holy! ", "Santo! ", null], ["Holy is the Lord", "Santo é o Senhor", null]], null, "pt"])).toBe("Holy! Holy is the Lord")
+        expect(juntarTraducao(null)).toBe("")
+        expect(juntarTraducao([[null, ["x"]]])).toBe("x")
+    })
+})
+

@@ -108,23 +108,47 @@ export const completa = (c: Cobertura | null | undefined): boolean => !!c && c.s
 
 // ---------------------------------------------------------------- indice (special.aliancaLinguasIndice)
 
-export type EntradaDoIndice = { modificado: number | null } & { [codigo in CodigoLingua]?: Cobertura }
+/**
+ * revisao B2: a entrada guarda a ASSINATURA do que conta (PT de cada slide da musica na ordem do arranjo + aliancaLinguas), nunca
+ * `timestamps`: ir ao ar sobe `modified`/`used` a cada slide e nao pode regravar `special` (o settings) nem zerar o "nao cabe".
+ */
+export type EntradaDoIndice = { assinatura: string } & { [codigo in CodigoLingua]?: Cobertura }
 export type IndiceDasLinguas = { [showId: string]: EntradaDoIndice }
 
-/** a entrada do indice de um show. `naoCabe` (medido pelo editor) vem da entrada antiga quando o show nao mudou */
-export function entradaDoIndice(show: ShowDaMusica, antiga?: EntradaDoIndice | null): EntradaDoIndice {
-    const modificado = show?.timestamps?.modified ?? null
-    const e: EntradaDoIndice = { modificado }
+/** hash curto e estavel (djb2, base 36): so para comparar */
+export function hashCurto(texto: string): string {
+    let h = 5381
+    for (let i = 0; i < texto.length; i++) h = ((h << 5) + h + texto.charCodeAt(i)) | 0
+    return (h >>> 0).toString(36) + ":" + texto.length.toString(36)
+}
+
+/** a assinatura da letra de uma musica para o indice (muda com o PT, o arranjo ou a traducao; nao com timestamps) */
+export function assinaturaDaLetra(show: ShowDaMusica | null | undefined): string {
+    const slides: any = show?.slides || {}
+    return hashCurto(JSON.stringify(slidesDaMusica(show).map((s) => [s.id, s.linhas, slides[s.id]?.aliancaLinguas || null])))
+}
+
+/** a entrada do indice de um show. `naoCabe` (medido) fica enquanto a assinatura for a mesma */
+export function entradaDoIndice(show: ShowDaMusica, antiga?: EntradaDoIndice | null, assinatura: string = assinaturaDaLetra(show)): EntradaDoIndice {
+    const e: EntradaDoIndice = { assinatura }
     for (const c of CODIGOS_LINGUA) {
-        const naoCabe = antiga && antiga.modificado === modificado ? antiga[c]?.naoCabe || 0 : 0
+        const naoCabe = antiga && antiga.assinatura === assinatura ? antiga[c]?.naoCabe || 0 : 0
         const cob = coberturaDoShow(show, c, naoCabe)
         if (cob.com > 0) e[c] = cob
     }
     return e
 }
 
-/** refazer a entrada? (show nunca visto ou `modificado` diferente) */
-export const precisaRefazer = (e: EntradaDoIndice | null | undefined, modificado: number | null | undefined): boolean => !e || (e.modificado ?? null) !== (modificado ?? null)
+/** refazer a entrada? (show nunca visto ou assinatura diferente) */
+export const precisaRefazer = (e: EntradaDoIndice | null | undefined, assinatura: string): boolean => !e || e.assinatura !== assinatura
+
+/** o indice com o "nao cabe" medido de um show numa lingua (o mesmo objeto se nada muda; null se a entrada nao tem a lingua) */
+export function comNaoCabe(indice: IndiceDasLinguas, id: string, codigo: CodigoLingua, n: number): IndiceDasLinguas | null {
+    const e = indice[id]
+    if (!e?.[codigo]) return null
+    if ((e[codigo]!.naoCabe || 0) === n) return indice
+    return { ...indice, [id]: { ...e, [codigo]: { ...e[codigo]!, naoCabe: n } } }
+}
 
 export function lerIndice(special: any): IndiceDasLinguas {
     const i = special?.aliancaLinguasIndice
@@ -192,24 +216,59 @@ export function resumoDoRoteiro(itens: ItemParaPilula[], cobertura: (id: string)
 
 // ---------------------------------------------------------------- o modelo irmao (§2)
 
-export type ProblemaDoModelo = null | "semIrmao" | "irmaoSumiu" | "semCaixa"
+export type ProblemaDoModelo = null | "semIrmao" | "irmaoSumiu" | "semCaixa" | "irmaoVelho" | "primeiroSemIrmao" | "semModelo" | "nenhumaSaida"
 export const TEXTO_DO_PROBLEMA: { [k in Exclude<ProblemaDoModelo, null>]: string } = {
     semIrmao: "o modelo de música não tem o modelo da 2ª língua",
     irmaoSumiu: "o modelo da 2ª língua não existe mais",
-    semCaixa: "o modelo da 2ª língua não tem a caixa da tradução"
+    semCaixa: "o modelo da 2ª língua não tem a caixa da tradução",
+    irmaoVelho: "o modelo de música mudou e o da 2ª língua ainda não foi refeito",
+    primeiroSemIrmao: "o modelo do 1º slide não tem o modelo da 2ª língua",
+    semModelo: "a música sai sem modelo nesta saída: a 2ª língua não tem onde entrar",
+    nenhumaSaida: "nenhuma saída mostra a 2ª língua (NDI, saída desligada ou coluna “não” no Visual)"
 }
 
-/** o modelo da musica de uma saida aponta um irmao que existe e tem a caixa 2? */
-export function problemaDoModelo(modeloId: string | null | undefined, templates: { [id: string]: any }): ProblemaDoModelo {
+/** o que do modelo de musica o irmao copia (sem o ponteiro para o irmao): mudou = o irmao esta velho */
+export function assinaturaDoModelo(m: any): string {
+    const settings = { ...(m?.settings || {}) }
+    delete settings.aliancaLingua
+    return hashCurto(JSON.stringify({ items: m?.items || [], settings }))
+}
+
+/** o modelo da musica de uma saida aponta um irmao que existe, tem a caixa 2 e esta em dia? (e o do 1o slide, se houver) */
+export function problemaDoModelo(modeloId: string | null | undefined, templates: { [id: string]: any }, primeiro = true): ProblemaDoModelo {
     const m = modeloId ? templates?.[modeloId] : null
-    if (!m) return null // saida sem modelo: mostra o slide como foi feito, a lingua nao tem onde entrar (nao e problema da lingua)
+    if (!m) return null // quem chama decide (saida "Sem modelo" = semModelo em problemaDoModeloNasSaidas)
     const irmaoId = m.settings?.aliancaLingua
-    if (!irmaoId) return "semIrmao"
+    if (!irmaoId) return primeiro ? "semIrmao" : "primeiroSemIrmao"
     const irmao = templates?.[irmaoId]
     if (!irmao) return "irmaoSumiu"
     const textos = (irmao.items || []).filter((i: any) => i && (i.type || "text") === "text")
     if (!textos.some((i: any) => i.aliancaLingua === true) && textos.length < 2) return "semCaixa"
+    const base = irmao.settings?.aliancaLinguaBase
+    if (base && base !== assinaturaDoModelo(m)) return "irmaoVelho"
+    // revisao 9: o 1o slide da musica usa o firstSlideTemplate (output.ts le o irmao DELE): sem irmao, o slide 1 sairia so PT calado
+    const p = m.settings?.firstSlideTemplate
+    if (primeiro && p && p !== modeloId && templates?.[p]) {
+        const q = problemaDoModelo(p, templates, false)
+        if (q) return q === "semIrmao" ? "primeiroSemIrmao" : q
+    }
     return null
+}
+
+/** os modelos (o de musica e o do 1o slide) que precisam de irmao novo ou refeito */
+export function modelosParaIrmao(modeloId: string | null | undefined, templates: { [id: string]: any }): string[] {
+    const r: string[] = []
+    const m = modeloId ? templates?.[modeloId] : null
+    if (!m) return r
+    const precisa = (id: string) => {
+        const t = templates[id]
+        const irmao = templates[t?.settings?.aliancaLingua]
+        return !irmao || irmao.settings?.aliancaLinguaBase !== assinaturaDoModelo(t)
+    }
+    if (precisa(modeloId!)) r.push(modeloId!)
+    const p = m.settings?.firstSlideTemplate
+    if (p && p !== modeloId && templates[p] && precisa(p)) r.push(p)
+    return r
 }
 
 // medidas do D3 (mockup2.html, medidas com a Archivo Condensed instalada)
@@ -235,7 +294,7 @@ const lerPx = (style: string, prop: string): number | null => {
 export function irmaoDoModelo(modelo: any, nome: string): any {
     const irmao = JSON.parse(JSON.stringify(modelo || {}))
     irmao.name = nome
-    irmao.settings = { ...(irmao.settings || {}), aliancaLinguaIrmao: true }
+    irmao.settings = { ...(irmao.settings || {}), aliancaLinguaIrmao: true, aliancaLinguaBase: assinaturaDoModelo(modelo) }
     delete irmao.settings.aliancaLingua
     delete irmao.settings.firstSlideTemplate
     const itens: any[] = Array.isArray(irmao.items) ? irmao.items : []
@@ -247,7 +306,11 @@ export function irmaoDoModelo(modelo: any, nome: string): any {
         const alt = lerPx(caixa.style, "height") ?? 0
         caixa.style = trocarCss(caixa.style || "", "height", `${Math.max(alt, IRMAO.altura)}px`)
         if (top + IRMAO.altura > 1080) caixa.style = trocarCss(caixa.style, "top", `${Math.max(0, 1080 - IRMAO.altura - 40)}px`)
-        for (const l of caixa.lines || []) for (const t of l.text || []) if (lerPx(t.style, "font-size") !== null) t.style = trocarCss(t.style, "font-size", `${IRMAO.ptPx}px`)
+        // revisao 11: o PT nunca CRESCE no irmao (modelo com PT menor que 76 fica como esta)
+        for (const l of caixa.lines || []) for (const t of l.text || []) {
+            const atual = lerPx(t.style, "font-size")
+            if (atual !== null && atual > IRMAO.ptPx) t.style = trocarCss(t.style, "font-size", `${IRMAO.ptPx}px`)
+        }
         const sombra = /text-shadow\s*:([^;]*)/i.exec(caixa.lines?.[0]?.text?.[0]?.style || "")?.[1]?.trim()
         const estilo = sombra ? trocarCss(ESTILO_L2, "text-shadow", sombra) : ESTILO_L2
         itens.push({ type: "text", aliancaLingua: true, style: "left:100px;top:760px;width:1720px;height:120px;opacity:0;", align: "", lines: [{ align: caixa.lines?.[0]?.align || "", text: [{ value: "Second language", style: estilo }] }] })
@@ -263,4 +326,14 @@ export function irmaoDoModelo(modelo: any, nome: string): any {
 export function filtrarPorLingua<T extends { id: string }>(linhas: T[], filtro: "" | "sem" | "com", ehMusica: (id: string) => boolean, temLinguaDe: (id: string) => boolean): T[] {
     if (!filtro) return linhas
     return linhas.filter((l) => ehMusica(l.id) && (filtro === "com") === temLinguaDe(l.id))
+}
+
+/** a resposta do servico (json[0] = [[traducao, original, ...], ...] por frase) em um texto so */
+
+export function juntarTraducao(json: any): string {
+    const partes = Array.isArray(json?.[0]) ? json[0] : []
+    return partes
+        .map((p: any) => (Array.isArray(p) && typeof p[0] === "string" ? p[0] : ""))
+        .join("")
+        .trim()
 }
