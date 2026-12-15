@@ -118,3 +118,44 @@ describe("renumeracoes", () => {
         expect(textoDoMonitor("renumerado", "Retorno", "T27C310")).toBeNull()
     })
 })
+
+describe("leva J: textos da cabine e do monitor so", () => {
+    it("cada estado novo do processo principal tem texto (senao viraria falha alta 'monitor-aviso-torto')", () => {
+        const estados = ["desconectado-um-monitor", "na-cabine-forcada", "na-cabine-partida", "na-cabine-principal", "na-cabine-ligada", "na-cabine-voltou", "na-cabine-fim", "arrasto-recusado", "alinhar-recusado"]
+        for (const e of estados) expect(textoDoMonitor(e, "Telão", "EPSON"), e).not.toBeNull()
+    })
+    it("principal no telao: fixo, diz que o telao continua no ar e ensina Win+Shift+seta", () => {
+        const t = textoDoMonitor("na-cabine-principal", "Telão", "EPSON")!
+        expect(t).toMatchObject({ nivel: "aviso", fixo: true })
+        expect(t.texto).toMatch(/telão continua no ar/)
+        expect(t.texto).toMatch(/Win\+Shift\+seta/)
+    })
+    it("forcada: vermelho fixo; partida: aviso fixo; volta: some sozinho", () => {
+        expect(textoDoMonitor("na-cabine-forcada", "Telão", "")).toMatchObject({ nivel: "erro", fixo: true })
+        expect(textoDoMonitor("na-cabine-partida", "Telão", "")).toMatchObject({ nivel: "aviso", fixo: true })
+        expect(textoDoMonitor("na-cabine-voltou", "Telão", "")).toMatchObject({ nivel: "info", fixo: false })
+    })
+    it("um monitor so (Win+P Duplicar): diz Win+P Estender e que Forcar nao resolve", () => {
+        const t = textoDoMonitor("desconectado-um-monitor", "Telão", "EPSON")!
+        expect(t).toMatchObject({ nivel: "erro", fixo: true })
+        expect(t.texto).toMatch(/Win\+P › Estender/)
+        expect(t.texto).toMatch(/Forçar saída não resolve/)
+        // revisao M6: o caminho de volta, na ordem
+        expect(t.texto).toMatch(/Ctrl\+O desliga as saídas, depois Win\+P › Estender/)
+    })
+    it("revisao M1: 'ligada' fala da SAIDA no lugar errado, nunca manda mover a janela do AliançaShow", () => {
+        const t = textoDoMonitor("na-cabine-ligada", "Retorno", "E2241")!
+        expect(t).toMatchObject({ nivel: "aviso", fixo: true })
+        expect(t.texto).not.toMatch(/Arraste esta janela/)
+        expect(t.texto).not.toMatch(/Win\+Shift\+seta/)
+        expect(t.texto).toMatch(/“Retorno” está ligado no monitor onde está o AliançaShow/)
+        expect(t.texto).toMatch(/Ctrl\+O/)
+    })
+    it("partida e forcada ensinam Ctrl+O (revisao M6)", () => {
+        expect(textoDoMonitor("na-cabine-partida", "Telão", "")!.texto).toMatch(/Ctrl\+O desliga as saídas/)
+        expect(textoDoMonitor("na-cabine-forcada", "Telão", "")!.texto).toMatch(/Ctrl\+O desliga as saídas/)
+    })
+    it("revisao B7: 'voltou' nao diz quem mudou de monitor", () => {
+        expect(textoDoMonitor("na-cabine-voltou", "Telão", "")!.texto).toBe("Telão: não está mais no mesmo monitor do AliançaShow.")
+    })
+})

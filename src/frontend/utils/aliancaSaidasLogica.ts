@@ -1,11 +1,13 @@
 // Configuracoes > Telas e saidas (C4): a parte pura do mapa das telas e da lista "Todas as saidas".
-import { acharMonitor } from "../../electron/output/aliancaMonitorLogica"
+import { acharMonitor, estaNaCabine, type AlvoDaSaida } from "../../electron/output/aliancaMonitorLogica"
 
 export type SaidaDoMapa = {
     enabled?: boolean
     name?: string
     screen?: string | null
     invisible?: boolean
+    /** false = a janela nao fica por cima (retorno/palco de proposito num canto da cabine) */
+    alwaysOnTop?: boolean
     stageOutput?: string
     ndi?: boolean
     blackmagic?: boolean
@@ -78,7 +80,8 @@ export function rotuloDaTela(tela: TelaDoSistema, saidas: { [id: string]: SaidaD
     const minha = donas.find(([id]) => id === escolhida)
     if (minha) return { nome: minha[1].name || "Saída", ocupadaPelaEscolhida: true }
     if (donas.length) return { nome: donas[0][1].name || "Saída", ocupadaPelaEscolhida: false }
-    return { nome: tela.internal ? "Cabine" : "Livre", ocupadaPelaEscolhida: false }
+    const ehCabine = cabine !== null ? String(tela.id) === String(cabine) : !!tela.internal
+    return { nome: ehCabine ? "Cabine" : "Livre", ocupadaPelaEscolhida: false }
 }
 
 /** a linha cinza de "Todas as saidas": "Monitor 2 + NDI", "só NDI · 1080p30", "Monitor 3 · palco “Palavra”" */
@@ -114,22 +117,25 @@ export function resumoDeRede(tipo: "blackmagic" | "rtmp" | "webrtc", s: { blackm
     return s.webrtcData?.url ? "com endereço" : "sem endereço"
 }
 
-/** a tela da cabine: a que contem o centro da janela principal; sem essa informacao, a tela interna (a mesma que o mapa chama de "Cabine") */
-export function telaDaCabine(telas: TelaDoSistema[], centro?: { x: number; y: number } | null): string | null {
-    if (centro) {
-        const dentro = telas.find((t) => centro.x >= t.bounds.x && centro.x < t.bounds.x + t.bounds.width && centro.y >= t.bounds.y && centro.y < t.bounds.y + t.bounds.height)
-        if (dentro) return String(dentro.id)
-        // o centro nao caiu em tela nenhuma (janela esticada entre monitores, lista velha): vale a tela MAIS PERTO dele, nunca "nenhuma" em silencio
-        const dist = (t: TelaDoSistema) => {
-            const dx = Math.max(t.bounds.x - centro.x, 0, centro.x - (t.bounds.x + t.bounds.width))
-            const dy = Math.max(t.bounds.y - centro.y, 0, centro.y - (t.bounds.y + t.bounds.height))
-            return dx * dx + dy * dy
-        }
-        const perto = [...telas].sort((a, b) => dist(a) - dist(b))[0]
-        if (perto) return String(perto.id)
-    }
-    const interna = telas.find((t) => t.internal)
-    return interna ? String(interna.id) : null
+/** leva J: o processo principal nao disse a cabine (sem resposta, ou sem janela principal): o gesto e RECUSADO, nunca liberado */
+export const TEXTO_CABINE_DESCONHECIDA = "Não deu para saber agora qual monitor é a cabine (onde está o AliançaShow). Tente de novo em um instante."
+
+/**
+ * leva J (TELAS): a recusa do GESTO que escolhe ou move uma saida para a cabine (mapa, Escolher tela, Avancado, Valores manuais). A regra e a de
+ * aliancaMonitorLogica.estaNaCabine: monitor escolhido pelo id; bounds soltos pelo centro. `cabine` undefined/null = nao sei = recusa.
+ * Saida so de rede (invisible) nunca e recusada (bounds 0,0 do NDI caem na cabine e nao tapam nada).
+ * Revisao M3 (decisao do coordenador, a confirmar com o André): a janela que NAO fica por cima (alwaysOnTop false) segue f70b32a: so o MAPA a
+ * recusa (`mapa: true`); Escolher tela, Avancado e Valores manuais aceitam a cabine para ela, e o processo principal nao avisa.
+ */
+export function recusaDaCabine(s: SaidaDoMapa, alvo: AlvoDaSaida, telas: TelaDoSistema[], cabine: string | null | undefined, como: { mapa?: boolean } = {}): string | null {
+    if (s.invisible) return null
+    if (s.alwaysOnTop === false && !como.mapa) return null
+    if (cabine === undefined || cabine === null) return TEXTO_CABINE_DESCONHECIDA
+    if (!estaNaCabine(alvo, telas, cabine)) return null
+    const nome = s.name || "Esta saída"
+    if (telas.length === 1) return `Só há um monitor ligado, e ele é a cabine (onde está o AliançaShow): “${nome}” taparia os controles. Ligue outro monitor (Win+P › Estender) ou use uma saída só NDI.`
+    const n = ordenarTelas(telas).findIndex((t) => String(t.id) === String(cabine)) + 1
+    return `O Monitor ${n} é a tela da cabine, onde está o AliançaShow. “${nome}” não pode ir para lá: taparia os controles. Escolha outro monitor.`
 }
 
 export type PodeMover = { ok: true } | { ok: false; motivo: string }
@@ -143,7 +149,8 @@ export function podeMover(id: string, saidas: { [id: string]: SaidaDoMapa & { bo
     if (s.invisible) return { ok: false, motivo: `“${nome}” é só de rede (NDI, WebRTC, RTMP ou Blackmagic): não tem janela para mover.` }
     if (s.boundsLocked) return { ok: false, motivo: `“${nome}” está com a posição travada (cadeado em Tela de saída). Destrave antes de mover.` }
     if (ocupaATela(s, tela, telas, saidas, cabine)) return { ok: false, motivo: `“${nome}” já está no Monitor ${n}.` }
-    if (cabine !== null && String(tela.id) === cabine) return { ok: false, motivo: `O Monitor ${n} é a tela da cabine, onde está esta janela: a saída taparia a interface.` }
+    const naCabine = cabine !== null ? recusaDaCabine(s, { monitorId: tela.id }, telas, cabine, { mapa: true }) : null
+    if (naCabine) return { ok: false, motivo: naCabine }
     const dona = Object.entries(saidas).find(([oid, o]) => oid !== id && o.enabled !== false && !o.invisible && ocupaATela(o, tela, telas, saidas, cabine))
     if (dona) return { ok: false, motivo: `O Monitor ${n} já é de “${dona[1].name || "outra saída"}”. Mova aquela saída primeiro.` }
     return { ok: true }

@@ -81,6 +81,27 @@ export function textoDoMonitor(estado: string, saida: string, monitor: string): 
             return { texto: `${saida}: a escala do Windows no monitor ${monitor} mudou desde que a saída foi posta lá. Confira o tamanho.`, nivel: "aviso", fixo: false }
         case "sem-monitor":
             return { texto: `${saida}: escolha o monitor desta saída em Configurações › Saídas (ela ainda está em coordenadas soltas e pode cair no monitor errado se o Windows trocar a ordem).`, nivel: "aviso", fixo: false }
+        // leva J (TELAS)
+        case "desconectado-um-monitor":
+            return { texto: `${saida}: monitor ${monitor} desconectado, e o Windows está mostrando um monitor só (Duplicar, ou só um ligado). Para voltar: Ctrl+O desliga as saídas, depois Win+P › Estender. Forçar saída não resolve. A saída volta sozinha quando o monitor dela aparecer.`, nivel: "erro", fixo: true }
+        // revisao B7: a principal foi parar no monitor do telao (arrasto, Win+Shift+seta, ou o monitor da cabine dormiu/desligou)
+        case "na-cabine-principal":
+            return { texto: `A janela do AliançaShow está no monitor do telão “${saida}”${monitor ? ` (${monitor})` : ""}; o telão continua no ar. Leve o AliançaShow de volta para o monitor da cabine (arraste, ou Win+Shift+seta); se o monitor da cabine apagou, ligue-o de novo.`, nivel: "aviso", fixo: true }
+        // revisao M1: aqui o AliançaShow JA esta na cabine; quem esta no lugar errado e a SAIDA (nunca mandar mover a janela do AliançaShow)
+        case "na-cabine-ligada":
+            return { texto: `“${saida}” está ligado no monitor onde está o AliançaShow${monitor ? ` (${monitor})` : ""} e tapa os controles. Desligue (Ctrl+O desliga as saídas) ou escolha outra tela para “${saida}” em Configurações › Telas e saídas.`, nivel: "aviso", fixo: true }
+        case "na-cabine-partida":
+            return { texto: `“${saida}” abriu no monitor onde está o AliançaShow${monitor ? ` (${monitor})` : ""}, como estava salvo, e está no ar. Se não for de propósito: Ctrl+O desliga as saídas; depois escolha outra tela para a saída em Configurações › Telas e saídas. Com um monitor só, use Win+P › Estender.`, nivel: "aviso", fixo: true }
+        case "na-cabine-forcada":
+            return { texto: `“${saida}” foi FORÇADA no monitor do AliançaShow${monitor ? ` (${monitor})` : ""} e está tapando os controles. Para tirar: Ctrl+O desliga as saídas, ou escolha outra tela para a saída.`, nivel: "erro", fixo: true }
+        case "na-cabine-voltou":
+            return { texto: `${saida}: não está mais no mesmo monitor do AliançaShow.`, nivel: "info", fixo: false }
+        case "na-cabine-fim":
+            return { texto: `${saida}: desligada; não está mais no monitor do AliançaShow.`, nivel: "info", fixo: false }
+        case "arrasto-recusado":
+            return { texto: `${saida}: o monitor ${monitor || "da cabine"} é onde está o AliançaShow. A janela da saída voltou para onde estava.`, nivel: "aviso", fixo: false }
+        case "alinhar-recusado":
+            return { texto: `${saida}: "Alinhar com a tela" escolheria o monitor ${monitor || "da cabine"}, onde está o AliançaShow. A saída ficou onde estava; escolha a tela dela em Configurações › Telas e saídas.`, nivel: "aviso", fixo: false }
         case "fora-das-telas":
             return { texto: `${saida}: a janela não está em nenhum monitor. Escolha a tela em Configurações › Saídas.`, nivel: "aviso", fixo: false }
     }

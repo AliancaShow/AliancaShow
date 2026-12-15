@@ -6,17 +6,26 @@
     import { OUTPUT } from "../../../../types/Channels"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain } from "../../../IPC/main"
-    import { activePopup, alertMessage, currentOutputSettings, outputs, popupData } from "../../../stores"
+    import { activePopup, currentOutputSettings, outputs, popupData } from "../../../stores"
     import { send } from "../../../utils/request"
+    import { pedirCabine } from "../../../utils/aliancaCabine"
+    import { recusaDaCabine, TEXTO_CABINE_DESCONHECIDA } from "../../../utils/aliancaSaidasLogica"
     import { keysToID, sortByName } from "../../helpers/array"
     import Icon from "../../helpers/Icon.svelte"
     import { toggleOutputs } from "../../helpers/output"
     import Screens from "../../settings/Screens.svelte"
 
-    const erro = $alertMessage === "error.display"
+    // leva J (revisao B2): o ramo "error.display" saiu: o processo principal nao manda mais esse alerta (o toggle nunca esconde pela cabine)
     const ativar = !!$popupData.activateOutput
-    alertMessage.set("")
     popupData.set({})
+    // leva J (TELAS, B2 da 2a critica): "Valores manuais" (o botao daqui e o do Avancado, Screens.svelte) recebe a recusa da cabine pelo
+    // popupData, que nao e limpo ao trocar de popup. Sem ela, ChangeOutputValues recusa alto (saida com janela). Revisao B3: le a cabine DE NOVO
+    // a cada pedido (o popup pode estar aberto quando a principal muda de monitor, e esta janela ja pode ter fechado).
+    popupData.set({ recusarCabine: async (s: any, bounds: { x: number; y: number; width: number; height: number }) => {
+        const c = await pedirCabine()
+        if (!c || c.cabine === null) return TEXTO_CABINE_DESCONHECIDA
+        return recusaDaCabine(s || {}, { bounds }, c.telas as any, c.cabine)
+    } })
 
     $: lista = sortByName(keysToID($outputs))
     $: if (lista.length && (!$currentOutputSettings || !$outputs[$currentOutputSettings])) currentOutputSettings.set(lista[0].id)
@@ -27,17 +36,27 @@
     type Monitor = { id: number; label?: string; internal?: boolean; bounds: { x: number; y: number; width: number; height: number } }
     let monitores: Monitor[] = []
     let carregando = true
-    onMount(async () => {
-        const d: Monitor[] = (await requestMain(Main.GET_DISPLAYS)) || []
+    /** leva J: a cabine vem do processo principal; null = nao sei (sem resposta: falha alta ja dada) = o gesto e recusado com texto */
+    let cabineId: string | null = null
+    let recusa = ""
+    /** revisao B3: a cabine e as telas lidas de novo no clique (nao so ao abrir) */
+    async function lerCabine() {
+        const c = await pedirCabine()
+        cabineId = c ? c.cabine : null
+        const d: Monitor[] = ((c?.telas as Monitor[]) || (await requestMain(Main.GET_DISPLAYS)) || []) as Monitor[]
         monitores = d.sort((a, b) => a.bounds.x - b.bounds.x).sort((a, b) => Number(!!b.internal) - Number(!!a.internal))
+    }
+    onMount(async () => {
+        await lerCabine()
         carregando = false
     })
 
     const mesmo = (a: any, b: any) => !!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
     // saida sem "screen" gravado: acha pelo retangulo (igual ao Screens)
+    // leva J (M1): abrir o popup nunca grava `screen` = cabine (nem quando nao se sabe a cabine)
     $: if (saidaId && !saida.screen && monitores.length) {
         const m = monitores.find((a) => mesmo(a.bounds, saida.bounds))
-        if (m) outputs.update((a: any) => ((a[saidaId].screen = m.id.toString()), a))
+        if (m && !recusaDaCabine(saida, { monitorId: m.id }, monitores, cabineId)) outputs.update((a: any) => ((a[saidaId].screen = m.id.toString()), a))
     }
     $: escolhido = saida.screen ? String(saida.screen) : monitores.find((a) => mesmo(a.bounds, saida.bounds))?.id?.toString() || ""
 
@@ -46,8 +65,19 @@
         return lista.filter((o: any) => o.id !== saidaId && o.enabled && !o.stageOutput && !o.ndi && (String(o.screen || "") === m.id.toString() || mesmo(o.bounds, m.bounds))).map((o: any) => o.name)
     }
 
-    function escolher(m: Monitor) {
+    const ehCabine = (m: Monitor, _c: string | null) => cabineId !== null && String(m.id) === cabineId
+    /** o Avancado (Screens.svelte) pergunta antes de gravar; a cabine e lida de novo (revisao B3) */
+    const recusarTela = async (tela: Monitor) => {
+        await lerCabine()
+        return recusaDaCabine(saida, { monitorId: tela.id }, monitores, cabineId)
+    }
+
+    async function escolher(m: Monitor) {
         if (travada || !saidaId) return
+        // leva J: a cabine e recusada ANTES de gravar, com o motivo na tela; revisao B3: a cabine lida de novo no clique
+        await lerCabine()
+        recusa = recusaDaCabine(saida, { monitorId: m.id }, monitores, cabineId) || ""
+        if (recusa) return
         const jaEra = escolhido === m.id.toString()
         const b = m.bounds
         outputs.update((a: any) => {
@@ -78,15 +108,16 @@
 {#if avancado}
     <div class="avancado">
         <button class="jb fantasma voltar" on:click={() => (avancado = false)}><Icon id="back" size={0.85} white /> Voltar</button>
-        <Screens activateOutput={ativar} />
+        <Screens activateOutput={ativar} recusar={recusarTela} />
     </div>
 {:else}
     <div class="pergunta" data-janela="monitor">
         <h3>Em qual monitor fica {saida.name ? `a saída "${saida.name}"` : "esta saída"}?</h3>
-        {#if erro}
-            <p class="erro">O monitor desta saída não foi encontrado. Escolha outro.</p>
-        {:else if saida.boundsLocked}
+        {#if saida.boundsLocked}
             <p>A posição está travada. Destrave para trocar de monitor.</p>
+        {/if}
+        {#if recusa}
+            <p class="erro" data-acao="monitor-recusa">{recusa}</p>
         {/if}
 
         <div class="cartoes">
@@ -95,9 +126,10 @@
             {:else}
                 {#each monitores as m, i (m.id)}
                     {@const outros = usadoPor(m, $outputs)}
-                    <button class="cartao" class:escolhido={escolhido === m.id.toString()} disabled={travada} data-acao="monitor-{i + 1}" on:click={() => escolher(m)}>
+                    {@const cab = ehCabine(m, cabineId)}
+                    <button class="cartao" class:escolhido={escolhido === m.id.toString()} class:cabine={cab} disabled={travada} data-acao="monitor-{i + 1}" data-cabine={cab ? "sim" : undefined} on:click={() => escolher(m)}>
                         <span class="num">{i + 1}</span>
-                        <span class="nome">{m.label || (m.internal ? "Tela do PC" : "Monitor")}{m.internal ? " · este PC" : ""}</span>
+                        <span class="nome">{m.label || (m.internal ? "Tela do PC" : "Monitor")}{m.internal ? " · este PC" : ""}{cab ? " · cabine (AliançaShow)" : ""}</span>
                         <span class="det">{m.bounds.width}×{m.bounds.height}{outros.length ? ` · ${outros.join(", ")}` : ""}</span>
                         {#if escolhido === m.id.toString()}<Icon id="check" size={0.85} white />{/if}
                     </button>
@@ -152,6 +184,11 @@
     .cartao.escolhido {
         border-color: var(--luz-texto);
         background: var(--luz-campo);
+    }
+    /* leva J: o monitor da cabine (onde esta o AliancaShow): clicar explica a recusa */
+    .cartao.cabine {
+        border-style: dashed;
+        color: var(--luz-mudo);
     }
     .cartao:disabled {
         cursor: default;

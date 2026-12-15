@@ -1,7 +1,7 @@
 import type { BrowserWindow, Rectangle } from "electron"
 import { screen } from "electron"
 import { mainWindow, toApp } from "../.."
-import { MAIN, OUTPUT } from "../../../types/Channels"
+import { OUTPUT } from "../../../types/Channels"
 import type { Output } from "../../../types/Output"
 import { aoAlternar, destinoRegistrado, ligarMonitores } from "../aliancaMonitorSaida"
 import { OutputHelper } from "../OutputHelper"
@@ -14,14 +14,14 @@ export class OutputVisibility {
 
         data.outputs.forEach((output) => {
             const force = !!(data.force || output.boundsLocked)
-            const newState = OutputVisibility.toggleOutput(output, data.state, force, data.autoStartup, data.autoPosition)
+            const newState = OutputVisibility.toggleOutput(output, data.state, force, data.autoStartup, data.autoPosition, !!data.force)
             newStates.push({ id: output.id, active: newState })
         })
 
         toApp(OUTPUT, { channel: "OUTPUT_STATE", data: newStates })
     }
 
-    static toggleOutput(output: Output & { id: string }, state: boolean, force?: boolean, autoStartup?: boolean, autoPosition?: boolean) {
+    static toggleOutput(output: Output & { id: string }, state: boolean, force?: boolean, autoStartup?: boolean, autoPosition?: boolean, forcadaPeloOperador = false) {
         if (!output?.id) return false
 
         let window: BrowserWindow = OutputHelper.getOutput(output.id)?.window
@@ -48,15 +48,16 @@ export class OutputVisibility {
             esconder: (janela) => this.hideWindow(janela),
             posicionar: (id, b) => OutputBounds.updateBounds({ id, bounds: b })
         })
-        if (aoAlternar(output as any, state === true).tipo === "desconectado" && state === true) {
+        if (aoAlternar(output as any, state === true, { forcada: forcadaPeloOperador, partida: !!autoStartup }).tipo === "desconectado" && state === true) {
             if (window.isVisible()) this.hideWindow(window)
             return true
         }
 
         let bounds: Rectangle = this.resolveOutputBounds(output, autoPosition && !force)
-        const windowNotCoveringMain = this.amountCovered(bounds, mainWindow!.getBounds()) < 0.5
 
-        if (state === true && (force || window.isAlwaysOnTop() === false || windowNotCoveringMain)) {
+        // AliancaShow leva J (TELAS): ligar NUNCA esconde por cobrir a janela principal (Ctrl+O, pilula, Companion, partida): a saida no monitor
+        // da cabine aparece e o aviso fixo vem de aoAlternar (aliancaMonitorSaida). Antes escondia aqui e o reavaliar mostrava de novo na cabine.
+        if (state === true) {
             this.showWindow(window, output.alwaysOnTop !== false)
 
             OutputHelper.Bounds.updateBounds({ id: output.id, bounds })
@@ -66,7 +67,6 @@ export class OutputVisibility {
             // returning to capture-only: render at the configured resolution (DPI-corrected)
             OutputBounds.updateBounds({ id: output.id, bounds: output.bounds })
 
-            if (state === true && !autoStartup) toApp(MAIN, { channel: "ALERT", data: "error.display" })
             return false
         }
     }

@@ -1,6 +1,7 @@
 // Configuracoes > Telas e saidas (C4): mapa das telas e lista "Todas as saidas". Parte pura.
 import { describe, expect, it } from "vitest"
-import { estadoDaSaida, monitorDesconectado, numeroDaTela, ocupaATela, ordenarTelas, podeMover, resumoDaSaida, resumoDeRede, rotuloDaTela, tamanhoProprio, telaDaCabine } from "./aliancaSaidasLogica"
+import { estadoDaSaida, monitorDesconectado, numeroDaTela, ocupaATela, ordenarTelas, podeMover, resumoDaSaida, resumoDeRede, rotuloDaTela, tamanhoProprio, recusaDaCabine, TEXTO_CABINE_DESCONHECIDA } from "./aliancaSaidasLogica"
+import { monitorDaCabine, monitorDaJanela } from "../../electron/output/aliancaMonitorLogica"
 
 const T = (id: number, x: number, internal = false) => ({ id, internal, bounds: { x, y: 0, width: 1920, height: 1080 } })
 const telas = [T(30, 3840), T(10, 0, true), T(20, 1920)]
@@ -63,14 +64,16 @@ describe("resumo das secoes raras", () => {
     })
 })
 
+// leva J: a cabine vem do processo principal (monitorDaCabine, maior area da janela). Os casos de 7e7dd1b continuam, com uma janela 2x2 no centro.
+const telaDaCabine = (ts: any[], centro: { x: number; y: number } | null) => (centro ? (monitorDaCabine({ x: centro.x - 1, y: centro.y - 1, width: 2, height: 2 }, ts)?.id ?? null) : null)
+
 describe("podeMover e a tela da cabine (revisao do PR #41, achado 1)", () => {
     const T2 = (id: number, x: number, internal = false) => ({ id, internal, bounds: { x, y: 0, width: 1920, height: 1080 } })
     const ts = [T2(10, 0, true), T2(20, 1920), T2(30, 3840)]
     const saidas: any = { tel: { name: "Telão", screen: "20" }, ret: { name: "Retorno", screen: "30" }, ndi: { name: "NDI", invisible: true, ndi: true }, trav: { name: "Travada", screen: "20", boundsLocked: true }, off: { name: "Desligada", enabled: false, screen: "30" } }
-    it("a cabine e a tela que contem o centro da janela principal; sem o centro, a interna", () => {
+    it("leva J: a cabine e a do processo principal (monitorDaCabine): o centro da janela; sem janela, nenhuma (o gesto e recusado)", () => {
         expect(telaDaCabine(ts, { x: 2500, y: 400 })).toBe("20")
-        expect(telaDaCabine(ts, null)).toBe("10")
-        expect(telaDaCabine([T2(20, 1920)], null)).toBeNull()
+        expect(telaDaCabine(ts, null)).toBeNull()
     })
     it("1, 2 e 3 monitores, com x negativo e escala diferente: a cabine e a tela que tem o centro da janela", () => {
         const M = (id: number, x: number, y: number, w: number, h: number) => ({ id, internal: false, bounds: { x, y, width: w, height: h } })
@@ -87,7 +90,10 @@ describe("podeMover e a tela da cabine (revisao do PR #41, achado 1)", () => {
         expect(telaDaCabine([M(1, 0, 0, 1280, 720), M(2, 1280, 0, 1920, 1080)], { x: 640, y: 360 })).toBe("1")
     })
     it("centro fora de todas as telas: vale a mais perto (nunca nenhuma, em silencio)", () => {
-        const tres = [{ id: 7, internal: false, bounds: { x: -1080, y: 0, width: 1080, height: 1920 } }, { id: 8, internal: false, bounds: { x: 1920, y: 0, width: 1920, height: 1080 } }]
+        const tres = [
+            { id: 7, internal: false, bounds: { x: -1080, y: 0, width: 1080, height: 1920 } },
+            { id: 8, internal: false, bounds: { x: 1920, y: 0, width: 1920, height: 1080 } }
+        ]
         expect(telaDaCabine(tres, { x: 960, y: 516 })).toBe("7")
         expect(telaDaCabine(tres, { x: 1500, y: 516 })).toBe("8")
     })
@@ -186,5 +192,49 @@ describe("monitor com numero novo depois de reiniciar (G9)", () => {
         expect(numeroDaTela(DEZ_8, cab, { cab }, String(C.id))).toBe(0)
         const outra = { name: "Outra", screen: "45356701", aliancaMonitor: { id: "45356701", nome: "T27C310", dx: 0, dy: 0 } }
         expect(monitorDesconectado(ret, DEZ_8, { ret, outra })).toBe("T27C310")
+    })
+})
+
+describe("leva J: recusaDaCabine (o gesto que escolhe/move a saida)", () => {
+    const ts = [T(10, 0, true), T(20, 1920), T(30, 3840)]
+    const tel = { name: "Telão", screen: "20" }
+    it("monitor escolhido = cabine: recusa com o numero e o motivo", () => {
+        expect(recusaDaCabine(tel, { monitorId: 10 }, ts, "10")).toMatch(/Monitor 1 é a tela da cabine.*Telão/)
+        expect(recusaDaCabine(tel, { monitorId: 20 }, ts, "10")).toBeNull()
+    })
+    it("valores manuais (bounds soltos): pelo centro", () => {
+        expect(recusaDaCabine(tel, { bounds: { x: 0, y: 0, width: 1920, height: 1080 } }, ts, "10")).toMatch(/cabine/)
+        expect(recusaDaCabine(tel, { bounds: { x: 1900, y: 0, width: 1920, height: 1080 } }, ts, "10")).toBeNull()
+    })
+    it("nao sei a cabine (sem resposta / sem janela principal): RECUSA, nunca libera", () => {
+        expect(recusaDaCabine(tel, { monitorId: 20 }, ts, null)).toBe(TEXTO_CABINE_DESCONHECIDA)
+        expect(recusaDaCabine(tel, { monitorId: 20 }, ts, undefined)).toBe(TEXTO_CABINE_DESCONHECIDA)
+    })
+    it("saida so de rede (NDI, bounds 0,0 = cabine): nunca recusa (trocar a resolucao do NDI grava)", () => {
+        const ndi = { name: "NDI", invisible: true, bounds: { x: 0, y: 0, width: 1280, height: 720 } }
+        expect(recusaDaCabine(ndi, { bounds: { x: 0, y: 0, width: 1920, height: 1080 } }, ts, "10")).toBeNull()
+        expect(recusaDaCabine(ndi, { monitorId: 10 }, ts, null)).toBeNull()
+    })
+    it("um monitor so (notebook, Win+P Duplicar): texto proprio", () => {
+        expect(recusaDaCabine(tel, { monitorId: 10 }, [T(10, 0, true)], "10")).toMatch(/Só há um monitor.*Win\+P/)
+    })
+    it("revisao M3: janela que nao fica por cima: so o mapa recusa (f70b32a)", () => {
+        const retorno = { name: "Retorno", alwaysOnTop: false }
+        expect(recusaDaCabine(retorno, { monitorId: 10 }, ts, "10")).toBeNull()
+        expect(recusaDaCabine(retorno, { bounds: { x: 0, y: 0, width: 640, height: 360 } }, ts, "10")).toBeNull()
+        expect(recusaDaCabine(retorno, { monitorId: 10 }, ts, "10", { mapa: true })).toMatch(/cabine/)
+        expect(podeMover("r", { r: retorno } as any, ts[0], ts, "10").ok).toBe(false)
+    })
+    it("revisao M2: x = 1900 e aceito pela recusa e carimbado no projetor (mesma regra)", () => {
+        const b = { x: 1900, y: 0, width: 1920, height: 1080 }
+        expect(recusaDaCabine(tel, { bounds: b }, ts, "10")).toBeNull()
+        expect(monitorDaJanela(b, ts as any)!.id).toBe("20")
+    })
+    it("podeMover usa a mesma recusa", () => {
+        expect((podeMover("tel", { tel } as any, ts[0], ts, "10") as any).motivo).toBe(recusaDaCabine(tel, { monitorId: 10 }, ts, "10"))
+    })
+    it("o mapa chama de Cabine a tela da cabine (nao so a interna)", () => {
+        expect(rotuloDaTela(T(20, 1920), {}, "", ts, "20").nome).toBe("Cabine")
+        expect(rotuloDaTela(T(10, 0, true), {}, "", ts, "20").nome).toBe("Livre")
     })
 })

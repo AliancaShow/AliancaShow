@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ehNossa, filtrarJanelas, guardarPorUmTempo, hwndDoId, resolverJanela } from "./aliancaJanelaLogica"
+import { ehNossa, filtrarJanelas, fontesDaGaveta, guardarPorUmTempo, hwndDoId, resolverJanela } from "./aliancaJanelaLogica"
 
 const salvo = { fonteId: "window:100:0", name: "Bloco de notas", icone: "sha-np" }
 
@@ -107,5 +107,34 @@ describe("guardarPorUmTempo (MEDIO-2)", () => {
         await expect(f()).rejects.toThrow()
         await expect(f()).rejects.toThrow()
         expect(n).toBe(2)
+    })
+})
+
+describe("leva J: fontesDaGaveta (Midia > Entradas > Telas e Janelas)", () => {
+    it("telas: display_id e a marca da cabine", () => {
+        const r = fontesDaGaveta(
+            "screen",
+            [
+                { id: "screen:0:0", name: "Tela 1", display_id: "111" },
+                { id: "screen:1:0", name: "Tela 2", display_id: "222" }
+            ],
+            [],
+            "111"
+        )
+        expect(r).toEqual([
+            { id: "screen:0:0", name: "Tela 1", display_id: "111", cabine: true },
+            { id: "screen:1:0", name: "Tela 2", display_id: "222", cabine: false }
+        ])
+    })
+    it("telas sem cabine conhecida: nenhuma marcada", () => {
+        expect(fontesDaGaveta("screen", [{ id: "screen:0:0", name: "Tela 1", display_id: "111" }], [], null)[0].cabine).toBe(false)
+    })
+    it("janelas: sem as nossas (a principal e as saidas, comparadas pelo hwnd) e sem o DevTools", () => {
+        const fontes = [
+            { id: "window:100:0", name: "AliançaShow" },
+            { id: "window:200:0", name: "Bloco de notas" },
+            { id: "window:300:0", name: "Developer Tools - x" }
+        ]
+        expect(fontesDaGaveta("window", fontes, ["window:100:1"], null)).toEqual([{ id: "window:200:0", name: "Bloco de notas" }])
     })
 })

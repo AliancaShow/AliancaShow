@@ -7,6 +7,13 @@
 export const ALIANCA_MONITOR_REGISTRO = "ALIANCA_MONITOR_REGISTRO"
 /** processo principal -> janela principal: o monitor de uma saida sumiu, voltou, ou foi achado pelo nome com numero novo ("renumerado", G9) */
 export const ALIANCA_MONITOR_AVISO = "ALIANCA_MONITOR_AVISO"
+/** leva J: janela principal -> processo principal (resposta pelo mesmo canal, ao remetente): qual monitor e a CABINE agora, e as telas */
+export const ALIANCA_MONITOR_CABINE = "ALIANCA_MONITOR_CABINE"
+
+/** a tela como a janela principal a usa (o `Display` do Electron, com `internal`, que a JanelaMonitor usa para ordenar) */
+export type TelaDaCabine = { id: number | string; label?: string; internal?: boolean; bounds: { x: number; y: number; width: number; height: number }; scaleFactor?: number }
+/** `cabine` null = a janela principal nao existe (ou a leitura falhou): quem recusa trata como "nao sei" e RECUSA, nunca libera */
+export type RespostaCabine = { cabine: string | null; telas: TelaDaCabine[] }
 
 /**
  * o monitor de uma saida de tamanho proprio (o LED 896x320) e a posicao da janela DENTRO dele, em pixels logicos (como `bounds`).
@@ -27,7 +34,12 @@ export type RegistroMonitor = {
     alwaysOnTop?: boolean
 }
 
-export type EstadoMonitor = "desconectado" | "voltou" | "sem-monitor" | "escala" | "renumerado"
+/**
+ * leva J (TELAS): "desconectado-um-monitor" = desconectado com um monitor so (Win+P Duplicar); "na-cabine-*" = saida NO AR no monitor da
+ * janela principal (nunca escondida; o motivo escolhe o texto), "na-cabine-voltou"/"na-cabine-fim" = acabou (a principal saiu / a saida
+ * desligou); "arrasto-recusado"/"alinhar-recusado" = gesto que levaria a saida para a cabine.
+ */
+export type EstadoMonitor = "desconectado" | "desconectado-um-monitor" | "voltou" | "sem-monitor" | "escala" | "renumerado" | "na-cabine-forcada" | "na-cabine-partida" | "na-cabine-principal" | "na-cabine-ligada" | "na-cabine-voltou" | "na-cabine-fim" | "arrasto-recusado" | "alinhar-recusado"
 
 export type AvisoMonitor = {
     outputId: string

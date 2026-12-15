@@ -1,6 +1,7 @@
 import { screen, type BrowserWindow, type Rectangle } from "electron"
 import { toApp } from "../.."
 import { OUTPUT } from "../../../types/Channels"
+import { alinharNaCabine } from "../aliancaMonitorSaida"
 import { OutputHelper } from "../OutputHelper"
 
 export class OutputBounds {
@@ -92,6 +93,9 @@ export class OutputBounds {
                 const savedDisplay = displays.find((d) => d.id.toString() === output.screen)
                 if (savedDisplay) targetDisplay = savedDisplay
             }
+
+            // AliancaShow leva J (TELAS, G5): o monitor da cabine nunca e escolhido por aqui: a saida fica como esta (nem screen, nem MOVE); aviso so se visivel
+            if (alinharNaCabine(outputId, targetDisplay.id, output.window.isVisible())) return
 
             output.screen = targetDisplay.id.toString()
 

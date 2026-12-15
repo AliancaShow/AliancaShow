@@ -1,7 +1,8 @@
 <script lang="ts">
     import { OUTPUT } from "../../../../types/Channels"
     import type { Output } from "../../../../types/Output"
-    import { activePopup, currentOutputSettings, outputs, special } from "../../../stores"
+    import { activePopup, currentOutputSettings, outputs, popupData, special } from "../../../stores"
+    import { falhaAlta } from "../../../utils/aliancaFalha"
     import { send } from "../../../utils/request"
     import HRule from "../../input/HRule.svelte"
     import InputRow from "../../input/InputRow.svelte"
@@ -35,8 +36,36 @@
         getCurrentOutput(currentOutput.id)
     }
 
-    function updateBounds(type: string | object, value?: number) {
+    // AliancaShow leva J (TELAS): saida com janela nao vai para o monitor da cabine por aqui; a recusa (aliancaSaidasLogica.recusaDaCabine) vem
+    // da JanelaMonitor pelo popupData, ANTES de gravar. Sem ela: recusa alta (nunca passa calado). Saida so de rede (NDI) nem consulta.
+    // A recusa pode ser assincrona (le a cabine de novo). Recusado: `campos` muda e os campos sao recriados com o valor do store (revisao B1:
+    // o campo nao fica mostrando o numero recusado).
+    let recusa = ""
+    let campos = 0
+    async function updateBounds(type: string | object, value?: number) {
         const bounds = typeof type === "object" ? type : { [type]: value }
+        recusa = ""
+        if (currentOutput && !currentOutput.invisible) {
+            const id = currentOutput.id
+            const recusar = $popupData?.recusarCabine
+            const b: any = { ...(currentOutput.bounds || {}), ...bounds }
+            const novos = { x: Number(b.x) || 0, y: Number(b.y) || 0, width: Number(b.width) || 0, height: Number(b.height) || 0 }
+            if (typeof recusar !== "function") {
+                recusa = "Abra os valores manuais pela janela “Em qual monitor fica…” da saída: daqui não dá para conferir o monitor da cabine."
+                falhaAlta("valores-sem-recusa", "Valores manuais aberto sem a recusa da cabine; nada gravado")
+                getCurrentOutput(id)
+                campos++
+                return
+            }
+            const motivo = await recusar(currentOutput, novos)
+            if (!currentOutput || currentOutput.id !== id) return
+            if (motivo) {
+                recusa = motivo
+                getCurrentOutput(id)
+                campos++
+                return
+            }
+        }
         updateOutput("bounds", { ...currentOutput?.bounds, ...bounds })
         updateOutput("screen", null)
         setTimeout(() => send(OUTPUT, ["UPDATE_BOUNDS"], currentOutput), 10)
@@ -105,20 +134,26 @@
     {/if}
 </div>
 
+{#if recusa}
+    <p class="alianca-recusa" data-acao="valores-recusa">{recusa}</p>
+{/if}
+
 {#if !currentOutput?.invisible}
-    <HRule title="settings.position" />
+    {#key campos}
+        <HRule title="settings.position" />
 
-    <InputRow>
-        <MaterialNumberInput label="edit.x (px)" value={currentOutput?.bounds?.x || 0} min={-10000} on:change={(e) => updateBounds("x", e.detail)} />
-        <MaterialNumberInput label="edit.y (px)" value={currentOutput?.bounds?.y || 0} min={-10000} on:change={(e) => updateBounds("y", e.detail)} />
-    </InputRow>
+        <InputRow>
+            <MaterialNumberInput label="edit.x (px)" value={currentOutput?.bounds?.x || 0} min={-10000} on:change={(e) => updateBounds("x", e.detail)} />
+            <MaterialNumberInput label="edit.y (px)" value={currentOutput?.bounds?.y || 0} min={-10000} on:change={(e) => updateBounds("y", e.detail)} />
+        </InputRow>
 
-    <HRule title="edit.size" />
+        <HRule title="edit.size" />
 
-    <InputRow>
-        <MaterialNumberInput label="edit.width (px)" disabled={!!currentOutput?.forcedResolution} value={currentOutput?.bounds?.width || 0} min={40} on:change={(e) => updateBounds("width", e.detail)} />
-        <MaterialNumberInput label="edit.height (px)" disabled={!!currentOutput?.forcedResolution} value={currentOutput?.bounds?.height || 0} min={40} on:change={(e) => updateBounds("height", e.detail)} />
-    </InputRow>
+        <InputRow>
+            <MaterialNumberInput label="edit.width (px)" disabled={!!currentOutput?.forcedResolution} value={currentOutput?.bounds?.width || 0} min={40} on:change={(e) => updateBounds("width", e.detail)} />
+            <MaterialNumberInput label="edit.height (px)" disabled={!!currentOutput?.forcedResolution} value={currentOutput?.bounds?.height || 0} min={40} on:change={(e) => updateBounds("height", e.detail)} />
+        </InputRow>
+    {/key}
 {:else}
     <MaterialButton class="popup-options {moreOptions ? 'active' : ''}" icon="options" iconSize={1.3} title={moreOptions ? "actions.close" : "create_show.more_options"} on:click={() => (moreOptions = !moreOptions)} white />
 
@@ -139,3 +174,10 @@
         <p><T id="context.force_outputs" /></p>
     </Button>
 {/if} -->
+
+<style>
+    .alianca-recusa {
+        color: var(--luz-laranja);
+        margin: 6px 0;
+    }
+</style>
