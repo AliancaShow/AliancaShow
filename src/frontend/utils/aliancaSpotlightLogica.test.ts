@@ -8,8 +8,10 @@ describe("spotlight: referencia de versiculo", () => {
     it('"Rm 8:28", "Romanos 8 28" e "Jo 3.16"', () => {
         expect(lerReferencia("Rm 8:28")).toEqual({ livro: 45, nomeDoLivro: "Romanos", capitulo: 8, versiculos: [28, 28] })
         expect(lerReferencia("Romanos 8 28")).toEqual({ livro: 45, nomeDoLivro: "Romanos", capitulo: 8, versiculos: [28, 28] })
-        expect(lerReferencia("Jo 3.16")).toEqual({ livro: 43, nomeDoLivro: "João", capitulo: 3, versiculos: [16, 16] })
-        expect(lerReferencia("jo 3,16")?.livro).toBe(43)
+        // leva K (nomeSempre): "Jo" e Jó; João por extenso
+        expect(lerReferencia("Jo 3.16")).toEqual({ livro: 18, nomeDoLivro: "Jó", capitulo: 3, versiculos: [16, 16] })
+        expect(lerReferencia("jo 3,16")?.livro).toBe(18)
+        expect(lerReferencia("joao 3,16")?.livro).toBe(43)
     })
     it("livro numerado, intervalo, capitulo inteiro e comeco do nome", () => {
         expect(lerReferencia("1 Co 13:4-7")).toEqual({ livro: 46, nomeDoLivro: "1 Coríntios", capitulo: 13, versiculos: [4, 7] })
@@ -20,10 +22,11 @@ describe("spotlight: referencia de versiculo", () => {
         expect(lerReferencia("Apoc 21:4")?.livro).toBe(66)
         expect(lerReferencia("Gn 1:1")?.livro).toBe(1)
     })
-    it("Jó com acento e Jo sem acento", () => {
+    it("Jó com acento e Jo sem acento: os dois são Jó (leva K, nomeSempre); João por extenso", () => {
         expect(lerReferencia("Jó 1:1")?.livro).toBe(18)
         expect(lerReferencia("Job 1:1")?.livro).toBe(18)
-        expect(lerReferencia("Jo 1:1")?.livro).toBe(43)
+        expect(lerReferencia("Jo 1:1")?.livro).toBe(18)
+        expect(lerReferencia("João 1:1")?.livro).toBe(43)
     })
     it("o que nao e referencia vira nulo", () => {
         for (const t of ["", "Romanos", "bondade de deus", "Jesus 3", "Rm 0", "Rm 8:0", "8:28", "Aos Teus Pés 2"]) expect(lerReferencia(t), t).toBeNull()

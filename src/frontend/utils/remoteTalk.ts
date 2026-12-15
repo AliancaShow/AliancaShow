@@ -16,6 +16,7 @@ import { REMOTE } from "./../../types/Channels"
 import { actions, actionTags, activePage, activeProject, activeShow, activeTimers, audioChannelsData, categories, connections, dictionary, folders, language, openedFolders, outLocked, outputs, overlayCategories, overlays, playerVideos, projects, remotePassword, runningActions, scriptures, shows, showsCache, styles, templateCategories, templates, timers, variables, variableTags } from "./../stores"
 import { lastClickTime } from "./common"
 import { outSemFoto } from "./aliancaFoto"
+import { gancho } from "./aliancaGanchos"
 import { translateText } from "./language"
 import { send } from "./request"
 import { sendData, setConnectedState } from "./sendData"
@@ -235,25 +236,18 @@ export const receiveREMOTE: any = {
 
         try {
             if (searchType === "reference") {
-                // Use bookSearch for reference parsing (e.g., "John 3:16")
-                const result = jsonBible.bookSearch(searchTerm)
-                if (result) {
-                    // Get book name if we have book number
-                    let bookName: string | null = null
-                    if (result.book) {
-                        const bookObj = jsonBible.data.books.find((b: any) => b.number === result.book || b.id === result.book)
-                        bookName = bookObj?.name || null
-                    }
-                    msg.data.searchResults = {
-                        type: "reference",
-                        autocompleted: result.autocompleted || undefined,
-                        book: result.book || null,
-                        bookName: bookName,
-                        chapter: result.chapter || null,
-                        verses: result.verses || []
-                    }
+                // AliancaShow (leva K, A4): a mesma conta do painel (gancho resolverReferenciaBiblica), nao o bookSearch da json-bible ("jo" virava
+                // Jó por acaso). As `opcoes` vao SEMPRE (tambem no ok): "jo 3 16" lista Jó 3:16 e João 3:16, como a conta local do celular; capitulo
+                // sem versiculo ("jo 3") vem com versiculos vazios e la so abre o capitulo. Recusou: found:false com o motivo
+                const livros = jsonBible.data?.books || []
+                const r = gancho("resolverReferenciaBiblica", () => ({ ok: false, motivo: "naoEReferencia", texto: "a busca de livros não está ligada nesta janela", opcoes: [] }))(searchTerm, livros)
+                const nomeDo = (n: number) => livros.find((b: any) => Number(b.number) === n)?.name || null
+                const opcoes = r.opcoes.map((o) => ({ book: o.livro, bookName: nomeDo(o.livro), chapter: o.capitulo, verses: o.versiculos }))
+                if (r.ok) {
+                    msg.data.searchResults = { type: "reference", book: r.livro, bookName: nomeDo(r.livro), chapter: r.capitulo, verses: r.versiculos, opcoes }
                 } else {
-                    msg.data.searchResults = { type: "reference", found: false }
+                    console.warn("[biblia] celular:", r.texto)
+                    msg.data.searchResults = { type: "reference", found: false, motivo: r.motivo, texto: r.texto, opcoes }
                 }
             } else {
                 // Use textSearch for content search (minimum 3 characters)

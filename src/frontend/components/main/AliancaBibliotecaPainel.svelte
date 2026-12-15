@@ -196,7 +196,7 @@
         {/if}
         <!-- cabine 26/nov: um X para limpar a busca e voltar a mostrar tudo (aparece so com texto) -->
         <div class="buscaCaixa">
-            <input bind:this={campo} class="busca search edit drawer_search" type="text" placeholder="Buscar música, trecho da letra ou versículo" spellcheck="false" autocomplete="off" bind:value={$buscaDaBiblioteca} />
+            <input bind:this={campo} class="busca search edit drawer_search" type="text" placeholder={$activeDrawerTab === "scripture" ? "jo 3 16 · Sl 23 · 1 Co 13" : "Buscar música, trecho da letra ou versículo"} spellcheck="false" autocomplete="off" bind:value={$buscaDaBiblioteca} />
             {#if $buscaDaBiblioteca}
                 <button class="limpar" data-acao="limpar-busca" data-title="Limpar a busca" aria-label="Limpar a busca" tabindex="-1" on:mousedown|preventDefault on:click={() => (buscaDaBiblioteca.set(""), campo?.focus())}>✕</button>
             {/if}

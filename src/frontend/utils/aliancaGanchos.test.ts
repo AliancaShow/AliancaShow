@@ -23,6 +23,11 @@ describe("ganchos (Onda 3, cortes C3-C6)", () => {
         expect(gancho("copiaSemSirvo", (c) => c)(copia, () => "x")).toBe(copia)
         expect(lista().some((f) => f.origem === "gancho-sem-registro:copiaSemSirvo")).toBe(true)
     })
+    it("leva K (A2): resolverReferenciaBiblica sem registro recusa (nada ao ar) e grita", () => {
+        const r = gancho("resolverReferenciaBiblica", () => ({ ok: false, motivo: "naoEReferencia", texto: "a busca de livros não está ligada nesta janela", opcoes: [] }))("jo 3 16", [])
+        expect(r).toMatchObject({ ok: false, motivo: "naoEReferencia" })
+        expect(lista().some((f) => f.origem === "gancho-sem-registro:resolverReferenciaBiblica")).toBe(true)
+    })
     it("registrar duas vezes: fica o primeiro e avisa alto", () => {
         registrarGanchos({ naoSaiDoProjeto: () => true })
         registrarGanchos({ naoSaiDoProjeto: () => false })

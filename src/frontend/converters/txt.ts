@@ -164,7 +164,7 @@ export function convertText({ name = "", origin = "", category = null, text, noF
     }
 
     const selectedIndex = get(activeShow)?.index === undefined ? undefined : get(activeShow)!.index! + 1
-    history({ id: "UPDATE", newData: { data: show, remember: { project: get(activeProject), index: selectedIndex } }, oldData: { id: showId }, location: { page: "show", id: "show" } })
+    history({ id: "UPDATE", newData: { data: show, remember: open ? { project: get(activeProject), index: selectedIndex } : undefined }, oldData: { id: showId }, location: { page: "show", id: "show" } })
 
     return { id: showId, show }
 }

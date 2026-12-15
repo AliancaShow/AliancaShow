@@ -345,8 +345,9 @@ S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.activeDrawerTa
         await esperar(1800)
         return JSON.parse(await dom(`JSON.stringify([...document.querySelectorAll('[data-acao=spotlight] .linha[data-tipo=versiculo]')].map(l=>({sel:l.classList.contains('sel'), aviso:l.classList.contains('aviso'), x:l.innerText.split(String.fromCharCode(10)).join(' | ')})))`))
     }
-    let v = await versiculos("Jo 3:16")
-    ok("D1 \"Jo 3:16\" lista UM resultado por Biblia instalada (2), cada um com o trecho dela", v.length === 2 && /NVI/.test(v[0].x) && /Porque Deus tanto amou/.test(v[0].x) && /ARA/.test(v[1].x) && /de tal maneira/.test(v[1].x), JSON.stringify(v))
+    // leva K (André 15/dez, nomeSempre): "Jo" e Jó em todo lugar; o caso aqui e João 3:16, escrito por extenso
+    let v = await versiculos("João 3:16")
+    ok("D1 \"João 3:16\" lista UM resultado por Biblia instalada (2), cada um com o trecho dela", v.length === 2 && /NVI/.test(v[0].x) && /Porque Deus tanto amou/.test(v[0].x) && /ARA/.test(v[1].x) && /de tal maneira/.test(v[1].x), JSON.stringify(v))
     ok("D1 o 1o resultado e a Biblia em uso (NVI) e ja nasce selecionado", v[0].sel === true && v[1].sel === false)
     await print("d1-duas-biblias")
     await tecla(j, "ArrowDown"); await esperar(200)
@@ -357,13 +358,13 @@ S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.activeDrawerTa
     ok("D1 Enter na 2a Biblia poe no ar o TEXTO DA ARA (\"de tal maneira\"), nao o da NVI", /de tal maneira/.test(noAr) && !/tanto amou/.test(noAr), String(noAr).slice(0, 160))
     ok("D1 a Biblia em uso NAO mudou: a pasta Biblia voltou para a NVI (a escolha valeu so para aquele versiculo)", (await dom(`get(S.drawerTabsData).scripture?.activeSubTab`)) === "nvi", await dom(`get(S.drawerTabsData).scripture?.activeSubTab`))
     await j.ev(`S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a}); S.drawerTabsData.update(a=>{a.scripture={...(a.scripture||{}),activeSubTab:"nvi"};return a}); await esp(400); return 1`)
-    v = await versiculos("Jo 3:16")
+    v = await versiculos("João 3:16")
     await tecla(j, "Enter"); await esperar(1200)
     ok("D1 Enter direto (sem ↓) continua abrindo a Biblia em uso (NVI)", (await dom(`get(S.drawerTabsData).scripture?.activeSubTab`)) === "nvi" && (await dom(`get(S.outputs).default?.out?.slide?.id ?? null`)) !== null, await dom(`get(S.drawerTabsData).scripture?.activeSubTab`))
     await j.ev(`S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a}); S.quickSearchActive.set(false); S.scriptures.update(a=>{delete a.ara; return a}); return 1`)
     // com a ARA como Biblia em uso, ela vem primeiro
     await j.ev(`S.scriptures.update(a=>({...a, ara:{name:"ARA",id:"ara"}})); S.drawerTabsData.update(a=>{a.scripture={...(a.scripture||{}),activeSubTab:"ara"};return a}); await esp(300); return 1`)
-    v = await versiculos("Jo 3:16")
+    v = await versiculos("João 3:16")
     ok("D1 a Biblia em uso e sempre a 1a (com a ARA aberta, a ARA vem antes da NVI)", v.length === 2 && /ARA/.test(v[0].x) && /NVI/.test(v[1].x), JSON.stringify(v))
     await j.ev(`S.quickSearchActive.set(false); S.scriptures.update(a=>{delete a.ara; return a}); S.drawerTabsData.update(a=>{a.scripture={...(a.scripture||{}),activeSubTab:"nvi"};return a}); return 1`)
 } catch (e) {

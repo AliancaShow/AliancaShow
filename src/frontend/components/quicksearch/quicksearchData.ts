@@ -66,7 +66,7 @@ export async function getBibleResults(searchValue: string) {
 
     // Reference Search
     // Leva J: a json-bible lia "jo 3 16" como Jó (o nome "Jó" sem acento casa exato com "jo" antes da abreviatura de João). A mesma conta da
-    // pasta Bíblia (aliancaBibliaLivrosLogica): "jo" e João, com Jó logo depois; ambiguo ("ma 5") lista um resultado por livro, nenhum escolhido
+    // pasta Bíblia (aliancaBibliaLivrosLogica): "jo" e Jó (nomeSempre, leva K), com João logo depois; ambiguo ("ma 5") lista um resultado por livro, nenhum escolhido
     // calado; capitulo ou versiculo que a Biblia nao tem nao vira resultado (a json-bible abriria o capitulo 1 com o numero pedido).
     const chaves = montarChaves(bibleData.data?.books as any)
     for (const ref of referenciasDaBusca(interpretarBusca(searchValue, chaves), chaves)) {

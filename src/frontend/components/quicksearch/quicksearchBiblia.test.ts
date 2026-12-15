@@ -35,11 +35,12 @@ vi.mock("../helpers/array", () => ({ sortObjectNumbers: (x: any) => x }))
 import { getBibleResults } from "./quicksearchData"
 
 describe("getBibleResults: referência com a conta da pasta Bíblia", () => {
-    it('"jo 3 16" abre João 3:16 (antes: Jó), com Jó 3:16 logo depois', async () => {
+    it('"jo 3 16" abre Jó 3:16 (leva K, André 15/dez: "nomeSempre"), com João 3:16 logo depois', async () => {
         const r = (await getBibleResults("jo 3 16")).filter((x) => x.type === "bible")
-        expect(r.map((x) => x.name)).toEqual(["João 3:16", "Jó 3:16"])
-        expect(r[0].data).toEqual({ reference: { book: 43, chapter: 3, verses: [[16]] }, play: true })
-        expect(r[0].description).toBe("João 3:16")
+        expect(r.map((x) => x.name)).toEqual(["Jó 3:16", "João 3:16"])
+        expect(r[0].data).toEqual({ reference: { book: 18, chapter: 3, verses: [[16]] }, play: true })
+        expect(r[0].description).toBe("Jó 3:16")
+        expect(r[1].data).toEqual({ reference: { book: 43, chapter: 3, verses: [[16]] }, play: true })
     })
     it('capítulo que a Bíblia não tem: nenhum resultado de referência ("jo 33 16")', async () => {
         expect((await getBibleResults("jo 33 16")).filter((x) => x.type === "bible")).toEqual([])
