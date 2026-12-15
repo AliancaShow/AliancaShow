@@ -145,3 +145,52 @@ export function planoDoFundo(
     if (!indices.length) return { segurar: null, fimEntrada }
     return { segurar: { indices, atraso: atrasoDeSegurar(c.espera, duracao, atrasoEntrada), semFade: entraSemFade(c.agora, c.fimAnterior) }, fimEntrada }
 }
+
+// Leva K (15/dez, fade da Bíblia): o cruzado SOMA o velho e o novo de cada caixa. Cada caixa do slide (um índice) vive numa "vaga" isolada
+// (SlideContent: `.cruzado`, isolation) e as camadas que entram são compostas com `mix-blend-mode: plus-lighter`: com o velho a 1−s e o novo
+// a s, o que é IGUAL nos dois (painel, nome da versão, a parte igual da referência, a imagem do modelo) fica constante; o que muda dissolve.
+// Antes (source-over) o igual caía até ~25 % no meio do fade e a camada de baixo aparecia. Quem chama: SlideItemTransition.svelte.
+
+/** Só dá para somar quando a troca é só de opacidade (fade, none ou sem duração): slide/escala/giro mexem na posição e a soma passaria de 1 */
+export function trocaSoDeOpacidade(t: any): boolean {
+    if (!t) return true
+    const tipo = t.type || "fade"
+    return tipo === "fade" || tipo === "none" || !(Number(t.duration ?? 500) > 0)
+}
+
+/** A entrada que está em curso numa vaga: quando o fade começa e termina (ms, relógio do performance.now) e o jeito dele */
+export type EntradaNaVaga = { inicioFade: number; fim: number; duracao: number; easing: string; tipo: string; fundo: boolean }
+
+export function entradaNaVaga(t: any, agora: number, fundo = false): EntradaNaVaga {
+    const duracao = Number(t?.duration ?? 500) || 0
+    const inicioFade = agora + (Number(t?.delay) || 0)
+    return { inicioFade, fim: inicioFade + duracao, duracao, easing: t?.easing || "sine", tipo: t?.type || "fade", fundo }
+}
+
+/**
+ * Setas rápidas: o novo que chega enquanto o anterior ainda ENTRAVA (na espera do autosize ou no meio do fade) herda o horário dele: o atraso
+ * vira `inicioFade − agora` (negativo = começa no meio do fade, na mesma opacidade em que o anterior estava) e o anterior some quando o novo
+ * entra. O velho que estava inteiro continua saindo no ritmo dele, que já casava com o do anterior: a soma das opacidades fica 1 e a tela nunca
+ * fica só com o fundo. Devolve o atraso, ou null quando não herda (o anterior já entrou, outro tipo/duração/jeito, ou a imagem segurada do G2).
+ */
+export function atrasoHerdado(t: any, anterior: EntradaNaVaga | null | undefined, agora: number, fundo = false): number | null {
+    if (!t || !anterior || fundo || anterior.fundo) return null
+    if (agora >= anterior.fim) return null
+    if ((t.type || "fade") !== anterior.tipo || (Number(t.duration ?? 500) || 0) !== anterior.duracao || (t.easing || "sine") !== anterior.easing) return null
+    if (!trocaSoDeOpacidade(t)) return null
+    return anterior.inicioFade - agora
+}
+
+/** Folga (ms) do alinhamento: diferença maior entre o começo dos dois fades é de propósito (fadeInOffset gravado, showTimer) e fica */
+export const FOLGA_DO_ALINHAMENTO = 150
+
+/**
+ * O novo e o velho de uma vaga só somam 1 se os dois fades começam no MESMO instante. O novo nasce depois do velho começar a sair (os
+ * setTimeout do SlideContent e a montagem das caixas, dezenas de ms numa troca pesada), então começa atrasado. Devolve quanto ADIANTAR (ms,
+ * >= 0) cada um: só se adianta a que começaria depois (o Svelte tira a animação no fim que ele calculou; adiantar nunca passa desse fim).
+ */
+export function ajusteDoFade(inicioNovo: number, inicioVelho: number, folga = FOLGA_DO_ALINHAMENTO): { novo: number; velho: number } {
+    const d = inicioNovo - inicioVelho
+    if (!Number.isFinite(d) || Math.abs(d) > folga || d === 0) return { novo: 0, velho: 0 }
+    return d > 0 ? { novo: d, velho: 0 } : { novo: 0, velho: -d }
+}

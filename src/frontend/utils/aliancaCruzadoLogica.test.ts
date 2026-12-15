@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { atrasoDeSegurar, atrasoSemAutoSize, duracaoDeEntrada, ehItemDeFundo, entraSemFade, esperaParaMostrar, fundoDoIndice, planoDoFundo, quemSomeDeVez, seguradasCobertas, TETO_SEGURAR, trocaDeFundo } from "./aliancaCruzadoLogica"
+import { ajusteDoFade, atrasoDeSegurar, atrasoHerdado, atrasoSemAutoSize, duracaoDeEntrada, ehItemDeFundo, entradaNaVaga, entraSemFade, esperaParaMostrar, FOLGA_DO_ALINHAMENTO, fundoDoIndice, planoDoFundo, quemSomeDeVez, seguradasCobertas, TETO_SEGURAR, trocaDeFundo, trocaSoDeOpacidade } from "./aliancaCruzadoLogica"
 
 describe("esperaParaMostrar (E3)", () => {
     it("sem fadeInOffset gravado: cruzado (0)", () => {
@@ -178,5 +178,69 @@ describe("revisão do G2", () => {
     it("duração 0 no slide mas fade global na imagem: ainda segura", () => {
         expect(planoDoFundo(A, A, { ...base, duracao: 0 }).segurar?.indices).toEqual([0])
         expect(planoDoFundo(A, A, { ...base, duracao: 0, duracaoGlobal: 0 }).segurar).toBe(null)
+    })
+})
+
+describe("trocaSoDeOpacidade (leva K)", () => {
+    it("fade, none, sem duração ou sem transição: soma", () => {
+        expect(trocaSoDeOpacidade({ type: "fade", duration: 500 })).toBe(true)
+        expect(trocaSoDeOpacidade({ type: "none", duration: 0 })).toBe(true)
+        expect(trocaSoDeOpacidade({ duration: 500 })).toBe(true)
+        expect(trocaSoDeOpacidade({ type: "slide", duration: 0 })).toBe(true)
+        expect(trocaSoDeOpacidade(null)).toBe(true)
+    })
+    it("slide, escala, giro e desfoque com duração: não soma", () => {
+        for (const type of ["slide", "scale", "spin", "blur"]) expect(trocaSoDeOpacidade({ type, duration: 500 })).toBe(false)
+    })
+})
+
+describe("atrasoHerdado (leva K, setas rápidas)", () => {
+    const fade = { type: "fade", duration: 500, easing: "sine" }
+    // o anterior entrou no instante 1000 com a espera do autosize (490): o fade dele vai de 1490 a 1990
+    const anterior = entradaNaVaga({ ...fade, delay: 490 }, 1000)
+    it("entradaNaVaga: início e fim do fade", () => {
+        expect(anterior).toEqual({ inicioFade: 1490, fim: 1990, duracao: 500, easing: "sine", tipo: "fade", fundo: false })
+    })
+    it("o anterior ainda na espera: o novo começa o fade no mesmo instante que ele começaria", () => {
+        expect(atrasoHerdado({ ...fade, delay: 490 }, anterior, 1150)).toBe(340)
+    })
+    it("o anterior no meio do fade: atraso negativo (o novo começa no meio, na mesma opacidade)", () => {
+        expect(atrasoHerdado({ ...fade, delay: 490 }, anterior, 1700)).toBe(-210)
+    })
+    it("o anterior já entrou inteiro: troca nova, sem herança", () => {
+        expect(atrasoHerdado({ ...fade, delay: 490 }, anterior, 1990)).toBe(null)
+        expect(atrasoHerdado({ ...fade, delay: 490 }, anterior, 2500)).toBe(null)
+    })
+    it("outra duração, outro jeito, outro tipo ou troca que não é só de opacidade: sem herança", () => {
+        expect(atrasoHerdado({ ...fade, duration: 800 }, anterior, 1150)).toBe(null)
+        expect(atrasoHerdado({ ...fade, easing: "linear" }, anterior, 1150)).toBe(null)
+        const slide = entradaNaVaga({ type: "slide", duration: 500, easing: "sine" }, 1000)
+        expect(atrasoHerdado({ type: "slide", duration: 500, easing: "sine" }, slide, 1150)).toBe(null)
+    })
+    it("a imagem segurada do G2 (de um lado ou do outro) não herda: o G2 cuida dela", () => {
+        expect(atrasoHerdado(fade, anterior, 1150, true)).toBe(null)
+        expect(atrasoHerdado(fade, entradaNaVaga(fade, 1000, true), 1150)).toBe(null)
+    })
+    it("sem anterior ou sem transição: sem herança", () => {
+        expect(atrasoHerdado(fade, null, 1150)).toBe(null)
+        expect(atrasoHerdado(null, anterior, 1150)).toBe(null)
+    })
+    it("valores padrão do custom (fade, 500, sine) contam como iguais", () => {
+        expect(atrasoHerdado({ delay: 490 }, entradaNaVaga({ delay: 490 }, 1000), 1100)).toBe(390)
+    })
+})
+
+describe("ajusteDoFade (leva K)", () => {
+    it("o novo começa depois do velho (montagem lenta): adianta o novo", () => {
+        expect(ajusteDoFade(1055, 1000)).toEqual({ novo: 55, velho: 0 })
+    })
+    it("o novo começa antes (490 contra 500): adianta o velho", () => {
+        expect(ajusteDoFade(990, 1000)).toEqual({ novo: 0, velho: 10 })
+    })
+    it("juntos: nada; diferença de propósito (fadeInOffset 50 %, showTimer): nada", () => {
+        expect(ajusteDoFade(1000, 1000)).toEqual({ novo: 0, velho: 0 })
+        expect(ajusteDoFade(1250, 1000)).toEqual({ novo: 0, velho: 0 })
+        expect(ajusteDoFade(1000, 1000 + FOLGA_DO_ALINHAMENTO + 1)).toEqual({ novo: 0, velho: 0 })
+        expect(ajusteDoFade(NaN, 1000)).toEqual({ novo: 0, velho: 0 })
     })
 })

@@ -11,6 +11,7 @@
     import { SlideTimeline } from "../../timeline/SlideTimeline"
     import SlideItemTransition from "../transitions/SlideItemTransition.svelte"
     import { esperaParaMostrar, fundoDoIndice, planoDoFundo } from "../../../utils/aliancaCruzadoLogica"
+    import { ancoraDaVaga } from "../../../utils/aliancaCruzado"
     import type { SegurarFundo } from "../../../utils/aliancaCruzadoLogica"
 
     export let outputId: string
@@ -138,6 +139,18 @@
     // AliançaShow leva E (E3): o grupo das caixas de texto deste slide para o "não empilhar textos" (aliancaCruzado.ts)
     // AliançaShow leva G (G2): `seguradas` = as imagens de tela cheia velhas que estão seguradas por baixo (SlideItemTransition as registra)
     const grupoCruzado = { seguradas: new Set<HTMLElement>() }
+    // AliançaShow leva K (fade da Bíblia): uma VAGA por índice. O velho e o novo da mesma caixa ficam na mesma caixa isolada (.cruzado) e somam
+    // (a caixa é criada fora do Svelte, logo depois da âncora: quando o item some, por exemplo no limpar, o que ainda sai continua saindo)
+    // (plus-lighter, no SlideItemTransition): o que é igual nos dois lados não perde brilho no meio do fade. Vale para a Bíblia da gaveta (slide
+    // "temp", onde o G2 não entra), a do roteiro e as músicas. A imagem segurada do G2 continua por baixo, sem somar
+    const vagas = new Map<number, object>()
+    function vagaDe(indice: number) {
+        let v = vagas.get(indice)
+        if (!v) vagas.set(indice, (v = {}))
+        return v
+    }
+    // item com mix-blend-mode próprio (mídia "screen", "multiply"...) mistura com o que está por baixo do slide: a caixa dele não isola (nem soma)
+    const comMistura = (item: Item) => !!(item as any)?.blend && (item as any).blend !== "normal"
     // AliançaShow leva G (G2): a imagem de tela cheia do modelo não cruza, só o texto (aliancaCruzadoLogica.planoDoFundo)
     let segurarFundo: SegurarFundo | null = null
     let fimEntradaFundo: number | null = null
@@ -204,6 +217,13 @@
         if (!Object.keys(customTemplate).length && out?.id === "temp") customTemplate = $templates[$scriptureSettings.template] || {}
 
         return slideHasAutoSizeItem(customTemplate)
+    }
+
+    // AliançaShow leva K (fade da Bíblia): a Bíblia da gaveta troca de versículo no MESMO slide "temp" (sem id nem index), então nada acima via
+    // troca e o G2 (a imagem de tela cheia do modelo segurada por baixo) não valia nela. Itens diferentes no "temp" = troca, como nos shows
+    function trocaDeVersiculo() {
+        if (outSlide?.id !== "temp" || current.outSlide?.id !== "temp") return false
+        return JSON.stringify(current.currentSlide?.items || null) !== JSON.stringify(currentSlide?.items || null)
     }
 
     let isClearingToEmpty = false
@@ -294,7 +314,7 @@
         persistentItems = newPersistentItems
 
         // between
-        const isDifferentSlide = current.currentSlide?.id !== currentSlide?.id || current.outSlide?.index !== outSlide?.index || current.outSlide?.id !== outSlide?.id
+        const isDifferentSlide = current.currentSlide?.id !== currentSlide?.id || current.outSlide?.index !== outSlide?.index || current.outSlide?.id !== outSlide?.id || trocaDeVersiculo()
         if (isDifferentSlide && currentItems.length && currentSlide.items.length) transitioningBetween = true
         const fundo = planoDoFundo(currentItems, currentSlide.items, { entre: isDifferentSlide, limpando: isClearing, duracao: currentTransitionDuration, duracaoGlobal: transitionEnabled ? Number(betweenClearingTransition?.duration ?? 500) || 0 : 0, espera: waitToShow, atrasoEntrada: incomingNeedsAutoSize ? 500 : 0, agora: Date.now(), fimAnterior: fimEntradaFundo })
         segurarFundo = fundo.segurar
@@ -471,9 +491,11 @@
             />
         {:else}
             <!-- Transitioning item: render with animation wrapper inside {#key} -->
+            <!-- leva K: a vaga desta caixa (o velho e o novo dela somam numa caixa isolada logo depois desta âncora, aliancaCruzado.levarParaAVaga) -->
+            <span class="vaga-ancora" use:ancoraDaVaga={{ vaga: vagaDe(index), isolar: !comMistura(item) }}></span>
             {#key show}
                 {#if show}
-                    <SlideItemTransition {grupoCruzado} segurarFundo={fundoDoIndice(segurarFundo, index)} {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} currentSlide={current.currentSlide} {item} outSlide={current.outSlide} lines={current.lines} currentStyle={current.currentStyle} let:customSlide let:customItem let:customLines let:customOut let:transition>
+                    <SlideItemTransition {grupoCruzado} vaga={vagaDe(index)} segurarFundo={fundoDoIndice(segurarFundo, index)} {preview} {transitionEnabled} {transitioningBetween} {isClearing} {incomingNeedsAutoSize} globalTransition={transition} currentSlide={current.currentSlide} {item} outSlide={current.outSlide} lines={current.lines} currentStyle={current.currentStyle} let:customSlide let:customItem let:customLines let:customOut let:transition>
                         <Textbox
                             backdropFilter={current.slideData?.["backdrop-filter"] || ""}
                             chords={customItem.chords?.enabled}
@@ -510,6 +532,11 @@
 {/if}
 
 <style>
+    /* leva K: só marca o lugar da vaga (a caixa dela vem logo depois, criada pelo aliancaCruzado) */
+    .vaga-ancora {
+        display: none;
+    }
+
     /* park precompute textboxes far off-screen so they never flash during transitions */
     .autosize-precompute {
         position: absolute;

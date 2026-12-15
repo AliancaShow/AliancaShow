@@ -5,9 +5,9 @@
     import { clone } from "../../helpers/array"
     import { getStyleTemplate, slideHasAutoSizeItem } from "../../helpers/output"
     import OutputTransition from "./OutputTransition.svelte"
-    import { caixaComecouASair } from "../../../utils/aliancaCruzado"
-    import { atrasoSemAutoSize, ehItemDeFundo, seguradasCobertas } from "../../../utils/aliancaCruzadoLogica"
-    import type { SegurarNoIndice } from "../../../utils/aliancaCruzadoLogica"
+    import { alinharComOVelho, assumiu, caixaComecouASair, herdarRelogio, levarParaAVaga } from "../../../utils/aliancaCruzado"
+    import { atrasoHerdado, atrasoSemAutoSize, ehItemDeFundo, entradaNaVaga, seguradasCobertas, trocaSoDeOpacidade } from "../../../utils/aliancaCruzadoLogica"
+    import type { EntradaNaVaga, SegurarNoIndice } from "../../../utils/aliancaCruzadoLogica"
     // import { onMount } from "svelte"
 
     export let globalTransition: Transition
@@ -26,6 +26,9 @@
     export let grupoCruzado: object | null = null
     // AliançaShow leva G (G2): a troca segura a imagem de tela cheia do modelo (`aqui` = neste índice; só o SlideContent passa). Vai como ARGUMENTO no {@const}
     export let segurarFundo: SegurarNoIndice | null = null
+    // AliançaShow leva K (fade da Bíblia): a vaga desta caixa (um índice do slide, no SlideContent). O velho e o novo da caixa SOMAM dentro
+    // dela (plus-lighter) e o novo que chega com o anterior ainda entrando herda o horário dele (aliancaCruzadoLogica.atrasoHerdado)
+    export let vaga: { entrando?: (EntradaNaVaga & { el: HTMLElement }) | null; saindo?: HTMLElement | null; saidaSoOpacidade?: boolean; ancora?: HTMLElement | null; caixa?: HTMLElement | null; isolar?: boolean } | null = null
 
     let currentlyTransitioning: { [key: string]: any } = {}
 
@@ -165,14 +168,52 @@
         return { ...t, delay: atrasoSemAutoSize(t.delay, transitioning.inAutoSizeDelay, true) }
     }
 
+    // leva K: a entrada desta camada, calculada UMA vez (no render que a monta; o Svelte cria o in: com ela no mesmo flush). Com o anterior ainda
+    // entrando, herda o horário dele (atraso negativo = começa no meio do fade). A imagem segurada do G2 fica de fora (ela já não cruza)
+    function comHeranca(transitioning: any, t: Transition | null): Transition | null {
+        if (!t || !vaga) return t
+        if (transitioning.entradaDaVaga) return transitioning.entradaDaVaga
+        const fundo = transitioningBetween && !!segurarFundo?.aqui
+        const anterior = vaga.entrando?.el?.isConnected && vaga.entrando.el.style.visibility !== "hidden" ? vaga.entrando : null
+        const atraso = atrasoHerdado(t, anterior, performance.now(), fundo)
+        transitioning.entradaDaVaga = atraso === null ? t : { ...t, delay: atraso }
+        transitioning.herdouEntrada = atraso !== null
+        transitioning.fundoNaVaga = fundo
+        return transitioning.entradaDaVaga
+    }
+    const comMistura = (i: Item) => !!(i as any)?.blend && (i as any).blend !== "normal"
+    // leva K: a camada entrou. Se herdou, esta segue o relógio REAL da anterior (que ainda entrava), que some agora, no mesmo quadro em que esta aparece na opacidade dela.
+    // As camadas só de opacidade somam com o que já está na vaga (plus-lighter); a imagem segurada do G2 e as outras transições ficam no normal
+    function entrou(e: Event, transitioning: any) {
+        const el = (e?.currentTarget || e?.target) as HTMLElement | null
+        const t = transitioning?.entradaDaVaga as Transition | undefined
+        if (!el || !vaga || !t) return
+        levarParaAVaga(el, vaga)
+        const anterior = vaga.entrando
+        if (transitioning.herdouEntrada && anterior?.el && anterior.el !== el) {
+            herdarRelogio(el, anterior.el)
+            assumiu(anterior.el)
+            vaga.entrando = { ...anterior, el }
+        } else vaga.entrando = { ...entradaNaVaga(t, performance.now(), !!transitioning.fundoNaVaga), el }
+        const somar = !transitioning.fundoNaVaga && !comMistura(item) && trocaSoDeOpacidade(t) && vaga.saidaSoOpacidade !== false
+        el.style.mixBlendMode = somar ? "plus-lighter" : ""
+        // e o fade dele começa junto com o do velho que está saindo na vaga (a montagem atrasa o novo em dezenas de ms)
+        if (somar && !transitioning.herdouEntrada) alinharComOVelho(el, vaga.saindo)
+    }
+
     // G2: o fundo segurado fica fora do "não empilhar" (a imagem nova ainda pode estar pintando: Image.svelte faz 0,5 s de fade ao carregar) e
     // entra em `grupoCruzado.seguradas`. As anteriores à mais nova segurada já inteira somem (ela cobre tudo). Todas somem quando o slide é limpo ou
     // quando uma imagem sai numa troca que não segura nada, como o quemSomeDeVez faria
     const inteira = (s: HTMLElement) => s.style.visibility !== "hidden" && getComputedStyle(s).opacity === "1" && [...s.querySelectorAll<HTMLElement>("img, video")].every((m) => getComputedStyle(m).opacity === "1" && (m instanceof HTMLVideoElement ? m.readyState >= 2 : (m as HTMLImageElement).complete))
-    function comecouASair(e: Event) {
+    function comecouASair(e: Event, saida: Transition | null = null) {
         const el = (e?.currentTarget || e?.target) as HTMLElement | null
         const seguradas = (grupoCruzado as { seguradas?: Set<HTMLElement> } | null)?.seguradas
+        if (el) levarParaAVaga(el, vaga, true)
+        if (vaga) vaga.saidaSoOpacidade = trocaSoDeOpacidade(saida)
         if (el && seguradas && transitioningBetween && segurarFundo?.aqui) {
+            // leva K: a imagem segurada fica inteira POR BAIXO da nova (normal, não soma)
+            el.style.mixBlendMode = ""
+            if (vaga) vaga.saindo = null
             const lista = [...seguradas.add(el)].filter((s) => s.isConnected && s.style.visibility !== "hidden")
             seguradasCobertas(lista.map(inteira)).forEach((i) => (lista[i].style.visibility = "hidden"))
             seguradas.forEach((s) => (!s.isConnected || s.style.visibility === "hidden") && seguradas.delete(s))
@@ -182,7 +223,14 @@
             seguradas?.forEach((s) => (s.style.visibility = "hidden"))
             seguradas?.clear()
         }
-        caixaComecouASair(e, grupoCruzado)
+        // leva K: a camada que ainda ENTRAVA e vai ser trocada (setas rápidas) não esconde ninguém: a próxima herda o horário dela e a esconde
+        // quando entrar. O velho inteiro continua saindo no ritmo dele (antes ele sumia de vez aqui e a tela ficava só com o fundo até ~1 s)
+        const entrando = vaga?.entrando
+        if (el && entrando && entrando.el === el && !entrando.fundo && performance.now() < entrando.fim) return
+        if (vaga) vaga.saindo = el
+        // o "não empilhar" (quemSomeDeVez) olha só esta vaga: uma caixa que terminou de entrar não pode apagar o velho de OUTRA caixa que ainda
+        // está no meio da troca dela (o painel sumia inteiro quando a referência, sem autosize, terminava antes)
+        caixaComecouASair(e, vaga || grupoCruzado)
     }
 
     // only update if new ID! Previous is removed, but output should not update until a new value is set
@@ -197,8 +245,8 @@
 
 {#each Object.values(currentOut) as transitioning}
     {@const outTransition = !transitionEnabled ? null : isClearing ? clearingOutTransition : getOutTransition(transitioning, incomingNeedsAutoSize, transitioningBetween, segurarFundo)}
-    {@const inTransition = transitionEnabled ? getInTransition(transitioning, incomingNeedsAutoSize, transitioningBetween, segurarFundo) : null}
-    <OutputTransition {inTransition} {outTransition} on:outrostart={comecouASair}>
+    {@const inTransition = transitionEnabled ? comHeranca(transitioning, getInTransition(transitioning, incomingNeedsAutoSize, transitioningBetween, segurarFundo)) : null}
+    <OutputTransition {inTransition} {outTransition} on:introstart={(e) => entrou(e, transitioning)} on:outrostart={(e) => comecouASair(e, outTransition)}>
         <slot customItem={transitioning.item} customLines={transitioning.lines} customOut={transitioning.outSlide} customSlide={transitioning.currentSlide} transition={inTransition} />
     </OutputTransition>
 {/each}
