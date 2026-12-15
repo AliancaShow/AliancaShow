@@ -53,7 +53,7 @@ const TIPO_DO_PROJETO: { [tipo: string]: TipoDoProjeto } = { video: "video", ima
 /** uma VERSÃO que o main já baixou (o caminho local; nunca URL). `id` = id da versão */
 export type Baixado = { id: string; arquivo_id: string; caminho: string; nome: string; tipo: string; codec?: string | null }
 /** um uso do roteiro do Sirvo (`show_roteiro.material[]`): `id` = id do uso, `versao_id` = a versão a tocar; sem URL */
-export type MaterialDoRoteiro = { id: string; arquivo_id: string; versao_id?: string; nome?: string; status?: string; bloco_id?: string | null }
+export type MaterialDoRoteiro = { id: string; arquivo_id: string; versao_id?: string; nome?: string; status?: string; bloco_id?: string | null; lista_item_id?: string | null }
 
 /** a marca do item (id do material no Sirvo); null para item do operador */
 export const marcaDoMaterial = (item: ProjectShowRef | null | undefined): string | null => {
@@ -144,7 +144,18 @@ export type ResultadoMaterial = {
  */
 export function mapaDoRoteiro(material: unknown, habilitado: boolean | null): Map<string, MaterialDoRoteiro> | null {
     if (habilitado !== true || !Array.isArray(material)) return null
-    return new Map((material as MaterialDoRoteiro[]).filter((m) => m && typeof m.arquivo_id === "string").map((m) => [m.arquivo_id, m]))
+    return new Map((material as MaterialDoRoteiro[]).filter((m) => m && typeof m.arquivo_id === "string" && !daLista(m)).map((m) => [m.arquivo_id, m]))
+}
+
+/**
+ * Foto de uma Lista do Sirvo (formandos, batismos...): chega no material[] do bloco com
+ * `lista_item_id`, mas é da apresentação da Lista, não mídia solta do bloco. Fica fora do mapa:
+ * não entra no roteiro, e a que já tinha entrado sai como material apagado (com a graça e a
+ * trava de sempre). O download continua (o main baixa pelo show_material_pendente).
+ */
+export const daLista = (m: unknown): boolean => {
+    const id = (m as any)?.lista_item_id
+    return id !== undefined && id !== null && id !== ""
 }
 
 const apagado = (r: MaterialDoRoteiro | undefined) => !r || r.status === "apagando" || r.status === "apagado"

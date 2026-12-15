@@ -137,6 +137,10 @@ export const DADOS_TRAVADOS = {
 }
 
 export const EXCECOES = {
+    "src/frontend/utils/aliancaSirvoMaterialConta.ts": {
+        motivo: "leva J (aprovo André 14/dez): foto da Lista do Sirvo (lista_item_id, 0106/0107) fica fora do mapa do material: nao entra no roteiro como midia solta; a que ja tinha entrado sai como material apagado",
+        sha: "8b8c34c9950cb657eee958fa94b0eabde26c2d023647bc483e64963ccab92487"
+    },
     "src/frontend/components/main/popups/ChangeOutputValues.svelte": {
         motivo: "leva J (aprovo André 14/dez): recusa a cabine ao gravar valores manuais de saida com janela (popupData.recusarCabine; sem a checagem falha alto); NDI nao consulta",
         sha: "609dac1edde247e5270ebec697173876fc78ea8920b4be428f12539d498e107f"
@@ -586,7 +590,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "3ff5f5f44a7bd514274d1adeb00c12f4fa88788163e2fbda2d53d9425565e0ac"
+export const SHA_EXCECOES = "c935585dc460d388232b86665e39a147be00309837868728402c249683fe8466"
 export const SHA_NOVOS = "7ccd001711489dba0b2e684bce077d4b91fbe26768f8a8232e11196e072c7920"
 export const SHA_TRAVADOS = "30b3ae349eeb1a8ab104f0b526d2a36b17766ac1fa14d0d6d96cea3d9551b4ba"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"

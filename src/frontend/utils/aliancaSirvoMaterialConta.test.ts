@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ProjectShowRef } from "../../types/Projects"
-import { APAGANDO_EM, BLOCO, CAMPOS_DE_MIDIA_QUE_ATRAVESSAM, conciliarMaterial, copiarMidiaDaTroca, extrairCaminhosSirvo, GRACA_APAGAR_MS, itemDoMaterial, mapaDoRoteiro, MARCA, marcaDoMaterial, normCam, podeLimparAgora, PREFIXO_APAGADO, VERSAO, type Baixado, type MaterialDoRoteiro, type OpcoesMaterial } from "./aliancaSirvoMaterialConta"
+import { APAGANDO_EM, BLOCO, daLista, CAMPOS_DE_MIDIA_QUE_ATRAVESSAM, conciliarMaterial, copiarMidiaDaTroca, extrairCaminhosSirvo, GRACA_APAGAR_MS, itemDoMaterial, mapaDoRoteiro, MARCA, marcaDoMaterial, normCam, podeLimparAgora, PREFIXO_APAGADO, VERSAO, type Baixado, type MaterialDoRoteiro, type OpcoesMaterial } from "./aliancaSirvoMaterialConta"
 import { ID_RODAPE, NOME_RODAPE, ordemMudaAteOPonteiro } from "./aliancaSirvoProjeto"
 
 const cab = (id: string): ProjectShowRef => ({ id: `sirvo_${id}`, type: "section", name: id })
@@ -501,5 +501,36 @@ describe("v5 revisão: correções", () => {
         const r = conciliarMaterial(itens, { ...opcoes([baixado("m1")], null), noRoteiro: mapaDoRoteiro(null, true), agora: 1_000_000 + 10 * GRACA_APAGAR_MS })
         expect(r.itens).toBe(itens)
         expect(item.data[APAGANDO_EM]).toBeUndefined()
+    })
+})
+
+describe("foto da Lista do Sirvo (lista_item_id) não é material solto do bloco", () => {
+    const A = "11111111-1111-4111-8111-111111111111"
+    const B = "22222222-2222-4222-8222-222222222222"
+    it("fica fora do mapa; o material comum continua", () => {
+        const mapa = mapaDoRoteiro(
+            [
+                { id: "v1", arquivo_id: A, bloco_id: "b1" },
+                { id: "v2", arquivo_id: B, bloco_id: "b1", lista_item_id: "33333333-3333-4333-8333-333333333333" }
+            ],
+            true
+        )
+        expect([...(mapa?.keys() || [])]).toEqual([A])
+    })
+    it("lista_item_id nulo ou vazio é material comum", () => {
+        expect(daLista({ lista_item_id: null })).toBe(false)
+        expect(daLista({ lista_item_id: "" })).toBe(false)
+        expect(daLista({})).toBe(false)
+        expect(daLista({ lista_item_id: "x" })).toBe(true)
+    })
+    it("foto da Lista que já estava no projeto sai como material apagado", () => {
+        const item = itemDoMaterial(baixado("m1"))
+        const itens = [...projeto(), item]
+        const arq = marcaDoMaterial(item) as string
+        const noRoteiro = mapaDoRoteiro([{ id: "u", arquivo_id: arq, lista_item_id: "y" }], true)
+        expect(noRoteiro?.size).toBe(0)
+        const longe = 1_000_000 + 10 * GRACA_APAGAR_MS
+        const r = conciliarMaterial(itens, { ...opcoes([baixado("m1")], null), noRoteiro, agora: longe })
+        expect(r.itens.some((i) => marcaDoMaterial(i) === arq && !String(i.name || "").startsWith(PREFIXO_APAGADO))).toBe(false)
     })
 })
