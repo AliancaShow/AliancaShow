@@ -194,3 +194,45 @@ export function ajusteDoFade(inicioNovo: number, inicioVelho: number, folga = FO
     if (!Number.isFinite(d) || Math.abs(d) > folga || d === 0) return { novo: 0, velho: 0 }
     return d > 0 ? { novo: d, velho: 0 } : { novo: 0, velho: -d }
 }
+
+// ---------------------------------------------------------------- leva K, revisão (B1, M2, D2): QUANDO somar
+/** Item com mix-blend-mode próprio (campo `blend` ou escrito no estilo): mistura com o que está por baixo do slide, então não vai para caixa
+ * isolada nem soma (D2: o estilo também conta, não só o campo) */
+export function temMistura(item: any): boolean {
+    if (!item) return false
+    if (item.blend && item.blend !== "normal") return true
+    return /mix-blend-mode\s*:\s*(?!normal\b)[a-z-]+/i.test(String(item.style || ""))
+}
+
+/** A saída que está em curso numa vaga, do jeito que a soma precisa conferir */
+export type SaidaNaVaga = { tipo: string; duracao: number; easing: string; atraso: number; ocultar: number }
+
+export function descreverSaida(t: any, ocultarSeg: number | null | undefined = 0): SaidaNaVaga | null {
+    if (!t) return null
+    return { tipo: t.type || "fade", duracao: Number(t.duration ?? 500) || 0, easing: t.easing || "sine", atraso: Number(t.delay) || 0, ocultar: Number(ocultarSeg) || 0 }
+}
+
+/** Diferença máxima (ms) entre o atraso da entrada e o da saída para ainda somar (a do autosize é 490 contra 500) */
+export const FOLGA_DO_ATRASO = 60
+
+/**
+ * A regra (documentada, sem recuo calado): o novo só SOMA com o velho (plus-lighter) quando os dois fades são do mesmo jeito: só opacidade,
+ * mesma duração, mesmo easing, o mesmo atraso (±FOLGA_DO_ATRASO; na herança o atraso é o do anterior) e sem hideTimer no velho. Fora disso a
+ * vaga volta ao normal de antes (source-over): a soma passaria de 1 (o painel escurece, o branco estoura, cores viram outras).
+ * Devolve null (soma) ou o motivo; `avisar` = é um recuo de verdade (vai para o registro uma vez), não só "não há o que somar".
+ */
+export function porQueNaoSoma(entrada: any, saida: SaidaNaVaga | null | undefined, o: { herdou?: boolean; fundo?: boolean; mistura?: boolean; naCaixa?: boolean } = {}): { motivo: string; avisar: boolean } | null {
+    if (o.fundo) return { motivo: "imagem segurada do G2 (fica por baixo, normal)", avisar: false }
+    if (!saida) return { motivo: "nada saindo na vaga", avisar: false }
+    if (!entrada) return { motivo: "sem transição de entrada", avisar: false }
+    if (o.mistura) return { motivo: "item com mix-blend-mode próprio", avisar: true }
+    if (!o.naCaixa) return { motivo: "camada fora da caixa isolada da vaga", avisar: true }
+    const d = Number(entrada.duration ?? 500) || 0
+    if (d <= 1 || saida.duracao <= 1) return { motivo: "troca sem fade", avisar: false }
+    if (!trocaSoDeOpacidade(entrada) || !trocaSoDeOpacidade({ type: saida.tipo, duration: saida.duracao })) return { motivo: "transição que não é só opacidade", avisar: true }
+    if (d !== saida.duracao) return { motivo: `durações diferentes (entra ${d} ms, sai ${saida.duracao} ms)`, avisar: true }
+    if ((entrada.easing || "sine") !== saida.easing) return { motivo: `easings diferentes (${entrada.easing || "sine"} / ${saida.easing})`, avisar: true }
+    if (saida.ocultar > 0) return { motivo: "hideTimer no item que sai", avisar: true }
+    if (!o.herdou && Math.abs((Number(entrada.delay) || 0) - saida.atraso) > FOLGA_DO_ATRASO) return { motivo: `atrasos diferentes (entra ${Number(entrada.delay) || 0} ms, sai ${saida.atraso} ms)`, avisar: true }
+    return null
+}

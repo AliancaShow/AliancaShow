@@ -13,7 +13,16 @@
 //                    vermelho; a área do texto que muda nunca fica mais escura que as duas pontas (±2)
 //   A2/I2/R2  setas a cada 150 ms; A3/I3  setas a cada 33 ms (tecla segurada): nenhum quadro "só fundo" (o painel some), nenhum vermelho,
 //             e as regiões estáveis a ±2/255
-//   Em TODOS os casos: o gravador pegou quadros suficientes (>= 20 nos primeiros 900 ms), senão o caso não provou nada
+//   Em TODOS os casos: o gravador pegou quadros suficientes (>= 45 nos primeiros 900 ms, carimbo do próprio quadro), senão o caso não provou
+//   nada; cada linha do rodapé é medida sozinha (referência e versão), não só a média; nenhuma região fica mais ESCURA que duas camadas
+//   normais uma sobre a outra (a soma passando de 1); o texto nunca fica mais CLARO que as duas pontas (estouro); e o censo do DOM da saída:
+//   no repouso nenhuma camada com plus-lighter nem caixa isolada (revisão B1), no máximo 1 camada por caixa e nenhuma caixa sem âncora.
+// Revisão (B1, M1, M2, M6), shows de música (camada Fundo = listras ou cinza):
+//   MB  modelo "Blur box" (backdrop-filter: blur) sobre listras: depois da troca o painel continua DESFOCADO (desvio das listras baixo)
+//   MT  transições diferentes por item (300 ms / 900 ms), setas a 150 ms: a vaga volta ao normal, nunca soma (piso de duas camadas)
+//   MF  slide com 2 painéis <-> slide com 1, setas a 150 ms: o 1º soma e fica estável; o 2º nunca passa de duas camadas
+//   MH  hideTimer de 1 s no item velho: não soma (piso de duas camadas)
+//   L   laço de 240 trocas (40 a 160 ms) na gaveta: o DOM da saída volta ao mesmo tamanho; limpar = nenhuma caixa
 // --rotulo: copia os quadros-chave (antes da troca, o pior e o fim) para --pngs (padrão: Dev_AliancaShow) como leva-k-fade-<rotulo>-<caso>-*.png
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
@@ -47,7 +56,7 @@ function crc32(buf) {
     }
     return ~c >>> 0
 }
-function png(w, h, [r, g, b]) {
+function png(w, h, [r, g, b], pixel = null) {
     const bloco = (tipo, dados) => {
         const t = Buffer.from(tipo, "ascii")
         const len = Buffer.alloc(4)
@@ -62,7 +71,7 @@ function png(w, h, [r, g, b]) {
     ihdr[8] = 8
     ihdr[9] = 2
     const linha = Buffer.alloc(1 + w * 3)
-    for (let x = 0; x < w; x++) linha.set([r, g, b], 1 + x * 3)
+    for (let x = 0; x < w; x++) linha.set(pixel ? pixel(x) : [r, g, b], 1 + x * 3)
     return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloco("IHDR", ihdr), bloco("IDAT", deflateSync(Buffer.concat(Array.from({ length: h }, () => linha)))), bloco("IEND", Buffer.alloc(0))])
 }
 const IMG = {
@@ -73,6 +82,12 @@ const IMG = {
 writeFileSync(IMG.cinza, png(160, 90, [128, 128, 128]))
 writeFileSync(IMG.vermelho, png(160, 90, [255, 0, 0]))
 writeFileSync(IMG.azul, png(160, 90, [0, 0, 255]))
+// listras verticais de 24 px (preto/branco), em 1920x1080: o desfoque do "Blur box" as apaga, sem ele elas aparecem a 50 %
+IMG.listras = PASTA + "/listras.png"
+writeFileSync(
+    IMG.listras,
+    png(1920, 1080, [0, 0, 0], (x) => (Math.floor(x / 24) % 2 ? [255, 255, 255] : [0, 0, 0]))
+)
 
 // ---------------------------------------------------------------- modelos de Bíblia de teste (base 1920x1080)
 const PAINEL = "background-color: rgb(0 0 0 / 0.4);border-radius: 20px;padding: 50px;"
@@ -170,18 +185,24 @@ const R = {
     faixa: [140, 752, 1780, 790],
     faixa1: [140, 378, 1780, 412],
     faixa2: [140, 748, 1780, 782],
-    rodape: [60, 830, 1860, 1060],
+    rodape1: [60, 830, 1860, 942], // a linha da referência
+    rodape2: [60, 942, 1860, 1060], // a linha do nome da versão
+    painelB: [40, 330, 420, 750], // dentro do painel do "Blur box", à esquerda do texto (centralizado)
     texto: [110, 130, 1810, 750],
     texto1: [110, 130, 1810, 370],
     texto2: [110, 500, 1810, 740]
 }
 const ESTAVEIS = {
-    A: ["topo", "faixa", "rodape"],
-    I: ["topo", "faixa", "rodape"],
-    V: ["topo", "faixa1", "faixa2", "rodape"]
+    A: ["topo", "faixa", "rodape1", "rodape2"],
+    I: ["topo", "faixa", "rodape1", "rodape2"],
+    V: ["topo", "faixa1", "faixa2", "rodape1", "rodape2"],
+    B: ["topo"],
+    M: ["topo"],
+    MF: ["topo", "faixa1"]
 }
-const TEXTOS = { A: ["texto"], I: ["texto"], V: ["texto1", "texto2"] }
-const FAIXAS = { A: ["faixa"], I: ["faixa"], V: ["faixa1", "faixa2"] }
+const TEXTOS = { A: ["texto"], I: ["texto"], V: ["texto1", "texto2"], B: [], M: ["texto"], MF: [] }
+const FAIXAS = { A: ["faixa"], I: ["faixa"], V: ["faixa1", "faixa2"], B: [], M: ["faixa"], MF: ["faixa1", "faixa2"] }
+const RODAPES = new Set(["rodape1", "rodape2"])
 
 // ---------------------------------------------------------------- janela principal e saída
 const j = await abrir("principal", { buffer: true })
@@ -237,6 +258,7 @@ async function alvoSaida() {
 let ws = null
 let quadros = []
 let gravando = false
+const avisos = new Set()
 let nId = 0
 const pend = new Map()
 const enviar = (method, params = {}) =>
@@ -257,8 +279,15 @@ async function ligarGravador() {
             pend.delete(d.id)
             return
         }
+        // os recuos da soma (aliancaCruzado.avisarUmaVez) vão para o relatório
+        if (d.method === "Runtime.consoleAPICalled" && d.params.type === "warning") {
+            const m = (d.params.args || []).map((a) => a.value ?? "").join(" ")
+            if (m.startsWith("[cruzado]")) avisos.add(m)
+            return
+        }
         if (d.method === "Page.screencastFrame") {
-            if (gravando) quadros.push({ t: Date.now(), data: d.params.data })
+            // carimbo do PRÓPRIO quadro (troca de buffer), não a chegada no Node
+            if (gravando) quadros.push({ t: d.params.metadata?.timestamp ? d.params.metadata.timestamp * 1000 : Date.now(), data: d.params.data })
             ws.send(
                 JSON.stringify({
                     id: ++nId,
@@ -269,6 +298,7 @@ async function ligarGravador() {
         }
     })
     await enviar("Page.enable")
+    await enviar("Runtime.enable")
     await enviar("Emulation.setFocusEmulationEnabled", { enabled: true })
     // o screencast só manda quadro quando a tela muda: um ponto de 4x4 no canto (fora de toda região medida) pisca a cada quadro de
     // animação, para a gravação ter as pontas (antes da troca e o fim) e a cadência regular. Só nesta janela de prova, pelo CDP.
@@ -325,6 +355,32 @@ function mediaRegiao(img, nome, canal = -1) {
         }
     return s / n
 }
+function desvioRegiao(img, nome) {
+    const [x0, y0, x1, y1] = caixa(img, nome)
+    let s = 0,
+        s2 = 0,
+        n = 0
+    for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+            const v = luma(img.px, (y * img.w + x) * 4)
+            s += v
+            s2 += v * v
+            n++
+        }
+    return Math.sqrt(Math.max(0, s2 / n - (s / n) ** 2))
+}
+/** censo do DOM da saída (revisão B1/M6) */
+const censo = async () =>
+    (
+        await enviar("Runtime.evaluate", {
+            returnByValue: true,
+            expression: `(()=>{ const cz=[...document.querySelectorAll(".cruzado")]; const tr=[...document.querySelectorAll(".transitioner")]; return { cz: cz.length, an: document.querySelectorAll(".vaga-ancora").length, tr: tr.length, nos: document.getElementsByTagName("*").length, isoladas: cz.filter(c=>c.style.isolation==="isolate").length, somando: tr.filter(t=>t.style.mixBlendMode && t.style.mixBlendMode!=="normal").length, cheias: cz.filter(c=>c.children.length>1).length } })()`
+        })
+    )?.result?.result?.value || {}
+function conferirRepouso(nome, c) {
+    ok(`${nome} repouso: nenhuma camada somando nem caixa isolada (B1)`, c.somando === 0 && c.isoladas === 0, JSON.stringify(c))
+    ok(`${nome} repouso: no máximo 1 camada por caixa e nenhuma caixa sem âncora`, c.cheias === 0 && c.cz <= c.an, JSON.stringify(c))
+}
 const f1 = (n) => (Number.isFinite(n) ? n.toFixed(1) : String(n))
 
 let nCaso = 0
@@ -332,7 +388,7 @@ let nCaso = 0
  * Grava `acao` (código da página) com `ini` no ar antes. `tipo` = A, I ou V (as regiões). `rapido` = setas seguidas (as pontas do texto
  * são versículos diferentes: só as regiões estáveis, o vermelho e o "só fundo" contam).
  */
-async function caso(nome, tipo, ini, acao, { ms = 2400, rapido = false } = {}) {
+async function caso(nome, tipo, ini, acao, { ms = 2400, rapido = false, semFundoOk = false } = {}) {
     if (SO && !SO.includes(nome)) return
     if (ini) {
         await j.ev(`${PRE_B} ${ini} return 1`)
@@ -347,7 +403,7 @@ async function caso(nome, tipo, ini, acao, { ms = 2400, rapido = false } = {}) {
     gravando = false
     const imgs = quadros.map((q) => ({ dt: q.t - t0, ...guardar(q) }))
     const n = imgs.filter((m) => m.dt >= 0 && m.dt < 900).length
-    ok(`${nome} quadros: >= 20 nos primeiros 900 ms (caso ${++nCaso})`, n >= 20, String(n))
+    ok(`${nome} quadros: >= 45 nos primeiros 900 ms (caso ${++nCaso})`, n >= 45, String(n))
     const pre = imgs.filter((m) => m.dt < 0)
     const a = pre[pre.length - 1] || imgs[0]
     const b = imgs[imgs.length - 1]
@@ -359,12 +415,12 @@ async function caso(nome, tipo, ini, acao, { ms = 2400, rapido = false } = {}) {
     let pior = { d: 0, img: a, onde: "" }
     for (const reg of ESTAVEIS[tipo]) {
         let m = mascaraEstavel(a, b, reg)
-        if (reg === "rodape") m = mascaraLetras(a, m)
+        if (RODAPES.has(reg)) m = mascaraLetras(a, m)
         const base = mediaNaMascara(a, m)
         let maxD = 0
         for (const img of imgs) {
             const d = mediaNaMascara(img, m) - base
-            if (reg === "rodape") serieRodape.set(img, d)
+            if (reg === "rodape1") serieRodape.set(img, d)
             if (Math.abs(d) > Math.abs(maxD)) maxD = d
             if (Math.abs(d) > Math.abs(pior.d)) pior = { d, img, onde: reg }
         }
@@ -380,6 +436,11 @@ async function caso(nome, tipo, ini, acao, { ms = 2400, rapido = false } = {}) {
     for (const reg of FAIXAS[tipo]) {
         const painel = mediaRegiao(a, reg)
         const fundo = mediaRegiao(a, "topo")
+        // a soma passando de 1: o painel translúcido fica mais escuro que DOIS painéis normais um sobre o outro (fundo·(1−a)²)
+        const piso = (painel * painel) / fundo - 3
+        const minimo = Math.min(...imgs.map((img) => mediaRegiao(img, reg)))
+        ok(`${nome} ${reg}: nunca mais escuro que duas camadas normais (a soma não passa de 1)`, minimo >= piso, `painel ${f1(painel)}, piso ${f1(piso)}, mínimo ${f1(minimo)}`)
+        if (semFundoOk) continue
         const limite = (painel + fundo) / 2
         const sem = imgs.filter((img) => mediaRegiao(img, reg) > limite)
         ok(`${nome} ${reg}: nenhum quadro só com o fundo (o painel nunca some)`, sem.length === 0, `painel ${f1(painel)}, fundo ${f1(fundo)}; ${sem.length} quadros sem painel${sem.length ? " (de " + sem[0].dt + " a " + sem[sem.length - 1].dt + " ms)" : ""}`)
@@ -391,14 +452,23 @@ async function caso(nome, tipo, ini, acao, { ms = 2400, rapido = false } = {}) {
             const lb = mediaRegiao(b, reg)
             const min = Math.min(...imgs.map((img) => mediaRegiao(img, reg)))
             ok(`${nome} ${reg}: nunca mais escuro que as duas pontas`, min >= Math.min(la, lb) - 2, `pontas ${f1(la)} / ${f1(lb)}, mínimo ${f1(min)}`)
+            const max = Math.max(...imgs.map((img) => mediaRegiao(img, reg)))
+            ok(`${nome} ${reg}: nunca mais claro que as duas pontas (estouro)`, max <= Math.max(la, lb) + 2, `pontas ${f1(la)} / ${f1(lb)}, máximo ${f1(max)}`)
         }
     console.log(
         `     ${nome} serie faixa/rodape: ` +
             imgs
                 .filter((img, k) => img.dt > -40 && img.dt < 1500 && (process.env.T39_TUDO || k % 2 === 0))
-                .map((img) => `${img.dt}:${f1(mediaRegiao(img, FAIXAS[tipo][0]))}/${f1(serieRodape.get(img) ?? 0)}`)
+                .map((img) => `${img.dt}:${FAIXAS[tipo][0] ? f1(mediaRegiao(img, FAIXAS[tipo][0])) : "-"}/${f1(serieRodape.get(img) ?? 0)}`)
                 .join(" ")
     )
+    if (tipo === "B") {
+        // o painel do "Blur box" desfoca as listras: o desvio dentro dele fica bem abaixo do das listras sem painel (topo)
+        const dPainel = desvioRegiao(b, "painelB")
+        const dListras = desvioRegiao(b, "topo")
+        ok(`${nome} painel continua desfocado depois da troca (backdrop-filter)`, dPainel < dListras * 0.3, `desvio no painel ${f1(dPainel)}, nas listras ${f1(dListras)}; antes da troca ${f1(desvioRegiao(a, "painelB"))}`)
+    }
+    conferirRepouso(nome, await censo())
     if (ROTULO) {
         mkdirSync(PNGS, { recursive: true })
         copyFileSync(a.arq, join(PNGS, `leva-k-fade-${ROTULO}-${nome}-0-antes-da-troca.png`))
@@ -417,6 +487,26 @@ if(!show) throw new Error("getScriptureShow nao montou")
 S.shows.update(a=>({...a, ${JSON.stringify(ID_ROTEIRO)}:{name:show.name, category:null, timestamps:show.timestamps}}))
 S.showsCache.update(a=>({...a, ${JSON.stringify(ID_ROTEIRO)}:show})); await esp(300)
 window.__t39layout = show.settings.activeLayout; window.__t39n = show.layouts[show.settings.activeLayout].slides.length;`
+// músicas (revisão): shows só no cache, um layout "L"
+const ID_MUSICA = "t39_musica"
+const linhaM = (t) => ({ align: "", text: [{ value: t, style: "font-size: 90px;line-height:1.2em;letter-spacing:2px;text-shadow: 0 0 #000000;" }] })
+const BLUR = "top:310px;left:0px;height:460px;width:1920px;background-color: rgb(0 0 0 / 0.5);backdrop-filter: blur(10px);"
+const painelM = (t, extra = {}) => ({ style: `top: 80px;left: 60px;width: 1800px;height: 720px;${PAINEL}`, align: "", lines: [linhaM(t)], ...extra })
+const painelM1 = (t) => ({ style: `top: 80px;left: 60px;width: 1800px;height: 340px;${PAINEL}`, align: "", lines: [linhaM(t)] })
+const painelM2 = (t) => ({ style: `top: 450px;left: 60px;width: 1800px;height: 340px;${PAINEL}`, align: "", lines: [linhaM(t)] })
+const trans = (duration) => ({ actions: { transition: { type: "fade", duration, easing: "sine" } } })
+const MUSICAS = {
+    b: [[{ style: BLUR, align: "", lines: [linhaM("Graça"), linhaM("sublime")] }], [{ style: BLUR, align: "", lines: [linhaM("Que me"), linhaM("salvou")] }]],
+    t: [[painelM("Rápido 1", trans(300))], [painelM("Lento 2", trans(900))], [painelM("Rápido 3", trans(300))], [painelM("Lento 4", trans(900))], [painelM("Rápido 5", trans(300))]],
+    f: [[painelM1("Dois 1"), painelM2("Dois 1b")], [painelM1("Um 2")], [painelM1("Dois 3"), painelM2("Dois 3b")], [painelM1("Um 4")], [painelM1("Dois 5"), painelM2("Dois 5b")]],
+    h: [[painelM("Some em 1 s", { actions: { hideTimer: 1 } })], [painelM("Novo 2")], [painelM("Novo 3")]]
+}
+const montarMusica = (k) => `
+const slides={}; ${JSON.stringify(MUSICAS[k])}.forEach((items,i)=>{slides["s"+i]={group:"V"+i,color:null,settings:{},notes:"",items}})
+const show={name:"T39 música ${k}",category:null,settings:{activeLayout:"L",template:null},timestamps:{created:Date.now(),modified:null,used:null},meta:{},quickAccess:{},slides,layouts:{L:{name:"L",notes:"",slides:Object.keys(slides).map(id=>({id}))}},media:{}}
+S.shows.update(a=>({...a,${JSON.stringify(ID_MUSICA)}:{name:show.name,category:null,timestamps:show.timestamps}}))
+S.showsCache.update(a=>({...a,${JSON.stringify(ID_MUSICA)}:show})); await esp(300);`
+const slideMusica = (i) => `setOutput("slide",{id:${JSON.stringify(ID_MUSICA)},layout:"L",index:${i}});`
 const slideDoRoteiro = (i) => `setOutput("slide",{id:${JSON.stringify(ID_ROTEIRO)},layout:window.__t39layout,index:${i}});`
 
 try {
@@ -457,6 +547,33 @@ try {
     await j.ev(`${PRE_B} clearAll(); await esp(800); ${usar("t39_img", "nvi")} ${montarRoteiro([16, 17, 18, 19, 20])} setOutput("background",{path:${JSON.stringify(IMG.vermelho)},type:"image",name:"vermelho.png"}); await esp(1200); return 1`)
     await caso("RI1", "I", slideDoRoteiro(0), slideDoRoteiro(1))
     await caso("RI2", "I", slideDoRoteiro(0), [1, 2, 3, 4].map(slideDoRoteiro).join(" await esp(150); "), { rapido: true })
+
+    // ---------------- músicas (revisão B1, M1, M2)
+    const fundoM = (img) => `setOutput("background",{path:${JSON.stringify(img)},type:"image",name:"f.png"}); await esp(1200);`
+    await j.ev(`${PRE_B} clearAll(); await esp(800); ${montarMusica("b")} ${fundoM(IMG.listras)} return 1`)
+    await caso("MB", "B", slideMusica(0), slideMusica(1))
+    await j.ev(`${PRE_B} clearAll(); await esp(800); ${montarMusica("t")} ${fundoM(IMG.cinza)} return 1`)
+    await caso("MT", "M", slideMusica(0), [1, 2, 3, 4].map(slideMusica).join(" await esp(150); "), { rapido: true, semFundoOk: true })
+    await j.ev(`${PRE_B} clearAll(); await esp(800); ${montarMusica("f")} ${fundoM(IMG.cinza)} return 1`)
+    await caso("MF", "MF", slideMusica(0), [1, 2, 3, 4].map(slideMusica).join(" await esp(150); "), { rapido: true, semFundoOk: true })
+    await j.ev(`${PRE_B} clearAll(); await esp(800); ${montarMusica("h")} ${fundoM(IMG.cinza)} return 1`)
+    await caso("MH", "M", slideMusica(0), slideMusica(1), { ms: 3200, rapido: true, semFundoOk: true })
+
+    // ---------------- L: o culto de 2 h em miniatura: 240 trocas na gaveta, o DOM da saída não cresce
+    if (!SO || SO.includes("L")) {
+        await j.ev(`${PRE_B} clearAll(); await esp(800); ${usar("t39_a", "nvi")} ${verso(16)} return 1`)
+        await esperar(2500)
+        const c0 = await censo()
+        await j.ev(`${PRE_B} for (let k = 0; k < 240; k++) { ${verso("16 + (k % 9)")} await esp(40 + ((k * 37) % 121)) } return 1`)
+        await esperar(3000)
+        const c1 = await censo()
+        ok("L 240 trocas: o DOM da saída volta ao tamanho (camadas e nós)", c1.tr === c0.tr && c1.nos <= c0.nos + 10, `antes ${JSON.stringify(c0)} depois ${JSON.stringify(c1)}`)
+        conferirRepouso("L", c1)
+        await j.ev(`${PRE_B} clearAll(); return 1`)
+        await esperar(2500)
+        const c2 = await censo()
+        ok("L depois do limpar: nenhuma caixa", c2.cz === 0, JSON.stringify(c2))
+    }
 } catch (e) {
     ok("sem excecao", false, String(e?.stack || e))
 } finally {
@@ -476,10 +593,11 @@ S.scriptureSettings.set(${JSON.stringify(a.ss)}); S.activeScripture.set(${JSON.s
 S.drawerTabsData.update(d=>{ if(${JSON.stringify(a.dt)}) d.scripture=${JSON.stringify(a.dt)}; else delete d.scripture; return d })
 S.templates.update(t=>{ ${JSON.stringify(Object.keys(MODELOS))}.forEach(k=>delete t[k]); return t })
 S.scriptures.update(s=>{ delete s[${JSON.stringify(COLECAO)}]; return s })
-S.showsCache.update(x=>{delete x[${JSON.stringify(ID_ROTEIRO)}]; return x}); S.shows.update(x=>{delete x[${JSON.stringify(ID_ROTEIRO)}]; return x})
+S.showsCache.update(x=>{delete x[${JSON.stringify(ID_ROTEIRO)}]; delete x[${JSON.stringify(ID_MUSICA)}]; return x}); S.shows.update(x=>{delete x[${JSON.stringify(ID_ROTEIRO)}]; delete x[${JSON.stringify(ID_MUSICA)}]; return x})
 S.outputDisplay.set(false); return 1`
         )
         .catch(() => {})
+    console.log(`\navisos [cruzado] da saída: ${avisos.size ? [...avisos].join(" | ") : "nenhum"}`)
     console.log(falhas.length ? `\nT39: ${falhas.length} FALHA(S): ${falhas.join(" | ")}` : "\nT39: tudo ok")
     process.exit(falhas.length ? 1 : 0)
 }

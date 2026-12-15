@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ajusteDoFade, atrasoDeSegurar, atrasoHerdado, atrasoSemAutoSize, duracaoDeEntrada, ehItemDeFundo, entradaNaVaga, entraSemFade, esperaParaMostrar, FOLGA_DO_ALINHAMENTO, fundoDoIndice, planoDoFundo, quemSomeDeVez, seguradasCobertas, TETO_SEGURAR, trocaDeFundo, trocaSoDeOpacidade } from "./aliancaCruzadoLogica"
+import { ajusteDoFade, atrasoDeSegurar, descreverSaida, FOLGA_DO_ATRASO, porQueNaoSoma, temMistura, atrasoHerdado, atrasoSemAutoSize, duracaoDeEntrada, ehItemDeFundo, entradaNaVaga, entraSemFade, esperaParaMostrar, FOLGA_DO_ALINHAMENTO, fundoDoIndice, planoDoFundo, quemSomeDeVez, seguradasCobertas, TETO_SEGURAR, trocaDeFundo, trocaSoDeOpacidade } from "./aliancaCruzadoLogica"
 
 describe("esperaParaMostrar (E3)", () => {
     it("sem fadeInOffset gravado: cruzado (0)", () => {
@@ -242,5 +242,40 @@ describe("ajusteDoFade (leva K)", () => {
         expect(ajusteDoFade(1250, 1000)).toEqual({ novo: 0, velho: 0 })
         expect(ajusteDoFade(1000, 1000 + FOLGA_DO_ALINHAMENTO + 1)).toEqual({ novo: 0, velho: 0 })
         expect(ajusteDoFade(NaN, 1000)).toEqual({ novo: 0, velho: 0 })
+    })
+})
+
+// ---------------------------------------------------------------- leva K, revisão (M2, D2): quando somar
+describe("temMistura (D2)", () => {
+    it("campo blend ou mix-blend-mode no estilo", () => {
+        expect(temMistura({ blend: "screen" })).toBe(true)
+        expect(temMistura({ blend: "normal" })).toBe(false)
+        expect(temMistura({ style: "top:0;mix-blend-mode: multiply;" })).toBe(true)
+        expect(temMistura({ style: "mix-blend-mode:normal;" })).toBe(false)
+        expect(temMistura({ style: "top:0" })).toBe(false)
+        expect(temMistura(null)).toBe(false)
+    })
+})
+
+describe("porQueNaoSoma (M2: a regra documentada)", () => {
+    const fade = { type: "fade", duration: 500, easing: "sine", delay: 0 }
+    const saida = descreverSaida(fade, 0)
+    const base = { naCaixa: true }
+    it("mesmo fade nos dois lados: soma", () => {
+        expect(porQueNaoSoma(fade, saida, base)).toBeNull()
+        expect(porQueNaoSoma({ ...fade, delay: 490 }, descreverSaida({ ...fade, delay: 500 }), base)).toBeNull() // autosize
+        expect(porQueNaoSoma({ ...fade, delay: -200 }, saida, { ...base, herdou: true })).toBeNull()
+    })
+    it("recusas, cada uma com o motivo", () => {
+        expect(porQueNaoSoma(fade, saida, { ...base, fundo: true })?.avisar).toBe(false)
+        expect(porQueNaoSoma(fade, null, base)?.avisar).toBe(false)
+        expect(porQueNaoSoma(fade, saida, { naCaixa: false })?.avisar).toBe(true)
+        expect(porQueNaoSoma(fade, saida, { ...base, mistura: true })?.motivo).toMatch(/mix-blend/)
+        expect(porQueNaoSoma({ ...fade, duration: 300 }, descreverSaida({ ...fade, duration: 900 }), base)?.motivo).toMatch(/durações/)
+        expect(porQueNaoSoma({ ...fade, easing: "linear" }, saida, base)?.motivo).toMatch(/easings/)
+        expect(porQueNaoSoma(fade, descreverSaida(fade, 1), base)?.motivo).toMatch(/hideTimer/)
+        expect(porQueNaoSoma({ ...fade, delay: FOLGA_DO_ATRASO + 1 }, saida, base)?.motivo).toMatch(/atrasos/)
+        expect(porQueNaoSoma({ type: "fly", duration: 500 }, descreverSaida({ type: "fly", duration: 500 }), base)?.motivo).toMatch(/opacidade/)
+        expect(porQueNaoSoma({ ...fade, duration: 0 }, descreverSaida({ ...fade, duration: 0 }), base)?.avisar).toBe(false)
     })
 })
