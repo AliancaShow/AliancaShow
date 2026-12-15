@@ -100,16 +100,34 @@ export function separarModeloDaLingua(itensDoModelo: ItemDaSaida[] | null | unde
 const fecharDeclaracao = (s: string) => (s.trim() && !s.trim().endsWith(";") ? s.trim() + ";" : s.trim())
 
 /** o style do pedaco: o da caixa 2 + em bloco (linha propria) + sem caixa alta se o modelo nao disser outra coisa */
-export function estiloDoPedaco(estilo: EstiloDaLingua, tipo: "par" | "bloco" | "blocoPrimeiro"): string {
+export function estiloDoPedaco(estilo: EstiloDaLingua, tipo: "par" | "bloco" | "blocoPrimeiro", zoom: number | null = null): string {
     let s = fecharDeclaracao(estilo.texto)
     if (!/text-transform\s*:/.test(s)) s += "text-transform: none;"
     s += "display: block;"
+    // revisao 10: caixa com tamanho automatico poe o MESMO font-size em todo pedaco; o zoom guarda a proporcao (44/76) da traducao
+    if (zoom) s += `zoom: ${Math.round(zoom * 1000) / 1000};`
     if (tipo === "par") s += "margin-bottom: 10px;"
     if (tipo === "blocoPrimeiro") s += "margin-top: 14px;"
     return s
 }
 
 const copiar = <T>(x: T): T => JSON.parse(JSON.stringify(x))
+
+const lerPx = (style: string | undefined, prop: string): number | null => {
+    const m = new RegExp(`(?:^|;)\\s*${prop}\\s*:\\s*(-?[\\d.]+)px`, "i").exec(String(style || ""))
+    return m ? Number(m[1]) : null
+}
+/** caixa com tamanho automatico (textFit ou auto): o FreeShow da o mesmo font-size a todos os pedacos */
+export const ehAutomatico = (item: ItemDaSaida | null | undefined): boolean => !!item && (!!item.auto || (!!item.textFit && item.textFit !== "none"))
+/** a proporcao traducao/PT para a caixa automatica (null = caixa de tamanho fixo: vale o font-size do estilo) */
+export function proporcaoNoAutomatico(item: ItemDaSaida, estilo: EstiloDaLingua): number | null {
+    if (!ehAutomatico(item)) return null
+    let pt: number | null = null
+    for (const l of item.lines || []) for (const t of l.text || []) if (pt === null) pt = lerPx(t.style, "font-size")
+    const l2 = lerPx(estilo.texto, "font-size") ?? 44
+    const r = l2 / (pt || 76)
+    return r > 0 && r < 1.5 ? r : null
+}
 
 /**
  * intercala a lingua `codigo` do `slide` nos itens ja mesclados com o modelo. Sem estilo, sem caixa da letra ou sem nada para mostrar devolve
@@ -124,17 +142,18 @@ export function intercalarLingua<T extends ItemDaSaida>(itens: T[], slide: Slide
     const saida = copiar(itens)
     const item = saida[i]
     const linhas = item.lines || []
+    const zoom = proporcaoNoAutomatico(item, estilo)
     if (mostrar.pares) {
         mostrar.pares.forEach((t, j) => {
             if (!t || !linhas[j]) return
-            linhas[j].text = [...(linhas[j].text || []), { value: t, style: estiloDoPedaco(estilo, "par") }]
+            linhas[j].text = [...(linhas[j].text || []), { value: t, style: estiloDoPedaco(estilo, "par", zoom) }]
         })
     } else if (mostrar.bloco) {
         // o bloco vai sob a ultima linha com texto (mesma conta de linhas; com "linhas por vez" aparece junto do ultimo pedaco)
         let alvo = linhas.length - 1
         while (alvo > 0 && !textoDaLinha(linhas[alvo]).trim()) alvo--
         if (alvo < 0) return itens
-        linhas[alvo].text = [...(linhas[alvo].text || []), ...mostrar.bloco.map((t, k) => ({ value: t, style: estiloDoPedaco(estilo, k === 0 ? "blocoPrimeiro" : "bloco") }))]
+        linhas[alvo].text = [...(linhas[alvo].text || []), ...mostrar.bloco.map((t, k) => ({ value: t, style: estiloDoPedaco(estilo, k === 0 ? "blocoPrimeiro" : "bloco", zoom) }))]
     }
     return saida
 }

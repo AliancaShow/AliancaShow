@@ -1,7 +1,7 @@
 import { readFileSync } from "fs"
 import { join } from "path"
 import { describe, expect, it } from "vitest"
-import { estiloDoPedaco, indiceDaLetra, intercalarLingua, linhasDaLetra, oQueMostrar, separarModeloDaLingua, temConteudoNaLingua } from "./aliancaLinguaSaida"
+import { ehAutomatico, proporcaoNoAutomatico, estiloDoPedaco, indiceDaLetra, intercalarLingua, linhasDaLetra, oQueMostrar, separarModeloDaLingua, temConteudoNaLingua } from "./aliancaLinguaSaida"
 
 const txt = (value: string, style = "font-size: 76px;text-transform: uppercase;") => ({ value, style })
 const item = (linhas: string[], extra: any = {}) => ({ type: "text", style: "left:100px;", lines: linhas.map((l) => ({ align: "text-align: center;", text: l ? [txt(l)] : [] })), ...extra })
@@ -75,6 +75,26 @@ describe("intercalarLingua", () => {
             ["C", "c"],
             ["D", "d"]
         ])
+    })
+})
+
+describe("tamanho automatico (revisao 10)", () => {
+    it("caixa de tamanho fixo: sem zoom (vale o font-size 44 do estilo)", () => {
+        const itens = [item(["A"])]
+        const r = intercalarLingua(itens, { items: itens, aliancaLinguas: { en: { linhas: ["a"] } } }, "en", ESTILO)
+        expect(r[0].lines[0].text[1].style).not.toContain("zoom")
+        expect(proporcaoNoAutomatico(itens[0], ESTILO)).toBeNull()
+    })
+    it("caixa automatica (textFit ou auto): o pedaco leva zoom 44/76, a proporcao do desenho, nos pares e no bloco", () => {
+        for (const extra of [{ textFit: "growToFit" }, { auto: true }]) {
+            const itens = [item(["A", "B"], extra)]
+            expect(ehAutomatico(itens[0])).toBe(true)
+            const r = intercalarLingua(itens, { items: itens, aliancaLinguas: { en: { linhas: ["a", "b"] } } }, "en", ESTILO)
+            expect(r[0].lines[0].text[1].style).toContain(`zoom: ${Math.round((44 / 76) * 1000) / 1000};`)
+            const b = intercalarLingua(itens, { items: itens, aliancaLinguas: { en: { bloco: ["x"] } } }, "en", ESTILO)
+            expect(b[0].lines[1].text[1].style).toContain("zoom: 0.579;")
+        }
+        expect(ehAutomatico(item(["A"], { textFit: "none" }))).toBe(false)
     })
 })
 
