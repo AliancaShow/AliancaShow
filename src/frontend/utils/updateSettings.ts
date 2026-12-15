@@ -142,7 +142,8 @@ export function updateSettings(data: any) {
     if (!isMainWindow()) return
 
     // output
-    if (data.outputs) {
+    // leva K: a tela recarregada depois da queda (#alianca-recarga, aliancaRecargaTela.ts) nao refaz a partida: as saidas seguem no ar
+    if (data.outputs && !location.hash.includes("alianca-recarga")) {
         // wait until content is loaded
         setTimeout(
             () => {
