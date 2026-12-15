@@ -13,9 +13,14 @@
 //   D  arrasto REAL da linha da biblioteca: no cabeçalho do Sirvo (trancado) entra no TOPO; num bloco comum ("Novo bloco") entra no FIM; no
 //      espaço vazio recusa com "Solte em cima de um bloco ou de um item."
 //   E  Subir/Descer do Sirvo pelo menu: "pedindo ao Sirvo…" até a ordem nova chegar (500 ms depois); no modo recusa, aviso e nada muda
-//   F  Copiar bloco / Colar bloco num bloco comum: o bloco e os itens entram de novo, "só no Show"
+//   F  Copiar bloco → "Colar depois deste bloco" num bloco comum e "Colar bloco no fim do roteiro" no rodapé: o bloco e os itens entram de novo
 //   G  o ▶ da biblioteca só toca: o roteiro não muda
+//   I  (revisão M6) Delete/Backspace e Enter segurado com o seletor aberto; Ctrl+V/Ctrl+D com e sem seleção e com seleção velha (NB2);
+//      arrasto REAL do cabeçalho do Sirvo; arrasto do cabeçalho cancelado e depois uma música (G2: nenhuma escrita); "Adicionar no culto
+//      atual" (E4) pergunta o bloco; Várias mostra os blocos; Juntar fotos cancelado não cria nada; culto AO VIVO: o seletor marca o bloco no ar
 //   H  rodada sem falha alta
+// (revisão M6) Ainda fora daqui: a Bíblia NO AR com o seletor aberto (coberta pela guarda de fonte aliancaSeletorGuarda.test.ts) e a Bíblia
+// colada em outro culto com 2× Ctrl+Z (precisa de um segundo culto do Sirvo simulado).
 import { esperar, localizar, clicarEm, abrir, perfilDaProva, tecla } from "./lib.mjs"
 import { PORTA } from "./cdp.mjs"
 
@@ -48,7 +53,11 @@ async function wsDe(url) {
 // ---------------------------------------------------------------- o Sirvo simulado no processo principal
 const main = await wsDe((await (await fetch(`http://127.0.0.1:${INSPECT}/json/list`)).json())[0].webSocketDebuggerUrl)
 const noMain = async (expr) => {
-    const r = await main.enviar("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true })
+    const r = await main.enviar("Runtime.evaluate", {
+        expression: expr,
+        returnByValue: true,
+        awaitPromise: true
+    })
     if (r.exceptionDetails) throw new Error("main: " + (r.exceptionDetails.exception?.description || r.exceptionDetails.text))
     return r.result.value
 }
@@ -100,14 +109,22 @@ await noMain(`(()=>{
 
 // ---------------------------------------------------------------- a janela principal
 const j = await abrir("principal", { buffer: true })
-await j.enviar("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
+await j.enviar("Emulation.setDeviceMetricsOverride", {
+    width: 1920,
+    height: 1080,
+    deviceScaleFactor: 1,
+    mobile: false
+})
 const dados = await j.ev(`return get(S.dataPath) || ""`)
 if (!/prova-perfil/i.test(dados) && !dados.toLowerCase().startsWith(PERFIL.toLowerCase())) throw new Error("recusado: o app não está no perfil de prova: " + dados)
 const alvos = (await (await fetch(`http://127.0.0.1:${PORTA}/json/list`)).json()).filter((t) => t.type === "page" && t.url.startsWith("http://localhost:3000"))
 let p2 = null
 for (const t of alvos) {
     const c = await wsDe(t.webSocketDebuggerUrl)
-    const r = await c.enviar("Runtime.evaluate", { expression: "!!document.querySelector('[data-regiao=\"topo\"]')", returnByValue: true })
+    const r = await c.enviar("Runtime.evaluate", {
+        expression: "!!document.querySelector('[data-regiao=\"topo\"]')",
+        returnByValue: true
+    })
     if (r.result.value) {
         p2 = c
         break
@@ -137,8 +154,20 @@ const linhaDoShow = (id) => `document.querySelector('.linha[data-show="${id}"]')
 const seletorAberto = () => dom(`!!document.querySelector('[data-acao=lista-de-blocos]')`)
 async function direito(x, y) {
     await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x, y })
-    await j.enviar("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "right", clickCount: 1 })
-    await j.enviar("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "right", clickCount: 1 })
+    await j.enviar("Input.dispatchMouseEvent", {
+        type: "mousePressed",
+        x,
+        y,
+        button: "right",
+        clickCount: 1
+    })
+    await j.enviar("Input.dispatchMouseEvent", {
+        type: "mouseReleased",
+        x,
+        y,
+        button: "right",
+        clickCount: 1
+    })
     await esperar(400)
 }
 const itemDoMenuExpr = (texto) => `[...document.querySelectorAll('.contextMenu div')].reverse().find(d=>d.children.length<4 && d.innerText.trim().startsWith(${JSON.stringify(texto)}))`
@@ -146,7 +175,11 @@ async function itemDoMenu(texto, { passar = false } = {}) {
     const a = await localizar(j, itemDoMenuExpr(texto))
     if (!a.ok) throw new Error("item do menu não achado: " + texto + " :: " + a.motivo)
     if (passar) {
-        await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: a.x, y: a.y })
+        await j.enviar("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x: a.x,
+            y: a.y
+        })
         await esperar(500)
     } else {
         await clicarEm(j, a.x, a.y)
@@ -165,23 +198,66 @@ async function arrastar(origem, destino, { fracao = 0.5 } = {}) {
     const b = await j.ev(`const e=(${destino}); if(!e) return null; const r=e.getBoundingClientRect(); return {x:r.x+r.width/2, y:r.y+r.height*${fracao}}`)
     if (!b) throw new Error("destino do arrasto não existe")
     arrastoDados = null
-    await p2.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: a.x, y: a.y })
-    await p2.enviar("Input.dispatchMouseEvent", { type: "mousePressed", x: a.x, y: a.y, button: "left", clickCount: 1 })
+    await p2.enviar("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x: a.x,
+        y: a.y
+    })
+    await p2.enviar("Input.dispatchMouseEvent", {
+        type: "mousePressed",
+        x: a.x,
+        y: a.y,
+        button: "left",
+        clickCount: 1
+    })
     for (let i = 1; i <= 8 && !arrastoDados; i++) {
-        await p2.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: a.x, y: a.y + i * 4, button: "left", buttons: 1 })
+        await p2.enviar("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x: a.x,
+            y: a.y + i * 4,
+            button: "left",
+            buttons: 1
+        })
         await esperar(60)
     }
     if (!arrastoDados) {
-        await p2.enviar("Input.dispatchMouseEvent", { type: "mouseReleased", x: a.x, y: a.y + 32, button: "left", clickCount: 1 })
+        await p2.enviar("Input.dispatchMouseEvent", {
+            type: "mouseReleased",
+            x: a.x,
+            y: a.y + 32,
+            button: "left",
+            clickCount: 1
+        })
         return false
     }
-    await p2.enviar("Input.dispatchDragEvent", { type: "dragEnter", x: b.x, y: b.y, data: arrastoDados })
+    await p2.enviar("Input.dispatchDragEvent", {
+        type: "dragEnter",
+        x: b.x,
+        y: b.y,
+        data: arrastoDados
+    })
     for (let i = 0; i < 4; i++) {
-        await p2.enviar("Input.dispatchDragEvent", { type: "dragOver", x: b.x, y: b.y, data: arrastoDados })
+        await p2.enviar("Input.dispatchDragEvent", {
+            type: "dragOver",
+            x: b.x,
+            y: b.y,
+            data: arrastoDados
+        })
         await esperar(120)
     }
-    await p2.enviar("Input.dispatchDragEvent", { type: "drop", x: b.x, y: b.y, data: arrastoDados })
-    await p2.enviar("Input.dispatchMouseEvent", { type: "mouseReleased", x: b.x, y: b.y, button: "left", clickCount: 1 })
+    await p2.enviar("Input.dispatchDragEvent", {
+        type: "drop",
+        x: b.x,
+        y: b.y,
+        data: arrastoDados
+    })
+    await p2.enviar("Input.dispatchMouseEvent", {
+        type: "mouseReleased",
+        x: b.x,
+        y: b.y,
+        button: "left",
+        clickCount: 1
+    })
     await esperar(900)
     return true
 }
@@ -220,10 +296,14 @@ try {
     await tecla(j, "Enter")
     await esperar(500)
     ok("C1 Enter numa música do Ctrl+K: o Ctrl+K fecha e o seletor abre", (await seletorAberto()) && !(await dom(`!!document.querySelector('.quicksearch')`)))
+    // revisão M6: C2 só prova algo com o telão MOSTRANDO um slide (antes comparava null com null)
+    await j.ev(`const SS=await import(U("components/helpers/setShow")); await SS.loadShows([${JSON.stringify(X1)}]); const sc=get(S.showsCache)[${JSON.stringify(X1)}]; S.outputs.update(o=>{Object.values(o).forEach(x=>{ if(x.out) x.out.slide={id:${JSON.stringify(X1)}, layout: sc?.settings?.activeLayout, index:1} }); return o}); await esp(300); return 1`)
     const noArAntes = await dom(`JSON.stringify(Object.values(get(S.outputs)).map(o=>o.out?.slide?.index ?? null))`)
+    ok("C2a há um slide no ar antes das teclas", /1/.test(noArAntes), noArAntes)
     for (const k of [" ", "ArrowRight", "ArrowLeft", "PageDown"]) await tecla(j, k)
     await esperar(300)
-    ok("C2 Espaço, → ← PageDown com o seletor aberto não mexem no telão", (await dom(`JSON.stringify(Object.values(get(S.outputs)).map(o=>o.out?.slide?.index ?? null))`)) === noArAntes && (await seletorAberto()))
+    ok("C2 Espaço, → ← PageDown com o seletor aberto não mexem no slide no ar", (await dom(`JSON.stringify(Object.values(get(S.outputs)).map(o=>o.out?.slide?.index ?? null))`)) === noArAntes && (await seletorAberto()))
+    await j.ev(`S.outputs.update(o=>{Object.values(o).forEach(x=>{ if(x.out) x.out.slide=null }); return o}); return 1`)
     await tecla(j, "Escape")
     await esperar(400)
     ok("C3 Esc fecha o seletor na 1ª vez e nada muda", !(await seletorAberto()) && (await lista()) === L1, await lista())
@@ -248,7 +328,10 @@ try {
     await esperar(500)
     const SEC = await j.ev(`const l=get(S.projects)[${JSON.stringify(PID)}].shows; return l.find(s=>s.type==="section" && !s.id.startsWith("sirvo_"))?.id || null`)
     ok("D2 Novo bloco criado (comum, do operador)", !!SEC, await lista())
-    await j.ev(`S.projects.update(a=>{const l=a[${JSON.stringify(PID)}].shows; const i=l.findIndex(s=>s.id===${JSON.stringify(SEC)}); l.splice(i+1,0,{id:${JSON.stringify(X1)},type:"show"}); return a}); await esp(400); return 1`)
+    // revisão M6: o primeiro item do bloco comum entra por gesto real (arrasto), não por S.projects.update
+    const antesD2b = await lista()
+    const foiD2b = await arrastar(linhaDoShow(X1), cab("sec:" + SEC))
+    ok("D2b arrasto no bloco comum vazio: o item entra nele", foiD2b && (await lista()) === antesD2b.replace(" [fim]", ` ${X1} [fim]`), `arrastou=${foiD2b} ${await lista()}`)
     const antesD3 = await lista()
     const foiD3 = await arrastar(linhaDoShow(X2), cab("sec:" + SEC))
     const depoisD3 = await lista()
@@ -267,7 +350,7 @@ try {
     for (let t = 0; t < 20 && (await dom(`(${cab("c")})?.innerText.includes("pedindo ao Sirvo…")`)); t++) await esperar(300)
     const LE2 = await lista()
     ok("E2 a ordem nova chegou: Palavra (com os itens) subiu acima de Louvor; o pedindo acabou", LE2.indexOf("[c]") < LE2.indexOf("[b]") && LE2.indexOf(X1) > LE2.indexOf("[c]") && LE2.indexOf(X1) < LE2.indexOf("[b]"), LE2)
-    ok("E3 o Sirvo recebeu UMA escrita (p_bloco t36rc depois de t36ra)", (await noMain(`JSON.stringify(globalThis.__t36r.escritas)`)) === JSON.stringify([{ p_event: EV, p_bloco: "t36rc", p_depois_de: "t36ra" }]) || (await noMain(`globalThis.__t36r.escritas.length`)) === 1, await noMain(`JSON.stringify(globalThis.__t36r.escritas)`))
+    ok("E3 o Sirvo recebeu UMA escrita (p_bloco t36rc depois de t36ra)", (await noMain(`JSON.stringify(globalThis.__t36r.escritas)`)) === JSON.stringify([{ p_event: EV, p_bloco: "t36rc", p_depois_de: "t36ra" }]), await noMain(`JSON.stringify(globalThis.__t36r.escritas)`))
     await esperar(600)
     await noMain(`globalThis.__t36r.recusar = true; 1`)
     await j.ev(`S.toastMessages.set([]); return 1`)
@@ -279,25 +362,183 @@ try {
 
     // ---------- F: copiar e colar bloco
     const antesF = await lista()
+    const secsDe = () => j.ev(`return get(S.projects)[${JSON.stringify(PID)}].shows.filter(s=>s.type==="section" && !s.id.startsWith("sirvo_")).length`)
+    const itensDoSec = antesF.slice(antesF.indexOf("<"), antesF.indexOf("[fim]")).trim()
     await menuEm(cab("sec:" + SEC), "Copiar bloco")
-    await menuEm(cab("sec:" + SEC), "Colar bloco")
+    await menuEm(cab("sec:" + SEC), "Colar depois deste bloco")
     await esperar(800)
     const depoisF = await lista()
-    const secs = await j.ev(`return get(S.projects)[${JSON.stringify(PID)}].shows.filter(s=>s.type==="section" && !s.id.startsWith("sirvo_")).length`)
-    ok("F1 Colar bloco: o bloco comum e os itens entram de novo (dois blocos do operador)", secs === 2 && depoisF.length > antesF.length, depoisF)
+    ok("F1 Colar depois deste bloco: o bloco comum e os itens entram logo depois dele", (await secsDe()) === 2 && depoisF === antesF.replace("[fim]", itensDoSec + " [fim]"), depoisF)
     ok('F2 o bloco colado mostra "só no Show"', (await dom(`document.querySelectorAll('[data-acao=so-no-show]').length`)) >= 2)
+    await menuEm(cab("fim"), "Colar bloco no fim do roteiro")
+    await esperar(800)
+    const depoisF3 = await lista()
+    ok("F3 Colar bloco no fim do roteiro (rodapé): entra antes do rodapé", (await secsDe()) === 3 && depoisF3 === depoisF.replace("[fim]", itensDoSec + " [fim]"), depoisF3)
 
     // ---------- G: ▶ da biblioteca só toca
     const antesG = await lista()
     const tocar = await localizar(j, `(${linhaDoShow(X3)}).querySelector('[data-acao=biblioteca-tocar]')`)
     if (tocar.ok) {
-        await j.enviar("Input.dispatchMouseEvent", { type: "mouseMoved", x: tocar.x, y: tocar.y })
+        await j.enviar("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x: tocar.x,
+            y: tocar.y
+        })
         await esperar(200)
         await clicarEm(j, tocar.x, tocar.y)
         await esperar(900)
     }
     ok("G1 o ▶ da biblioteca não põe no roteiro", tocar.ok && (await lista()) === antesG, `${tocar.ok ? "" : tocar.motivo} ${await lista()}`)
     await j.ev(`S.outputs.update(o=>{Object.values(o).forEach(x=>{ if(x.out) x.out.slide=null }); return o}); return 1`)
+
+    // ---------- I: revisão M6
+    const abrirSeletorCom = async (nome) => {
+        await tecla(j, "k", { ctrl: true })
+        await esperar(400)
+        await j.ev(`const c=document.querySelector('.quicksearch input'); c.focus(); return 1`)
+        await j.enviar("Input.insertText", { text: nome })
+        await esperar(900)
+        await tecla(j, "Enter")
+        await esperar(500)
+        return seletorAberto()
+    }
+    const sel = (id) => j.ev(`const l=get(S.projects)[${JSON.stringify(PID)}].shows; const i=l.findIndex(s=>s.id===${JSON.stringify(id)}); S.selected.set({id:"show", data:[{...l[i], index:i}]}); return i`)
+    // I1 Delete/Backspace com o seletor aberto e um item selecionado no roteiro: nada sai
+    const LI = await lista()
+    await sel(X1)
+    const abriuI1 = await abrirSeletorCom(nomeX2)
+    await sel(X1)
+    await tecla(j, "Delete")
+    await tecla(j, "Backspace")
+    await esperar(400)
+    ok("I1 Delete/Backspace com o seletor aberto não tiram o item selecionado", abriuI1 && (await seletorAberto()) && (await lista()) === LI, await lista())
+    // I2 Enter segurado (autoRepeat) não escolhe; o Enter solto escolhe
+    const ent = {
+        key: "Enter",
+        code: "Enter",
+        windowsVirtualKeyCode: 13,
+        nativeVirtualKeyCode: 13
+    }
+    await tecla(j, "ArrowDown")
+    await j.enviar("Input.dispatchKeyEvent", {
+        type: "rawKeyDown",
+        ...ent,
+        autoRepeat: true
+    })
+    await j.enviar("Input.dispatchKeyEvent", { type: "keyUp", ...ent })
+    await esperar(400)
+    ok("I2 Enter repetido (tecla segurada) não escolhe o bloco", (await seletorAberto()) && (await lista()) === LI, await lista())
+    await tecla(j, "Escape")
+    await esperar(400)
+    // I3 Ctrl+D com seleção: duplica logo depois; sem seleção: nada; com seleção velha (o índice aponta outro item): recusa (NB2)
+    await j.ev(`S.toastMessages.set([]); return 1`)
+    const iX3 = await sel(X3)
+    await j.ev(`document.activeElement?.blur?.(); return 1`)
+    await tecla(j, "d", { ctrl: true })
+    await esperar(800)
+    const LI3 = await lista()
+    ok("I3 Ctrl+D com um item selecionado: a cópia entra logo depois dele", LI3 === LI.replace(X3, `${X3} ${X3}`), LI3)
+    await j.ev(`S.selected.set({id:null, data:[]}); S.toastMessages.set([]); return 1`)
+    await tecla(j, "d", { ctrl: true })
+    await esperar(600)
+    ok("I4 Ctrl+D sem seleção não muda o roteiro", (await lista()) === LI3, await lista())
+    await sel(X1)
+    await tecla(j, "c", { ctrl: true })
+    await esperar(300)
+    await j.ev(`S.selected.set({id:"show", data:[{id:${JSON.stringify(X3)}, type:"show", index:${iX3 + 4}}]}); S.toastMessages.set([]); return 1`)
+    await tecla(j, "v", { ctrl: true })
+    await esperar(800)
+    ok("I5 Ctrl+V com seleção velha (o índice não é mais o item): recusa e avisa", (await lista()) === LI3 && (await toast()) === "O roteiro mudou. Selecione de novo.", await lista())
+    await sel(X3)
+    await tecla(j, "v", { ctrl: true })
+    await esperar(800)
+    const LI6 = await lista()
+    ok("I6 Ctrl+V com seleção conferida: o copiado entra logo depois do item", LI6.split(" ").length === LI3.split(" ").length + 1, LI6)
+    // I7 arrasto REAL do cabeçalho do Sirvo (Abertura para depois de Avisos): uma escrita show_mover_bloco
+    await esperar(700)
+    const escritasAntes = await noMain(`globalThis.__t36r.escritas.length`)
+    const foiI7 = await arrastar(cab("a"), cab("d"), { fracao: 0.9 })
+    await esperar(800)
+    const escritasI7 = await noMain(`globalThis.__t36r.escritas.length`)
+    ok("I7 arrasto real do cabeçalho do Sirvo: pede ao Sirvo (uma escrita)", foiI7 && escritasI7 === escritasAntes + 1, `arrastou=${foiI7} escritas ${escritasAntes}→${escritasI7}`)
+    for (let t = 0; t < 20 && (await dom(`!!document.querySelector('[data-acao=lista-roteiro]')?.innerText.includes("pedindo ao Sirvo…")`)); t++) await esperar(300)
+    await esperar(700)
+    // I8 (G2) arrasto do cabeçalho CANCELADO; depois uma música no cabeçalho: entra como música, nenhuma escrita
+    {
+        const a = await localizar(j, cab("b"))
+        arrastoDados = null
+        await p2.enviar("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x: a.x,
+            y: a.y
+        })
+        await p2.enviar("Input.dispatchMouseEvent", {
+            type: "mousePressed",
+            x: a.x,
+            y: a.y,
+            button: "left",
+            clickCount: 1
+        })
+        for (let i = 1; i <= 8 && !arrastoDados; i++) {
+            await p2.enviar("Input.dispatchMouseEvent", {
+                type: "mouseMoved",
+                x: a.x,
+                y: a.y + i * 4,
+                button: "left",
+                buttons: 1
+            })
+            await esperar(60)
+        }
+        if (arrastoDados)
+            await p2.enviar("Input.dispatchDragEvent", {
+                type: "dragCancel",
+                x: a.x,
+                y: a.y + 32,
+                data: arrastoDados
+            })
+        await p2.enviar("Input.dispatchMouseEvent", {
+            type: "mouseReleased",
+            x: a.x,
+            y: a.y + 32,
+            button: "left",
+            clickCount: 1
+        })
+        await esperar(500)
+    }
+    const escritasI8 = await noMain(`globalThis.__t36r.escritas.length`)
+    const LI8 = await lista()
+    const foiI8 = await arrastar(linhaDoShow(X2), cab("c"))
+    ok("I8 depois de um arrasto de cabeçalho cancelado, a música solta no cabeçalho entra no bloco e o Sirvo não recebe escrita", foiI8 && (await noMain(`globalThis.__t36r.escritas.length`)) === escritasI8 && (await lista()) !== LI8 && !(await dom(`!!document.querySelector('[data-acao=lista-roteiro] [data-arrastando]')`)), `arrastou=${foiI8} ${await lista()}`)
+    // I9 (E4) "Adicionar no culto atual" pela biblioteca pergunta o bloco; Esc não muda nada
+    const LI9 = await lista()
+    await menuEm(linhaDoShow(X3), "Adicionar no culto atual")
+    await esperar(500)
+    const abriuI9 = await seletorAberto()
+    await tecla(j, "Escape")
+    await esperar(400)
+    ok("I9 Adicionar no culto atual abre o seletor de bloco; Esc não muda nada", abriuI9 && (await lista()) === LI9, await lista())
+    // I10 Várias: a janela mostra a lista de blocos do culto
+    await j.ev(`S.activePopup.set("alianca_varias"); await esp(700); return 1`)
+    const blocosI10 = await dom(`document.querySelectorAll('[data-acao=lista-de-blocos] [data-bloco], [data-acao=lista-de-blocos] li, [data-acao=lista-de-blocos] button').length`)
+    await j.ev(`S.activePopup.set(null); await esp(300); return 1`)
+    ok("I10 Várias mostra os blocos do culto para escolher", blocosI10 >= 4, String(blocosI10))
+    // I11 Juntar fotos: o seletor abre antes de criar; Esc não cria apresentação nem mexe no roteiro
+    const showsAntes = await dom(`Object.keys(get(S.shows)).length`)
+    await j.ev(`const G=await import(U("utils/aliancaGanchos")); G.gancho("juntarFotos", () => null)([{path:"C:/prova/a.jpg", name:"a.jpg"},{path:"C:/prova/b.jpg", name:"b.jpg"}]); await esp(600); return 1`)
+    const abriuI11 = await seletorAberto()
+    await tecla(j, "Escape")
+    await esperar(600)
+    ok("I11 Juntar fotos pergunta o bloco; Esc não cria nada", abriuI11 && (await dom(`Object.keys(get(S.shows)).length`)) === showsAntes && (await lista()) === LI9, `abriu=${abriuI11}`)
+    // I12 culto AO VIVO: o Sirvo diz que Palavra está no ar; o seletor já vem marcado nela e Enter põe lá
+    await noMain(`const T=globalThis.__t36r; T.roteiro.iniciado_em=new Date(Date.now()-300000).toISOString(); T.roteiro.bloco_no_ar="t36rc"; T.rev++; T.roteiro.rev=T.rev; 1`)
+    await passada()
+    const LI12 = await lista()
+    await abrirSeletorCom(nomeX2)
+    const marcada = await dom(`document.querySelector('[data-acao=lista-de-blocos] [aria-selected=true], [data-acao=lista-de-blocos] .marcada')?.innerText || ""`)
+    await tecla(j, "Enter")
+    await esperar(700)
+    const LI12b = await lista()
+    ok("I12 culto ao vivo: o seletor vem marcado no bloco no ar e Enter põe no fim dele", /Palavra/.test(marcada) && LI12b.split(" ").length === LI12.split(" ").length + 1 && LI12b.indexOf(X2, LI12b.indexOf("[c]")) < LI12b.indexOf("[", LI12b.indexOf("[c]") + 1), `marcada=${marcada} ${LI12b}`)
 
     const f = await j.ev(`const F=await import(U("utils/aliancaFalha")); return JSON.stringify(get(F.falhas).map(x=>x.onde||x.id||x))`)
     ok("H rodada sem falha alta", f === "[]", f)
