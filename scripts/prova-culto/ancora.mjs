@@ -137,6 +137,10 @@ export const DADOS_TRAVADOS = {
 }
 
 export const EXCECOES = {
+    "src/frontend/utils/updateSettings.ts": {
+        motivo: "leva K, Recarregar a tela (aprovo André 15/dez, leva-k-quedas-recarregar-fecho.diff): com #alianca-recarga (tela recarregada depois da queda, aliancaRecargaTela.ts) nao refaz a partida das saidas; as saidas seguem no ar. Sem a marca: identico",
+        sha: "a65f0a62239ea4aae192fbad5208420d736d035e8c9fc5f33f85c862ce89d037"
+    },
     "src/frontend/utils/aliancaSirvoMaterialConta.ts": {
         motivo: "leva J (aprovo André 14/dez): foto da Lista do Sirvo (lista_item_id, 0106/0107) fica fora do mapa do material: nao entra no roteiro como midia solta; a que ja tinha entrado sai como material apagado",
         sha: "8b8c34c9950cb657eee958fa94b0eabde26c2d023647bc483e64963ccab92487"
@@ -590,7 +594,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "c935585dc460d388232b86665e39a147be00309837868728402c249683fe8466"
+export const SHA_EXCECOES = "0b7d0bea19a7e463f2c4fac29b07123049c6404dcfc09588d85ededf219d51e2"
 export const SHA_NOVOS = "7ccd001711489dba0b2e684bce077d4b91fbe26768f8a8232e11196e072c7920"
 export const SHA_TRAVADOS = "30b3ae349eeb1a8ab104f0b526d2a36b17766ac1fa14d0d6d96cea3d9551b4ba"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
