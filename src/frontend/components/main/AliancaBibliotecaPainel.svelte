@@ -13,6 +13,10 @@
     import { executarComandoNovo } from "../../utils/aliancaBiblioteca"
     import { itensDoMenuNovo, type ComandoNovo } from "../../utils/aliancaBibliotecaLogica"
     import { buscaDaBiblioteca, soSemLetraNaBiblioteca } from "../../utils/aliancaBibliotecaEstado"
+    import { linguaDaCobertura, linguaNaBiblioteca } from "../../utils/aliancaLinguaEstado"
+    import { lerIndice, temLingua } from "../../utils/aliancaLinguaLogica"
+    import { categoriasDeMusica } from "../../utils/aliancaSemLetraLogica"
+    import { special } from "../../stores"
     import { teclaIgnorada } from "../../utils/aliancaModo"
     import { escFechou } from "../../utils/aliancaToque"
     import { getLayoutRef } from "../helpers/show"
@@ -110,7 +114,20 @@
     const NOVOS = itensDoMenuNovo()
     let filtroAberto = false
     // quantos filtros fogem do padrao (Musicas, tudo): a bolinha do funil
-    $: nFiltros = ($soSemLetraNaBiblioteca ? 1 : 0) + (filtro.ativo ? 1 : 0)
+    $: nFiltros = ($soSemLetraNaBiblioteca ? 1 : 0) + (filtro.ativo ? 1 : 0) + ($linguaDaCobertura && $linguaNaBiblioteca ? 1 : 0)
+    // leva K: os numeros do "Sem EN" / "Com EN" vao no title (como o do "Sem letra")
+    $: musicasCat = categoriasDeMusica($categories as any)
+    $: idsMusica = Object.entries($shows || {})
+        .filter(([, s]: [string, any]) => s && !s.private && musicasCat.has(s.category || ""))
+        .map(([id]) => id)
+    $: comLingua = $linguaDaCobertura ? contarComLingua(idsMusica, $linguaDaCobertura, $special) : 0
+    function contarComLingua(ids: string[], c: "en" | "es", sp: any) {
+        const i = lerIndice(sp)
+        return ids.filter((id) => temLingua(i[id]?.[c])).length
+    }
+    $: if (!$linguaDaCobertura && $linguaNaBiblioteca) linguaNaBiblioteca.set("")
+    $: C = ($linguaDaCobertura || "").toUpperCase()
+    const alternarLingua = (v: "sem" | "com") => linguaNaBiblioteca.update((a) => (a === v ? "" : v))
     function novo(id: ComandoNovo) {
         novoAberto = false
         executarComandoNovo(id)
@@ -139,6 +156,10 @@
                         <!-- 26/nov: musicas/apresentacoes saiu daqui (as categorias da arvore ja fazem isso); o funil so filtra pendencias -->
                         <div class="sec">Mostrar só</div>
                         <button class="item" role="menuitemcheckbox" aria-checked={$soSemLetraNaBiblioteca} data-acao="filtro-sem-letra" tabindex="-1" on:mousedown|preventDefault on:click={() => soSemLetraNaBiblioteca.update((v) => !v)}><span class="ck">{$soSemLetraNaBiblioteca ? "✓" : ""}</span>Sem letra</button>
+                        {#if $linguaDaCobertura}
+                            <button class="item" role="menuitemcheckbox" aria-checked={$linguaNaBiblioteca === "sem"} data-acao="filtro-sem-lingua" title="{idsMusica.length - comLingua} músicas sem {C}" tabindex="-1" on:mousedown|preventDefault on:click={() => alternarLingua("sem")}><span class="ck">{$linguaNaBiblioteca === "sem" ? "✓" : ""}</span>Sem {C}<span class="n">{idsMusica.length - comLingua}</span></button>
+                            <button class="item" role="menuitemcheckbox" aria-checked={$linguaNaBiblioteca === "com"} data-acao="filtro-com-lingua" title="{comLingua} músicas com {C}" tabindex="-1" on:mousedown|preventDefault on:click={() => alternarLingua("com")}><span class="ck">{$linguaNaBiblioteca === "com" ? "✓" : ""}</span>Com {C}</button>
+                        {/if}
                         {#if filtro.visivel}
                             <button class="item" role="menuitemcheckbox" aria-checked={filtro.ativo} data-acao="filtro-sem-categoria" tabindex="-1" on:mousedown|preventDefault on:click={alternarSemCategoria}><span class="ck">{filtro.ativo ? "✓" : ""}</span>Sem categoria<span class="n">{semCategoria}</span></button>
                         {/if}

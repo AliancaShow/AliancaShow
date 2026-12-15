@@ -17,6 +17,7 @@
     import { outputs, special, stageShows, styles, templates } from "../../stores"
     import { clone } from "../helpers/array"
     import { aplicarVisualAtivo, ativarVisual, criarVisualNovo, gravarVisuais, mudarCasa, mudarLinha, mudarVisual, visualPendente } from "../../utils/aliancaVisualAplicador"
+    import { linguaNaSaida, saidaEhNdi } from "../../utils/aliancaVisualLogica"
     import { casaDe, COLUNAS, divergencias, duplicar, lerVisuais, planoDeEscrita, saidasDeRetorno, saidasNormais, SEM_MODELO, SLIDE, textoDoProblema, type Coluna, type Problema, type Visual } from "../../utils/aliancaVisualLogica"
 
     // "aprovo tela-visual" (23/nov): como o Look do ProPresenter, o Visual tambem diz QUAIS CAMADAS cada saida mostra (ex.: OBS por NDI sem a
@@ -92,6 +93,12 @@
     function problemaDaCasa(p: Problema[], saida: string, coluna: Coluna): string {
         const achado = p.find((x) => x.tipo === "modeloSumiu" && x.saida === saida && x.coluna === coluna)
         return achado ? textoDoProblema(achado, { saida: nomeSaida }) : ""
+    }
+
+    // ---- leva K: a coluna "2ª língua" (sim/não por saída; NDI sempre não, D2). So vale com a lingua ligada na pilula do topo
+    function alternarLinguaDaSaida(saida: string) {
+        if (!sel || saidaEhNdi(($outputs as any)[saida])) return
+        mudarLinha(sel.id, saida, (l) => (l.lingua = l.lingua === "nao" ? "sim" : "nao"))
     }
 
     // ---- escolher uma casa (mudarCasa): se a saida divide o estilo, o aplicador da a ela um so dela antes (copia exata), sem perguntar
@@ -257,6 +264,8 @@
                         {@const camadas = camadasDe(sel, s.id)}
                         {@const letra = caixaDaLetra(casaDe(sel, s.id, "musica"), $templates)}
                         {@const desligada = !($outputs[s.id]?.enabled ?? true)}
+                        {@const ndi = saidaEhNdi($outputs[s.id])}
+                        {@const linguaSim = linguaNaSaida(sel, s.id, $outputs[s.id])}
                         <div class="linha" data-saida={s.id}>
                             <div class="principal">
                                 <div class="mon" title="Prévia: como esta saída mostra uma música">
@@ -278,6 +287,9 @@
                                                 </button>
                                             {/each}
                                         </div>
+                                        <button type="button" class="lin" class:no={!linguaSim} disabled={ndi} title={ndi ? "2ª língua: nunca na NDI / transmissão" : `2ª língua (pílula EN/ES do topo): ${linguaSim ? "aparece" : "não aparece"} nesta saída`} aria-pressed={linguaSim} data-acao="visual-lingua-{s.id}" tabindex="-1" on:click={() => alternarLinguaDaSaida(s.id)}>
+                                            <span>2ª língua</span><i class="chave" class:on={linguaSim} />
+                                        </button>
                                     </div>
                                     <div class="escolhas">
                                         {#each COLUNAS as c}
@@ -780,6 +792,28 @@
         inset: 0;
         opacity: 0;
         cursor: pointer;
+    }
+    .lin {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 24px;
+        padding: 0 8px;
+        border: 1px solid var(--luz-borda);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--luz-mudo);
+        font: inherit;
+        font-size: 11.5px;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .lin:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+    .lin .chave.on {
+        background: var(--luz-ambar);
     }
     .chave {
         flex: none;

@@ -19,6 +19,7 @@ import { loaded, loadedState, outputs, special, stageShows, styles, templates } 
 import { alteracoesNaoSalvas, descartarAlteracoes, iniciarRascunho, marcarGestoNaPagina, pararRascunho, tirarFoto } from "./aliancaConfigRascunho"
 import { ativarVisual, cancelarPendenciasDoVisual, darEstiloProprio, iniciarVisual, mudarCasa, mudarTelaFisica, mudarVisual, problemasDoVisual, visualPendente } from "./aliancaVisualAplicador"
 import { lerVisuais, type Visual } from "./aliancaVisualLogica"
+import { segundaLingua } from "./aliancaLinguaEstado"
 
 const padrao: Visual = {
     id: "pad",
@@ -41,6 +42,7 @@ const impulso: Visual = {
 
 beforeEach(() => {
     vi.useRealTimers()
+    segundaLingua.set(null)
     pararRascunho()
     cancelarPendenciasDoVisual()
     templates.set({
@@ -126,6 +128,33 @@ describe("D15: vale no próximo slide", () => {
         expect(cancelarPendenciasDoVisual()).toBeGreaterThan(0)
         noAr({ id: "show", index: 1 })
         expect((get(styles) as any).s2.template).toBe("letraLed")
+        parar()
+    })
+})
+
+describe("leva K, revisao 3: NDI ligada depois tira a segunda lingua na hora (D2)", () => {
+    const noAr = (slide: any) => outputs.update((a: any) => ({ ...a, led: { ...a.led, out: { slide } } }))
+    const lingua = (saida: string) => (get(styles) as any)[(get(outputs) as any)[saida].style]?.aliancaLingua
+    it("sem slide no ar: liga em todas; NDI ligada numa saida tira dela ja, a outra continua", () => {
+        const parar = iniciarVisualPronto()
+        segundaLingua.set("en")
+        expect(lingua("led")).toBe("en")
+        expect(lingua("tel")).toBe("en")
+        outputs.update((a: any) => ({ ...a, led: { ...a.led, ndi: true } }))
+        expect(lingua("led")).toBeUndefined()
+        expect(lingua("tel")).toBe("en")
+        parar()
+    })
+    it("com slide no ar: a lingua esperando o proximo slide e cancelada se a NDI liga antes; a troca de slide nao a poe", () => {
+        const parar = iniciarVisualPronto()
+        noAr({ id: "show", layout: "l", index: 0 })
+        segundaLingua.set("en")
+        expect(lingua("led")).toBeUndefined()
+        expect(get(visualPendente).saidas.has("led")).toBe(true)
+        outputs.update((a: any) => ({ ...a, led: { ...a.led, ndi: true } }))
+        expect(get(visualPendente).saidas.has("led")).toBe(false)
+        noAr({ id: "show", layout: "l", index: 1 })
+        expect(lingua("led")).toBeUndefined()
         parar()
     })
 })

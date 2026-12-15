@@ -14,6 +14,7 @@
     import AliancaMenuApp from "./AliancaMenuApp.svelte"
     import AliancaSirvoPilula from "./AliancaSirvoPilula.svelte"
     import AliancaTelaoPilula from "./AliancaTelaoPilula.svelte"
+    import AliancaLinguaPilula from "./AliancaLinguaPilula.svelte"
 
     export let semTelaFisica = false
 
@@ -45,6 +46,8 @@
     </div>
 
     <div class="relogio"><Clock style={false} seconds={false} /></div>
+    <!-- leva K: a segunda lingua (EN/ES) no projetor, a esquerda do telao -->
+    <AliancaLinguaPilula />
     <AliancaTelaoPilula {semTelaFisica} />
 </div>
 

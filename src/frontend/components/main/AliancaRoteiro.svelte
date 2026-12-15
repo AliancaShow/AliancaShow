@@ -38,6 +38,10 @@
     import { desfazerTirado, tirados } from "../../utils/aliancaTirados"
     import { linhasPorPosicao, linhasTiradas } from "../../utils/aliancaTiradoPrazoLogica"
     import { onDestroy } from "svelte"
+    import { linguaDaCobertura } from "../../utils/aliancaLinguaEstado"
+    import { abrirEditorDaLingua, coberturaDe } from "../../utils/aliancaLingua"
+    import { resumoDoRoteiro, seloDaCobertura } from "../../utils/aliancaLinguaLogica"
+    import { showsCache, special } from "../../stores"
     import { falhaAlta } from "../../utils/aliancaFalha"
     import { categoriasDeMusica } from "../../utils/aliancaSemLetraLogica"
     import { getAccess } from "../../utils/profile"
@@ -81,6 +85,16 @@
     $: if ($activeProject && !projeto) activeProject.set(null)
     $: itens = (projeto?.shows || []).filter((a) => typeof a === "object") as ProjectShowRef[]
     $: totalItens = itens.filter((a) => a.type !== "section" || ehAvisoDeMusica(a)).length
+
+    // ----- leva K: cobertura da segunda lingua (so com a lingua ligada ou "Ver cobertura"; desligada nada aparece)
+    const ehMusicaDoRoteiro = (item: ProjectShowRef, _deps?: unknown) => (item.type || "show") === "show" && musicas.has($shows[item.id]?.category || "")
+    const lerCobertura = (id: string, codigo: any, _c: unknown, _s: unknown) => coberturaDe(id, codigo)
+    $: seloLingua = (item: ProjectShowRef) => ($linguaDaCobertura && ehMusicaDoRoteiro(item, [$shows, musicas]) ? seloDaCobertura(lerCobertura(item.id, $linguaDaCobertura, $showsCache, $special), $linguaDaCobertura) : null)
+    $: selosLingua = (item: ProjectShowRef) => {
+        const x = seloLingua(item)
+        return x ? [x] : []
+    }
+    $: resumoLingua = $linguaDaCobertura ? resumoDoRoteiro(itens.map((it) => ({ id: it.id, nome: "", ehMusica: ehMusicaDoRoteiro(it, [$shows, musicas]) })), (id) => lerCobertura(id, $linguaDaCobertura, $showsCache, $special), $linguaDaCobertura) : ""
     $: projetoSoLeitura = readOnly || profile[projeto?.parent || ""] === "read" || !!tree.find((a) => a.id === projeto?.parent)?.readOnly
     $: podeTirar = !projetoSoLeitura
 
@@ -326,6 +340,7 @@
             <span class="selo falta" data-title="{avisos.faltas} {avisos.faltas === 1 ? 'música do Sirvo ainda não existe' : 'músicas do Sirvo ainda não existem'} na biblioteca deste computador.">⚠ {avisos.faltas}</span>
         {/if}
         <SirvoSelo />
+        {#if resumoLingua}<span class="selo linguaResumo" data-acao="lingua-resumo-roteiro">{resumoLingua}</span>{/if}
         <span class="cont">{totalItens} {totalItens === 1 ? "item" : "itens"}</span>
     </span>
 </div>
@@ -423,6 +438,10 @@
                                     <button class="item {classeDoMenu(l.item.type, suf, !!projetoSoLeitura)}" data-indice={l.index} data-id={l.item.id} data-show={(l.item.type || "show") === "show" ? l.item.id : undefined} data-menu-titulo={nomeDe(l.item, $shows)} class:sel={$activeShow?.index === l.index && $activeShow?.id === l.item.id} tabindex="-1" on:click={(e) => abrir(l.item, l.index, e)}>
                                         <span class="tipo">{tipoDe(l.item, [$shows, musicas])}</span>
                                         <span class="nome">{nomeDe(l.item, $shows)}</span>
+                                        {#each selosLingua(l.item) as sl}
+                                            <span class="seloL {sl.tipo}" role="none" data-acao="lingua-selo" data-tipo={sl.tipo} data-title="{sl.dica}. Clique para abrir a segunda língua." on:click|stopPropagation={() => abrirEditorDaLingua(l.item.id, $linguaDaCobertura || undefined)}>{sl.texto}</span>
+                                            {#each sl.extras as x}<span class="seloL {x.tipo}" data-title={x.dica}>{x.texto}</span>{/each}
+                                        {/each}
                                         {#if fora.has(l.index)}<span class="fora" data-acao="fora-do-roteiro" data-title={TEXTO_FORA[fora.get(l.index) || "solto"]}>⚠</span>{/if}
                                         {#if noArDe(l.item)}<span class="noar">NO AR</span>{/if}
                                         {#if podeTirar}<span class="x" role="none" />{/if}
@@ -637,6 +656,43 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+    /* leva K: selos da segunda lingua (ambar = completa; cinza = parcial/sem/maquina; tracejado = rev) */
+    .seloL {
+        flex: none;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        padding: 1px 6px;
+        border-radius: 4px;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .seloL.tem {
+        color: var(--luz-ambar);
+        background: rgba(241, 210, 120, 0.14);
+    }
+    /* revisao 15: aviso (vermelho) so na pilula; no roteiro o que falta e cinza */
+    .seloL.parcial {
+        color: var(--luz-texto-80);
+        background: var(--luz-campo);
+    }
+    .seloL.sem {
+        color: var(--luz-mudo);
+        border: 1px dashed var(--luz-borda);
+    }
+    .seloL.rev {
+        color: var(--luz-ambar);
+        border: 1px dashed rgba(241, 210, 120, 0.5);
+        cursor: default;
+    }
+    .seloL.cinza {
+        color: var(--luz-mudo);
+        background: var(--luz-campo);
+        cursor: default;
+    }
+    .selo.linguaResumo {
+        color: var(--luz-ambar);
     }
     .noar {
         font-size: 10px;

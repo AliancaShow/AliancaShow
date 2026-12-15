@@ -20,7 +20,8 @@ import { clone } from "../components/helpers/array"
 import { avisar } from "./aliancaAvisos"
 import { aceitarCaminhosNaFoto } from "./aliancaConfigRascunho"
 import { falhaAlta } from "./aliancaFalha"
-import { CAMPOS_FISICOS, estavel, lerVisuais, migrar, migrarTela, nomeDoEstiloProprio, novoVisual as novoVisualPuro, Pendencias, planoDeEscrita, precisaDeEstiloProprio, saidasNormais, saidasParaSeparar, telaFisicaDe, VERSAO_TELA, visualAtivo, versoesDoModelo, type Aparencia, type QuantasVersoes, type Casa, type Coluna, type Escrita, type Problema, type Visual } from "./aliancaVisualLogica"
+import { segundaLingua } from "./aliancaLinguaEstado"
+import { CAMPO_LINGUA, saidaEhNdi, CAMPOS_FISICOS, estavel, lerVisuais, migrar, migrarTela, nomeDoEstiloProprio, novoVisual as novoVisualPuro, Pendencias, planoDeEscrita, precisaDeEstiloProprio, saidasNormais, saidasParaSeparar, telaFisicaDe, VERSAO_TELA, visualAtivo, versoesDoModelo, type Aparencia, type QuantasVersoes, type Casa, type Coluna, type Escrita, type Problema, type Visual } from "./aliancaVisualLogica"
 
 /** o que espera o proximo slide (para a linha de origem nao acusar divergencia e Configuracoes > Visual dizer onde espera) */
 export const visualPendente: Writable<{
@@ -74,8 +75,8 @@ function escrever(escritas: Escrita[]) {
 export function aplicarVisualAtivo(): void {
     const v = visualAtivo(get(special))
     // antes de escrever: quem divide estilo (ou nao tem) ganha um so dele, copia exata (nada muda na tela)
-    for (const id of saidasParaSeparar(v, get(outputs), get(styles), migrouTela())) darEstiloProprio(id)
-    const plano = planoDeEscrita(v, get(outputs), get(styles), get(templates), get(stageShows))
+    for (const id of saidasParaSeparar(v, get(outputs), get(styles), migrouTela(), get(segundaLingua))) darEstiloProprio(id)
+    const plano = planoDeEscrita(v, get(outputs), get(styles), get(templates), get(stageShows), get(segundaLingua))
     problemasDoVisual.set(plano.problemas)
     const ja = pendencias.registrar(plano.escritas, get(outputs))
     escrever(ja)
@@ -121,9 +122,9 @@ export function mudarTelaFisica(outputId: string, campos: Aparencia): void {
 /** escreve tudo que nao espera slide (Tela, camadas, fundo) e o que nao esta pendente; usado pela Tela e pela conferencia */
 function comporAgora(): Escrita[] {
     const v = visualAtivo(get(special))
-    for (const id of saidasParaSeparar(v, get(outputs), get(styles), migrouTela())) darEstiloProprio(id)
+    for (const id of saidasParaSeparar(v, get(outputs), get(styles), migrouTela(), get(segundaLingua))) darEstiloProprio(id)
     const pend = pendencias.chaves()
-    const plano = planoDeEscrita(v, get(outputs), get(styles), get(templates), get(stageShows))
+    const plano = planoDeEscrita(v, get(outputs), get(styles), get(templates), get(stageShows), get(segundaLingua))
     problemasDoVisual.set(plano.problemas)
     // retorno e modelo seguem o D15 so quando vem de troca de Visual; aqui o estilo esta errado por fora: conserta tudo que nao esta pendente
     const escritas = plano.escritas.filter((e) => !pend.has(e.tipo === "estilo" ? `estilo:${e.estilo}:${e.campo}` : `retorno:${e.saida}`))
@@ -249,6 +250,36 @@ function migrarSePreciso() {
     ])
 }
 
+/**
+ * leva K, revisao 3 (D2): saida com NDI nunca mostra a segunda lingua. NDI ligada DEPOIS de a lingua estar ligada: o campo sai do estilo
+ * dela NA HORA (sem esperar o proximo slide) e a pendencia que poria a lingua nela e cancelada. Devolve quantos estilos limpou.
+ */
+export function tirarLinguaDaNdi(): number {
+    const o: any = get(outputs)
+    const est: any = get(styles)
+    const alvo = [...new Set(saidasNormais(o).filter((s) => saidaEhNdi(o[s.id]) && o[s.id]?.style).map((s) => o[s.id].style as string))]
+    let tirou = false
+    for (const id of alvo) tirou = pendencias.tirar(`estilo:${id}:${CAMPO_LINGUA}`) || tirou
+    const sujos = alvo.filter((id) => est[id] && est[id][CAMPO_LINGUA] !== undefined)
+    escrever(sujos.map((id) => ({ tipo: "estilo", estilo: id, campo: CAMPO_LINGUA, valor: undefined, saidas: saidasNormais(o).filter((s) => o[s.id]?.style === id).map((s) => s.id) })))
+    if (tirou) publicarPendencias()
+    return sujos.length
+}
+
+/**
+ * leva K, D1: a segunda lingua abre SEMPRE desligada. O campo pode ter ficado gravado no estilo (app fechado com a lingua ligada, queda):
+ * tira calado ANTES da conferencia (que acusaria "mudado por fora"), sem entrar no rascunho de Configuracoes.
+ */
+function limparLinguaDaPartida() {
+    if (get(segundaLingua)) return
+    const sujos = Object.entries(get(styles) || {}).filter(([, e]: any) => e && (e as any)[CAMPO_LINGUA] !== undefined)
+    if (!sujos.length) return
+    styles.update((a) => {
+        for (const [id] of sujos) if (a[id]) delete (a[id] as any)[CAMPO_LINGUA]
+        return a
+    })
+}
+
 /** migracao Tela + Visual: cada saida normal com estilo so dela; Tela fisica e aparencia LIDAS do estilo de hoje (nada muda na tela) */
 function migrarTelaSePreciso() {
     if (migrouTela()) return
@@ -277,9 +308,17 @@ function assinaturaDaConferencia(): string {
     const o: any = get(outputs)
     const est: any = get(styles)
     const partes: any[] = []
-    for (const s of saidasNormais(o)) partes.push([s.id, o[s.id]?.style || "", o[s.id]?.aliancaTelaFisica ?? null, o[s.id]?.style ? (est[o[s.id].style] ?? null) : null])
+    // leva K, revisao 3: a flag NDI entra (NDI ligada depois tira a segunda lingua daquela saida na hora, D2)
+    for (const s of saidasNormais(o)) partes.push([s.id, o[s.id]?.style || "", o[s.id]?.aliancaTelaFisica ?? null, o[s.id]?.style ? (est[o[s.id].style] ?? null) : null, !!o[s.id]?.ndi])
     const sp: any = get(special)
     return estavel([partes, sp?.aliancaVisualAtivo ?? null, sp?.aliancaVisuais ?? null, sp?.aliancaTelaVersao ?? null])
+}
+
+function assinaturaDaNdi(): string {
+    const o: any = get(outputs) || {}
+    return saidasNormais(o)
+        .map((s) => `${s.id}:${!!o[s.id]?.ndi}`)
+        .join("|")
 }
 
 function assinaturaDasVersoes(): string {
@@ -319,7 +358,8 @@ function conferir() {
         for (const s of sumiu) avisar(`${s.nome}: a configuração interna de aparência desta saída sumiu e foi refeita pela Tela e pelo Visual.`, "aviso", `tela-visual:${s.id}:sumiu`)
         for (const id of dividia) avisar(`${o[id]?.name || id}: esta saída passou a usar a aparência de outra (atalho ou ação antiga) e foi separada de novo.`, "aviso", `tela-visual:${id}:dividia`)
         const porSaida = new Set<string>()
-        for (const e of escritas) if (e.tipo === "estilo") for (const id of e.saidas) if (!sumiu.some((s) => s.id === id) && !dividia.includes(id)) porSaida.add(id)
+        // a segunda lingua (ligar/desligar, NDI ligada depois) e do aplicador: nunca "mudado por fora"
+        for (const e of escritas) if (e.tipo === "estilo" && e.campo !== CAMPO_LINGUA) for (const id of e.saidas) if (!sumiu.some((s) => s.id === id) && !dividia.includes(id)) porSaida.add(id)
         for (const id of porSaida) avisar(`${o[id]?.name || id}: a aparência foi mudada por fora (estilo) e voltou ao que a Tela e o Visual dizem. Mude em Configurações › Saídas ou › Visual.`, "aviso", `tela-visual:${id}:por-fora`)
     } catch (e) {
         falhaAlta("tela-visual", e)
@@ -342,6 +382,7 @@ export function iniciarVisual(): () => void {
             return
         }
         try {
+            limparLinguaDaPartida()
             migrarSePreciso()
             migrarTelaSePreciso()
             aplicarProblemas()
@@ -365,6 +406,19 @@ export function iniciarVisual(): () => void {
         )
         paradas.push(styles.subscribe(vigiar))
         paradas.push(special.subscribe(vigiar))
+        // leva K: ligar/desligar/trocar a segunda lingua reaplica (campo de modelo: com slide no ar entra no proximo slide, D15)
+        let linguaAntes = get(segundaLingua)
+        paradas.push(
+            segundaLingua.subscribe((l) => {
+                if (l === linguaAntes) return
+                linguaAntes = l
+                try {
+                    aplicarVisualAtivo()
+                } catch (e) {
+                    falhaAlta("segunda-lingua", e)
+                }
+            })
+        )
         // 25/nov: "Biblia com 2+ versoes" mora no modelo; mudou (inclusive por Ctrl+Z) -> reaplica o Visual
         let versoes = assinaturaDasVersoes()
         paradas.push(
@@ -381,7 +435,18 @@ export function iniciarVisual(): () => void {
         )
     }
     // so agenda quando algo que a conferencia olha mudou (o slide no ar muda `outputs` a toda hora)
+    let ndiAntes = assinaturaDaNdi()
     const vigiar = () => {
+        // leva K, revisao 3: NDI ligada numa saida tira a segunda lingua dela ja (antes da conferencia, que esperaria o proximo slide)
+        const ndi = assinaturaDaNdi()
+        if (ndi !== ndiAntes) {
+            ndiAntes = ndi
+            try {
+                tirarLinguaDaNdi()
+            } catch (e) {
+                falhaAlta("segunda-lingua", e)
+            }
+        }
         if (!migrouTela()) return
         const a = assinaturaDaConferencia()
         if (a === ultimaAssinatura) return
