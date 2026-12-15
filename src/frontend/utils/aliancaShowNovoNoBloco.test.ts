@@ -31,6 +31,7 @@ vi.mock("../components/helpers/history", () => ({ history: m.history }))
 import { get } from "svelte/store"
 import { activePopup, activeProject, activeShow, popupData, projects, shows } from "../stores"
 import { _zerarShowNovo, showNovoNoRoteiro } from "./aliancaShowNovoNoBloco"
+import { escolherBloco } from "./aliancaEscolherBloco"
 
 const sec = (id: string, name: string) => ({ id, type: "section", name })
 const item = (id: string) => ({ id, type: "show" })
@@ -137,6 +138,30 @@ describe("o show novo pergunta o bloco", () => {
         expect(m.falha).not.toHaveBeenCalled()
     })
 
+    it("o seletor de OUTRA porta (Enter da Bíblia, Ctrl+K) fechado por um criador: recusa ALTA, nunca um cancelar calado; o show novo segue", async () => {
+        const daBiblia = escolherBloco({ subtitulo: "Jó 3:16" })
+        expect(get(activePopup)).toBe("confirm")
+        // a importação assíncrona: history (→ gancho) e logo depois fecha a janela, tudo na mesma tarefa
+        criar("n2", "Dois")
+        activePopup.set(null)
+        expect(await daBiblia).toBe(null)
+        expect(m.toast).toHaveBeenCalledWith('Não entrou no roteiro: "Jó 3:16". Um show novo chegou e fechou a escolha do bloco; escolha de novo.')
+        expect(m.falha).toHaveBeenCalledWith("escolher-bloco", expect.stringContaining("Jó 3:16"))
+        await assentar()
+        expect(seletor().subtitulo).toBe("Dois")
+        esc()
+        await assentar()
+    })
+
+    it("o Esc do operador no seletor de outra porta continua um cancelar quieto", async () => {
+        const daBiblia = escolherBloco({ subtitulo: "Jó 3:16" })
+        await tarefa()
+        esc()
+        expect(await daBiblia).toBe(null)
+        expect(m.toast).not.toHaveBeenCalled()
+        expect(m.falha).not.toHaveBeenCalled()
+    })
+
     it("Esc do operador: cancelou, roteiro igual, aviso; zero escrita", async () => {
         criar("n1", "Nova")
         await assentar()
@@ -179,6 +204,18 @@ describe("o show novo pergunta o bloco", () => {
         expect(seletor()).toBe(null)
         expect(m.toast).toHaveBeenCalledWith('"Nova" ficou só na biblioteca: o culto aberto mudou (botão direito → Adicionar ao roteiro)')
         expect(m.history).not.toHaveBeenCalled()
+    })
+
+    it("culto trocado COM o seletor aberto (Sirvo ou operador): escolheu, mas recusa com aviso e nada entra no culto velho", async () => {
+        criar("n1", "Nova")
+        await assentar()
+        expect(get(activePopup)).toBe("confirm")
+        activeProject.set("c2")
+        escolher(1)
+        await assentar()
+        expect(m.history).not.toHaveBeenCalled()
+        expect(roteiro()).toBe("a x b")
+        expect(m.toast).toHaveBeenCalledWith('"Nova" ficou só na biblioteca: o culto aberto mudou (botão direito → Adicionar ao roteiro)')
     })
 
     it("show desfeito antes de abrir (Ctrl+Z): aviso, nenhum seletor", async () => {

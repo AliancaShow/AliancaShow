@@ -9,6 +9,7 @@ import { get } from "svelte/store"
 import { seletorAberto } from "./aliancaSeletorAberto"
 import { activePopup, activeProject, popupData, projects } from "../stores"
 import { newToast } from "./common"
+import { falhaAlta } from "./aliancaFalha"
 import { motivoSemCulto } from "./aliancaGaveta"
 import { porNoBloco, type DestinoDoRoteiro, type RefDoRoteiro, type ResultadoDaPorta } from "./aliancaPortaRoteiro"
 import { blocosDoMenu, preSelecao, type OpcaoBloco } from "./aliancaRoteiroBlocosLogica"
@@ -64,7 +65,24 @@ export type FimDoSeletor = { como: "escolheu"; escolha: EscolhaDeBloco } | { com
  */
 export async function escolherBloco(pedido: PedidoDoSeletor): Promise<EscolhaDeBloco | null> {
     const r = await escolherBlocoComFim(pedido)
+    // revisao (G3): o seletor DESTA porta (Enter da Bíblia, Ctrl+K, E4...) foi fechado por um criador na mesma tarefa (setTempShows fecha o
+    // popup ao chegar um show novo): nao e o operador cancelando. Recusa ALTA, nunca um "cancelou" calado; o show novo segue pela fila dele
+    if (r.como === "fechou" && criadorNestaTarefa) {
+        const texto = `Não entrou no roteiro: "${pedido.subtitulo}". Um show novo chegou e fechou a escolha do bloco; escolha de novo.`
+        newToast(texto)
+        falhaAlta("escolher-bloco", texto)
+        return null
+    }
     return r.como === "escolheu" ? r.escolha : null
+}
+
+/** um criador pediu o seletor do show novo nesta tarefa (aliancaShowNovoNoBloco avisa; limpo num setTimeout 0) */
+let criadorNestaTarefa = false
+export function avisarPedidoDeCriador(): void {
+    criadorNestaTarefa = true
+    setTimeout(() => {
+        criadorNestaTarefa = false
+    }, 0)
 }
 
 /** o mesmo seletor, dizendo como terminou (leva K, B2.4: o show novo distingue "o operador fechou" de "outra janela fechou/abriu") */

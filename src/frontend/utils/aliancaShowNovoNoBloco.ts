@@ -6,15 +6,15 @@
 //   3. o seletor sempre sem nada marcado (escolherBlocoComFim com semPreSelecao): Enter sozinho não põe;
 //   4. `fechou` com pedido nesta tarefa (o `activePopup.set(null)` de um criador) → o pedido volta à frente e o seletor reabre; `outraJanela` →
 //      falha alta, show na biblioteca; `fechou` sem pedido = o operador (Esc, clique fora) → aviso, show na biblioteca;
-//   5. escolheu → confere o show de novo → porNoBloco (uma entrada de histórico) → activeShow.index = a posição no roteiro.
+//   5. escolheu → confere o show e o culto de novo (culto trocado com o seletor aberto → aviso, nunca o culto velho) → porNoBloco (uma entrada de histórico) → activeShow.index = a posição no roteiro.
 // Determinístico: nada depende de prazo.
 import { get } from "svelte/store"
 import { activePopup, activeProject, activeShow, projects, shows } from "../stores"
 import { newToast } from "./common"
 import { falhaAlta } from "./aliancaFalha"
-import { escolherBlocoComFim, type FimDoSeletor } from "./aliancaEscolherBloco"
+import { avisarPedidoDeCriador, escolherBlocoComFim, type FimDoSeletor } from "./aliancaEscolherBloco"
 import { porNoBloco } from "./aliancaPortaRoteiro"
-import { conferirAntesDeAbrir, depoisDoSeletor, FilaDePedidos, textoShowSumiu, type PedidoShowNovo } from "./aliancaShowNovoNoBlocoLogica"
+import { conferirAntesDeAbrir, depoisDoSeletor, FilaDePedidos, textoCultoTrocado, textoShowSumiu, type PedidoShowNovo } from "./aliancaShowNovoNoBlocoLogica"
 
 const ORIGEM = "show-novo-no-bloco"
 
@@ -40,6 +40,8 @@ export function showNovoNoRoteiro(p: PedidoShowNovo): void {
     }
     fila.entrar({ id: p.id, nome: p.nome || "", projetoId: p.projetoId })
     pedidoNestaTarefa = true
+    // o seletor de OUTRA porta fechado por este criador na mesma tarefa recusa alto (escolherBloco), nao vira "cancelou" calado
+    avisarPedidoDeCriador()
     // a limpeza vem ANTES do avanço (mesmo atraso, ordem de criação): quando a fila avança, o pedido já não conta como "desta tarefa"
     if (!limpeza)
         limpeza = setTimeout(() => {
@@ -102,6 +104,13 @@ async function avancar(): Promise<void> {
 function porNoBlocoEscolhido(p: PedidoShowNovo, escolha: Extract<FimDoSeletor, { como: "escolheu" }>["escolha"]) {
     if (!get(shows)[p.id]) {
         newToast(textoShowSumiu(p))
+        return
+    }
+    // revisao (B2): o culto mudou com o seletor aberto (o Sirvo trocou, ou o operador abriu outro): recusa com aviso, NUNCA entra no culto velho
+    const aberto = get(activeProject) || null
+    if (aberto !== escolha.projetoId || aberto !== p.projetoId) {
+        console.warn("[show-novo]", "culto mudou com o seletor aberto", { pedido: p.projetoId, escolha: escolha.projetoId, aberto })
+        newToast(textoCultoTrocado(p))
         return
     }
     const r = porNoBloco([{ id: p.id, type: "show", name: p.nome }], escolha.destino, { projetoId: escolha.projetoId })
