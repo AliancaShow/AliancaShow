@@ -45,7 +45,7 @@ vi.mock("..", () => ({
     resetMainWindow: vi.fn(),
     isWindows: true
 }))
-vi.mock("../output/OutputHelper", () => ({ OutputHelper: { getAllOutputs: () => [], Lifecycle: { closeAllOutputs: () => (m.fecharSaidas ? m.fecharSaidas() : Promise.resolve()) } } }))
+vi.mock("../output/OutputHelper", () => ({ OutputHelper: { receiveOutput: () => {}, getAllOutputs: () => [], Lifecycle: { closeAllOutputs: () => (m.fecharSaidas ? m.fecharSaidas() : Promise.resolve()) } } }))
 vi.mock("../IPC/main", () => ({ sendMain: vi.fn(), sendToMain: vi.fn() }))
 vi.mock("../ndi/NdiReceiver", () => ({ NdiReceiver: { stopReceiversNDI: vi.fn() } }))
 vi.mock("../servers", () => ({ closeServers: vi.fn() }))
@@ -71,6 +71,8 @@ async function rodar(trava = true) {
     const electron: any = await import("electron")
     electron.app.removeAllListeners()
     electron.ipcMain.removeAllListeners()
+    // o ouvinte do canal OUTPUT que o index.ts liga no topo (a recarga da tela o embrulha: aliancaRecargaTela.ts)
+    electron.ipcMain.on("OUTPUT", (await import("../output/OutputHelper")).OutputHelper.receiveOutput)
     electron.powerMonitor.removeAllListeners()
     electron.app.hasSingleInstanceLock = () => trava
     electron.dialog.showMessageBox.mockClear()
@@ -94,7 +96,7 @@ const anormal = () => quedas().find((l) => l.evento === "saida-anormal")
 /** a janela principal falsa (BrowserWindow + webContents), criada pelo app.emit("browser-window-created") como no Electron */
 async function janelaPrincipal(electron: any, id = 3) {
     const { EventEmitter } = await import("node:events")
-    const wc: any = Object.assign(new EventEmitter(), { id, reload: vi.fn(), isCrashed: () => false, isDestroyed: () => false })
+    const wc: any = Object.assign(new EventEmitter(), { id, reload: vi.fn(), loadURL: vi.fn(async () => {}), getURL: () => "http://localhost:3000/", isCrashed: () => false, isDestroyed: () => false })
     const win: any = Object.assign(new EventEmitter(), { webContents: wc, isDestroyed: () => false, close: vi.fn() })
     m.principal = win
     electron.app.emit("browser-window-created", {}, win)
@@ -333,7 +335,9 @@ describe("registro de queda", () => {
         expect(a.electron.dialog.showMessageBox).toHaveBeenCalledTimes(1)
         expect(sessao().telaPrincipal).toMatch(/^caiu: crashed/)
         await vi.advanceTimersByTimeAsync(0)
-        expect(win.webContents.reload).toHaveBeenCalled()
+        // recarrega com a marca (a tela nova nao refaz a partida das saidas e se reconecta ao telao), nunca o reload cru
+        expect(win.webContents.loadURL).toHaveBeenCalledWith("http://localhost:3000/#alianca-recarga")
+        expect(win.webContents.reload).not.toHaveBeenCalled()
         win.webContents.isCrashed = () => false
         win.webContents.emit("did-finish-load")
         await vi.advanceTimersByTimeAsync(15_000)

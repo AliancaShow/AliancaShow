@@ -22,6 +22,7 @@ import { format } from "util"
 import { getMainWindow } from ".."
 import { quedaDeVerdade } from "../output/aliancaVigiaLogica"
 import { OutputHelper } from "../output/OutputHelper"
+import { ligarRecargaDaTela, recarregarSemApagarOTelao } from "./aliancaRecargaTela"
 import { cancelarFechar, fechandoDeVerdade, marcarFechar, migalha, migalhas, origemDoFechar, quandoMarcarFechar, quandoSairDeVez } from "./aliancaMigalhas"
 import { analisarSessaoAnterior, BATIDA_MS, blindado, Contador, curto, dumpsNovos, dumpsParaApagar, horaCurta, limparLinhaDoConsole, linhaJson, LoteDoConsole, novaSessao, padraoFiltrado, pastaDoRegistroPara, precisaGirar, textoDoErro, TETO_ARQUIVO, type Sessao } from "./aliancaRegistroQuedaLogica"
 
@@ -341,9 +342,16 @@ function telaPrincipalCaiu(win: BrowserWindow, motivo: string) {
             migalha("principal", "recarregar")
             registrarQueda("principal-recarregar", {})
             try {
-                win.webContents.reload()
+                // a tela nova se reconecta ao que esta no ar (aliancaRecargaTela.ts); sem como, recarrega como antes e diz alto que o telao pode ter apagado
+                const r = recarregarSemApagarOTelao(win)
+                if (!r.ok) registrarQueda("principal-recarregar-sem-barreira", { motivo: r.motivo })
                 // so depois de recarregar de fato: a tela nova pede o aviso (CANAL_PEDIR_AVISO) e o mostra na linha de avisos
-                avisoPendente = { aviso: `A tela do AliançaShow parou às ${horaCurta(em)} (${motivo}) e foi recarregada. Registro salvo.`, quando: em }
+                avisoPendente = {
+                    aviso: r.ok
+                        ? `A tela do AliançaShow parou às ${horaCurta(em)} (${motivo}) e foi recarregada. Registro salvo.`
+                        : `A tela do AliançaShow parou às ${horaCurta(em)} (${motivo}) e foi recarregada, mas o telão pode ter apagado (${r.motivo}). Registro salvo.`,
+                    quando: em
+                }
             } catch (e) {
                 registrarQueda("principal-recarregar-falhou", { erro: textoDoErro(e).mensagem })
             }
@@ -457,6 +465,12 @@ function iniciarSessao() {
 }
 
 function ligarEventos() {
+    try {
+        ligarRecargaDaTela({ principal: () => getMainWindow(), registrar: (evento, dados) => registrarQueda(evento, dados || {}) })
+    } catch (e) {
+        queixa("ligarRecargaDaTela", e)
+        registrarQueda("recarga-sem-barreira", { motivo: textoDoErro(e).mensagem })
+    }
     // a primeira marca do fechar (e toda marca do sistema) grava "fechando" com a origem na hora: um fechar que trava ou e morto depois
     // daqui aparece como "nao terminou de fechar" (ou, do sistema, como registro neutro), nunca como "fechou sozinho"
     quandoMarcarFechar(
@@ -632,6 +646,7 @@ export function ligarRegistroDeQueda(pasta: string) {
     }
     espelharConsole()
     ligarDumps()
+
     // monitor: ve TODA excecao solta antes do handler (e antes do codigo 7, se o handler lancar), sem mudar o comportamento
     process.on(
         "uncaughtExceptionMonitor",

@@ -7,6 +7,7 @@
 import { get } from "svelte/store"
 import { activePage, activeShow, shows } from "../stores"
 import { avisar } from "./aliancaAvisos"
+import { ligarRecargaDaTela } from "./aliancaRecargaTela"
 
 export const CANAL_AVISO = "ALIANCA_REGISTRO_QUEDA"
 export const CANAL_PEDIR_AVISO = "ALIANCA_REGISTRO_QUEDA_PEDIR"
@@ -56,6 +57,8 @@ export function ligarRegistroDeQuedaNaTela(): () => void {
         ESCUTA
     )
     api.send(CANAL_PEDIR_AVISO, {})
+    // a tela recarregada pela caixa "A tela do AliançaShow parou" se reconecta ao que esta no ar (so age com a marca #alianca-recarga)
+    ligarRecargaDaTela()
 
     const mandar = (t: string, d: string) => {
         try {
