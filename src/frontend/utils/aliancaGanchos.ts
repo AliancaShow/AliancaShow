@@ -14,7 +14,8 @@ import type { abaEscondidaNaContagem, dividirAbertoAgora, fecharDividirOuLista, 
 import type { marcarConferidoSeFicar } from "./aliancaConferir"
 import type { chaveDeMusica } from "./aliancaLista"
 import type { cancelarEdicao, cortarAoMeio, cortarNoCursor, guardarRetrato, juntarSelecao } from "./aliancaTesoura"
-import type { cargaDoDropNoCulto, juntarFotos, marcadoDoArrasto } from "./aliancaGaveta"
+import type { cargaDoDropNoCulto, marcadoDoArrasto } from "./aliancaGaveta"
+import type { juntarFotosPeloGancho } from "./aliancaMarcadosNoBloco"
 import type { colarNoRoteiro } from "./aliancaColarRoteiro"
 import type { apagarDoDiscoSeGravado, regravarSeGravado } from "./aliancaGravarShow"
 import type { ajusteProprio, alvosDoMenu, moverArrastados } from "./aliancaPastasMidia"
@@ -39,7 +40,8 @@ export type Ganchos = {
     tagsDeMidiaDoMenu: typeof tagsDeMidiaDoMenu
     mostrarMandarSoNoMenu: typeof mostrarMandarSoNoMenu
     acaoDoMenuAlianca: typeof acaoDoMenuAlianca
-    juntarFotos: typeof juntarFotos
+    // leva J (revisão M1): o "Juntar fotos" pergunta o bloco (aliancaMarcadosNoBloco); o da gaveta ficou sem chamador
+    juntarFotos: typeof juntarFotosPeloGancho
     marcadoDoArrasto: typeof marcadoDoArrasto
     cargaDoDropNoCulto: typeof cargaDoDropNoCulto
     moverArrastados: typeof moverArrastados

@@ -3,8 +3,8 @@
     // (a altura da gaveta fechada não muda: o código depende do `<= 40`). `✓ N · Pôr em <culto> ▾ · Juntar N fotos · Limpar`.
     import { activeProject, activePage, editingProjectTemplate, projects, shows } from "../../stores"
     import { tela } from "../../utils/aliancaTela"
-    import { desmarcar, ausentes, juntarFotos, limparMarcacoes, motivoSemCulto, nomeDoCultoAberto } from "../../utils/aliancaGaveta"
-    import { porMarcadosNoBloco } from "../../utils/aliancaMarcadosNoBloco"
+    import { desmarcar, ausentes, limparMarcacoes, motivoSemCulto, nomeDoCultoAberto } from "../../utils/aliancaGaveta"
+    import { juntarFotosNoBloco, porMarcadosNoBloco } from "../../utils/aliancaMarcadosNoBloco"
     import { listaAberta, marcados } from "../../utils/aliancaGavetaEstado"
     import { chaveDe, contagem } from "../../utils/aliancaGavetaLogica"
     import { getReferenceText } from "./bible/scripture"
@@ -62,7 +62,7 @@
         {#if !noEditor}
             <button class="por" tabindex="-1" disabled={!!motivo} data-acao="marcados-por-no-bloco" title={motivo || `Pergunta o bloco de ${nomeDoCulto || "culto"} e põe os ${cont.total} marcados no fim dele`} on:click|stopPropagation={() => pôr()}> Pôr no culto… </button>
             {#if cont.fotos >= 2}
-                <button class="juntar" tabindex="-1" title="Cria uma apresentação com as fotos (você passa uma a uma) e põe no culto" on:click|stopPropagation={() => juntarFotos()}>Juntar {cont.fotos} fotos</button>
+                <button class="juntar" tabindex="-1" title="Cria uma apresentação com as fotos (avanço uma a uma) e pergunta o bloco do culto" on:click|stopPropagation={() => void juntarFotosNoBloco()}>Juntar {cont.fotos} fotos</button>
             {/if}
         {/if}
 

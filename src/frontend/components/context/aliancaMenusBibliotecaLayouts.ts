@@ -15,7 +15,10 @@ const NA_BIBLIOTECA = ["show", "media"]
 /** os layouts do culto anterior a partir do menu de sempre de cada item (`project_<contexto>`; sem menu proprio, o de mover e tirar) */
 function layoutsDoCultoAnterior(novos: Layout): Layout {
     // leva J: o item de culto só leitura também copia
-    const l: Layout = { project_leitura_outro: ["alianca_copiar", "SEPARATOR", BIB, ADD], project_leitura_biblioteca: ["alianca_copiar", "SEPARATOR", BIB] }
+    const l: Layout = {
+        project_leitura_outro: ["alianca_copiar", "SEPARATOR", BIB, ADD],
+        project_leitura_biblioteca: ["alianca_copiar", "SEPARATOR", BIB]
+    }
     for (const c of CONTEXTOS_DO_CULTO_ANTERIOR) {
         const base = novos[`project_${c}`] || ["alianca_subir", "alianca_descer", "SEPARATOR", "alianca_tirar"]
         const bib = NA_BIBLIOTECA.includes(c)
@@ -52,12 +55,16 @@ export const NOVOS: Layout = {
     scripture_chapter: ["alianca_roteiro"],
     action: ["alianca_agora", "SEPARATOR", "GROUP_edit", "disable", "action_tag_set", "action_tag_filter", "SEPARATOR", "export", "SEPARATOR", "duplicate", "delete"],
     action_readonly: ["alianca_agora", "SEPARATOR", "action_tag_filter"],
-    camera_card: ["alianca_agora", "SEPARATOR", "GROUP_edit", "startup_activate", "SEPARATOR", "recording"],
+    // leva J (revisão B6): efeito, câmera e vídeo online também entram no roteiro pelo botão direito → Adicionar ao roteiro → bloco.
+    // Tela (screen_card) e NDI (stream_card) não: o cartão não é selecionável (sem dado para o roteiro); entram arrastando
+    camera_card: ["alianca_agora", "alianca_roteiro", "SEPARATOR", "GROUP_edit", "startup_activate", "SEPARATOR", "recording"],
+    effect_card: ["alianca_roteiro", "SEPARATOR", "GROUP_open", "display_duration", "SEPARATOR", "place_under_slide", "SEPARATOR", "rename", "recolor", "duplicate", "delete"],
+    effect_card_default: ["alianca_roteiro", "SEPARATOR", "GROUP_open", "duplicate", "delete"],
     screen_card: ["alianca_agora", "SEPARATOR", "recording"],
     // NDI e BlackMagic: entradas de video que vao ao fundo da saida; o FreeShow nao tinha menu para elas (revisao da fatia 6, achado 4)
     stream_card: ["alianca_agora"],
     // video online (YouTube/Vimeo), efeito sonoro e stream de audio: o menu antigo ganha o "Mostrar agora" no topo (o clique so seleciona)
-    player_button: ["alianca_agora", "SEPARATOR", "GROUP_open", "player_tag_set", "player_tag_filter", "SEPARATOR", "rename", "delete"],
+    player_button: ["alianca_agora", "alianca_roteiro", "SEPARATOR", "GROUP_open", "player_tag_set", "player_tag_filter", "SEPARATOR", "rename", "delete"],
     audio_effect_button: ["alianca_agora", "SEPARATOR", "GROUP_rename_only", "remove", "SEPARATOR", "system_open"],
     audio_stream: ["alianca_agora", "SEPARATOR", "GROUP_edit", "delete"],
     // cabine-5: os 3 tipos da pasta de midia saem do submenu "Tipo" para a raiz (o menu e curto)
@@ -98,14 +105,28 @@ Object.assign(NOVOS, layoutsDoCultoAnterior(NOVOS))
 /** layout -> item do menu ANTIGO que nao esta no novo -> para onde foi. Texto vai para a descricao do PR e para o teste */
 export const REMOVIDOS: { [layout: string]: { [item: string]: string } } = {
     show_drawer: {},
-    media_card: { GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples na midia agora manda ao ar (cabine 18/nov, B1), nao abre no centro" },
-    audio_button: { GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)" },
-    audio_button_playlist: { GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)" },
-    overlay_card: { GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)" },
-    overlay_card_default: { GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)" },
+    media_card: {
+        GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples na midia agora manda ao ar (cabine 18/nov, B1), nao abre no centro"
+    },
+    audio_button: {
+        GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
+    },
+    audio_button_playlist: {
+        GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
+    },
+    overlay_card: {
+        GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
+    },
+    overlay_card_default: {
+        GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
+    },
     overlay_card_readonly: { preview: SO_O_LUGAR },
-    effect_card: { GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)" },
-    effect_card_default: { GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)" },
+    effect_card: {
+        GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
+    },
+    effect_card_default: {
+        GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
+    },
     scripture_verse: { create_show: BIBLIA_NO_ROTEIRO },
     scripture_chapter: { create_show: BIBLIA_NO_ROTEIRO },
     action: {},
@@ -116,12 +137,28 @@ export const REMOVIDOS: { [layout: string]: { [item: string]: string } } = {
     player_button: {},
     audio_effect_button: {},
     audio_stream: {},
-    category_media_button: { media_type: "os tres tipos (Padrao, Plano de fundo, Primeiro plano) foram para a raiz do menu" },
-    category_scripture: { createCollection: "a Biblia nao tem mais Colecoes na arvore (decisao do Andre, 19/nov); as que existem ficam guardadas" },
-    project_show: { GROUP_rename_only: "o nome do show se edita no editor (Editar); a lista nova nao renomeia no lugar", remove: "Tirar do roteiro", mark_played: SEM_MARCA, private: "show privado nao tem marca na lista nova" },
+    category_media_button: {
+        media_type: "os tres tipos (Padrao, Plano de fundo, Primeiro plano) foram para a raiz do menu"
+    },
+    category_scripture: {
+        createCollection: "a Biblia nao tem mais Colecoes na arvore (decisao do Andre, 19/nov); as que existem ficam guardadas"
+    },
+    project_show: {
+        GROUP_rename_only: "o nome do show se edita no editor (Editar); a lista nova nao renomeia no lugar",
+        remove: "Tirar do roteiro",
+        mark_played: SEM_MARCA,
+        private: "show privado nao tem marca na lista nova"
+    },
     project_show_placeholder: { remove: "Tirar do roteiro" },
-    project_show_placeholder_template: { GROUP_rename_only: "a lista nova nao renomeia no lugar", remove: "Tirar do roteiro" },
-    project_media: { play: "Mostrar agora", remove: "Tirar do roteiro", mark_played: SEM_MARCA },
+    project_show_placeholder_template: {
+        GROUP_rename_only: "a lista nova nao renomeia no lugar",
+        remove: "Tirar do roteiro"
+    },
+    project_media: {
+        play: "Mostrar agora",
+        remove: "Tirar do roteiro",
+        mark_played: SEM_MARCA
+    },
     project_audio: { remove: "Tirar do roteiro", mark_played: SEM_MARCA },
     project_player: { remove: "Tirar do roteiro" },
     project_overlay: { remove: "Tirar do roteiro" },
@@ -131,11 +168,16 @@ export const REMOVIDOS: { [layout: string]: { [item: string]: string } } = {
     project_camera: { remove: "Tirar do roteiro" },
     project_ndi: { remove: "Tirar do roteiro" },
     project_folder: { remove: "Tirar do roteiro" },
-    project_section: { GROUP_recolor: "a lista nova nao mostra a cor do bloco", remove: "Tirar do roteiro" }
+    project_section: {
+        GROUP_recolor: "a lista nova nao mostra a cor do bloco",
+        remove: "Tirar do roteiro"
+    }
 }
 
 /** a conta do registro: o que ficou sem destino em cada layout (vazia = tudo tem lugar). Exportada para o teste e para o PR. */
-export function semDestinoPorLayout(antigos: Layout): { [layout: string]: string[] } {
+export function semDestinoPorLayout(antigos: Layout): {
+    [layout: string]: string[]
+} {
     const falhas: { [layout: string]: string[] } = {}
     for (const [layout, novo] of Object.entries(NOVOS)) {
         const velho = antigos[layout]

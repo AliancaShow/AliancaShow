@@ -7,7 +7,7 @@
     // Teclado que morava em Drawer.svelte: Ctrl+F foca a busca; Enter na busca (pasta Shows) abre o primeiro e o poe no projeto;
     // Ctrl+Enter manda o primeiro ao ar (atras de teclaIgnorada); Esc com a busca vazia a recolhe; `drawer_search` foca a busca.
     // Morrem, por nao existir mais gaveta fechada: Ctrl+D e a troca para Shows do Ctrl+F.
-    import { activePage, activePopup, activeProject, activeShow, activeTriggerFunction, activeDrawerTab, categories, projects, shows, showsCache } from "../../stores"
+    import { activePage, activePopup, activeProject, activeShow, activeTriggerFunction, activeDrawerTab, categories, shows, showsCache } from "../../stores"
     import { filtroSemCategoria } from "../../utils/aliancaArvoreLogica"
     import { getAccess } from "../../utils/profile"
     import { executarComandoNovo } from "../../utils/aliancaBiblioteca"
@@ -16,7 +16,7 @@
     import { teclaIgnorada } from "../../utils/aliancaModo"
     import { escFechou } from "../../utils/aliancaToque"
     import { getLayoutRef } from "../helpers/show"
-    import { history } from "../helpers/history"
+    import { porNoRoteiroEscolhendo } from "../../utils/aliancaEscolherBloco"
     import { loadShows } from "../helpers/setShow"
     import { setOutput } from "../helpers/output"
     import { updateOut } from "../helpers/showActions"
@@ -86,9 +86,13 @@
             }
             if (!$activeProject) return
             campo.select()
-            const novoIndice = ($activeShow?.index ?? $projects[$activeProject]?.shows?.length - 1) + 1
-            if ($activePage === "show") history({ id: "UPDATE", newData: { key: "shows", index: novoIndice, data: { id: match.id } }, oldData: { id: $activeProject }, location: { page: "show", id: "project_ref" } })
-            activeShow.set({ ...match, index: novoIndice })
+            // leva J (revisão M1): no Mostrar o Enter pergunta o bloco (antes entrava depois do item aberto, ou depois de "Fora do roteiro");
+            // cancelou: nada muda e a busca fica. Fora do Mostrar só abre, como antes
+            if ($activePage === "show") {
+                const r = await porNoRoteiroEscolhendo([{ id: match.id, type: "show", name: $shows[match.id]?.name || "" }])
+                if (!r?.entrou) return
+            }
+            activeShow.set({ id: match.id, type: "show" })
             buscaDaBiblioteca.set("")
         } else if (e.key === "Escape") {
             if (document.activeElement === campo && !$buscaDaBiblioteca.length) {
@@ -191,8 +195,8 @@
     </div>
 </div>
 
-
 <AliancaOrganizarPartes />
+
 <style>
     .painelBib {
         flex: 1;
@@ -341,7 +345,9 @@
         background: var(--luz-pop);
         border: 1px solid var(--luz-borda);
         border-radius: 10px;
-        box-shadow: inset 0 0 0 1px var(--luz-borda), var(--luz-sombra-pop);
+        box-shadow:
+            inset 0 0 0 1px var(--luz-borda),
+            var(--luz-sombra-pop);
         animation: luz-surgir 120ms ease-out;
     }
     .cab :global(.item) {

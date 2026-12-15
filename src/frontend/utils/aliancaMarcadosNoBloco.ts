@@ -14,18 +14,27 @@ import { activeProject, shows } from "../stores"
 import { newToast } from "./common"
 import { escolherBloco } from "./aliancaEscolherBloco"
 import { ausentes, marcados, motivoSemCulto } from "./aliancaGaveta"
-import { chaveDe, paraItensDoProjeto, remover, type Marcado } from "./aliancaGavetaLogica"
+import { chaveDe, fotos, paraItensDoProjeto, remover, type Marcado } from "./aliancaGavetaLogica"
+import { montarApresentacaoDeMidias } from "./aliancaApresentacao"
 import { gravarNoDisco } from "./aliancaGravarShow"
 import { porNoBloco, type RefDoRoteiro } from "./aliancaPortaRoteiro"
 import { falhaAlta } from "./aliancaFalha"
 
-export type ResumoNoBloco = { entraram: number; pulados: number; motivo?: string }
+export type ResumoNoBloco = {
+    entraram: number
+    pulados: number
+    motivo?: string
+}
 
 const NADA: ResumoNoBloco = { entraram: 0, pulados: 0 }
 
 /** as marcações (menos a Bíblia) como itens do roteiro */
 function refsDe(lista: Marcado[]): RefDoRoteiro[] {
-    return paraItensDoProjeto(lista, removeExtension).map((r: any) => ({ id: r.id, type: r.type, name: r.name ?? (r.type === "show" ? get(shows)[r.id]?.name || "" : "") }))
+    return paraItensDoProjeto(lista, removeExtension).map((r: any) => ({
+        id: r.id,
+        type: r.type,
+        name: r.name ?? (r.type === "show" ? get(shows)[r.id]?.name || "" : "")
+    }))
 }
 
 export async function porMarcadosNoBloco(): Promise<ResumoNoBloco> {
@@ -36,7 +45,9 @@ export async function porMarcadosNoBloco(): Promise<ResumoNoBloco> {
     }
     const lista = [...get(marcados)]
     if (!lista.length) return NADA
-    const escolha = await escolherBloco({ subtitulo: lista.length === 1 ? "1 item marcado" : `${lista.length} itens marcados` })
+    const escolha = await escolherBloco({
+        subtitulo: lista.length === 1 ? "1 item marcado" : `${lista.length} itens marcados`
+    })
     if (!escolha) return NADA
     const projetoId = escolha.projetoId
 
@@ -61,7 +72,11 @@ export async function porMarcadosNoBloco(): Promise<ResumoNoBloco> {
     // o culto ou o bloco podem ter mudado enquanto a Bíblia montava: nada é criado, nada entra
     if (get(activeProject) !== projetoId || motivoSemCulto()) {
         newToast("Não entrou no roteiro: o culto aberto mudou")
-        return { entraram: 0, pulados: lista.length, motivo: "o culto aberto mudou" }
+        return {
+            entraram: 0,
+            pulados: lista.length,
+            motivo: "o culto aberto mudou"
+        }
     }
     const conferir = porNoBloco([], escolha.destino, { soConfere: true })
     if (conferir.motivo) return { entraram: 0, pulados: lista.length, motivo: conferir.motivo }
@@ -80,7 +95,14 @@ export async function porMarcadosNoBloco(): Promise<ResumoNoBloco> {
     }
 
     if (aCriar.length) {
-        history({ id: "SHOWS", newData: { data: aCriar.map(({ id, show }) => ({ id, show })), semLimpar: true }, location: { page: "show" } })
+        history({
+            id: "SHOWS",
+            newData: {
+                data: aCriar.map(({ id, show }) => ({ id, show })),
+                semLimpar: true
+            },
+            location: { page: "show" }
+        })
         for (const c of aCriar) gravarNoDisco(c.id)
     }
     const r = porNoBloco(refs, escolha.destino, { semAvisoDeEntrada: true })
@@ -94,4 +116,59 @@ export async function porMarcadosNoBloco(): Promise<ResumoNoBloco> {
     const onde = r.bloco ? `em “${r.bloco}”` : "no roteiro"
     newToast(pulados > 0 ? `${refs.length} ${refs.length === 1 ? "entrou" : "entraram"} ${onde} · ${pulados} não entraram` : `${refs.length} ${refs.length === 1 ? "item entrou" : "itens entraram"} ${onde}`)
     return { entraram: refs.length, pulados }
+}
+
+// ---------------------------------------------------------------- "Juntar fotos" (revisão M1)
+
+/**
+ * "Juntar N fotos" (marcações) e "Criar apresentação" do cartão de mídia no Preparar (gancho `juntarFotos`, menuClick). Antes a apresentação
+ * entrava depois do último item clicado, ou no fim, calada (aliancaGaveta.juntarFotos, vigiado, fica sem chamador). Agora, com culto aberto,
+ * o seletor pergunta o bloco ANTES de criar: cancelou = nada criado, as fotos continuam marcadas. Sem culto: só cria na biblioteca, como antes.
+ * Entradas do histórico: SHOWS (criar) e UPDATE (no bloco): 2 Ctrl+Z, o 1º tira do roteiro.
+ */
+export async function juntarFotosNoBloco(dados?: any[]): Promise<{ id: string; noCulto: boolean } | null> {
+    const usadas = dados ? dados : fotos(get(marcados)).map((m) => m.dado)
+    if (usadas.length < 2) {
+        newToast("Marque pelo menos 2 fotos para juntar.")
+        return null
+    }
+    const comCulto = !motivoSemCulto()
+    const escolha = comCulto
+        ? await escolherBloco({
+              subtitulo: `Apresentação com ${usadas.length} fotos`
+          })
+        : null
+    if (comCulto && !escolha) return null
+    if (escolha) {
+        const conferir = porNoBloco([], escolha.destino, { soConfere: true })
+        if (conferir.motivo) return null
+    }
+    const { id, show } = montarApresentacaoDeMidias(usadas, {
+        automatico: false
+    })
+    history({
+        id: "SHOWS",
+        newData: { data: [{ id, show }], semLimpar: true },
+        location: { page: "show" }
+    })
+    gravarNoDisco(id)
+    marcados.update((l) =>
+        remover(
+            l,
+            usadas.map((d) => chaveDe({ tipo: "media", chave: d.path || d.id } as Marcado))
+        )
+    )
+    if (!escolha) {
+        newToast(`“${show.name}” criada na biblioteca`)
+        return { id, noCulto: false }
+    }
+    const r = porNoBloco([{ id, type: "show", name: show.name }], escolha.destino, { semAvisoDeEntrada: true })
+    newToast(r.entrou ? `“${show.name}” entrou ${r.bloco ? `em “${r.bloco}”` : "no roteiro"}` : `“${show.name}” criada na biblioteca; não entrou no roteiro: ${r.motivo || "o roteiro mudou"}`)
+    return { id, noCulto: r.entrou > 0 }
+}
+
+/** o gancho `juntarFotos` (menuClick, vigiado, chama síncrono e não usa a resposta): roda o de cima e devolve null na hora */
+export function juntarFotosPeloGancho(dados?: any[]): { id: string; noCulto: boolean } | null {
+    juntarFotosNoBloco(dados).catch((erro) => falhaAlta("juntar-fotos", erro))
+    return null
 }

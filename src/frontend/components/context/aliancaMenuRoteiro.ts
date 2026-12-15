@@ -4,7 +4,7 @@
 // (aliancaMenuCulto.ts, que o TOPO já espalha no Object.assign) e o clique é tratado na cadeia `acaoDoMenuAlianca` (aliancaMenusItens.ts),
 // ANTES de `acaoDaBiblioteca`. A conta mora em utils/aliancaRoteiroBlocosLogica.ts.
 import { get } from "svelte/store"
-import { activeProject, editingProjectTemplate, overlays, projects } from "../../stores"
+import { activeProject, editingProjectTemplate, effects, overlays, playerVideos, projects } from "../../stores"
 import { newToast } from "../../utils/common"
 import { falhaAlta } from "../../utils/aliancaFalha"
 import { itemContinuaLa, motivoDaTrava } from "../../utils/aliancaMenusBibliotecaLogica"
@@ -42,7 +42,9 @@ let opcoesDoSubmenu: OpcaoBloco[] = []
 const marca = (el: Element | null, nome: string) => (el as any)?.closest?.(`[${nome}]`)?.getAttribute?.(nome) ?? null
 
 /** os itens novos do botão direito do roteiro (registrados pelo TOPO através de `criarItensDoCulto`) */
-export function criarItensDoRoteiro(_alvo: () => Element | null): { [id: string]: ContextMenuItem } {
+export function criarItensDoRoteiro(_alvo: () => Element | null): {
+    [id: string]: ContextMenuItem
+} {
     const vagas: { [id: string]: ContextMenuItem } = {}
     for (let i = 0; i < VAGAS_DE_BLOCO; i++)
         vagas[PREFIXO_VAGA + i] = {
@@ -65,10 +67,30 @@ export function criarItensDoRoteiro(_alvo: () => Element | null): { [id: string]
                 return opcoesDoSubmenu.map((_o, i) => PREFIXO_VAGA + i)
             }
         },
-        [ITEM_SIRVO_SUBIR]: { label: "Subir no roteiro", icon: "up", iconColor: "#93f190", translate: false },
-        [ITEM_SIRVO_DESCER]: { label: "Descer no roteiro", icon: "down", iconColor: "#93f190", translate: false },
-        [ITEM_COPIAR_BLOCO]: { label: "Copiar bloco", icon: "copy", iconColor: "#97c7ff", translate: false },
-        [ITEM_COPIAR]: { label: "Copiar", icon: "copy", iconColor: "#97c7ff", translate: false },
+        [ITEM_SIRVO_SUBIR]: {
+            label: "Subir no roteiro",
+            icon: "up",
+            iconColor: "#93f190",
+            translate: false
+        },
+        [ITEM_SIRVO_DESCER]: {
+            label: "Descer no roteiro",
+            icon: "down",
+            iconColor: "#93f190",
+            translate: false
+        },
+        [ITEM_COPIAR_BLOCO]: {
+            label: "Copiar bloco",
+            icon: "copy",
+            iconColor: "#97c7ff",
+            translate: false
+        },
+        [ITEM_COPIAR]: {
+            label: "Copiar",
+            icon: "copy",
+            iconColor: "#97c7ff",
+            translate: false
+        },
         // os de colar só aparecem quando o que está copiado serve: bloco → "depois deste bloco" / "no fim"; itens → "aqui"
         [ITEM_COLAR_BLOCO]: {
             label: "Colar depois deste bloco",
@@ -124,7 +146,12 @@ export function novoBloco(contextElem: Element | null) {
     const trava = motivoDaTrava(projeto, indice === null ? null : lista[indice], "novo", !!get(editingProjectTemplate))
     if (trava) return void newToast(`Não deu para criar o bloco: ${trava}`)
     const pos = posicaoDoNovoBloco(lista, indice)
-    history({ id: "UPDATE", newData: { key: "shows", index: pos }, oldData: { id: projetoId }, location: { page: "show", id: "section" } })
+    history({
+        id: "UPDATE",
+        newData: { key: "shows", index: pos },
+        oldData: { id: projetoId },
+        location: { page: "show", id: "section" }
+    })
 }
 
 /** "Subir/Descer no roteiro" no cabeçalho do Sirvo: confere que o menu ainda aponta para o mesmo cabeçalho e pede ao Sirvo */
@@ -135,7 +162,7 @@ function moverNoSirvo(contextElem: Element | null, sentido: "subir" | "descer") 
     if (mudou) return void newToast("O roteiro mudou. Abra o menu de novo.")
     const item = indice === null ? null : lista[indice]
     if (!item || papelDoItem(item) !== "cabecalho") return void falhaAlta("menu-roteiro", "Subir/Descer no roteiro fora de um cabecalho do Sirvo")
-    moverBlocoNoSirvo(item.id.slice(PREFIXO_SIRVO.length), sentido)
+    moverBlocoNoSirvo(item.id.slice(PREFIXO_SIRVO.length), sentido).catch((erro) => falhaAlta("sirvo-mover", erro))
 }
 
 type Sel = { id?: string | null; data: any[] } | null
@@ -151,7 +178,13 @@ function refsDaBiblioteca(classe: string, contextElem: Element | null, sel: Sel)
             falhaAlta("menu-roteiro", "a linha de show nao tem data-show")
             return null
         }
-        return [{ id, type: "show", name: (contextElem as any)?.closest?.("[data-menu-titulo]")?.getAttribute?.("data-menu-titulo") || "" }]
+        return [
+            {
+                id,
+                type: "show",
+                name: (contextElem as any)?.closest?.("[data-menu-titulo]")?.getAttribute?.("data-menu-titulo") || ""
+            }
+        ]
     }
     const dados = (sel?.data || []).filter((d) => d !== null && d !== undefined)
     if (!dados.length) {
@@ -160,10 +193,42 @@ function refsDaBiblioteca(classe: string, contextElem: Element | null, sel: Sel)
     }
     const refs: RefDoRoteiro[] = []
     for (const d of dados) {
-        if (classe === "#media_card") refs.push({ id: d.path || "", name: d.name, type: getMediaType(getExtension(d.path || "")) })
+        if (classe === "#media_card")
+            refs.push({
+                id: d.path || "",
+                name: d.name,
+                type: getMediaType(getExtension(d.path || ""))
+            })
         else if (classe.startsWith("#audio_button")) refs.push({ id: d.path || "", name: d.name, type: "audio" })
-        else if (classe.startsWith("#overlay_card")) refs.push({ id: d, name: (get(overlays) as any)[d]?.name || "", type: "overlay" })
-        else {
+        else if (classe.startsWith("#overlay_card"))
+            refs.push({
+                id: d,
+                name: (get(overlays) as any)[d]?.name || "",
+                type: "overlay"
+            })
+        // revisão B6: os mesmos dados do soltar (dropActions.project)
+        else if (classe.startsWith("#effect_card"))
+            refs.push({
+                id: d,
+                name: (get(effects) as any)[d]?.name || "",
+                type: "effect"
+            })
+        else if (classe === "#camera_card")
+            refs.push({
+                id: d.id,
+                name: d.name,
+                type: "camera",
+                data: { groupId: d.cameraGroup }
+            })
+        else if (classe === "#player_button") {
+            const v: any = (get(playerVideos) as any)[d] || {}
+            refs.push({
+                id: d,
+                name: v.name || "",
+                type: "player",
+                data: { type: v.type, id: v.id, name: v.name }
+            })
+        } else {
             falhaAlta("menu-roteiro", `${classe}: sem destino para Adicionar ao roteiro`)
             return null
         }
