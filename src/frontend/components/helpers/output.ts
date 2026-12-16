@@ -1737,6 +1737,8 @@ export function getOutputTransitions(slideData: SlideData | null, styleTransitio
 
 export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles | undefined, slideDynamicValues?: { [key: string]: any }) {
     if (!currentStyle) return {} as Template
+    // AliancaShow, leva K (D3, André 15/dez): a Apresentação da Lista do Sirvo já vem composta pelo modelo DELA; o Visual não a restiliza
+    if (outSlide?.id && (_show(outSlide.id).get("settings") as any)?.aliancaLista) return {} as Template
 
     // scripture
     const reference = _show(outSlide?.id).get("reference")

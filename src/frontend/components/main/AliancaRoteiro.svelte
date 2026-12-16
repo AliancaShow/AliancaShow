@@ -46,6 +46,8 @@
     import { categoriasDeMusica } from "../../utils/aliancaSemLetraLogica"
     import { getAccess } from "../../utils/profile"
     import { getFileName, removeExtension } from "../helpers/media"
+    import { simbolosDoShow } from "../../utils/aliancaListaLogica"
+    import { dicaSegura } from "../../utils/aliancaDica"
     import Autoscroll from "../system/Autoscroll.svelte"
     import DropArea from "../system/DropArea.svelte"
     import SelectElem from "../system/SelectElem.svelte"
@@ -94,7 +96,13 @@
         const x = seloLingua(item)
         return x ? [x] : []
     }
-    $: resumoLingua = $linguaDaCobertura ? resumoDoRoteiro(itens.map((it) => ({ id: it.id, nome: "", ehMusica: ehMusicaDoRoteiro(it, [$shows, musicas]) })), (id) => lerCobertura(id, $linguaDaCobertura, $showsCache, $special), $linguaDaCobertura) : ""
+    $: resumoLingua = $linguaDaCobertura
+        ? resumoDoRoteiro(
+              itens.map((it) => ({ id: it.id, nome: "", ehMusica: ehMusicaDoRoteiro(it, [$shows, musicas]) })),
+              (id) => lerCobertura(id, $linguaDaCobertura, $showsCache, $special),
+              $linguaDaCobertura
+          )
+        : ""
     $: projetoSoLeitura = readOnly || profile[projeto?.parent || ""] === "read" || !!tree.find((a) => a.id === projeto?.parent)?.readOnly
     $: podeTirar = !projetoSoLeitura
 
@@ -176,6 +184,13 @@
         if (t === "audio") return "♪"
         if (t === "scripture") return "✝"
         return "T"
+    }
+    // leva K (Lista do Sirvo): a Apresentação da Lista mostra só símbolos (3✓ 1⏳ 1⚠), e nada quando tudo está ✓; o detalhe na dica
+    function simbolosDe(item: ProjectShowRef, cache: any) {
+        if ((item.type || "show") !== "show") return null
+        const s = simbolosDoShow(cache?.[item.id])
+        if (!s?.texto) return null
+        return { ...s, dica: s.dica.split("\n").map(dicaSegura).join("<br>") }
     }
     function nomeDe(item: ProjectShowRef, _deps?: unknown): string {
         if ((item.type || "show") === "show") return $shows[item.id]?.name || item.name || "(sem nome)"
@@ -442,6 +457,12 @@
                                             <span class="seloL {sl.tipo}" role="none" data-acao="lingua-selo" data-tipo={sl.tipo} data-title="{sl.dica}. Clique para abrir a segunda língua." on:click|stopPropagation={() => abrirEditorDaLingua(l.item.id, $linguaDaCobertura || undefined)}>{sl.texto}</span>
                                             {#each sl.extras as x}<span class="seloL {x.tipo}" data-title={x.dica}>{x.texto}</span>{/each}
                                         {/each}
+                                        {#if simbolosDe(l.item, $showsCache)}
+                                            {@const sl = simbolosDe(l.item, $showsCache)}
+                                            <span class="simbLista" data-acao="lista-simbolos" data-title={sl?.dica}
+                                                >{#if sl?.ok}<span class="ok">{sl.ok}✓</span>{/if}{#if sl?.esp}<span class="esp">{sl.esp}⏳</span>{/if}{#if sl?.fal}<span class="fal">{sl.fal}⚠</span>{/if}</span
+                                            >
+                                        {/if}
                                         {#if fora.has(l.index)}<span class="fora" data-acao="fora-do-roteiro" data-title={TEXTO_FORA[fora.get(l.index) || "solto"]}>⚠</span>{/if}
                                         {#if noArDe(l.item)}<span class="noar">NO AR</span>{/if}
                                         {#if podeTirar}<span class="x" role="none" />{/if}
@@ -693,6 +714,24 @@
     }
     .selo.linguaResumo {
         color: var(--luz-ambar);
+    }
+    /* leva K: os símbolos da Lista do Sirvo (só o que não é zero) */
+    .simbLista {
+        flex: none;
+        display: flex;
+        gap: 5px;
+        font-size: 11px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+    .simbLista .ok {
+        color: var(--luz-verde);
+    }
+    .simbLista .esp {
+        color: var(--luz-ambar);
+    }
+    .simbLista .fal {
+        color: var(--luz-vermelho-claro);
     }
     .noar {
         font-size: 10px;

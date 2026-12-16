@@ -24,6 +24,11 @@
     import Autoscroll from "../system/Autoscroll.svelte"
     import Center from "../system/Center.svelte"
     import DropArea from "../system/DropArea.svelte"
+    import ListaFaixa from "./ListaFaixa.svelte"
+    import { slideEditado } from "../../utils/aliancaListaLogica"
+    import { refazerSlideDaLista } from "../../utils/aliancaSirvoLista"
+    import { dicaSegura } from "../../utils/aliancaDica"
+    import { newToast } from "../../utils/common"
 
     export let showId: string
     export let layout = ""
@@ -445,6 +450,25 @@
     $: mode = isLessons || colunas !== null ? "grid" : $slidesOptions.mode
     // leva F (F3): os selos das teclas (letra da parte, Z do refrao, atalho posto a mao), so no Mostrar
     $: selos = colunas !== null && currentShow ? selosDoShow(showId, currentShow, layoutSlides, $actions) : {}
+    // leva K (Lista do Sirvo): ⏳ / ⚠ / ✎ no canto da miniatura da Apresentação da Lista
+    $: ehLista = !!(currentShow?.settings as any)?.aliancaLista
+    function cantoDaLista(s: any, _lista: boolean) {
+        const a = _lista ? s?.aliancaLista : null
+        if (!a) return null
+        if (slideEditado(s))
+            return {
+                simbolo: "✎",
+                tipo: "editado" as const,
+                dica: "Você editou este slide: as mudanças do Sirvo não passam por cima. Clique para refazer pelo modelo (Ctrl+Z desfaz).",
+                acao: () => {
+                    const erro = refazerSlideDaLista(showId, a.item)
+                    if (erro) newToast(erro)
+                }
+            }
+        if (a.situacao?.s === "fal") return { simbolo: "⚠", tipo: "fal" as const, dica: dicaSegura(a.situacao.dica) }
+        if (a.situacao?.s === "esp") return { simbolo: "⏳", tipo: "esp" as const, dica: dicaSegura(a.situacao.dica) }
+        return null
+    }
 </script>
 
 <!-- TODO: tab enter not woring -->
@@ -452,6 +476,7 @@
 <svelte:window on:keydown={keydown} on:keyup={keyup} on:mousedown={keyup} on:blur={blurred} />
 
 <div class="main" class:padding={!$focusMode} style="display: contents;">
+    {#if ehLista}<ListaFaixa {showId} />{/if}
     <Autoscroll class={$focusMode || isLocked ? "" : "context #shows__close"} {offset} disabled={disableAutoScroll} {shouldSkipSmooth} bind:scrollElem style="display: flex;">
         <DropArea id="all_slides" selectChildren>
             <DropArea id="slides" hoverTimeout={0} selectChildren>
@@ -470,27 +495,7 @@
                                 {@const currentSlide = currentShow?.slides?.[slide.id]}
                                 {#if hasMounted && (loaded || i < lazyLoader)}
                                     {#if currentSlide && (mode === "grid" || mode === "groups" || !slide.disabled) && (mode !== "groups" || currentSlide.group !== null || activeSlides[i] !== undefined)}
-                                        <Slide
-                                            {showId}
-                                            slide={currentSlide}
-                                            show={currentShow}
-                                            {layoutSlides}
-                                            layoutSlide={slide}
-                                            index={i}
-                                            color={slide.color}
-                                            output={activeSlides[i]}
-                                            active={activeSlides[i] !== undefined}
-                                            {endIndex}
-                                            list={!gridMode}
-                                            columns={colunasDaGrade}
-                                            modoGrade={colunas !== null}
-                                            selo={(selos[i] || []).join(" ")}
-                                            icons
-                                            {altKeyPressed}
-                                            disableThumbnails={isLessons && !loaded}
-                                            centerPreview
-                                            on:click={(e) => slideClick(e, i)}
-                                        />
+                                        <Slide {showId} slide={currentSlide} show={currentShow} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={activeSlides[i]} active={activeSlides[i] !== undefined} {endIndex} list={!gridMode} columns={colunasDaGrade} modoGrade={colunas !== null} selo={(selos[i] || []).join(" ")} canto={cantoDaLista(currentSlide, ehLista)} icons {altKeyPressed} disableThumbnails={isLessons && !loaded} centerPreview on:click={(e) => slideClick(e, i)} />
                                     {/if}
                                 {:else}
                                     <SkeletonSlide slide={currentSlide} index={i} color={slide.color} columns={colunasDaGrade} modoGrade={colunas !== null} active={activeSlides[i] !== undefined} on:click={(e) => slideClick(e, i)} />

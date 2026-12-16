@@ -43,6 +43,7 @@ import { papelDoItem, reconciliar, resumirPendencia, textoDaPendencia, type Moti
 import { getAccess } from "./profile"
 import { itensQueChegaram, nomeDaChegada, textoDaChegada } from "./aliancaSirvoChegadaLogica"
 import { newToast } from "./common"
+import { aoPedirPassadaDaLista, prepararListasNoRoteiro, sincronizarListas, temListaPendente } from "./aliancaSirvoLista"
 
 export type EstadoMontagem = {
     /** o projeto em que a faixa aparece (só quando ele está aberto) */
@@ -483,10 +484,27 @@ function atualizarLigado(projetoId: string, r: Roteiro, forcar: boolean, forcarM
         }
     }
 
+    // Leva K (Lista do Sirvo): o item da Apresentação da Lista dentro do bloco, sob a MESMA trava do material.
+    // Só quando nada mais mexeu na lista nesta passada (as posições de `ativosNo` são as do projeto de agora).
+    let listas: ReturnType<typeof prepararListasNoRoteiro> = null
+    if (depois === itens && !pendente && !(aberto && arrastando) && podeEscreverAgora()) {
+        try {
+            listas = prepararListasNoRoteiro(projetoId, r, itens, { ativos: ativosNo(projetoId), protegido: prot, forcar: forcarMaterial })
+        } catch (erro) {
+            falhaAlta("sirvo-lista-roteiro", erro)
+        }
+        if (listas) depois = listas.itens
+        if (listas?.pendente) {
+            pendente = "no_ar"
+            materialPendente = true
+        }
+    }
+
     // a conta já mexeu nos objetos (campos, lápide, duplicata): grava mesmo com a ordem pendente
-    if ((res.mudouCampos || material?.mudouCampos || depois !== itens) && podeEscrever()) {
+    if ((res.mudouCampos || material?.mudouCampos || listas?.mudouCampos || depois !== itens) && podeEscrever()) {
         escrever(projetoId, itens, depois, { ponteiros })
         material?.commit()
+        listas?.commit()
         avisarChegadas(r, antesDaConta, depois)
     } else if (material && !material.mudou) {
         material.commit()
@@ -494,7 +512,7 @@ function atualizarLigado(projetoId: string, r: Roteiro, forcar: boolean, forcarM
     // o fim dos 30 s do item apagado no Sirvo: passa de novo quando vencer
     if (material?.reavaliarEm) agendar(material.reavaliarEm + 100)
 
-    const resumo = pendente ? textoDaPendencia(resumirPendencia(depois, r.blocos, { dispensadas })) || (materialPendente ? material?.textoTrocaPendente || "material novo ou em outro bloco" : "") : ""
+    const resumo = pendente ? textoDaPendencia(resumirPendencia(depois, r.blocos, { dispensadas })) || (materialPendente ? material?.textoTrocaPendente || listas?.texto || "material novo ou em outro bloco" : "") : ""
     return { pendente, resumo, sumiram: res.sumiram, protegido: prot, materialPendente }
 }
 
@@ -575,6 +593,13 @@ function passada(pedido: Pedido = {}): string | null {
 
         case "reconciliar": {
             const id = decisao.projetoId
+            // Leva K: as Apresentações das Listas do roteiro (só aqui: o PC que monta o culto). Antes do projeto: o item
+            // da Lista só entra no bloco quando a Apresentação existe
+            try {
+                sincronizarListas(r)
+            } catch (erro) {
+                falhaAlta("sirvo-lista", erro)
+            }
             // o próprio pedido do operador (F2) entra mesmo no momento protegido
             const res = atualizarLigado(id, r, pedido.forcar === id || Number(r.rev) <= sirvoForcarAte(r.event_id), pedido.forcar === id)
             lembrarMontado(r.event_id, id)
@@ -647,9 +672,11 @@ export function iniciarMontagemSirvo() {
     // F3: a música apareceu (criada, importada, rascunho aprovado): o aviso vira ela
     shows.subscribe(seguro(1_000))
     // a tela limpou ou o culto encerrou: a ordem pendente pode entrar
+    // Leva K: a Apresentação da Lista saiu do ar: o que esperava entra sozinho (D2)
+    aoPedirPassadaDaLista(() => agendar(0))
     outputs.subscribe(() => {
         try {
-            if (get(sirvoMontagem).pendente === "no_ar") agendar(1_000)
+            if (get(sirvoMontagem).pendente === "no_ar" || temListaPendente()) agendar(1_000)
         } catch (erro) {
             falhaAlta("sirvo-agendar", erro)
         }

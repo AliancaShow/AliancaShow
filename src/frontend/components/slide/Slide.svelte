@@ -52,6 +52,8 @@
     // (letra da parte, Z do refrao, atalho posto a mao)
     export let modoGrade = false
     export let selo = ""
+    // leva K (Lista do Sirvo): um símbolo pequeno no canto (⏳, ⚠, ✎), com o detalhe na dica; o ✎ refaz o slide pelo modelo
+    export let canto: { simbolo: string; dica: string; tipo: "esp" | "fal" | "editado"; acao?: () => void } | null = null
 
     $: isLessons = show?.reference?.type === "lessons"
 
@@ -290,6 +292,7 @@
     <div data-indice={index} class="slide context #{isLocked ? 'default' : $focusMode ? 'slideFocus' : name === null ? ($tela === 'editar' ? 'slideChildEditar' : 'slideChild') : $tela === 'editar' ? 'slideEditar' : 'slide'}" class:disabled={layoutSlide.disabled} class:afterEnd={endIndex !== null && index > endIndex} {style} role="none" on:click>
         <div class="hover overlay" />
         {#if selo}<span class="seloTecla" data-acao="selo-tecla" aria-hidden="true">{selo}</span>{/if}
+        {#if canto}<button class="cantoLista {canto.tipo}" data-acao="lista-canto" data-tipo={canto.tipo} data-title={canto.dica} tabindex="-1" on:mousedown|stopPropagation|preventDefault on:click|stopPropagation={() => canto?.acao?.()}>{canto.simbolo}</button>{/if}
         <!-- <DropArea id="slide" hoverTimeout={0} file> -->
         <div style="width: 100%;height: 100%;">
             <SelectElem style={colorStyle} id="slide" data={{ index, showId }} draggable={!$focusMode && !isLocked} shiftRange={layoutSlides.map((_, index) => ({ index, showId }))} onlyRightClickSelect={$focusMode} selectable={!isLocked} trigger={list ? "column" : "row"}>
@@ -476,6 +479,29 @@
 </div>
 
 <style>
+    /* leva K: o símbolo da Lista do Sirvo, no canto de cima à direita da miniatura */
+    .cantoLista {
+        position: absolute;
+        z-index: 3;
+        top: 6px;
+        right: 6px;
+        padding: 3px 5px;
+        border: 0;
+        border-radius: var(--luz-raio-selo);
+        background: var(--luz-selo);
+        color: var(--luz-ambar);
+        font: inherit;
+        font-size: 12px;
+        line-height: 1;
+        cursor: default;
+    }
+    .cantoLista.fal {
+        color: var(--luz-vermelho-claro);
+    }
+    .cantoLista.editado {
+        color: var(--luz-gelo);
+        cursor: pointer;
+    }
     /* leva F: o selo das teclas do Mostrar, no canto de cima da miniatura */
     .seloTecla {
         position: absolute;
@@ -725,7 +751,6 @@
         border: none;
         color: white;
         font-weight: normal;
-
     }
     .notes span {
         text-align: left;

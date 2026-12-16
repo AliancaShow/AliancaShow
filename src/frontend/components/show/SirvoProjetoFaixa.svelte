@@ -42,6 +42,7 @@
     import { textoDispensas, type ResumoDispensas } from "../../utils/aliancaSirvoDispensas"
     import { marcarEncerrado } from "../../utils/aliancaSirvoConduzir"
     import SirvoConduzir from "./SirvoConduzir.svelte"
+    import { aplicarListaSirvo, listasPendentes } from "../../utils/aliancaSirvoLista"
 
     $: projetoId = $activeProject
     $: projeto = projetoId ? $projects[projetoId] : null
@@ -255,6 +256,15 @@
                 {/if}
             </div>
         {/if}
+
+        <!-- leva K (D2): a Lista do Sirvo mudou com a Apresentação no ar: UMA linha; entra no Aplicar ou sozinha quando ela sai do ar -->
+        {#each $listasPendentes as lp (lp.showId)}
+            <div class="linha aviso" data-acao="lista-atualizou" data-show={lp.showId}>
+                <span class="ponto" />
+                <span class="texto titulo" data-title={`${dicaSegura(lp.resumo || "A Lista mudou no Sirvo")}<br>Entra sozinha quando a Apresentação sair do ar. O slide no ar não pula.`}>{lp.titulo} atualizou</span>
+                <button tabindex="-1" data-acao="lista-aplicar" on:mousedown|preventDefault on:click={() => aplicarListaSirvo(lp.showId, $sirvoRoteiro)}>Aplicar</button>
+            </div>
+        {/each}
 
         {#if erro}
             <div class="linha erro">
