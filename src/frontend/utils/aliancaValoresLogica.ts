@@ -39,23 +39,23 @@ const SLIDE: GrupoDeValores = {
     id: "slide",
     rotulo: "Slide e música",
     valores: [
-        v("{show_name}", "Nome da música ou apresentação"),
-        v("{show_name+1}", "Nome do próximo item do culto"),
-        v("{slide_text}", "Texto do slide atual"),
-        v("{slide_text+1}", "Texto do próximo slide"),
-        v("{slide_text-1}", "Texto do slide anterior"),
+        v("{show_name}", "Nome da música ou apresentação", "Bondade de Deus"),
+        v("{show_name+1}", "Nome do próximo item do culto", "Grande é o Senhor"),
+        v("{slide_text}", "Texto do slide atual", "Tua bondade me alcançou"),
+        v("{slide_text+1}", "Texto do próximo slide", "Eu te louvarei"),
+        v("{slide_text-1}", "Texto do slide anterior", "Em todo o tempo"),
         v("{slide_group}", "Grupo (Verso, Refrão…)", "Refrão"),
         v("{slide_group+1}", "Próximo grupo", "Verso 2"),
         v("{slide_group_upcoming}", "Próximo grupo diferente deste", "Ponte"),
-        v("{slide_group_color}", "Cor do grupo"),
-        v("{slide_group_upcoming_color}", "Cor do próximo grupo diferente"),
-        v("{slide_group_text}", "Texto do grupo inteiro"),
-        v("{show_text_full}", "Texto da música inteira"),
-        v("{slide_number}", "Número do slide"),
-        v("{layout_slides}", "Quantos slides tem"),
-        v("{slide_notes}", "Anotações do slide"),
-        v("{slide_notes+1}", "Anotações do próximo slide"),
-        v("{layout_notes}", "Anotações da apresentação")
+        v("{slide_group_color}", "Cor do grupo", "#e94b3c"),
+        v("{slide_group_upcoming_color}", "Cor do próximo grupo diferente", "#4b8be9"),
+        v("{slide_group_text}", "Texto do grupo inteiro", "Refrão inteiro…"),
+        v("{show_text_full}", "Texto da música inteira", "A música inteira…"),
+        v("{slide_number}", "Número do slide", "3"),
+        v("{layout_slides}", "Quantos slides tem", "12"),
+        v("{slide_notes}", "Anotações do slide", "Repetir 2x"),
+        v("{slide_notes+1}", "Anotações do próximo slide", "Só violão"),
+        v("{layout_notes}", "Anotações da apresentação", "Tom: G")
     ]
 }
 
@@ -74,14 +74,26 @@ const BIBLIA: GrupoDeValores = {
         v("{scripture_chapter}", "Capítulo", "3"),
         v("{scripture_verses}", "Versículos", "16-18"),
         v("{scripture_name}", "Versão", "ARA"),
-        v("{scripture_red_jesus}", "Palavras de Jesus em vermelho (só junto do versículo)")
+        v("{scripture_red_jesus}", "Palavras de Jesus em vermelho (só junto do versículo)", "(marca as palavras de Jesus)")
     ]
 }
 
 const HORA: GrupoDeValores = {
     id: "hora",
     rotulo: "Data e hora",
-    valores: [v("{time_hours}:{time_minutes}", "Hora (19:30)"), v("{time_hours}:{time_minutes}:{time_seconds}", "Hora com segundos (19:30:05)"), v("{time_date}/{time_month}/{time_year}", "Data (16/12/2026)"), v("{time_str_day}", "Dia da semana"), v("{time_date}", "Dia"), v("{time_month}", "Mês (número)"), v("{time_str_month}", "Mês por extenso"), v("{time_year}", "Ano"), v("{time_hours}", "Horas"), v("{time_minutes}", "Minutos"), v("{time_seconds}", "Segundos")]
+    valores: [
+        v("{time_hours}:{time_minutes}", "Hora (19:30)", "19:30"),
+        v("{time_hours}:{time_minutes}:{time_seconds}", "Hora com segundos (19:30:05)", "19:30:05"),
+        v("{time_date}/{time_month}/{time_year}", "Data (16/12/2026)", "16/12/2026"),
+        v("{time_str_day}", "Dia da semana", "Domingo"),
+        v("{time_date}", "Dia", "16"),
+        v("{time_month}", "Mês (número)", "12"),
+        v("{time_str_month}", "Mês por extenso", "Dezembro"),
+        v("{time_year}", "Ano", "2026"),
+        v("{time_hours}", "Horas", "19"),
+        v("{time_minutes}", "Minutos", "30"),
+        v("{time_seconds}", "Segundos", "05")
+    ]
 }
 
 const CULTO: GrupoDeValores = {
@@ -94,19 +106,19 @@ const MIDIA: GrupoDeValores = {
     id: "midia",
     rotulo: "Vídeo e áudio",
     valores: [
-        v("{video_time}", "Vídeo: tempo passado"),
-        v("{video_countdown}", "Vídeo: tempo que falta"),
-        v("{video_duration}", "Vídeo: duração"),
-        v("{audio_title}", "Áudio: música tocando"),
-        v("{audio_artist}", "Áudio: artista"),
-        v("{audio_album}", "Áudio: álbum"),
-        v("{audio_subtitle}", "Áudio: subtítulo"),
-        v("{audio_genre}", "Áudio: gênero"),
-        v("{audio_year}", "Áudio: ano"),
-        v("{audio_time}", "Áudio: tempo passado"),
-        v("{audio_countdown}", "Áudio: tempo que falta"),
-        v("{audio_duration}", "Áudio: duração"),
-        v("{audio_volume}", "Áudio: volume")
+        v("{video_time}", "Vídeo: tempo passado", "01:24"),
+        v("{video_countdown}", "Vídeo: tempo que falta", "02:36"),
+        v("{video_duration}", "Vídeo: duração", "04:00"),
+        v("{audio_title}", "Áudio: música tocando", "Nome da faixa"),
+        v("{audio_artist}", "Áudio: artista", "Artista"),
+        v("{audio_album}", "Áudio: álbum", "Álbum"),
+        v("{audio_subtitle}", "Áudio: subtítulo", "Subtítulo"),
+        v("{audio_genre}", "Áudio: gênero", "Gospel"),
+        v("{audio_year}", "Áudio: ano", "2024"),
+        v("{audio_time}", "Áudio: tempo passado", "01:10"),
+        v("{audio_countdown}", "Áudio: tempo que falta", "03:05"),
+        v("{audio_duration}", "Áudio: duração", "04:15"),
+        v("{audio_volume}", "Áudio: volume", "100")
     ]
 }
 
@@ -116,22 +128,22 @@ const EXIF: GrupoDeValores = {
     fechadoDeInicio: true,
     dica: "Dados gravados pela câmera na imagem de fundo.",
     valores: [
-        v("{exif_datetime}", "Data da foto"),
-        v("{exif_device}", "Câmera"),
-        v("{exif_lens}", "Lente"),
-        v("{exif_lensmodel}", "Modelo da lente"),
-        v("{exif_aperture}", "Abertura"),
-        v("{exif_fnumber}", "Número f"),
-        v("{exif_shutterspeed}", "Velocidade do obturador"),
-        v("{exif_exposure}", "Exposição"),
-        v("{exif_iso}", "ISO"),
-        v("{exif_focallength}", "Distância focal"),
-        v("{exif_flash}", "Flash"),
-        v("{exif_brightness}", "Brilho"),
-        v("{exif_lightsource}", "Fonte de luz"),
-        v("{exif_gps}", "GPS"),
-        v("{exif_software}", "Programa"),
-        v("{exif_interopoffset}", "Interop offset")
+        v("{exif_datetime}", "Data da foto", "16/12/2026 19:30"),
+        v("{exif_device}", "Câmera", "Canon EOS R6"),
+        v("{exif_lens}", "Lente", "RF 24-105"),
+        v("{exif_lensmodel}", "Modelo da lente", "RF24-105mm F4 L"),
+        v("{exif_aperture}", "Abertura", "f/4"),
+        v("{exif_fnumber}", "Número f", "4"),
+        v("{exif_shutterspeed}", "Velocidade do obturador", "1/125"),
+        v("{exif_exposure}", "Exposição", "0"),
+        v("{exif_iso}", "ISO", "800"),
+        v("{exif_focallength}", "Distância focal", "50 mm"),
+        v("{exif_flash}", "Flash", "Não"),
+        v("{exif_brightness}", "Brilho", "5"),
+        v("{exif_lightsource}", "Fonte de luz", "Luz do dia"),
+        v("{exif_gps}", "GPS", "-23.55, -46.63"),
+        v("{exif_software}", "Programa", "Lightroom"),
+        v("{exif_interopoffset}", "Interop offset", "36864")
     ]
 }
 
@@ -139,24 +151,35 @@ const INTERACAO: GrupoDeValores = {
     id: "interacao",
     rotulo: "Interação (votação)",
     fechadoDeInicio: true,
-    valores: [v("{interaction_question}", "Pergunta"), v("{interaction_input_options}", "Opções"), v("{interaction_option_percentages}", "Porcentagem de cada opção"), v("{interaction_answer}", "Resposta certa"), v("{interaction_players}", "Participantes"), v("{interaction_players_count}", "Quantos participantes"), v("{interaction_player_answers}", "Respostas"), v("{interaction_player_answer_latest}", "Última resposta"), v("{interaction_leaderboard}", "Placar"), v("{interaction_time}", "Tempo")]
+    valores: [
+        v("{interaction_question}", "Pergunta", "Qual a sua cor favorita?"),
+        v("{interaction_input_options}", "Opções", "A, B, C"),
+        v("{interaction_option_percentages}", "Porcentagem de cada opção", "A 40% · B 60%"),
+        v("{interaction_answer}", "Resposta certa", "B"),
+        v("{interaction_players}", "Participantes", "Ana, João"),
+        v("{interaction_players_count}", "Quantos participantes", "12"),
+        v("{interaction_player_answers}", "Respostas", "Ana: B"),
+        v("{interaction_player_answer_latest}", "Última resposta", "João: A"),
+        v("{interaction_leaderboard}", "Placar", "1. Ana"),
+        v("{interaction_time}", "Tempo", "00:30")
+    ]
 }
 
 const FIXOS_DA_LISTA = [
-    { campo: "foto", arquivo: true, rotulo: "Foto" },
-    { campo: "nome", arquivo: false, rotulo: "Nome" },
-    { campo: "extra", arquivo: false, rotulo: "Informação secundária" }
+    { campo: "foto", arquivo: true, rotulo: "Foto", exemplo: "(a foto da pessoa)" },
+    { campo: "nome", arquivo: false, rotulo: "Nome", exemplo: "Maria Souza" },
+    { campo: "extra", arquivo: false, rotulo: "Informação secundária", exemplo: "Batizada por Pr. João" }
 ]
 
 const rotuloDoCampo = (campo: string) => campo.charAt(0).toUpperCase() + campo.slice(1).replace(/_/g, " ")
 
 function grupoDaLista(campos: { campo: string; arquivo: boolean }[]): GrupoDeValores {
-    const valores: Valor[] = FIXOS_DA_LISTA.map((f) => v(`{lista_${f.campo}}`, f.rotulo))
+    const valores: Valor[] = FIXOS_DA_LISTA.map((f) => v(`{lista_${f.campo}}`, f.rotulo, f.exemplo))
     const vistos = new Set(FIXOS_DA_LISTA.map((f) => f.campo))
     for (const c of campos) {
         if (!c?.campo || vistos.has(c.campo) || !/^[a-z0-9_]+$/i.test(c.campo)) continue
         vistos.add(c.campo)
-        valores.push(v(`{lista_${c.campo}}`, rotuloDoCampo(c.campo) + (c.arquivo ? " (arquivo)" : "")))
+        valores.push(v(`{lista_${c.campo}}`, rotuloDoCampo(c.campo) + (c.arquivo ? " (arquivo)" : ""), c.arquivo ? "(o arquivo do Sirvo)" : "(o valor que vier do Sirvo)"))
     }
     return {
         id: "lista",
@@ -204,16 +227,16 @@ export function catalogoDeValores(c: ContextoDosValores): GrupoDeValores[] {
         id: "variaveis",
         rotulo: "Variáveis",
         dica: ids.length ? "" : "Nenhuma variável criada.",
-        valores: ids.map((id) => v(`{${id}}`, rotuloDaVariavel(id, c.variaveis?.nomes || {})))
+        valores: ids.map((id) => v(`{${id}}`, rotuloDaVariavel(id, c.variaveis?.nomes || {}), "(o valor da variável)"))
     })
 
     grupos.push(MIDIA)
 
     const metas = (c.metadados || []).filter((k) => typeof k === "string" && k.trim())
-    if (metas.length) grupos.push({ id: "metadados", rotulo: "Dados da música (metadados)", valores: metas.map((k) => v(`{meta_${k.replaceAll(" ", "_").toLowerCase()}}`, NOMES_DOS_METADADOS[k] || k)) })
+    if (metas.length) grupos.push({ id: "metadados", rotulo: "Dados da música (metadados)", valores: metas.map((k) => v(`{meta_${k.replaceAll(" ", "_").toLowerCase()}}`, NOMES_DOS_METADADOS[k] || k, "(o dado da música)")) })
 
     const rss = (c.rss || []).filter((n) => typeof n === "string" && n.trim())
-    if (rss.length) grupos.push({ id: "rss", rotulo: "Notícias (RSS)", valores: rss.map((n) => v(`{rss_${n.toLowerCase().trim().replaceAll(" ", "_")}}`, n)) })
+    if (rss.length) grupos.push({ id: "rss", rotulo: "Notícias (RSS)", valores: rss.map((n) => v(`{rss_${n.toLowerCase().trim().replaceAll(" ", "_")}}`, n, "(a notícia do momento)")) })
 
     if (!c.emModeloDaLista) grupos.push(lista)
     grupos.push(EXIF, INTERACAO)

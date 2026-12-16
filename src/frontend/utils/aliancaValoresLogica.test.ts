@@ -36,6 +36,11 @@ describe("valores dinâmicos (leva 41)", () => {
         expect(faltam).toEqual([])
     })
 
+    it('toda linha tem exemplo: a prévia nunca some (André 16/dez: "só quero que isso não suma")', () => {
+        const sem = tudo.flatMap((g) => g.valores.filter((v) => !v.exemplo?.trim()).map((v) => v.codigo))
+        expect(sem).toEqual([])
+    })
+
     it("nenhum código obsoleto é oferecido", () => {
         for (const k of OBSOLETOS) expect(codigos.some((c) => c.includes(`{${k}}`))).toBe(false)
     })
