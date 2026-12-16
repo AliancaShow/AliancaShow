@@ -205,7 +205,8 @@ const {loadShows}=await import(U("components/helpers/setShow")); await loadShows
     await tecla(j, "k", { ctrl: true })
     await esperar(400)
     await j.ev(`document.querySelector('[data-acao=spotlight-campo]').select(); return 1`)
-    await j.enviar("Input.insertText", { text: "Jo 3.16" })
+    // leva K (b0f51f8): "jo" e Jó em todo lugar, Ctrl+K inclusive; a NVI do perfil de prova so tem João 3:16, entao o nome inteiro
+    await j.enviar("Input.insertText", { text: "João 3.16" })
     await esperar(1500)
     await caminho(
         "Ctrl+K: versiculo (Enter)",
