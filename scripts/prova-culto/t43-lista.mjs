@@ -319,7 +319,14 @@ try {
             const s = await show()
             return slideDe(s, "a")?.aliancaLista?.arquivos?.foto?.versao_id === V(4) ? s : null
         })
-        ok("C1 versão nova ainda não baixada: o slide fica com a foto anterior e ⏳", !!sC && srcDe(sC, "a") === srcA1 && slideDe(sC, "a").aliancaLista.situacao.s === "esp", JSON.stringify(slideDe(sC, "a")?.aliancaLista?.situacao))
+        // revisão M1: não basta a 1ª passada; várias passadas depois (fila de download, roteiro, materiais) a anterior continua
+        for (let i = 0; i < 4; i++) {
+            await baixarAgora()
+            await j.ev(`${M} const L=await import(U("utils/aliancaSirvoLista")); let r=null; A.sirvoRoteiro.subscribe((v)=>(r=v))(); L.sincronizarListas(r); return 1`)
+            await esperar(700)
+        }
+        const sC1 = await show()
+        ok("C1 versão nova ainda não baixada: o slide fica com a foto anterior e ⏳ (também depois de 4 passadas)", !!sC && srcDe(sC, "a") === srcA1 && srcDe(sC1, "a") === srcA1 && slideDe(sC1, "a")?.aliancaLista?.situacao?.s === "esp" && slideDe(sC1, "a")?.aliancaLista?.usado === slideDe(sC, "a")?.aliancaLista?.usado, JSON.stringify({ src: srcDe(sC1, "a"), sit: slideDe(sC1, "a")?.aliancaLista?.situacao, usado: slideDe(sC1, "a")?.aliancaLista?.usado }))
         await noMain(`(()=>{ globalThis.__t43.prontas.add(${JSON.stringify(V(4))}); return 1 })()`)
         const sC2 = await aguardar("a nova", async () => {
             await baixarAgora()
@@ -452,10 +459,32 @@ try {
     }
     // o editor de modelo com as fichas "Campos desta Lista"
     await j.ev(`const L=await import(U("utils/aliancaSirvoLista")); L.editarModeloDaLista("alianca_lista_foto_textos", ()=>T.trocarTela("edit","botao-de-pagina")); await esp(1800); return 1`)
-    const fichas = await j.ev(`return [...document.querySelectorAll('[data-acao=lista-ficha]')].map(e=>e.innerText.replace(/\\s+/g," ").trim())`)
+    // o editor pode demorar a desenhar na 1ª visita (Vite frio): espera as fichas em vez de um tempo fixo
+    const lerFichas = () => j.ev(`return [...document.querySelectorAll('[data-acao=lista-ficha]')].map(e=>e.innerText.replace(/\\s+/g," ").trim())`)
+    const fichas = (await aguardar("fichas", async () => ((await lerFichas()).length ? lerFichas() : null), 15000)) || []
     ok("H3 o editor do modelo mostra 'Campos desta Lista'" + (REAL ? "" : " com Turma nova"), fichas.length >= 2 && (REAL || fichas.some((f) => /Turma/.test(f) && /novo/.test(f))), JSON.stringify(fichas))
     await print(REAL ? "leva-k-lista-real-editor-modelo" : "leva-k-lista-editor-modelo")
     await j.ev(`T.trocarTela("show","segmentado"); await esp(600); return 1`)
+
+    // ---------- J (revisão M4): o slide que o operador apaga não volta na passada seguinte; "Restaurar" traz de volta
+    if (!REAL) {
+        const sid = JSON.stringify(SID)
+        const fId = JSON.stringify("li_" + K.f)
+        const rot = `let r=null; A.sirvoRoteiro.subscribe((v)=>(r=v))();`
+        await j.ev(`const H=await import(U("components/helpers/setShow")); const G=await import(U("utils/aliancaGravarShow")); const s=JSON.parse(JSON.stringify(get(S.showsCache)[${sid}])); const L=s.layouts[s.settings.activeLayout]; L.slides=L.slides.filter(x=>x.id!==${fId}); delete s.slides[${fId}]; H.setShow(${sid}, s); G.gravarNoDisco(${sid}); await esp(300); return 1`)
+        for (let i = 0; i < 3; i++) {
+            await j.ev(`${M} const L=await import(U("utils/aliancaSirvoLista")); ${rot} L.aplicarListaSirvo(${sid}, r); return 1`)
+            await esperar(500)
+        }
+        const sJ = await show()
+        ok("J1 entrada apagada pelo operador não volta (3 passadas, mesmo com Aplicar)", !slideDe(sJ, "f") && (sJ?.settings?.aliancaLista?.tiradas || []).includes(K.f), JSON.stringify(sJ?.settings?.aliancaLista?.tiradas))
+        await j.ev(`${M} const L=await import(U("utils/aliancaSirvoLista")); const e=L.restaurarEntradasTiradas(${sid}); await esp(300); ${rot} L.aplicarListaSirvo(${sid}, r); return e`)
+        const sJ2 = await aguardar("f volta", async () => {
+            const s = await show()
+            return slideDe(s, "f") ? s : null
+        })
+        ok("J2 'Restaurar entradas tiradas' traz a entrada de volta", !!sJ2 && !sJ2.settings.aliancaLista.tiradas)
+    }
 
     // ---------- I
     const f = await j.ev(`const F=await import(U("utils/aliancaFalha")); return JSON.stringify(get(F.falhas).map(x=>x.onde||x.id||x))`)

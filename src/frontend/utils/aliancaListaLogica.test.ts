@@ -84,6 +84,23 @@ describe("1. metadados", () => {
         const ms = metadadosDaLista({ id: "L", itens: [{ id: "b", ordem: 5 }, { id: "a", ordem: 5 }, { id: "b", ordem: 1, nome: "dup" }, { ordem: 2 }, { id: "c", ordem: 20 }, { id: "d" }] }, disco())
         expect(ms.map((m) => m.item)).toEqual(["b", "a", "c", "d"])
         expect(ms[0].campos.nome).toBeUndefined()
+        // revisão D1: ordem null / "" / ausente vai para o fim (não vira 0)
+        expect(
+            ordemDoSirvo(
+                metadadosDaLista(
+                    {
+                        id: "L",
+                        itens: [
+                            { id: "n", ordem: null },
+                            { id: "v", ordem: "" },
+                            { id: "s", ordem: "2" },
+                            { id: "u", ordem: 1 }
+                        ]
+                    },
+                    disco()
+                )
+            )
+        ).toEqual(["u", "s", "n", "v"])
         expect(ordemDoSirvo(ms)).toEqual(["a", "b", "c", "d"])
     })
     it("estado do arquivo: ok, baixando, falhou (com o detalhe), sem permissão", () => {
@@ -195,6 +212,15 @@ describe("3. sincronizar", () => {
         const r2 = montar(r1.show, l2)
         expect(itensDoSlide(r2.show, "a").find((i: any) => i.type === "media").src).toBe("C:/m/a.png")
         expect(r2.show.slides.li_a.aliancaLista.situacao.s).toBe("esp")
+        // revisão M1: as passadas seguintes (a fila de download dispara várias) continuam com a anterior, sem cair no "sem foto"
+        let rn = r2
+        for (let i = 0; i < 4; i++) {
+            rn = montar(rn.show, l2)
+            expect(itensDoSlide(rn.show, "a").find((x: any) => x.type === "media")?.src).toBe("C:/m/a.png")
+            expect(rn.show.slides.li_a.aliancaLista.usado).toBe(MODELO_FOTO_TEXTOS)
+            expect(rn.show.slides.li_a.aliancaLista.situacao.s).toBe("esp")
+            expect(rn.mudou).toBe(false)
+        }
         const r3 = montar(
             r2.show,
             l2,
@@ -303,6 +329,66 @@ describe("4. ordem manual (D1)", () => {
         const r2 = montarApresentacao(s, metadadosDaLista({ id: "L", itens: l2 }, D()), s.settings.aliancaLista, modelos, "x", { agora: 2 })
         expect(r2.show.layouts[r2.show.settings.activeLayout].slides.map((r: any) => r.id)).toEqual(["li_a", "li_c", "li_d", "li_b", "meu"])
         expect(r2.show.slides.meu).toBeTruthy()
+    })
+})
+
+describe("revisão M4: entrada que o operador apagou não volta", () => {
+    const passar = (atual: any, itens = linhas(), memoria?: any, o: any = {}) => montarApresentacao(atual, metadadosDaLista({ id: "L", itens }, D()), memoria || atual.settings.aliancaLista, modelos, "x", { agora: 5, ...o })
+    const apagar = (show: any, item: string, soDoLayout = false) => {
+        const s = JSON.parse(JSON.stringify(show))
+        s.layouts[s.settings.activeLayout].slides = s.layouts[s.settings.activeLayout].slides.filter((r: any) => r.id !== idDoSlide(item))
+        if (!soDoLayout) delete s.slides[idDoSlide(item)]
+        return s
+    }
+    it("apagado (slide e layout) ou só tirado do layout: lembrado em `tiradas`, não volta em várias passadas", () => {
+        for (const soDoLayout of [false, true]) {
+            const r1 = montarApresentacao(null, metadadosDaLista({ id: "L", itens: linhas() }, D()), mem(), modelos, "x", { agora: 1 })
+            let r = passar(apagar(r1.show, "b", soDoLayout))
+            expect(ordemDoShow(r.show)).toEqual(["a", "c", "d"])
+            expect(r.show.slides.li_b).toBeUndefined()
+            expect(r.show.settings.aliancaLista.tiradas).toEqual(["b"])
+            expect(r.resumo.join(" ")).not.toContain("saiu")
+            for (let i = 0; i < 3; i++) {
+                const l = linhas().map((x) => (x.id === "a" ? { ...x, extra: `Mudou ${i}` } : x)) // o Sirvo continua mandando "b"
+                r = passar(r.show, l)
+                expect(ordemDoShow(r.show)).toEqual(["a", "c", "d"])
+                expect(r.show.settings.aliancaLista.tiradas).toEqual(["b"])
+            }
+            expect(r.show.settings.aliancaLista.ordemManual).toBeNull() // apagar não é arrastar
+        }
+    })
+    it("o Sirvo tira a entrada: some da memória; gesto pelos guardados mantém; limpar `tiradas` + passada do Sirvo traz de volta", () => {
+        const r1 = montarApresentacao(null, metadadosDaLista({ id: "L", itens: linhas() }, D()), mem(), modelos, "x", { agora: 1 })
+        const r2 = passar(apagar(r1.show, "b"))
+        // gesto do operador (metadados dos slides, sem o "b"): a lembrança fica
+        const g = montarApresentacao(r2.show, metadadosGuardados(r2.show), { ...r2.show.settings.aliancaLista, modelo: MODELO_ARTE }, modelos, "x", { agora: 6, forcar: true, guardados: true })
+        expect(g.show.settings.aliancaLista.tiradas).toEqual(["b"])
+        // restaurar: sem `tiradas`, a passada do Sirvo recria o "b" no lugar do Sirvo
+        const sem = { ...g.show.settings.aliancaLista }
+        delete sem.tiradas
+        const r3 = passar(g.show, linhas(), sem)
+        expect(ordemDoShow(r3.show)).toEqual(["a", "b", "c", "d"])
+        expect(r3.show.settings.aliancaLista.tiradas).toBeUndefined()
+        // o Sirvo deixou de mandar o "b": esquece
+        const r4 = passar(
+            r2.show,
+            linhas().filter((x) => x.id !== "b")
+        )
+        expect(r4.show.settings.aliancaLista.tiradas).toBeUndefined()
+    })
+    it("no ar: a lembrança anda mesmo com a escrita parcial", () => {
+        const r1 = montarApresentacao(null, metadadosDaLista({ id: "L", itens: linhas() }, D()), mem(), modelos, "x", { agora: 1 })
+        const r2 = passar(apagar(r1.show, "c"), linhas(), undefined, { noAr: { itens: new Set(["a"]) } })
+        expect(r2.show.settings.aliancaLista.tiradas).toEqual(["c"])
+        expect(ordemDoShow(r2.show)).toEqual(["a", "b", "d"])
+    })
+    it("layout trocado pelo operador não conta como apagar", () => {
+        const r1 = montarApresentacao(null, metadadosDaLista({ id: "L", itens: linhas() }, D()), mem(), modelos, "x", { agora: 1 })
+        const s = JSON.parse(JSON.stringify(r1.show))
+        s.layouts.meu = { name: "Meu", notes: "", slides: [] }
+        s.settings.activeLayout = "meu"
+        const r2 = passar(s)
+        expect(r2.show.settings.aliancaLista.tiradas).toBeUndefined()
     })
 })
 

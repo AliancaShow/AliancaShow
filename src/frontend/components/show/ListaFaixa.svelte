@@ -4,7 +4,7 @@
     // Cada gesto recompõe pelos metadados guardados nos slides (sem precisar do Sirvo) e entra no Ctrl+Z. Não pega foco.
     import { showsCache, templates } from "../../stores"
     import { AVANCOS, entradasDoShow, modelosDaLista } from "../../utils/aliancaListaLogica"
-    import { definirAvancoDaLista, editarModeloDaLista, trocarModeloDaLista, voltarOrdemDoSirvo } from "../../utils/aliancaSirvoLista"
+    import { definirAvancoDaLista, editarModeloDaLista, restaurarEntradasTiradas, trocarModeloDaLista, voltarOrdemDoSirvo } from "../../utils/aliancaSirvoLista"
     import { trocarTela } from "../../utils/aliancaTela"
     import { newToast } from "../../utils/common"
 
@@ -17,6 +17,7 @@
     $: modeloAtual = mem?.modelo || ""
     $: segundos = Number(mem?.avanco?.segundos) || 0
     $: voltar = !!mem?.avanco?.voltar
+    $: tiradas = Array.isArray(mem?.tiradas) ? mem.tiradas.length : 0
 
     const avisar = (erro: string | null) => erro && newToast(erro)
     function escolherModelo(e: Event) {
@@ -36,6 +37,9 @@
         <span class="titulo" title={mem.titulo}>{mem.titulo}</span>
         <span class="mudo">· {total} {total === 1 ? "entrada" : "entradas"} · Lista do Sirvo</span>
         <span class="espaco" />
+        {#if tiradas}
+            <button class="btn" data-acao="lista-restaurar-tiradas" data-title="As entradas cujo slide você apagou voltam do Sirvo (Ctrl+Z desfaz)." tabindex="-1" on:mousedown|preventDefault on:click={() => avisar(restaurarEntradasTiradas(showId))}>Restaurar {tiradas === 1 ? "entrada tirada" : `${tiradas} entradas tiradas`}</button>
+        {/if}
         {#if mem.ordemManual}
             <span class="mudo">Ordem sua</span>
             <button class="btn" data-acao="lista-voltar-ordem" data-title="A ordem dos slides volta a ser a do Sirvo (Ctrl+Z desfaz)." tabindex="-1" on:mousedown|preventDefault on:click={() => avisar(voltarOrdemDoSirvo(showId))}>Voltar à ordem do Sirvo</button>

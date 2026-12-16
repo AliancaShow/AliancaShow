@@ -24,7 +24,7 @@
     $: irmaos = Object.entries(modelosDaLista($templates as any)).filter(([id]) => id !== modeloId)
     $: seFaltar = (modelo?.settings?.aliancaListaSeFaltar || {}) as { [campo: string]: string }
 
-    $: indice = $activeEdit.items.length === 1 ? $activeEdit.items[0] : -1
+    $: indice = $activeEdit.items?.length === 1 ? $activeEdit.items[0] : -1
     $: caixa = indice > -1 ? (allSlideItems[indice] as any) : null
     $: campoDaCaixa = caixa ? campoUnicoDaCaixa(caixa) : null
     $: ehArquivo = !!campoDaCaixa && (fichas.find((f) => f.campo === campoDaCaixa)?.arquivo ?? campoDaCaixa === "foto")

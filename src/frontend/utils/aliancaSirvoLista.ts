@@ -135,6 +135,8 @@ function gravarComDesfazer(showId: string, antes: any, depois: any) {
 
 const carregando = new Set<string>()
 const forcadas = new Set<string>()
+/** shows da Lista que estão no índice mas o loadShows não trouxe (revisão M2: sem laço de passadas) */
+const naoAbriu = new Set<string>()
 let pedirPassada: (() => void) | null = null
 /** a montagem registra como pedir outra passada (show que precisou carregar do disco) */
 export function aoPedirPassadaDaLista(fn: () => void) {
@@ -167,8 +169,10 @@ type RoteiroComListas = { event_id: string; blocos: { id: string; lista?: unknow
  * Show que existe no disco mas não está carregado: carrega e pede outra passada (nada é escrito por cima sem ler).
  */
 export function sincronizarListas(r: RoteiroComListas | null) {
-    if (!r || !Array.isArray(r.blocos)) return
-    if (getAccess("shows")?.global === "read") return
+    if (!r || !Array.isArray(r.blocos) || getAccess("shows")?.global === "read") {
+        publicarPendentes([])
+        return
+    }
     const listas = listasDoRoteiro(r.blocos)
     if (!listas.length) {
         publicarPendentes([])
@@ -184,17 +188,24 @@ export function sincronizarListas(r: RoteiroComListas | null) {
         const showId = idDoShow(l.listaId)
         try {
             if ((get(shows) as any)[showId] && !get(showsCache)[showId]) {
-                if (!carregando.has(showId)) {
+                // revisão M2: só pede outra passada se o show entrou no cache; se não abriu, avisa UMA vez e não insiste
+                if (!carregando.has(showId) && !naoAbriu.has(showId)) {
                     carregando.add(showId)
                     loadShows([showId])
                         .catch((erro) => falhaAlta("lista-carregar", erro))
                         .finally(() => {
                             carregando.delete(showId)
-                            pedirPassada?.()
+                            if (get(showsCache)[showId]) {
+                                pedirPassada?.()
+                                return
+                            }
+                            naoAbriu.add(showId)
+                            falhaAlta("lista-carregar", `a Apresentação da Lista "${tituloDaLista(lista)}" está em Apresentações mas não abriu; a Lista não é atualizada até reabrir o programa`)
                         })
                 }
                 continue
             }
+            naoAbriu.delete(showId)
             const atual: any = get(showsCache)[showId] || null
             const titulo = tituloDaLista(lista)
             const memAntes: MemoriaDaLista | null = atual?.settings?.aliancaLista || null
@@ -232,6 +243,11 @@ export function sincronizarListas(r: RoteiroComListas | null) {
 
 function publicarPendentes(p: PendenteDaLista[]) {
     if (JSON.stringify(p) !== JSON.stringify(get(listasPendentes))) listasPendentes.set(p)
+}
+
+/** revisão M3: sem culto/roteiro (ou outra decisão que não reconcilia) não há o que aplicar: a linha "atualizou" some e as passadas de 1 s param */
+export function limparPendentesDaLista() {
+    publicarPendentes([])
 }
 
 /** há Lista esperando: a saída do ar precisa de uma passada (a montagem pergunta no `outputs.subscribe`) */
@@ -318,7 +334,7 @@ function recompor(showId: string, mudar: (m: MemoriaDaLista) => MemoriaDaLista, 
     if (!atual || !mem) return "Esta Apresentação não é de uma Lista do Sirvo."
     if (getAccess("shows")?.global === "read") return "Este perfil não pode mudar apresentações."
     garantirModelosDaLista()
-    const res = montarApresentacao(atual, metadadosGuardados(atual), mudar(clone(mem)), modelosAgora(), atual.name, { ...opcoes, forcar: true })
+    const res = montarApresentacao(atual, metadadosGuardados(atual), mudar(clone(mem)), modelosAgora(), atual.name, { ...opcoes, forcar: true, guardados: true })
     if (res.mudou) gravarComDesfazer(showId, atual, res.show)
     return null
 }
@@ -341,6 +357,21 @@ export function voltarOrdemDoSirvo(showId: string): string | null {
     const layout = atual?.layouts?.[atual?.settings?.activeLayout]?.slides || []
     const noLayout = layout.map((r: any) => itemDoSlide(String(r?.id || ""))).filter(Boolean)
     return recompor(showId, (m) => ({ ...m, ordemManual: null, ordemGravada: noLayout }), {})
+}
+
+/** revisão M4: "Restaurar entradas tiradas": esquece as entradas que o operador apagou; a passada seguinte as traz do Sirvo */
+export function restaurarEntradasTiradas(showId: string): string | null {
+    const erro = recompor(
+        showId,
+        (m) => {
+            const n = { ...m }
+            delete n.tiradas
+            return n
+        },
+        {}
+    )
+    if (!erro) pedirPassada?.()
+    return erro
 }
 
 /** "Avançar sozinho [não | 5 s | 8 s | 12 s] ☐ Voltar ao início": grava em cada slide; as entradas novas herdam */

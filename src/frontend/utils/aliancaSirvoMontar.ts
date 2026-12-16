@@ -43,7 +43,7 @@ import { papelDoItem, reconciliar, resumirPendencia, textoDaPendencia, type Moti
 import { getAccess } from "./profile"
 import { itensQueChegaram, nomeDaChegada, textoDaChegada } from "./aliancaSirvoChegadaLogica"
 import { newToast } from "./common"
-import { aoPedirPassadaDaLista, prepararListasNoRoteiro, sincronizarListas, temListaPendente } from "./aliancaSirvoLista"
+import { aoPedirPassadaDaLista, limparPendentesDaLista, prepararListasNoRoteiro, sincronizarListas, temListaPendente } from "./aliancaSirvoLista"
 
 export type EstadoMontagem = {
     /** o projeto em que a faixa aparece (só quando ele está aberto) */
@@ -522,11 +522,13 @@ function passada(pedido: Pedido = {}): string | null {
     const r = get(sirvoRoteiro)
     if (!r || !e.cultoId || r.event_id !== e.cultoId || !Array.isArray(r.blocos)) {
         publicar(VAZIO)
+        limparPendentesDaLista()
         return null
     }
     // perfil sem permissão de editar projetos: o Show não escreve nada
     if (getAccess("projects")?.global === "read") {
         publicar(VAZIO)
+        limparPendentesDaLista()
         return null
     }
 
@@ -544,6 +546,8 @@ function passada(pedido: Pedido = {}): string | null {
         }
     }
     const base: EstadoMontagem = { ...VAZIO, eventId: r.event_id, titulo: r.titulo || e.cultoTitulo || "", blocos: r.blocos.length, eEsta: primeiraEEsta(r) }
+    // Leva K: só a reconciliação mantém a linha "<Lista> atualizou [Aplicar]"
+    if (decisao.acao !== "reconciliar") limparPendentesDaLista()
 
     switch (decisao.acao) {
         case "nada":
@@ -594,9 +598,9 @@ function passada(pedido: Pedido = {}): string | null {
         case "reconciliar": {
             const id = decisao.projetoId
             // Leva K: as Apresentações das Listas do roteiro (só aqui: o PC que monta o culto). Antes do projeto: o item
-            // da Lista só entra no bloco quando a Apresentação existe
+            // da Lista só entra no bloco quando a Apresentação existe. Durante um arrasto, espera (o fim do arrasto passa de novo)
             try {
-                sincronizarListas(r)
+                if (!arrastando) sincronizarListas(r)
             } catch (erro) {
                 falhaAlta("sirvo-lista", erro)
             }

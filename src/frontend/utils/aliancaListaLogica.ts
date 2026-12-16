@@ -86,6 +86,8 @@ export type MemoriaDaLista = {
     /** o nome que o Show deu ao show (o operador renomeou = o Show não renomeia mais) */
     nomeGerado: string
     rev: number
+    /** revisão M4: entradas cujo slide o operador apagou da Apresentação; não voltam até "Restaurar entradas tiradas" */
+    tiradas?: string[]
 }
 
 /** o que se sabe do disco: versões baixadas (id → caminho), falhas (id → detalhe) e se a chave baixa material */
@@ -191,7 +193,8 @@ export function campoUnicoDaCaixa(item: any): string | null {
  */
 export function metadadosDaLinha(bruto: any, disco: Disco, anterior?: Metadados | null): Metadados | null {
     if (!ehObjeto(bruto) || typeof bruto.id !== "string" || !bruto.id.trim()) return null
-    const ordem = Number(bruto.ordem)
+    // revisão D1: Number(null) e Number("") são 0; sem ordem de verdade, a entrada vai para o fim
+    const ordem = typeof bruto.ordem === "number" || (typeof bruto.ordem === "string" && bruto.ordem.trim()) ? Number(bruto.ordem) : NaN
     const campos: Metadados["campos"] = {}
     const arquivos: Metadados["arquivos"] = {}
     for (const k of Object.keys(bruto)) {
@@ -214,8 +217,9 @@ export function metadadosDaLinha(bruto: any, disco: Disco, anterior?: Metadados 
                 else estado = "baixando"
             }
             const ant = anterior?.arquivos?.[chave]
-            // foto trocada: até a nova chegar, o slide fica com a anterior
-            const segura = !caminho && ant?.caminho && ant.versao_id !== versao ? ant.caminho : null
+            // foto trocada: até a nova chegar, o slide fica com a anterior, em TODAS as passadas (revisão M1: na 2ª passada o
+            // `ant.versao_id` já é a nova e a condição antiga soltava a foto, e o slide caía no "sem foto")
+            const segura = !caminho && ant?.caminho ? ant.caminho : null
             arquivos[chave] = { versao_id: versao, caminho: caminho || segura, estado, ...(detalhe !== undefined ? { detalhe } : {}) }
         }
     }
@@ -486,6 +490,8 @@ export type OpcoesMontar = {
     recomporTudo?: boolean
     /** "Refazer slide": estas entradas recompõem mesmo editadas à mão */
     refazer?: string[]
+    /** os metadados vieram dos slides (gesto do operador), não do Sirvo: as tiradas que já não têm slide continuam lembradas */
+    guardados?: boolean
     agora?: number
 }
 
@@ -563,7 +569,7 @@ const semDatas = (s: any) => jsonEstavel({ ...s, timestamps: undefined })
  * - no ar e sem `forcar` (D2): só entram as mudanças de conteúdo de entradas que NÃO estão no ar, sem mudar posição.
  *   O resto fica pendente.
  */
-export function montarApresentacao(atual: any, metas: Metadados[], memoria: MemoriaDaLista, modelos: Modelos, nome: string, o: OpcoesMontar = {}): ResultadoMontar {
+export function montarApresentacao(atual: any, metasDoSirvo: Metadados[], memoria: MemoriaDaLista, modelos: Modelos, nome: string, o: OpcoesMontar = {}): ResultadoMontar {
     const agora = o.agora ?? Date.now()
     const base = atual ? clonar(atual) : showNovo(nome, memoria, agora)
     const layoutId = base.settings?.activeLayout && base.layouts?.[base.settings.activeLayout] ? base.settings.activeLayout : idDoLayout(memoria.listaId)
@@ -577,6 +583,16 @@ export function montarApresentacao(atual: any, metas: Metadados[], memoria: Memo
     const mem: MemoriaDaLista = { ...clonar(memoria) }
     const arrastada = ordemArrastada(noLayout, mem.ordemGravada)
     if (arrastada) mem.ordemManual = arrastada
+
+    // 1b. revisão M4: o operador apagou (ou tirou do layout) o slide de uma entrada que o Show tinha escrito: fica tirada, e a
+    // passada seguinte não a recria. Só no layout da Lista de um show que já existia (layout trocado pelo operador não conta)
+    const noLayoutSet = new Set(noLayout)
+    const doSirvo = new Set(metasDoSirvo.map((m) => m.item))
+    const tiradas = new Set((mem.tiradas || []).filter((it) => o.guardados || doSirvo.has(it)))
+    if (atual && layoutId === idDoLayout(mem.listaId)) for (const it of mem.ordemGravada || []) if (!noLayoutSet.has(it) && doSirvo.has(it)) tiradas.add(it)
+    if (tiradas.size) mem.tiradas = [...tiradas]
+    else delete mem.tiradas
+    const metas = tiradas.size ? metasDoSirvo.filter((m) => !tiradas.has(m.item)) : metasDoSirvo
 
     // 2. a ordem
     const porItem = new Map(metas.map((m) => [m.item, m]))
@@ -622,7 +638,7 @@ export function montarApresentacao(atual: any, metas: Metadados[], memoria: Memo
         }
         novosSlides[sid] = novo
     }
-    const sairam = Object.keys(slidesAntes).filter((id) => itemDoSlide(id) && !porItem.has(itemDoSlide(id)!))
+    const sairam = Object.keys(slidesAntes).filter((id) => itemDoSlide(id) && !doSirvo.has(itemDoSlide(id)!))
     for (const id of sairam) {
         const n = slidesAntes[id]?.aliancaLista?.campos?.nome
         resumo.push(`saiu ${n ? htmlParaTexto(n) : "uma entrada"}`)
@@ -673,7 +689,10 @@ export function montarApresentacao(atual: any, metas: Metadados[], memoria: Memo
     if (o.noAr && !o.forcar) {
         const parcial = clonar(base)
         // a memória: só o que não mexe no telão (o arrasto do operador é dele)
-        parcial.settings = { ...parcial.settings, template: null, aliancaLista: { ...clonar(memoria), ordemManual: mem.ordemManual } }
+        const memParcial: MemoriaDaLista = { ...clonar(memoria), ordemManual: mem.ordemManual }
+        if (mem.tiradas) memParcial.tiradas = [...mem.tiradas]
+        else delete memParcial.tiradas
+        parcial.settings = { ...parcial.settings, template: null, aliancaLista: memParcial }
         for (const it of conteudoMudou) {
             if (o.noAr.itens.has(it)) continue
             parcial.slides[idDoSlide(it)] = novosSlides[idDoSlide(it)]
