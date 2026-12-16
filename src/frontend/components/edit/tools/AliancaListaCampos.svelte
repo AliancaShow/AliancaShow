@@ -93,7 +93,7 @@
             {#each usados as campo}
                 <label class="linha">
                     <span>{rotuloDaFicha(campo)}</span>
-                    <select data-acao="lista-se-faltar" data-campo={campo} value={seFaltar[campo] || ""} tabindex="-1" on:change={(e) => trocarSeFaltar(campo, e)}>
+                    <select class="edit" data-acao="lista-se-faltar" data-campo={campo} value={seFaltar[campo] || ""} tabindex="-1" on:change={(e) => trocarSeFaltar(campo, e)}>
                         <option value="">esconder a caixa</option>
                         {#each irmaos as [id, m]}<option value={id}>usar "{m?.name || id}"</option>{/each}
                     </select>

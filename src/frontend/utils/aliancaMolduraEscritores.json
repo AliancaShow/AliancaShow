@@ -138,6 +138,12 @@
                 "\"show\", \"voltar-de-pagina\""
             ]
         },
+        "components/show/ListaFaixa.svelte": {
+            "classe": "gesto: botao de pagina (Editar modelo, na faixa da Apresentacao da Lista do Sirvo)",
+            "chamadas": [
+                "\"edit\", \"botao-de-pagina\""
+            ]
+        },
         "components/stage/StageLayout.svelte": {
             "classe": "gesto: botao de pagina",
             "chamadas": [

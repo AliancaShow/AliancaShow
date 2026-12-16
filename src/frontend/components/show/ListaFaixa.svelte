@@ -42,16 +42,16 @@
         {/if}
         <label class="campo" data-title="Grava o tempo em cada slide; as entradas novas herdam.">
             <span class="mudo">Avançar sozinho</span>
-            <select data-acao="lista-avanco" value={String(segundos)} tabindex="-1" on:change={escolherAvanco}>
+            <select class="edit" data-acao="lista-avanco" value={String(segundos)} tabindex="-1" on:change={escolherAvanco}>
                 {#each AVANCOS as s}<option value={String(s)}>{s ? `${s} s` : "não"}</option>{/each}
             </select>
         </label>
         {#if segundos}
-            <label class="campo chk"><input type="checkbox" data-acao="lista-voltar-inicio" checked={voltar} tabindex="-1" on:change={trocarVoltar} /><span class="mudo">Voltar ao início</span></label>
+            <label class="campo chk"><input type="checkbox" class="edit" data-acao="lista-voltar-inicio" checked={voltar} tabindex="-1" on:change={trocarVoltar} /><span class="mudo">Voltar ao início</span></label>
         {/if}
         <label class="campo" data-title="Trocar o modelo refaz todos os slides desta Apresentação (Ctrl+Z desfaz). Lista nova usa o último modelo escolhido.">
             <span class="mudo">Modelo</span>
-            <select data-acao="lista-modelo" value={modeloAtual} tabindex="-1" on:change={escolherModelo}>
+            <select class="edit" data-acao="lista-modelo" value={modeloAtual} tabindex="-1" on:change={escolherModelo}>
                 {#if !modelos.some(([id]) => id === modeloAtual)}<option value={modeloAtual} disabled>(modelo apagado)</option>{/if}
                 {#each modelos as [id, m]}<option value={id}>{m?.name || id}</option>{/each}
             </select>
