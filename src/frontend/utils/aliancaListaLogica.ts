@@ -380,7 +380,10 @@ const MOTIVO_FALHA: { [d: string]: string } = { tamanho: "tamanho diferente", et
 /**
  * ✓ = a entrada tem tudo o que o modelo usa; ⏳ = arquivo baixando; ⚠ = faltou algo que o modelo usa (foto falhou,
  * chave sem download, campo ausente sem modelo "se faltar"). Campo que NENHUMA entrada da Lista traz não conta.
+ * Desvio do desenho (fumaça t43, 15/dez): texto secundário ausente (extra, turma…) NÃO é ⚠: a caixa some, como o modelo manda, e a
+ * Lista real tem extra vazio em várias entradas. Só a falta de nome ou de arquivo (foto) sem "se faltar" vira ⚠.
  */
+const faltaImporta = (campo: string, meta: Metadados) => campo === "nome" || campo in meta.arquivos || campo === "foto"
 export function situacaoDaEntrada(modelos: Modelos, pedido: string, usado: string, meta: Metadados, camposDaLista: Set<string>): Situacao {
     const usa = new Set([...codigosDoModelo(modelos[pedido]), ...codigosDoModelo(modelos[usado])])
     const fal: string[] = []
@@ -393,13 +396,13 @@ export function situacaoDaEntrada(modelos: Modelos, pedido: string, usado: strin
     }
     const trocouPorFalta = usado !== pedido
     for (const campo of codigosDoModelo(modelos[usado])) {
-        if (campoPresente(meta, campo) || meta.arquivos[campo] || !camposDaLista.has(campo)) continue
+        if (campoPresente(meta, campo) || meta.arquivos[campo] || !camposDaLista.has(campo) || !faltaImporta(campo, meta)) continue
         fal.push(`sem ${rotuloDoCampo(campo).replace(/^(a|o) /, "")}`)
     }
     // a entrada sem o campo que o modelo pedido usa, e sem "se faltar" que cubra: também ⚠
     if (!trocouPorFalta)
         for (const campo of codigosDoModelo(modelos[pedido])) {
-            if (campoPresente(meta, campo) || meta.arquivos[campo] || !camposDaLista.has(campo)) continue
+            if (campoPresente(meta, campo) || meta.arquivos[campo] || !camposDaLista.has(campo) || !faltaImporta(campo, meta)) continue
             const t = `sem ${rotuloDoCampo(campo).replace(/^(a|o) /, "")}`
             if (!fal.includes(t)) fal.push(t)
         }
@@ -853,6 +856,7 @@ const limparAlinhar = (i: any) => {
     delete i.alinhar
     return i
 }
+// as caixas de enfeite (fundo, traço) levam um espaço: vazias, o editor mostra "Digite algo" no meio do modelo
 const FUNDO = "top:0px;left:0px;width:1920px;height:1080px;background: radial-gradient(ellipse 1100px 900px at 20% 50%, #1b1b20 0%, #0d0d0f 70%);"
 const NOME = "font-family: CMGSans;font-weight: 700;font-size: 104px;color: #f8f8f0;line-height: 1.04;letter-spacing: -0.01em;"
 const EXTRA = "font-family: CMGSans;font-weight: 500;font-size: 54px;color: rgba(248, 248, 240, 0.62);line-height: 1.2;"
@@ -872,9 +876,9 @@ export function modelosDeFabrica(): { [id: string]: ModeloDaLista & { color: str
         [MODELO_FOTO_TEXTOS]: base(
             "Foto e textos",
             [
-                caixa(FUNDO, "", ""),
+                caixa(FUNDO, " ", ""),
                 caixa(`top:150px;left:170px;width:660px;height:780px;${SOMBRA}`, "{lista_foto}", VAGA, { fit: "cover", alinhar: "text-align: center;" }),
-                caixa("top:470px;left:930px;width:96px;height:6px;background-color: #f1d278;border-radius: 3px;", "", ""),
+                caixa("top:470px;left:930px;width:96px;height:6px;background-color: #f1d278;border-radius: 3px;", " ", ""),
                 caixa("top:500px;left:930px;width:820px;height:260px;", "{lista_nome}", NOME, { align: "align-items: flex-start;", textFit: "shrinkToFit", alinhar: "text-align: left;" }),
                 caixa("top:770px;left:930px;width:820px;height:140px;", "{lista_extra}", EXTRA, { align: "align-items: flex-start;", textFit: "shrinkToFit", alinhar: "text-align: left;" })
             ],
@@ -883,14 +887,14 @@ export function modelosDeFabrica(): { [id: string]: ModeloDaLista & { color: str
         [MODELO_SEM_FOTO]: base(
             "Foto e textos · sem foto",
             [
-                caixa(FUNDO.replace("20% 50%", "50% 50%"), "", ""),
-                caixa("top:380px;left:912px;width:96px;height:6px;background-color: #f1d278;border-radius: 3px;", "", ""),
+                caixa(FUNDO.replace("20% 50%", "50% 50%"), " ", ""),
+                caixa("top:380px;left:912px;width:96px;height:6px;background-color: #f1d278;border-radius: 3px;", " ", ""),
                 caixa("top:410px;left:160px;width:1600px;height:140px;", "{lista_nome}", NOME.replace("104px", "120px"), { align: "align-items: flex-start;", textFit: "shrinkToFit", alinhar: "text-align: center;" }),
                 caixa("top:560px;left:160px;width:1600px;height:120px;", "{lista_extra}", EXTRA, { align: "align-items: flex-start;", textFit: "shrinkToFit", alinhar: "text-align: center;" })
             ],
             null
         ),
-        [MODELO_SEM_NOME]: base("Foto e textos · sem nome", [caixa(FUNDO.replace("20% 50%", "50% 40%"), "", ""), caixa(`top:70px;left:580px;width:760px;height:830px;${SOMBRA}`, "{lista_foto}", VAGA, { fit: "cover", alinhar: "text-align: center;" }), caixa("top:935px;left:0px;width:1920px;height:110px;", "{lista_extra}", EXTRA, { textFit: "shrinkToFit", alinhar: "text-align: center;" })], { foto: MODELO_SEM_FOTO }),
+        [MODELO_SEM_NOME]: base("Foto e textos · sem nome", [caixa(FUNDO.replace("20% 50%", "50% 40%"), " ", ""), caixa(`top:70px;left:580px;width:760px;height:830px;${SOMBRA}`, "{lista_foto}", VAGA, { fit: "cover", alinhar: "text-align: center;" }), caixa("top:935px;left:0px;width:1920px;height:110px;", "{lista_extra}", EXTRA, { textFit: "shrinkToFit", alinhar: "text-align: center;" })], { foto: MODELO_SEM_FOTO }),
         [MODELO_ARTE]: base("Arte em tela cheia", [caixa("top:0px;left:0px;width:1920px;height:1080px;background-color: #000000;", "{lista_foto}", VAGA, { fit: "contain", alinhar: "text-align: center;" })], { foto: MODELO_SEM_FOTO }, "#000000")
     }
 }

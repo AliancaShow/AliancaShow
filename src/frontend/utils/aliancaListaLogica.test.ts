@@ -372,6 +372,21 @@ describe("6. símbolos do roteiro", () => {
         const sem = montarApresentacao(null, metadadosDaLista({ id: "L", itens: linhas() }, disco([], [], false)), mem(), modelos, "x", { agora: 1 })
         expect(simbolosDoShow(sem.show)!.dica).toContain("esta chave do Sirvo não baixa material")
     })
+    it("extra ausente não é ⚠ (a caixa some); nome ausente sem 'se faltar' que cubra é ⚠", () => {
+        const itens = [
+            { id: "p", ordem: 1, nome: "Ana", extra: "Pedagogia" },
+            { id: "q", ordem: 2, nome: "Bia", extra: null },
+            { id: "r", ordem: 3, nome: null, extra: "Direito" }
+        ]
+        const r = montarApresentacao(null, metadadosDaLista({ id: "L", itens }, disco()), mem(), modelos, "x", { agora: 1 })
+        expect(r.show.slides.li_q.aliancaLista.situacao.s).toBe("ok")
+        // sem foto E sem nome: o "sem foto" não tem irmão para a falta de nome; a caixa some e o slide avisa
+        expect(r.show.slides.li_r.aliancaLista.situacao).toEqual({ s: "fal", dica: "sem nome" })
+        const so: any = { x: { name: "só nome", settings: { aliancaLista: true }, items: [{ style: "", lines: [{ align: "", text: [{ value: "{lista_nome} · {lista_extra}", style: "" }] }] }] } }
+        const r2 = montarApresentacao(null, metadadosDaLista({ id: "L", itens }, disco()), mem({ modelo: "x" }), modelosDaLista(so), "x", { agora: 1 })
+        expect(r2.show.slides.li_r.aliancaLista.situacao).toEqual({ s: "fal", dica: "sem nome" })
+        expect(r2.show.slides.li_q.aliancaLista.situacao.s).toBe("ok")
+    })
     it("fichas do editor: Foto · Nome · Extra e o campo novo", () => {
         const f = fichasDosCampos(metadadosDaLista({ id: "L", itens: linhas() }, D()))
         expect(f.map((x) => `${x.campo}:${x.conta}${x.arquivo ? "▣" : ""}${x.novo ? "*" : ""}`)).toEqual(["foto:3▣", "nome:3", "extra:4", "curso:1*"])

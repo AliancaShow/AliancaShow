@@ -139,6 +139,25 @@ let pedirPassada: (() => void) | null = null
 /** a montagem registra como pedir outra passada (show que precisou carregar do disco) */
 export function aoPedirPassadaDaLista(fn: () => void) {
     pedirPassada = fn
+    // o operador editou um modelo da Lista: os slides não editados à mão acompanham (a chave do slide inclui o modelo)
+    let antes = ""
+    let espera: ReturnType<typeof setTimeout> | null = null
+    templates.subscribe((t) => {
+        try {
+            const agora = JSON.stringify(modelosDaLista(t as any))
+            if (agora === antes) return
+            const primeira = !antes
+            antes = agora
+            if (primeira || !Object.keys(get(showsCache)).some((id) => (get(showsCache) as any)[id]?.settings?.aliancaLista)) return
+            if (espera) clearTimeout(espera)
+            espera = setTimeout(() => {
+                espera = null
+                pedirPassada?.()
+            }, 1_500)
+        } catch (erro) {
+            falhaAlta("lista-modelos", erro)
+        }
+    })
 }
 
 type RoteiroComListas = { event_id: string; blocos: { id: string; lista?: unknown }[] }

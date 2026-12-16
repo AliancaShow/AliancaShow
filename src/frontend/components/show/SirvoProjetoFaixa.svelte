@@ -261,7 +261,7 @@
         {#each $listasPendentes as lp (lp.showId)}
             <div class="linha aviso" data-acao="lista-atualizou" data-show={lp.showId}>
                 <span class="ponto" />
-                <span class="texto titulo" data-title={`${dicaSegura(lp.resumo || "A Lista mudou no Sirvo")}<br>Entra sozinha quando a Apresentação sair do ar. O slide no ar não pula.`}>{lp.titulo} atualizou</span>
+                <span class="texto titulo listaAtualizou" data-title={`${dicaSegura(lp.resumo || "A Lista mudou no Sirvo")}<br>Entra sozinha quando a Apresentação sair do ar. O slide no ar não pula.`}><span class="nomeLista">{lp.titulo}</span><span class="verbo">&nbsp;atualizou</span></span>
                 <button tabindex="-1" data-acao="lista-aplicar" on:mousedown|preventDefault on:click={() => aplicarListaSirvo(lp.showId, $sirvoRoteiro)}>Aplicar</button>
             </div>
         {/each}
@@ -329,6 +329,18 @@
         color: #ff8f97;
     }
 
+    /* leva K: com título longo, encurta o NOME da Lista; "atualizou" fica sempre visível */
+    .listaAtualizou {
+        display: flex;
+    }
+    .listaAtualizou .nomeLista {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .listaAtualizou .verbo {
+        flex: none;
+    }
     .texto {
         flex: 1;
         min-width: 0;
