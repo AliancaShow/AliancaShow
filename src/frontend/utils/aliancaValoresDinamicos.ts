@@ -1,6 +1,6 @@
 // Valores dinamicos em portugues (fila de 24/nov: "uma tela melhor para os valores dinamicos"). O popup do FreeShow (DynamicValues.svelte)
 // e do FECHO e nao muda: a janela principal (AliancaTela) intercepta a abertura dele e mostra AliancaValoresDinamicos.svelte no lugar.
-// "Todos os codigos (avancado)" abre o popup original, sem mudanca. Insercao = a mesma do FreeShow (no cursor da caixa clicada com o botao
+// Leva 41: o popup original nao abre mais (a lista nova tem tudo). Insercao = a mesma do FreeShow (no cursor da caixa clicada com o botao
 // direito), so que com o texto ja montado (um ou mais codigos). Arquivo livre (fora do fecho).
 import { get, writable } from "svelte/store"
 import { activeEdit, activePopup, activeShow, activeStage, overlays, popupData, refreshEditSlide, showsCache, stageShows, templates } from "../stores"
@@ -12,30 +12,15 @@ export type PedidoDeValor = { obj: any; caret: { line?: number; pos?: number } }
 /** aberto = a janela em portugues esta na frente, com o que o botao direito entregou */
 export const valoresAbertos = writable<PedidoDeValor | null>(null)
 
-let deixarOFreeShow = false
-
 /** AliancaTela: troca a abertura do popup do FreeShow pela janela em portugues. Devolve o desligar. */
 export function interceptarValoresDinamicos(): () => void {
     return activePopup.subscribe((p) => {
-        if (p !== "dynamic_values") {
-            deixarOFreeShow = false
-            return
-        }
-        if (deixarOFreeShow) return
+        // leva 41: sempre a janela em portugues (o catalogo dela tem todos os codigos do FreeShow; a grade antiga saiu)
+        if (p !== "dynamic_values") return
         const d: any = get(popupData) || {}
         valoresAbertos.set({ obj: d.obj || {}, caret: { ...(d.caret || {}) } })
         activePopup.set(null)
     })
-}
-
-/** "Todos os codigos (avancado)": o popup original do FreeShow, com o mesmo cursor */
-export function abrirCodigosDoFreeShow(): void {
-    const p = get(valoresAbertos)
-    valoresAbertos.set(null)
-    if (!p) return
-    deixarOFreeShow = true
-    popupData.set({ obj: p.obj, caret: p.caret })
-    activePopup.set("dynamic_values")
 }
 
 /** poe `texto` no cursor da caixa (como o applyValue do FreeShow). Devolve true se entrou. `manter` = continua aberta (Ctrl + clique) */

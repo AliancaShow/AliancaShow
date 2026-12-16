@@ -8,7 +8,7 @@
 //   D  Estacionamento: Enter no ultimo campo chama, com os dois campos no texto
 //   E  editor: "+ Chamada" com [campos] -> chip novo com as caixinhas; posicao Canto muda a caixa; Apagar (com confirmacao) tira tudo
 //   F  Valores dinamicos: o botao direito abre a janela em portugues (nao o popup do FreeShow); clicar "Hora" poe o codigo no cursor;
-//      "Todos os codigos (avancado)" abre o popup original
+//      leva 41: nao existe mais "Todos os codigos (avancado)" e o popup original nunca aparece (t44 cobre a lista nova)
 //   G  nada sobrou: nenhuma chamada no ar, chamada e modelo de teste apagados
 import { abrir, clicarEm, esperar, localizar, RECADOS, tecla } from "./lib.mjs"
 
@@ -104,9 +104,8 @@ try {
     const texto = await j.ev(`return get(S.templates).zz_t17.items[0].lines[0].text.map(t=>t.value).join("")`)
     ok("F Hora entrou no cursor e a janela fechou", texto === "Agora: {time_hours}:{time_minutes}" && (await j.ev(`return !document.querySelector('[data-acao="valores-dinamicos"]')`)), texto)
     await j.ev(`S.popupData.set({obj:{contextElem:document.querySelector(".editItem")}, caret:{line:0,pos:0}}); S.activePopup.set("dynamic_values"); await esp(500); return 1`)
-    await clicar("Todos os códigos", sel('[data-acao="valores-codigos"]'))
-    ok("F avançado abre o popup original", (await j.ev(`return get(S.activePopup)`)) === "dynamic_values")
-    await j.ev(`S.activePopup.set(null); await esp(300); return 1`)
+    ok("F sem link para o popup antigo e o popup antigo não abre", await j.ev(`return !document.querySelector('[data-acao="valores-codigos"]') && get(S.activePopup)===null && !!document.querySelector('[data-acao="valores-dinamicos"]')`))
+    await j.ev(`document.querySelector('[data-acao="valores-fechar"]')?.click(); await esp(300); return 1`)
 
     // H (opcional)
     if (process.env.FS_LONGO) {
