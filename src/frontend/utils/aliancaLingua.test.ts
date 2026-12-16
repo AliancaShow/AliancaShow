@@ -114,3 +114,21 @@ describe("indice de cobertura (revisao B2)", () => {
         parar()
     })
 })
+
+describe("musica sem lingua no ar (bateria 1.9.21)", () => {
+    it("musica que nunca teve lingua: ir ao ar nao regrava special (o perfil nao vira 'nao salvo' a cada slide)", () => {
+        const semLingua = () => ({ ...musica(), slides: { a: { group: "V", items: [caixa(["A1"])] } }, layouts: { l: { slides: [{ id: "a" }] } } })
+        showsCache.set({ y: semLingua() } as any)
+        refazerIndice()
+        let escritas = 0
+        const parar = special.subscribe(() => escritas++)
+        escritas = 0
+        for (const t of [2, 3, 4]) {
+            showsCache.update((a: any) => ({ ...a, y: { ...a.y, timestamps: { created: 1, modified: t, used: t } } }))
+            refazerIndice()
+        }
+        expect(escritas).toBe(0)
+        expect((get(special) as any).aliancaLinguasIndice?.y).toBeUndefined()
+        parar()
+    })
+})

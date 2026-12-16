@@ -51,9 +51,10 @@ export function refazerIndice(forcar: string[] = []) {
             if (!forcar.includes(id) && !precisaRefazer(antiga, assinatura)) continue
             const e = entradaDoIndice(show, antiga, assinatura)
             if (antiga && JSON.stringify(antiga) === JSON.stringify(e)) continue
-            if (!novo) novo = { ...atual }
             // musica sem nenhuma lingua e que nao estava no indice: nao precisa entrar (o indice so cresce com quem tem)
             if (!CODIGOS_LINGUA.some((c) => e[c]) && !antiga) continue
+            // so depois do continue: criar `novo` para uma musica que nao entra regravava o settings a cada slide no ar
+            if (!novo) novo = { ...atual }
             novo[id] = e
         }
         if (novo) special.update((s: any) => ({ ...s, aliancaLinguasIndice: novo }))
