@@ -105,8 +105,8 @@ export const TOPO_FORA_DO_FECHO = {
         sha: "e0bee5a1c6e9e71231bbe71f672745f7eb6b0a3fd160f28333bb5e3c31d764d7"
     },
     "src/frontend/utils/aliancaSirvoMontar.ts": {
-        motivo: "efeito de topo (desenho da Onda 3, achado 1): registrarPendenciaSirvo(...) no topo do modulo; o bundle e um so, entao roda tambem na janela de saida | aprovo 2 (aprovo André 30/nov, Aprovo 1 a 5): avisarChegadas (toast Novo item: X chegou com o culto no ar) e a foto antesDaConta; o efeito de topo nao muda",
-        sha: "d011ce1db11bcbb02f375f2d3add7d2988843eb07eec8a0c02057f303d9c951d"
+        motivo: "efeito de topo (desenho da Onda 3, achado 1): registrarPendenciaSirvo(...) no topo do modulo; o bundle e um so, entao roda tambem na janela de saida | aprovo 2 (aprovo André 30/nov, Aprovo 1 a 5): avisarChegadas (toast Novo item: X chegou com o culto no ar) e a foto antesDaConta; o efeito de topo nao muda | leva K, Lista do Sirvo (pre-aprovo André 15/dez 'faz tudo… pre aprovado esse projeto', leva-k-lista-fecho.diff): reconciliar chama sincronizarListas (fora do arrasto); o item da Lista entra no bloco sob a trava do material; Lista pendente agenda passada; limparPendentesDaLista nos outros ramos",
+        sha: "5320282b7dd930d0c9188b07db4bc6fed8904ec392aa98713f26b8037ae38052"
     },
     "src/frontend/utils/aliancaTirados.ts": {
         motivo: "efeito de topo (desenho da Onda 3, achado 1): assina projects no topo do modulo; o bundle e um so, entao roda tambem na janela de saida | aprovo 4 (aprovo André 30/nov, Aprovo 1 a 5): tirar de verdade; sai o caminho do item riscado (rastrosParaLista, desfazerTiradoDoSirvo); o efeito de topo nao muda",
@@ -250,8 +250,8 @@ export const EXCECOES = {
         sha: "d8ea6859563eb19ea94aa9c71de9cf7fc102fd02aa84e1eadf98cdd815b3c31c"
     },
     "src/frontend/components/helpers/output.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): ponto unico do desvio em setOutput; recusa o que nao e letra; expiracao de sobreposicao em semDesvio. Modo desligado: identico. + \"aprovo caixa-da-letra\" (André 24/nov): mergeWithTemplate poe a letra na 1a caixa LIVRE do modelo (ordemDaLetra: livre > forma > ligada) e as caixas que sobram guardam a camada do modelo; modelo cuja 1a caixa e livre: identico; Biblia: identico | corte C2 (aprovo corte, André 28/nov): resolverFim passa a vir de aliancaMidiaNaSaidaLogica (mesma funcao, so muda o caminho) | (aprovo André 30/nov, leva B logo): em setOutput (slide, !modo) o slide novo tira o logo (background.aliancaLogo) so das saidas outs, escrevendo direto no update | leva K, segunda lingua (aprovo André 15/dez, leva-k-lingua-fecho.diff): com style.aliancaLingua nesta saida e o modelo apontando o irmao (settings.aliancaLingua), a musica que tem a lingua em algum slide usa o irmao em todos e cada linha PT leva a traducao abaixo (intercalarLingua, modulo puro aliancaLinguaSaida.ts); Biblia e temp nunca; sem a lingua: identico",
-        sha: "ece07bec211e991ed585b5f168e12671f393697f2e7ed0f790ecee3bfc2ddc98"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): ponto unico do desvio em setOutput; recusa o que nao e letra; expiracao de sobreposicao em semDesvio. Modo desligado: identico. + \"aprovo caixa-da-letra\" (André 24/nov): mergeWithTemplate poe a letra na 1a caixa LIVRE do modelo (ordemDaLetra: livre > forma > ligada) e as caixas que sobram guardam a camada do modelo; modelo cuja 1a caixa e livre: identico; Biblia: identico | corte C2 (aprovo corte, André 28/nov): resolverFim passa a vir de aliancaMidiaNaSaidaLogica (mesma funcao, so muda o caminho) | (aprovo André 30/nov, leva B logo): em setOutput (slide, !modo) o slide novo tira o logo (background.aliancaLogo) so das saidas outs, escrevendo direto no update | leva K, segunda lingua (aprovo André 15/dez, leva-k-lingua-fecho.diff): com style.aliancaLingua nesta saida e o modelo apontando o irmao (settings.aliancaLingua), a musica que tem a lingua em algum slide usa o irmao em todos e cada linha PT leva a traducao abaixo (intercalarLingua, modulo puro aliancaLinguaSaida.ts); Biblia e temp nunca; sem a lingua: identico | leva K, Lista do Sirvo (pre-aprovo André 15/dez 'faz tudo… pre aprovado esse projeto', leva-k-lista-fecho.diff): getStyleTemplate devolve {} para a Apresentacao da Lista (settings.aliancaLista): o Visual nao a restiliza",
+        sha: "a31ce394d923e104e8c913e352ecfe2c9a7b9a5675a0f68db8fb7519991b1896"
     },
     "src/frontend/components/helpers/OutputHelper.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): setas leem a posicao do retorno no modo; automacao roda na janela propria. Modo desligado: identico | biblia-setas (aprovado pelo André 27/nov, \"Aprovo as duas\"): com a Biblia no ar (slide temp), advanceOutputs nao avanca a musica aberta; dispara o evento alianca:biblia-seta e quem anda o versiculo e a Biblia (janela principal). Sem Biblia no ar: identico | biblia-so-retorno (aprovado pelo André 27/nov, Aprovo os quatro): a guarda da Biblia no advanceOutputs olha saidaDeLeitura(id), a mesma saida que o avanco le (no modo so retorno, o retorno)",
@@ -371,7 +371,7 @@ export const EXCECOES = {
     },
     "src/frontend/utils/aliancaSirvoMontar.ts": {
         motivo: "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): a trava anti-laco e as falhas de montar/material/rascunho/agendar/aplicar viram falhaAlta (antes so console). Nenhuma decisao muda | aprovo 2 (aprovo André 30/nov, Aprovo 1 a 5): aviso de item novo do Sirvo (aliancaSirvoChegadaLogica) depois de escrever, so em atualizarLigado e com o culto no ar",
-        sha: "d011ce1db11bcbb02f375f2d3add7d2988843eb07eec8a0c02057f303d9c951d"
+        sha: "5320282b7dd930d0c9188b07db4bc6fed8904ec392aa98713f26b8037ae38052"
     },
     "src/frontend/utils/aliancaVarias.ts": {
         motivo: "sirvo-falhas (aprovado pelo André 28/nov, Aprovo todos): o 'depois do item aberto' so usa o indice do activeShow se ele aponta para este culto (id na posicao); senao entra no fim | aprovo 1 (aprovo André 30/nov, Aprovo 1 a 5): o no fim das Varias musicas entra antes do rodape Fora do roteiro (posicaoDeEntradaNoCulto + posicaoNoBloco, a conta do + roteiro) | leva J (aprovo André 14/dez): Varias musicas poe no bloco escolhido (porNoBloco)",
@@ -614,9 +614,9 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "8099e3ea696fdf4e29c6a271503fced98d8fe1f07735ac664853ee7048481893"
+export const SHA_EXCECOES = "448ec802d4d8f18c593b30dc7f0744199603544955df259883f66bcf03cf24d2"
 export const SHA_NOVOS = "64116640e1580c248ebd9bc51d197117b96c229616ec32dcf9ca7372873e6d17"
-export const SHA_TRAVADOS = "ba652f22f2cb7c0fe69e024576487ec98e9c06a75e45a3f2c595003deafac743"
+export const SHA_TRAVADOS = "2ce241e019db0df06c4d7cf3a870a7088a33db864d5214f4430ca48d075823d7"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
 export const shaDasExcecoes = () => shaJson(EXCECOES)
