@@ -38,7 +38,12 @@
     // 26/nov (cabine): sem o "Musicas / Apresentacoes" do funil (repetia as categorias da arvore). "Todos" = os dois tipos; a categoria recorta;
     // "Sem letra" e "Sem categoria" sao os filtros. Antes, com uma categoria aberta, o tipo do funil era ignorado e a lista parecia sem filtro.
     $: base = aplicarRecorte(
-        filtrarPorLingua([...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "musicas", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe }), ...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "apresentacoes", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe })].sort((a, b) => a.nome.localeCompare(b.nome, "pt", { sensitivity: "base" }) || a.id.localeCompare(b.id)), filtroLingua, (id) => musicasCat.has($shows[id]?.category || ""), temLinguaDe),
+        filtrarPorLingua(
+            [...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "musicas", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe }), ...listarBiblioteca({ shows: $shows, categorias: $categories, acesso, tipo: "apresentacoes", soSemLetra: $soSemLetraNaBiblioteca, ehSemLetraDe })].sort((a, b) => a.nome.localeCompare(b.nome, "pt", { sensitivity: "base" }) || a.id.localeCompare(b.id)),
+            filtroLingua,
+            (id) => musicasCat.has($shows[id]?.category || ""),
+            temLinguaDe
+        ),
         recorte,
         $categories
     )
@@ -159,14 +164,18 @@
     <p class="vazio" data-acao="biblioteca-vazia">{textoVazio({ tipo: "musicas", filtrando })}</p>
 {/if}
 {#if termoWeb.length > 1}
-    <button class="web" data-acao="biblioteca-procurar-web" on:mousedown|preventDefault on:click={procurarNaInternet}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"
-            ><path
-                d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.9a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3zm.8 2h2.9c.3 1.3.8 2.5 1.4 3.6A8 8 0 0 1 5.1 16zM8 8H5.1a8 8 0 0 1 4.3-3.6C8.8 5.5 8.3 6.7 8 8zm4 12c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6zm1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4z"
-            /></svg
-        >
-        Procurar a letra de "{termoWeb}" na internet
-    </button>
+    <!-- leva 41 (André 16/dez): com 1 resultado o botao parecia o resultado. Linha separando e o botao mais quieto: o olho vai para a lista -->
+    <div class="fora" data-acao="biblioteca-fora">
+        <span class="fora-texto">Não é nenhuma destas?</span>
+        <button class="web" data-acao="biblioteca-procurar-web" on:mousedown|preventDefault on:click={procurarNaInternet}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"
+                ><path
+                    d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.9a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3zm.8 2h2.9c.3 1.3.8 2.5 1.4 3.6A8 8 0 0 1 5.1 16zM8 8H5.1a8 8 0 0 1 4.3-3.6C8.8 5.5 8.3 6.7 8 8zm4 12c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6zm1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4z"
+                /></svg
+            >
+            Procurar a letra de "{termoWeb}" na internet
+        </button>
+    </div>
 {/if}
 
 <style>
@@ -344,6 +353,20 @@
         opacity: 0.4;
         cursor: not-allowed;
     }
+    .fora {
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        margin: 12px 8px 8px;
+        padding-top: 12px;
+        border-top: 1px solid var(--luz-borda);
+    }
+    .fora-texto {
+        font-size: 12px;
+        color: var(--luz-mudo);
+    }
     .web {
         align-self: flex-start;
         width: auto;
@@ -351,23 +374,24 @@
         align-items: center;
         gap: 8px;
         height: 30px;
-        margin: 8px;
+        margin: 0;
         padding: 0 12px;
         border: 1px solid var(--luz-borda);
         border-radius: 6px;
         background: transparent;
-        color: var(--luz-texto);
+        color: var(--luz-mudo);
         font: inherit;
         font-size: 12px;
         cursor: pointer;
     }
     .web:hover {
         background: var(--luz-hover);
+        color: var(--luz-texto);
     }
     .web svg {
         width: 15px;
         height: 15px;
-        fill: var(--luz-texto);
+        fill: currentColor;
         opacity: 0.8;
     }
     .vazio {
