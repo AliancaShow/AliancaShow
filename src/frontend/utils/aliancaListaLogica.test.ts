@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
     MODELO_ARTE,
     MODELO_FOTO_TEXTOS,
+    CATEGORIA_MODELOS,
     MODELO_SEM_FOTO,
     MODELO_SEM_NOME,
     camposDaLista,
@@ -20,6 +21,7 @@ import {
     metadadosDaLinha,
     metadadosGuardados,
     modelosDaLista,
+    ehModeloDaLista,
     modelosDeFabrica,
     montarApresentacao,
     ordemArrastada,
@@ -531,5 +533,20 @@ describe("o item no roteiro (a trava do material)", () => {
         const r = conciliarListasNoRoteiro(itens, listasDoRoteiro(blocos), op())
         expect(r.itens.map((i) => i.id)).toEqual(["sirvo_b1", "sirvo_b2", "m2", "sl_L"])
         expect(item.data.sirvoBloco).toBe("b2")
+    })
+})
+
+describe("modelos da Lista (leva 41: Novo modelo posto na categoria)", () => {
+    it("modelo novo na categoria 'Modelos da Lista' entra no seletor; fora dela e sem marca, não", () => {
+        const novo = { name: "Meu batismo", category: CATEGORIA_MODELOS, items: [], settings: {} }
+        const outro = { name: "Música", category: "song", items: [], settings: {} }
+        const copia = { ...modelos[MODELO_FOTO_TEXTOS], category: "song" }
+        const r = modelosDaLista({ ...modelosDeFabrica(), novo, outro, copia })
+        expect(Object.keys(r)).toContain("novo")
+        expect(Object.keys(r)).toContain("copia")
+        expect(Object.keys(r)).not.toContain("outro")
+        expect(ehModeloDaLista(novo)).toBe(true)
+        expect(ehModeloDaLista(outro)).toBe(false)
+        expect(ehModeloDaLista({ category: CATEGORIA_MODELOS })).toBe(false)
     })
 })

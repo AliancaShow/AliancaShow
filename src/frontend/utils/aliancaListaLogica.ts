@@ -919,9 +919,12 @@ export function modelosDeFabrica(): { [id: string]: ModeloDaLista & { color: str
 }
 
 /** os modelos da Lista (template com `settings.aliancaLista`) */
+/** modelo da Lista = marcado (os de fabrica e as copias deles) OU guardado na categoria "Modelos da Lista" (um "Novo modelo" que o operador poe la) */
+export const ehModeloDaLista = (t: any): boolean => !!t && Array.isArray(t.items) && (t.settings?.aliancaLista === true || t.category === CATEGORIA_MODELOS)
+
 export function modelosDaLista(templates: { [id: string]: any } | null | undefined): Modelos {
     const m: Modelos = {}
-    for (const [id, t] of Object.entries(templates || {})) if (t?.settings?.aliancaLista === true && Array.isArray(t.items)) m[id] = t
+    for (const [id, t] of Object.entries(templates || {})) if (ehModeloDaLista(t)) m[id] = t
     return m
 }
 

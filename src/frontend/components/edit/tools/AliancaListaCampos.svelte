@@ -5,7 +5,7 @@
     // irmão vale quando a entrada não tem o campo. Tudo pelo history (Ctrl+Z desfaz).
     import type { Item } from "../../../../types/Show"
     import { activeEdit, activeShow, refreshEditSlide, showsCache, templates } from "../../../stores"
-    import { campoUnicoDaCaixa, codigosDoModelo, fichasDosCampos, metadadosGuardados, modelosDaLista, rotuloDaFicha } from "../../../utils/aliancaListaLogica"
+    import { campoUnicoDaCaixa, codigosDoModelo, ehModeloDaLista, fichasDosCampos, metadadosGuardados, modelosDaLista, rotuloDaFicha } from "../../../utils/aliancaListaLogica"
     import { ultimaListaRecebida } from "../../../utils/aliancaSirvoLista"
     import { newToast } from "../../../utils/common"
     import { clone } from "../../helpers/array"
@@ -60,7 +60,7 @@
     }
 </script>
 
-{#if modelo?.settings?.aliancaLista}
+{#if ehModeloDaLista(modelo)}
     <div class="campos" data-acao="lista-campos">
         <div class="cab">
             <span>Campos desta Lista</span>

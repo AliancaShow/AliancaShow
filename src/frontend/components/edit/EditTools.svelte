@@ -20,6 +20,7 @@
     import { addStyleString } from "./scripts/textStyle"
     import AliancaTextoLigado from "./tools/AliancaTextoLigado.svelte"
     import AliancaListaCampos from "./tools/AliancaListaCampos.svelte"
+    import { ehModeloDaLista } from "../../utils/aliancaListaLogica"
     import BoxStyle from "./tools/BoxStyle.svelte"
     import ItemsList from "./tools/ItemsList.svelte"
     import ItemStyle from "./tools/ItemStyle.svelte"
@@ -41,7 +42,7 @@
 
     $: activeId = $activeEdit.id || ""
     // leva K: o modelo é da Lista do Sirvo (as fichas "Campos desta Lista")
-    $: modeloDaLista = $activeEdit.type === "template" && !!($templates[activeId]?.settings as any)?.aliancaLista
+    $: modeloDaLista = $activeEdit.type === "template" && ehModeloDaLista($templates[activeId])
     $: activeSlide = $activeEdit.slide ?? -1
 
     // is not template or overlay
