@@ -10,11 +10,15 @@
     import { showsCache } from "../../stores"
     import { lotePartes } from "../../utils/aliancaPartesLote"
     import { loadShows } from "../helpers/setShow"
+    import { avisar } from "../../utils/aliancaAvisos"
     import { escFechou } from "../../utils/aliancaToque"
-    import { editorDaLingua } from "../../utils/aliancaLinguaEstado"
-    import { FalhaDaMaquina, fecharEditorDaLingua, gravarLingua, internetDaLingua, medirNaoCabe, tirarLingua } from "../../utils/aliancaLingua"
+    import { editorDaLingua, filaDaLingua } from "../../utils/aliancaLinguaEstado"
+    import { FalhaDaMaquina, fecharEditorDaLingua, gravarLingua, internetDaLingua, irmaoDoProjetor, medirNaoCabe, tirarLingua } from "../../utils/aliancaLingua"
     import { CODIGOS_LINGUA, type CodigoLingua } from "../../utils/aliancaLinguaSaida"
-    import { alinhar, aplicarSecao, cartoesDoShow, cartoesMudados, escreverBloco, escreverLinha, linhaALinha, linhasUsadas, moverCorte, moverLinha, porMaquina, rodape, secoesDoOriginal, selosDoCartao, vagas, vaziasParaMaquina, type Cartao, type SecaoOriginal } from "../../utils/aliancaLinguaAlinhar"
+    import { aplicarSecao, cartoesDoShow, cartoesMudados, escreverBloco, escreverLinha, linhaALinha, linhasUsadas, moverCorte, moverLinha, porMaquina, rodape, secoesDoOriginal, selosDoCartao, vagas, vaziasParaMaquina, type Cartao, type SecaoOriginal } from "../../utils/aliancaLinguaAlinhar"
+    import { slidesCheios, sugerir } from "../../utils/aliancaLinguaSequencia"
+    import { escolherResultado, lerOriginal, pareceOutraLingua, primeiroArtista } from "../../utils/aliancaLinguaOriginal"
+    import { andarNaFila, ehAVezNaFila, esperarVezDaFila, fecharFila, marcarPedidoDaFila, podeGravarNaFila } from "../../utils/aliancaLinguaFila"
     import { NOMES_PT, type GrupoGlobal } from "../../utils/aliancaPartesLogica"
 
     function portal(no: HTMLElement) {
@@ -67,8 +71,43 @@
         ocupado = false
         aberto = e
         codigo = e.codigo
+        const minha = sessao
         await loadShows([e.showId])
+        // leva 42: abriu outra (ou fechou) enquanto esta carregava
+        if (minha !== sessao) return
         recarregar()
+        // aberto por outro caminho: a fila acabou
+        if (ehAVezNaFila(e.showId)) buscarSozinho()
+        else fecharFila()
+    }
+    // ---- leva 42: a fila "Buscar as letras que faltam" (este editor, uma musica atras da outra; nada e gravado sem clique)
+    $: fila = $filaDaLingua
+    $: naFila = !!fila && !!aberto && fila.itens[fila.i]?.showId === aberto.showId && fila.codigo === codigo
+    async function buscarSozinho() {
+        painel = "buscar"
+        const minha = sessao
+        ocupado = true
+        mensagem = "Buscando a letra original…"
+        await esperarVezDaFila()
+        if (minha !== sessao) return
+        ocupado = false
+        await buscar()
+        if (minha !== sessao || erro) return
+        if (mexeu) {
+            mensagem = "Você já escreveu nesta música: a letra achada não entrou sozinha. Clique num resultado para usar."
+            return
+        }
+        const certo = escolherResultado(resultados, titulo, artista)
+        if (certo) {
+            await pegar(certo)
+        } else mensagem = "Nenhum resultado bate com o título e o artista: escolha um da lista, cole a letra ou pule."
+    }
+    function gravarEProxima() {
+        if (!aberto) return
+        const nome = show?.name || ""
+        if (!gravar()) return
+        if (naoCabem.size) avisar(`“${nome}”: ${naoCabem.size} slide(s) não cabem na caixa com a 2ª língua`, "aviso", `lingua-nao-cabe-${aberto.showId}`)
+        andarNaFila()
     }
     $: show = aberto ? ($showsCache as any)[aberto.showId] : null
     function recarregar() {
@@ -84,8 +123,10 @@
         sobrando = new Set()
         marcado = 0
         const meta = s.meta?.aliancaLinguas?.[codigo] || {}
-        titulo = meta.titulo || ""
-        artista = meta.artista || ""
+        // leva 42: sem titulo guardado, o EN abre com o original da musica (meta.original = "Título (Artista)")
+        const original = codigo === "en" && !meta.titulo ? lerOriginal(s.meta?.original) : null
+        titulo = meta.titulo || original?.titulo || ""
+        artista = meta.artista || primeiroArtista(original?.artista || "")
         origem = meta.titulo || meta.fonte ? { ...meta } : null
         fonte = meta.fonte ? `${meta.fonte}${meta.titulo ? ` · “${meta.titulo}”` : ""}` : ""
         painel = ""
@@ -120,7 +161,7 @@
             erro = "Nada de letra no texto."
             return
         }
-        const r = alinhar(cartoes, s)
+        const r = sugerir(cartoes, s)
         secoes = s
         sobrando = new Set(r.sobrando)
         mudar(r.cartoes)
@@ -131,13 +172,18 @@
         painel = ""
         erro = ""
         const pares = r.pares.filter((p) => p.secao !== null).length
-        mensagem = `Sugestão aplicada: ${pares} de ${r.pares.length} partes encaixadas${r.sobrando.length ? ` · ${r.sobrando.length} seção(ões) sem parte no PT` : ""}. Confira e grave.`
+        // leva 42: sem partes no PT (tudo "Verso") o encaixe e pela ordem: um palpite, slide a slide
+        if (r.pelaOrdem) mensagem = `Encaixei pela ordem da letra: ${slidesCheios(r.cartoes)} de ${r.cartoes.length} slides. Confira slide por slide antes de gravar.`
+        else mensagem = `Sugestão aplicada: ${pares} de ${r.pares.length} partes encaixadas${r.sobrando.length ? ` · ${r.sobrando.length} seção(ões) sem parte no PT` : ""}. Confira e grave.`
+        const outra = codigo === "en" ? pareceOutraLingua(texto) : null
+        if (outra) erro = `Atenção: esta letra parece estar em ${outra}, não em inglês. Confira antes de gravar.`
     }
     function colar() {
         encaixar(colado, { fonte: "colada" })
         colado = ""
     }
     async function buscar() {
+        if (ocupado) return
         if (!titulo.trim()) {
             erro = "Digite o título original (o nome em inglês da música)."
             return
@@ -150,6 +196,7 @@
         ocupado = true
         erro = ""
         mensagem = "Buscando…"
+        marcarPedidoDaFila()
         resultados = []
         try {
             const r = await internetDaLingua.perguntar({ acao: "buscar", titulo: titulo.trim(), artista: artista.trim() })
@@ -169,10 +216,12 @@
         ocupado = false
     }
     async function pegar(res: any) {
+        if (ocupado) return
         const minha = sessao
         ocupado = true
         erro = ""
         mensagem = "Trazendo a letra…"
+        marcarPedidoDaFila()
         try {
             const r = await internetDaLingua.perguntar({ acao: "pegar", resultado: res })
             if (minha !== sessao) return
@@ -231,22 +280,32 @@
     }
 
     // ---- gravar
-    function gravar() {
-        if (!aberto) return
-        const medidos = medirNaoCabe(cartoes)
+    function gravar(): boolean {
+        if (!aberto) return false
+        // na fila, a musica pode ter ido ao ar (ou sido bloqueada) enquanto se conferia: vale para os dois botoes de gravar
+        const motivo = naFila ? podeGravarNaFila(aberto.showId) : null
+        if (motivo) {
+            erro = motivo
+            return false
+        }
+        const medidos = medirNaoCabe(cartoes, irmaoDoProjetor(aberto.showId))
         naoCabem = medidos
         const mexidos = cartoesMudados(abertura, cartoes)
         if (gravarLingua(aberto.showId, codigo, mexidos, origem, medidos.size)) {
             mexeu = false
+            erro = ""
             abertura = cartoes
             mensagem = `Gravado (${mexidos.length} ${mexidos.length === 1 ? "slide" : "slides"}). ${medidos.size ? `${medidos.size} ${medidos.size === 1 ? "slide passa" : "slides passam"} da caixa (selo “não cabe”).` : ""} Feche e use Ctrl+Z para desfazer.`
+            return true
         }
+        return false
     }
     function tirar() {
         if (!aberto) return
         if (tirarLingua(aberto.showId, codigo)) setTimeout(recarregar, 80)
     }
     function fechar() {
+        fecharFila()
         fecharEditorDaLingua()
     }
 
@@ -337,6 +396,15 @@
                 <button type="button" class="bt sec x" data-acao="lingua-fechar" title={mexeu ? "Fechar sem gravar (o que não foi gravado se perde)" : "Fechar"} on:click={fechar}>✕</button>
             </div>
 
+            {#if naFila && fila}
+                <div class="fila" data-acao="lingua-fila">
+                    <b>{fila.i + 1} de {fila.itens.length}</b>
+                    <span class="mudo">Confira a letra. Só grava quando você clicar.</span>
+                    <span class="esp" />
+                    <button type="button" class="bt sec" data-acao="lingua-fila-pular" title="Vai para a próxima sem gravar esta" on:click={andarNaFila}>Pular</button>
+                    <button type="button" class="bt pri" data-acao="lingua-fila-gravar" disabled={ocupado || !mexeu} on:click={gravarEProxima}>Gravar e próxima</button>
+                </div>
+            {/if}
             {#if painel === "buscar"}
                 <div class="painel" data-acao="lingua-painel-buscar">
                     <input class="edit campo" placeholder="Título original (ex.: I Surrender)" bind:value={titulo} data-acao="lingua-titulo" on:keydown={(e) => (e.stopPropagation(), e.key === "Enter" && buscar())} />
@@ -394,7 +462,10 @@
                                 {#if c.bloco}<button type="button" class="bt sec mini2" data-acao="linha-a-linha" on:click|stopPropagation={() => mudar(linhaALinha(cartoes, i))}>tentar linha a linha</button>{/if}
                             </div>
                             {#if c.bloco}
-                                {#each c.pt as p}{#if p.trim()}<div class="par"><div class="p">{p}</div><div class="e" /></div>{/if}{/each}
+                                {#each c.pt as p}{#if p.trim()}<div class="par">
+                                            <div class="p">{p}</div>
+                                            <div class="e" />
+                                        </div>{/if}{/each}
                                 <textarea class="edit blocoE" rows={Math.max(2, c.trad.length)} value={c.trad.join("\n")} data-bloco={i} on:keydown|stopPropagation on:input={(e) => mudar(escreverBloco(cartoes, i, e.currentTarget.value))} />
                             {:else}
                                 {#each c.pt.filter((p) => p.trim()) as p, j}
@@ -442,6 +513,13 @@
         overflow: hidden;
         color: var(--luz-texto);
         font-size: 13px;
+    }
+    .fila {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 14px;
+        border-bottom: 1px solid var(--luz-linha);
     }
     .ecab {
         display: flex;

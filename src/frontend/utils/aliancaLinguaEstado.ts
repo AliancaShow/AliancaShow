@@ -14,6 +14,9 @@ export const linguaDaCobertura = derived([segundaLingua, ultimaLingua, verCobert
 /** o editor de alinhamento aberto: a musica e a lingua; null = fechado */
 export const editorDaLingua = writable<{ showId: string; codigo: CodigoLingua } | null>(null)
 
+/** leva 42: a fila "Buscar as letras que faltam": as musicas a completar e a posicao; null = sem fila */
+export const filaDaLingua = writable<{ itens: { showId: string; nome: string }[]; i: number; codigo: CodigoLingua } | null>(null)
+
 /** o filtro "Sem EN" / "Com EN" da biblioteca (so vale com a lingua ligada ou "Ver cobertura"); "" = sem filtro */
 export type FiltroDeLingua = "" | "sem" | "com"
 export const linguaNaBiblioteca = writable<FiltroDeLingua>("")

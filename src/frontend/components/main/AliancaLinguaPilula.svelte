@@ -12,6 +12,7 @@
     import { segundaLingua, ultimaLingua, verCobertura } from "../../utils/aliancaLinguaEstado"
     import { CODIGOS_LINGUA, NOMES_LINGUA, type CodigoLingua } from "../../utils/aliancaLinguaSaida"
     import { onDestroy, onMount } from "svelte"
+    import { abrirFilaDaLingua } from "../../utils/aliancaLinguaFila"
     import AliancaLingua from "./AliancaLingua.svelte"
 
     // o indice de cobertura (special.aliancaLinguasIndice) sobe com a janela principal (o topo existe em toda tela)
@@ -40,6 +41,10 @@
     function criarModelos() {
         menuAberto = false
         criarIrmaosQueFaltam()
+    }
+    function buscarQueFaltam() {
+        menuAberto = false
+        abrirFilaDaLingua("en")
     }
     function editarEsta() {
         menuAberto = false
@@ -96,6 +101,7 @@
             {#if showAberto}
                 <button role="menuitem" class="mi" data-item="lingua-editar" tabindex="-1" on:mousedown|preventDefault on:click={editarEsta}><span class="marca" />Segunda língua desta música…</button>
             {/if}
+            <button role="menuitem" class="mi" data-item="lingua-fila" tabindex="-1" on:mousedown|preventDefault on:click={buscarQueFaltam}><span class="marca" />Buscar as letras que faltam…<small>uma a uma</small></button>
             {#if codigo && $estadoDaPilula.problema}
                 <div class="prob" data-acao="lingua-problema">{$estadoDaPilula.problema}</div>
                 <button role="menuitem" class="mi" data-item="lingua-criar-modelo" tabindex="-1" on:mousedown|preventDefault on:click={criarModelos}><span class="marca" />Criar o modelo da 2ª língua</button>

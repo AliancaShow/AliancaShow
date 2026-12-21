@@ -22,6 +22,9 @@ export type SecaoOriginal = { rotulo: GrupoGlobal | null; cabecalho: string; lin
 
 const COLCHETE = /^\s*\[([^\]]{1,40})\]\s*(.*)$/
 const SOLTO = /^\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\- ]{1,24}?\s*\d*)\s*:\s*$|^\s*((?:verse|chorus|bridge|pre-?chorus|intro|outro|tag|refrain|coro|estribillo|puente|verso)\s*\d*)\s*$/i
+// o Genius cola o proprio cabecalho na 1a linha ("8 ContributorsGoodness of God LyricsI love You") e o rodape na ultima ("...12Embed")
+const TOPO_DO_SITE = /^\s*\d+\s*Contributors?.*?\bLyrics(?=[^a-z]|$)/
+const RESTO_DO_SITE = /You might also like|\d*Embed\s*$/g
 const REPETE_SO = /^\s*(?:\(?\s*\d\s*x\s*\)?|\(?\s*bis\s*\)?|x\s*\d)\s*$/i
 const REPETE_FIM = /\s+(?:\(\s*\d\s*x\s*\)|\(\s*bis\s*\)|bis|x\d)\s*$/i
 
@@ -35,7 +38,9 @@ export function secoesDoOriginal(texto: string): SecaoOriginal[] {
     const fechar = () => {
         if (atual.linhas.length) secoes.push(atual)
     }
-    for (const bruta of String(texto || "").replace(/\r\n?/g, "\n").split("\n")) {
+    for (const crua of String(texto || "").replace(/\r\n?/g, "\n").split("\n")) {
+        const bruta = crua.replace(TOPO_DO_SITE, "").replace(RESTO_DO_SITE, "")
+        if (crua.trim() && !bruta.trim()) continue
         const col = COLCHETE.exec(bruta)
         const solto = col ? null : SOLTO.exec(bruta)
         const cab = col?.[1] ?? solto?.[1] ?? solto?.[2]

@@ -14,7 +14,11 @@ export type ShowDaMusica = {
 
 const cheio = (t: unknown) => typeof t === "string" && t.trim().length > 0
 /** comparacao do PT (acha a edicao, D8): sem caixa, sem espaco sobrando */
-export const normalPT = (t: string) => String(t || "").replace(/\s+/g, " ").trim().toLocaleLowerCase("pt")
+export const normalPT = (t: string) =>
+    String(t || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLocaleLowerCase("pt")
 
 /** as linhas PT do slide (texto de cada linha do item da letra) */
 export function linhasPTDoSlide(slide: SlideDaMusica | null | undefined): string[] {
@@ -223,8 +227,20 @@ export const TEXTO_DO_PROBLEMA: { [k in Exclude<ProblemaDoModelo, null>]: string
     semCaixa: "o modelo da 2ª língua não tem a caixa da tradução",
     irmaoVelho: "o modelo de música mudou e o da 2ª língua ainda não foi refeito",
     primeiroSemIrmao: "o modelo do 1º slide não tem o modelo da 2ª língua",
-    semModelo: "a música sai sem modelo nesta saída: a 2ª língua não tem onde entrar",
+    semModelo: "a música não tem modelo: a 2ª língua não tem onde entrar",
     nenhumaSaida: "nenhuma saída mostra a 2ª língua (NDI, saída desligada ou coluna “não” no Visual)"
+}
+
+/** leva 42: os modelos que uma musica usa (o da musica e os dos slides com modelo proprio), para a saida "Sem modelo" */
+export function modelosDaMusica(show: any, templates: { [id: string]: any }): string[] {
+    const r = new Set<string>()
+    const doShow = show?.settings?.template
+    if (doShow && templates?.[doShow]) r.add(doShow)
+    for (const s of slidesDaMusica(show)) {
+        const t = show?.slides?.[s.id]?.settings?.template
+        if (t && templates?.[t]) r.add(t)
+    }
+    return [...r]
 }
 
 /** o que do modelo de musica o irmao copia (sem o ponteiro para o irmao): mudou = o irmao esta velho */
@@ -239,6 +255,7 @@ export function assinaturaDoModelo(m: any): string {
 /** o modelo da musica de uma saida aponta um irmao que existe, tem a caixa 2 e esta em dia? (e o do 1o slide, se houver) */
 export function problemaDoModelo(modeloId: string | null | undefined, templates: { [id: string]: any }, primeiro = true): ProblemaDoModelo {
     const m = modeloId ? templates?.[modeloId] : null
+    if (m?.settings?.aliancaLinguaIrmao) return null // a musica ja usa um "+ 2ª língua": ele mesmo serve
     if (!m) return null // quem chama decide (saida "Sem modelo" = semModelo em problemaDoModeloNasSaidas)
     const irmaoId = m.settings?.aliancaLingua
     if (!irmaoId) return primeiro ? "semIrmao" : "primeiroSemIrmao"
@@ -261,7 +278,7 @@ export function problemaDoModelo(modeloId: string | null | undefined, templates:
 export function modelosParaIrmao(modeloId: string | null | undefined, templates: { [id: string]: any }): string[] {
     const r: string[] = []
     const m = modeloId ? templates?.[modeloId] : null
-    if (!m) return r
+    if (!m || m.settings?.aliancaLinguaIrmao) return r
     const precisa = (id: string) => {
         const t = templates[id]
         const irmao = templates[t?.settings?.aliancaLingua]
@@ -309,10 +326,11 @@ export function irmaoDoModelo(modelo: any, nome: string): any {
         caixa.style = trocarCss(caixa.style || "", "height", `${Math.max(alt, IRMAO.altura)}px`)
         if (top + IRMAO.altura > 1080) caixa.style = trocarCss(caixa.style, "top", `${Math.max(0, 1080 - IRMAO.altura - 40)}px`)
         // revisao 11: o PT nunca CRESCE no irmao (modelo com PT menor que 76 fica como esta)
-        for (const l of caixa.lines || []) for (const t of l.text || []) {
-            const atual = lerPx(t.style, "font-size")
-            if (atual !== null && atual > IRMAO.ptPx) t.style = trocarCss(t.style, "font-size", `${IRMAO.ptPx}px`)
-        }
+        for (const l of caixa.lines || [])
+            for (const t of l.text || []) {
+                const atual = lerPx(t.style, "font-size")
+                if (atual !== null && atual > IRMAO.ptPx) t.style = trocarCss(t.style, "font-size", `${IRMAO.ptPx}px`)
+            }
         const sombra = /text-shadow\s*:([^;]*)/i.exec(caixa.lines?.[0]?.text?.[0]?.style || "")?.[1]?.trim()
         const estilo = sombra ? trocarCss(ESTILO_L2, "text-shadow", sombra) : ESTILO_L2
         itens.push({ type: "text", aliancaLingua: true, style: "left:100px;top:760px;width:1720px;height:120px;opacity:0;", align: "", lines: [{ align: caixa.lines?.[0]?.align || "", text: [{ value: "Second language", style: estilo }] }] })

@@ -160,7 +160,7 @@ export const pararLote = () => (parar = true)
 
 // ---------------------------------------------------------------- ler a musica sem por no cache
 
-async function lerShow(id: string): Promise<Show | null> {
+export async function lerShow(id: string): Promise<Show | null> {
     const emCache = get(showsCache)[id]
     if (emCache) return emCache
     const nome = (get(shows) as any)[id]?.name
@@ -313,7 +313,7 @@ const diaDeHoje = () => {
 }
 
 /** a situacao AGORA (rascunho, bloqueada, so leitura, nao-musica, no ar, aberta, no roteiro). `show` = o carregado (a lista leve nao tem `reference`) */
-function situacaoDe(id: string, show?: Show | null): SituacaoDaMusica {
+export function situacaoDe(id: string, show?: Show | null): SituacaoDaMusica {
     const leve = (get(shows) as any)[id] || {}
     const categoria = (show?.category ?? leve.category) || ""
     const perfil: any = getAccess("shows") || {}

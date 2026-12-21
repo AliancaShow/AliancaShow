@@ -1764,8 +1764,37 @@ export function getStyleTemplate(outSlide: OutSlide | null, currentStyle: Styles
     const lingua = isScripture ? "" : (currentStyle as any).aliancaLingua
     const irmaoId = (template?.settings as any)?.aliancaLingua
     if (lingua && irmaoId && get(templates)[irmaoId] && musicaDoOutTemLingua(outSlide, lingua)) template = get(templates)[irmaoId]
+    // leva 42: saida "Sem modelo" (o slide manda): o irmao e o do modelo da propria musica
+    else if (lingua && !get(templates)[templateId || ""] && musicaDoOutTemLingua(outSlide, lingua)) return irmaoDoModeloDaMusica(outSlide) || template
 
     return template
+}
+
+/**
+ * AliancaShow, leva 42: o irmao da segunda lingua pelo modelo do slide ou, sem ele, o da musica. So as caixas: fundo, cor e sobreposicao do
+ * modelo ficam de fora (na saida "Sem modelo" quem manda neles e a musica).
+ */
+function irmaoDoModeloDaMusica(outSlide: OutSlide | null): Template | null {
+    const todos = get(templates)
+    const doSlide = slideDoOut(outSlide)?.settings?.template || ""
+    const base = todos[doSlide] || todos[_show(outSlide?.id).get("settings")?.template || ""]
+    const ajustes = base?.settings as any
+    const irmao = ajustes?.aliancaLinguaIrmao ? base : todos[ajustes?.aliancaLingua || ""]
+    if (!irmao) return null
+    return { ...irmao, settings: { mode: irmao.settings?.mode, aliancaLinguaIrmao: true } as any }
+}
+
+/** AliancaShow, leva 42: tira a traducao ja intercalada (a saida reaplica o modelo sobre os itens prontos quando so o estilo muda) */
+function semPedacosDaLingua(items: Item[]): Item[] {
+    const daLingua = (t: any) => !!t?.aliancaPedaco
+    if (!items.some((i) => i?.lines?.some((l) => l?.text?.some(daLingua)))) return items
+    return items.map((i) => (i?.lines ? { ...i, lines: i.lines.map((l) => ({ ...l, text: (l?.text || []).filter((t) => !daLingua(t)) })) } : i))
+}
+/** marca o que `intercalarLingua` acrescentou no fim de cada linha */
+function marcarPedacosDaLingua(antes: Item[], depois: Item[]): Item[] {
+    if (antes === depois) return depois
+    depois.forEach((item, i) => item?.lines?.forEach((l, j) => l.text?.forEach((t: any, k) => k >= (antes[i]?.lines?.[j]?.text?.length || 0) && (t.aliancaPedaco = true))))
+    return depois
 }
 
 /** AliancaShow, leva K: algum slide do arranjo no ar tem a lingua? (temp/tempText: nao) */
@@ -1792,7 +1821,7 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
     if (!Array.isArray(items)) return []
 
     const isDrawerScripture = outSlide?.id === "temp"
-    const slideItems = isDrawerScripture ? outSlide.tempItems : items
+    const slideItems = isDrawerScripture ? outSlide.tempItems : semPedacosDaLingua(items)
 
     const customDynamicValues = isDrawerScripture ? outSlide.customDynamicValues : slideDynamicValues
 
@@ -1815,7 +1844,7 @@ export function setTemplateStyle(outSlide: OutSlide | null, currentStyle: Styles
 
     let newItems = mergeWithTemplate(slideItems || [], templateItems, true, true, false, mode, customDynamicValues) || []
     newItems.push(...getSlideItemsFromTemplate(template.settings || {}))
-    if (doIrmao) newItems = intercalarLingua(newItems, slideDoOut(outSlide), lingua, doIrmao.estilo)
+    if (doIrmao) newItems = marcarPedacosDaLingua(newItems, intercalarLingua(newItems, slideDoOut(outSlide), lingua, doIrmao.estilo))
 
     // console.log("[DEBUG - setTemplateStyle] After merge", {
     //     newItemsCount: newItems.length,

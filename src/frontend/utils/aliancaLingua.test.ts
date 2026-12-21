@@ -11,8 +11,8 @@ vi.mock("./aliancaModo", () => ({ noAr: () => ({ ids: new Set() }) }))
 vi.mock("./aliancaCultoAtual", () => ({ cultoAtualDe: () => null }))
 vi.mock("../components/helpers/showActions", () => ({}))
 
-import { outputs, showsCache, special, styles, templates } from "../stores"
-import { gravarLingua, problemaDoModeloNasSaidas, refazerIndice, refazerIrmaosVelhos, criarModeloIrmao, tirarLingua } from "./aliancaLingua"
+import { activeProject, categories, outputs, projects, shows, showsCache, special, styles, templates } from "../stores"
+import { criarIrmaosQueFaltam, gravarLingua, irmaoDoProjetor, ligarLingua, problemaDoModeloNasSaidas, refazerIndice, refazerIrmaosVelhos, criarModeloIrmao, tirarLingua } from "./aliancaLingua"
 import { cartoesDoShow } from "./aliancaLinguaAlinhar"
 import { TEXTO_DO_PROBLEMA, assinaturaDoModelo } from "./aliancaLinguaLogica"
 
@@ -46,8 +46,6 @@ describe("pilula: nunca ambar calada (revisao 4)", () => {
         outputs.update((a: any) => ({ ...a, tel: { ...a.tel, ndi: false, enabled: false } }))
         expect(problemaDoModeloNasSaidas()).toBe(TEXTO_DO_PROBLEMA.nenhumaSaida)
         outputs.update((a: any) => ({ ...a, tel: { ...a.tel, enabled: true } }))
-        styles.set({ s1: { name: "Telão" } } as any)
-        expect(problemaDoModeloNasSaidas()).toBe(`Telão: ${TEXTO_DO_PROBLEMA.semModelo}`)
     })
 })
 
@@ -130,5 +128,68 @@ describe("musica sem lingua no ar (bateria 1.9.21)", () => {
         expect(escritas).toBe(0)
         expect((get(special) as any).aliancaLinguasIndice?.y).toBeUndefined()
         parar()
+    })
+})
+
+describe("leva 42: saida em Sem modelo usa o modelo da musica", () => {
+    const comModelo = (template: string | null, m: any = musica()) => ({ ...m, settings: { ...m.settings, template } })
+    beforeEach(() => {
+        styles.set({ s1: { name: "Telão" } } as any)
+        categories.set({ song: { name: "Músicas", icon: "song" } } as any)
+        shows.set({ x: { name: "M", category: "song" } } as any)
+        projects.set({ p: { name: "Culto", shows: [{ id: "x" }] } } as any)
+        activeProject.set("p")
+        showsCache.set({ x: comModelo("m") } as any)
+        ligarLingua(null)
+    })
+    it("ligar cria o irmao sozinho, uma vez so, e a pilula fica sem problema", () => {
+        expect(problemaDoModeloNasSaidas("en")).toBe(`M: ${TEXTO_DO_PROBLEMA.semIrmao}`)
+        ligarLingua("en")
+        const t: any = get(templates)
+        const id = t.m.settings.aliancaLingua
+        expect(t[id].settings.aliancaLinguaIrmao).toBe(true)
+        expect(irmaoDoProjetor("x")).toBe(t[id])
+        expect(problemaDoModeloNasSaidas("en")).toBeNull()
+        expect(criarIrmaosQueFaltam(true, "en")).toBe(0)
+        expect(criarIrmaosQueFaltam(false, "en")).toBe(0)
+    })
+    it("musica com a lingua e sem modelo: problema com o nome dela; sem a lingua: nenhum irmao nasce", () => {
+        showsCache.set({ x: comModelo(null) } as any)
+        expect(problemaDoModeloNasSaidas("en")).toBe(`M: ${TEXTO_DO_PROBLEMA.semModelo}`)
+        const limpa: any = comModelo("m")
+        delete limpa.slides.a.aliancaLinguas
+        showsCache.set({ x: limpa } as any)
+        expect(problemaDoModeloNasSaidas("en")).toBeNull()
+        expect(criarIrmaosQueFaltam(true, "en")).toBe(0)
+    })
+    it("slide com modelo proprio tambem ganha o irmao dele; musica que ja usa um irmao nao gera outro", () => {
+        templates.update((a: any) => ({ ...a, capa: { ...JSON.parse(JSON.stringify(MODELO)), name: "Capa" } }))
+        const m: any = comModelo("m")
+        m.slides.a.settings = { template: "capa" }
+        showsCache.set({ x: m } as any)
+        expect(criarIrmaosQueFaltam(true, "en")).toBe(2)
+        const id = (get(templates) as any).m.settings.aliancaLingua
+        showsCache.set({ x: comModelo(id) } as any)
+        expect(criarIrmaosQueFaltam(true, "en")).toBe(0)
+        expect(irmaoDoProjetor("x")).toBe((get(templates) as any)[id])
+    })
+    it("modelo duplicado (mesmo ponteiro) ganha irmao proprio: refazer termina, sem laco", () => {
+        const dono = criarModeloIrmao("m")!
+        templates.update((a: any) => {
+            const copia = JSON.parse(JSON.stringify(a.m))
+            copia.items[0].style = "top:500px;height:343px;"
+            return { ...a, copia }
+        })
+        expect(refazerIrmaosVelhos()).toBe(1)
+        expect(refazerIrmaosVelhos()).toBe(0)
+        const t: any = get(templates)
+        expect(t.m.settings.aliancaLingua).toBe(dono)
+        expect(t.copia.settings.aliancaLingua).not.toBe(dono)
+        expect(t[dono].items[0].style).toContain("top:132px")
+    })
+    it("musica bloqueada nao e gravada", () => {
+        showsCache.set({ x: { ...comModelo("m"), locked: true } } as any)
+        expect(gravarLingua("x", "en", [], null, 0)).toBe(false)
+        expect(efeitos.history).not.toHaveBeenCalled()
     })
 })
