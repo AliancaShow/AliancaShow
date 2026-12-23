@@ -523,7 +523,7 @@
     .lista :global(.scroll) {
         min-height: 0;
     }
-    /* leva 44: o nome do bloco e so texto apagado com respiro em cima; o item e uma linha de 32 px; o item aberto salta */
+    /* leva 44: o nome do bloco e texto apagado, menor, com um fio ate o tempo e respiro em cima; o item e uma linha de 32 px; o item aberto salta */
     .bloco {
         width: 100%;
         height: 24px;
@@ -534,7 +534,7 @@
         justify-content: space-between;
         gap: 8px;
         font: inherit;
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 600;
         color: var(--luz-mudo);
         background: transparent;
@@ -549,10 +549,20 @@
         text-overflow: ellipsis;
         white-space: nowrap;
     }
+    /* o fio que separa o nome do bloco dos itens (pedido do Andre, 23/dez) */
+    .bloco::before {
+        content: "";
+        order: 1;
+        flex: 1;
+        min-width: 8px;
+        height: 1px;
+        background: var(--luz-borda);
+    }
     .bloco:hover {
         background: var(--luz-hover);
     }
     .tempo {
+        order: 2;
         flex: none;
         color: var(--luz-mudo);
         font-size: 12px;
