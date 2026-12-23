@@ -161,9 +161,13 @@ export const EXCECOES = {
         motivo: "leva J (aprovo André 14/dez): foto da Lista do Sirvo (lista_item_id, 0106/0107) fica fora do mapa do material: nao entra no roteiro como midia solta; a que ja tinha entrado sai como material apagado",
         sha: "8b8c34c9950cb657eee958fa94b0eabde26c2d023647bc483e64963ccab92487"
     },
+    "src/frontend/components/main/popups/History.svelte": {
+        motivo: "leva 43 (aprovo os 4 arquivos protegidos, André 22/dez): so textos da janela Historico em portugues, e a data no formato do app",
+        sha: "7af2197cc664a3a2450aff8acbdd33174ade486cbf1dc2f3c25307cb19b33751"
+    },
     "src/frontend/components/main/popups/ChangeOutputValues.svelte": {
-        motivo: "leva J (aprovo André 14/dez): recusa a cabine ao gravar valores manuais de saida com janela (popupData.recusarCabine; sem a checagem falha alto); NDI nao consulta",
-        sha: "609dac1edde247e5270ebec697173876fc78ea8920b4be428f12539d498e107f"
+        motivo: "leva J (aprovo André 14/dez): recusa a cabine ao gravar valores manuais de saida com janela (popupData.recusarCabine; sem a checagem falha alto); NDI nao consulta | leva 43 (aprovo os 4 arquivos protegidos, André 22/dez): sem saida escolhida, updateBounds nao faz nada (antes mandava nulo ao processo principal e abria caixa de erro)",
+        sha: "95798e21c574c7bd081cd8f660b663ad7a3e2d35de4ed44394a0a126e82d125c"
     },
     "src/frontend/components/settings/Screens.svelte": {
         motivo: "leva J (aprovo André 14/dez): prop recusar (assincrona): escolher monitor da cabine e recusado antes de gravar; abrir nao grava screen",
@@ -190,8 +194,8 @@ export const EXCECOES = {
         sha: "c7076565501af04a06643571b8f1f9e0196a1594d7c713b41c1e1132dcddb4be"
     },
     "src/frontend/components/main/popups/AliancaVarias.svelte": {
-        motivo: "teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): class edit no textarea e nos dois select (espaco e Backspace digitam, nao mexem no telao) | leva J (aprovo André 14/dez): lista de blocos no lugar do fim/depois; escolha guardada por cabecalhoId; bloco conferido antes de criar",
-        sha: "bf37f29ca285f273a926e726497b2b865bb660a944f99944404238595c13cf79"
+        motivo: "teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): class edit no textarea e nos dois select (espaco e Backspace digitam, nao mexem no telao) | leva J (aprovo André 14/dez): lista de blocos no lugar do fim/depois; escolha guardada por cabecalhoId; bloco conferido antes de criar | leva 43 (aprovo os 4 arquivos protegidos, André 22/dez): so textos mais curtos",
+        sha: "7945083f30149281ae12230a7d3d7cfc356f36cc97bad12615b06c59c121ad89"
     },
     "src/frontend/utils/aliancaSirvoMaterial.ts": {
         motivo: "seguranca-sirvo (aprovado pelo André 27/nov, Aprovo os quatro): caminhosVivos inclui showsCache e devolve null se algum store nao puder ser lido; a limpeza nao roda nesse caso (antes o erro era engolido e material em uso podia ir para a Lixeira)",
@@ -330,8 +334,8 @@ export const EXCECOES = {
         sha: "c7f10aaf51d9abe6c4523a584e83082c3ea94f075849954398a240fdc1ad778d"
     },
     "src/frontend/components/main/popups/TemplateInfo.svelte": {
-        motivo: "cabine-6 (aprovado pelo André 25/nov, \"aprovo estilo-menus\"): so textos do popup de informacoes do modelo (fala em Visual; o botao diz \"Abrir o Visual\"); a acao do botao e a mesma",
-        sha: "543fde66a7b0a4d2a8e62b163ec3bce171b97bdb807c27567ccfefb462e72687"
+        motivo: "cabine-6 (aprovado pelo André 25/nov, \"aprovo estilo-menus\"): so textos do popup de informacoes do modelo (fala em Visual; o botao diz \"Abrir o Visual\"); a acao do botao e a mesma | leva 43 (aprovo os 4 arquivos protegidos, André 22/dez): uma frase mais curta",
+        sha: "875b4165ae55c91743702e6fba1f6840c1bed41f4f8bcc6aa8dee157dcf15893"
     },
     "src/frontend/components/drawer/pages/TemplateSlide.svelte": {
         motivo: "editor-telao (aprovado pelo André 25/nov, \"aprovo editor-telao\"): a proporcao do desenho do modelo passa a vir de saidaDoEditor($outputs) (a tela principal da coluna No ar) em vez da primeira saida ativa em ordem alfabetica. So o editor de modelo, a lista de modelos e o popup de escolher modelo desenham este componente; a janela de saida nao o monta | papeis-saida (aprovado pelo André 25/nov, \"aprovo papeis-saida\"): a proporcao passa a escolha de Telas (saidaDoEditor($outputs, $special?.aliancaSaidaPrincipal)); a janela de saida nao monta este componente",
@@ -614,7 +618,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "0c54c5c1a92f2ee1ce3b7a99bea6151d21046ea6d47bc312dd9fe5031debf235"
+export const SHA_EXCECOES = "aead78cf9e1cec3d2254f99a44ab311218afa8a41fdbdbb3223e02219fb9edca"
 export const SHA_NOVOS = "64116640e1580c248ebd9bc51d197117b96c229616ec32dcf9ca7372873e6d17"
 export const SHA_TRAVADOS = "2ce241e019db0df06c4d7cf3a870a7088a33db864d5214f4430ca48d075823d7"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
