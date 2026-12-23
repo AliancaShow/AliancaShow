@@ -4,11 +4,13 @@
 // `displayDuration` do FreeShow (a propria saida tira no fim). Nada daqui e importado pela saida (fora do fecho).
 import { get, writable } from "svelte/store"
 import { uid } from "uid"
+import { OUTPUT } from "../../types/Channels"
 import { activeEdit, outputs, overlays, special } from "../stores"
 import { setOutput } from "../components/helpers/output"
 import { aceitarCaminhosNaFoto } from "./aliancaConfigRascunho"
 import { falhaAlta } from "./aliancaFalha"
 import { trocarTela } from "./aliancaTela"
+import { send } from "./request"
 import { CHAMADAS_PADRAO, comCor, comTexto, corDaCaixa, itensDaChamada, montarTexto, saidasDaChamada, type DadosDaChamada, type Posicao } from "./aliancaChamadasLogica"
 
 export interface Chamada extends DadosDaChamada {
@@ -117,6 +119,9 @@ export function chamar(c: Chamada, valores: Record<string, string>, segundos: nu
         // a chamada anterior sai (uma de cada vez no telao)
         const anterior = get(chamadaNoAr)
         if (anterior && anterior.id !== c.id) tirarChamada(anterior.id)
+        // o texto novo vai as saidas ANTES da ordem de mostrar (23/dez): a janela de saida copia a sobreposicao quando ela ENTRA, e o envio comum da
+        // loja (listeners.ts) espera 50 ms. Sem isto o telao mostrava o numero da chamada anterior ("[número]" na primeira). Prova: t47
+        send(OUTPUT, ["OVERLAYS"], get(overlays))
         for (const saida of alvos) setOutput("overlays", c.id, false, saida, true)
         const foi = alvos.filter((s) => (get(outputs) as any)[s]?.out?.overlays?.includes(c.id))
         if (foi.length) chamadaNoAr.set({ id: c.id, texto, ateMs: segundos > 0 ? Date.now() + segundos * 1000 : null })
