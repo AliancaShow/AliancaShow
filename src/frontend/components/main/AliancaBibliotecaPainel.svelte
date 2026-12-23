@@ -37,6 +37,8 @@
     import AliancaShowsLista from "./AliancaShowsLista.svelte"
     import AliancaShowsControles from "./AliancaShowsControles.svelte"
     import AliancaModeloBiblia from "./AliancaModeloBiblia.svelte"
+    import AliancaBotaoModelos from "./AliancaBotaoModelos.svelte"
+    import AliancaJanelinha from "./AliancaJanelinha.svelte"
 
     export let esq = 280
 
@@ -45,6 +47,9 @@
     let firstMatch: null | any = null
     let campo: HTMLInputElement
     let novoAberto = false
+    let maisAberto = false
+    let btNovo: HTMLElement
+    let btMais: HTMLElement
 
     $: emShows = $activeDrawerTab === "shows"
     // C6: "Sem categoria · N" no cabecalho da lista (era a linha "Sem etiqueta" da arvore); some quando N chega a zero
@@ -112,8 +117,6 @@
 
     // o menu "+" vem de UMA lista (aliancaBibliotecaLogica.itensDoMenuNovo, com teste)
     const NOVOS = itensDoMenuNovo()
-    let filtroAberto = false
-    // quantos filtros fogem do padrao (Musicas, tudo): a bolinha do funil
     $: nFiltros = ($soSemLetraNaBiblioteca ? 1 : 0) + (filtro.ativo ? 1 : 0) + ($linguaDaCobertura && $linguaNaBiblioteca ? 1 : 0)
     // leva K: os numeros do "Sem EN" / "Com EN" vao no title (como o do "Sem letra")
     $: musicasCat = categoriasDeMusica($categories as any)
@@ -132,68 +135,27 @@
         novoAberto = false
         executarComandoNovo(id)
     }
-    function fora(e: MouseEvent) {
-        if (novoAberto && !(e.target as HTMLElement).closest?.(".novoRaiz")) novoAberto = false
-        if (filtroAberto && !(e.target as HTMLElement).closest?.(".filtroRaiz")) filtroAberto = false
-    }
+    $: filtrosLigados = [...($soSemLetraNaBiblioteca ? [{ id: "sem-letra", nome: "Sem letra", tirar: () => soSemLetraNaBiblioteca.set(false) }] : []), ...($linguaDaCobertura && $linguaNaBiblioteca ? [{ id: "lingua", nome: `${$linguaNaBiblioteca === "sem" ? "Sem" : "Com"} ${C}`, tirar: () => linguaNaBiblioteca.set("") }] : []), ...(filtro.ativo ? [{ id: "sem-categoria", nome: "Sem categoria", tirar: alternarSemCategoria }] : [])]
 </script>
 
-<svelte:window on:keydown={teclar} on:mousedown={fora} />
+<svelte:window on:keydown={teclar} />
 
 <div class="drawer painelBib" data-acao="biblioteca">
     <div class="cab">
         <!-- 26/nov: abas fixas (nivel 1) no lugar do rotulo e das raizes da arvore; os 4 chips de texto viraram dois icones: funil e ＋ -->
         <AliancaBibliotecaAbas />
         {#if emShows}
-            <div class="menuRaiz filtroRaiz">
-                <button class="ico" class:ligado={nFiltros > 0} data-acao="biblioteca-filtro" data-title={nFiltros ? `Filtros ligados: ${nFiltros}` : "Filtrar"} aria-label="Filtrar" aria-haspopup="menu" aria-expanded={filtroAberto} tabindex="-1" on:mousedown|preventDefault on:click={() => ((filtroAberto = !filtroAberto), (novoAberto = false))}>
-                    <!-- funil desenhado aqui: a lista de icones (values/icons.ts) e do fecho e nao tem funil -->
-                    <svg class="funil" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.25 5.61C6.27 8.2 10 13 10 13v6c0 .55.45 1 1 1h2c.55 0 1-.45 1-1v-6s3.72-4.8 5.74-7.39A1 1 0 0 0 18.95 4H5.04a1 1 0 0 0-.79 1.61z" /></svg>
-                    {#if nFiltros}<span class="bolinha">{nFiltros}</span>{:else if semCategoria}<span class="pingo" />{/if}
-                </button>
-                {#if filtroAberto}
-                    <div class="pop" role="menu">
-                        <!-- 26/nov: musicas/apresentacoes saiu daqui (as categorias da arvore ja fazem isso); o funil so filtra pendencias -->
-                        <div class="sec">Mostrar só</div>
-                        <button class="item" role="menuitemcheckbox" aria-checked={$soSemLetraNaBiblioteca} data-acao="filtro-sem-letra" tabindex="-1" on:mousedown|preventDefault on:click={() => soSemLetraNaBiblioteca.update((v) => !v)}><span class="ck">{$soSemLetraNaBiblioteca ? "✓" : ""}</span>Sem letra</button>
-                        {#if $linguaDaCobertura}
-                            <button class="item" role="menuitemcheckbox" aria-checked={$linguaNaBiblioteca === "sem"} data-acao="filtro-sem-lingua" title="{idsMusica.length - comLingua} músicas sem {C}" tabindex="-1" on:mousedown|preventDefault on:click={() => alternarLingua("sem")}><span class="ck">{$linguaNaBiblioteca === "sem" ? "✓" : ""}</span>Sem {C}<span class="n">{idsMusica.length - comLingua}</span></button>
-                            <button class="item" role="menuitemcheckbox" aria-checked={$linguaNaBiblioteca === "com"} data-acao="filtro-com-lingua" title="{comLingua} músicas com {C}" tabindex="-1" on:mousedown|preventDefault on:click={() => alternarLingua("com")}><span class="ck">{$linguaNaBiblioteca === "com" ? "✓" : ""}</span>Com {C}</button>
-                        {/if}
-                        {#if filtro.visivel}
-                            <button class="item" role="menuitemcheckbox" aria-checked={filtro.ativo} data-acao="filtro-sem-categoria" tabindex="-1" on:mousedown|preventDefault on:click={alternarSemCategoria}><span class="ck">{filtro.ativo ? "✓" : ""}</span>Sem categoria<span class="n">{semCategoria}</span></button>
-                        {/if}
-                    </div>
-                {/if}
-            </div>
-            <div class="menuRaiz novoRaiz">
-                <button class="ico" data-acao="biblioteca-novo" data-title="Novo" aria-label="Novo" aria-haspopup="menu" aria-expanded={novoAberto} tabindex="-1" on:mousedown|preventDefault on:click={() => ((novoAberto = !novoAberto), (filtroAberto = false))}><svg class="mais" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" /></svg></button>
-                {#if novoAberto}
-                    <div class="pop" role="menu">
-                        {#each NOVOS as n (n.id)}
-                            <button class="item" role="menuitem" tabindex="-1" on:mousedown|preventDefault on:click={() => novo(n.id)}><span class="ck"><Icon id={n.icone} size={0.8} white /></span>{n.rotulo}</button>
-                        {/each}
-                    </div>
-                {/if}
-            </div>
-            <!-- leva F (F4): organizar as partes (Verso, Refrão, Ponte...) das músicas da biblioteca -->
-            <button class="ico" data-acao="organizar-partes" data-title="Organizar partes das músicas…" aria-label="Organizar partes das músicas" tabindex="-1" on:mousedown|preventDefault on:click={() => abrirOrganizarPartes()}>
-                <svg class="mais" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v3H4zm5 0h11v3H9zM4 10.5h3v3H4zm5 0h11v3H9zM4 16h3v3H4zm5 0h11v3H9z" /></svg>
-            </button>
-        {/if}
-        {#if emMidia}
-            <AliancaMidiaBarra />
-        {/if}
-        {#if $activeDrawerTab === "scripture"}
-            <AliancaModeloBiblia />
+            <!-- filtro ligado NUNCA fica escondido no ⋯: senao parece que sumiram musicas. Clicar tira -->
+            {#each filtrosLigados as f (f.id)}
+                <button class="ligado" data-acao="filtro-ligado-{f.id}" data-title="Tirar o filtro" tabindex="-1" on:mousedown|preventDefault on:click={f.tirar}>{f.nome}<span aria-hidden="true">✕</span></button>
+            {/each}
         {/if}
         <span class="espaco"></span>
         {#if emMidia}
+            <AliancaMidiaBarra />
             <AliancaMidiaControles />
         {/if}
-        {#if emShows}
-            <AliancaShowsControles />
-        {/if}
+        <AliancaBotaoModelos />
         <!-- cabine 26/nov: um X para limpar a busca e voltar a mostrar tudo (aparece so com texto) -->
         <div class="buscaCaixa">
             <input bind:this={campo} class="busca search edit drawer_search" type="text" placeholder={$activeDrawerTab === "scripture" ? "jo 3 16 · Sl 23 · 1 Co 13" : "Buscar música, trecho da letra ou versículo"} spellcheck="false" autocomplete="off" bind:value={$buscaDaBiblioteca} />
@@ -201,10 +163,20 @@
                 <button class="limpar" data-acao="limpar-busca" data-title="Limpar a busca" aria-label="Limpar a busca" tabindex="-1" on:mousedown|preventDefault on:click={() => (buscaDaBiblioteca.set(""), campo?.focus())}>✕</button>
             {/if}
         </div>
+        {#if $activeDrawerTab === "scripture"}<AliancaModeloBiblia soAdicionar />{/if}
+        {#if emShows}
+            <div class="menuRaiz novoRaiz" bind:this={btNovo}>
+                <button class="luz-ic" class:on={novoAberto} data-acao="biblioteca-novo" data-title={novoAberto ? "" : "Novo"} aria-label="Novo" aria-haspopup="menu" aria-expanded={novoAberto} tabindex="-1" on:mousedown|preventDefault on:click={() => (novoAberto = !novoAberto)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg></button>
+            </div>
+            <div class="menuRaiz" bind:this={btMais}>
+                <button class="luz-ic" class:on={maisAberto} data-acao="biblioteca-mais" data-title={maisAberto ? "" : "Filtrar, exibição, organizar partes"} aria-label="Mais" aria-haspopup="menu" aria-expanded={maisAberto} tabindex="-1" on:mousedown|preventDefault on:click={() => (maisAberto = !maisAberto)}
+                    ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h.01M8 8h.01M13 8h.01" stroke-width="2.4" /></svg>{#if semCategoria && !nFiltros}<span class="pingo" />{/if}</button
+                >
+            </div>
+        {/if}
     </div>
     <div class="corpo">
         <div class="arv" style="width: {esq}px"><AliancaArvore /></div>
-        <div class="sep" />
         <div class="conteudo">
             {#if emShows}
                 <AliancaShowsLista bind:firstMatch />
@@ -218,6 +190,33 @@
 
 <AliancaOrganizarPartes />
 
+<AliancaJanelinha cortina ancora={btNovo} bind:aberto={novoAberto} larguraMin={232} papel="menu" acao="biblioteca-novo-pop">
+    <div class="popBib">
+        {#each NOVOS as n (n.id)}
+            <button class="item" role="menuitem" tabindex="-1" on:mousedown|preventDefault on:click={() => novo(n.id)}><span class="ck"><Icon id={n.icone} size={0.8} white /></span>{n.rotulo}</button>
+        {/each}
+    </div>
+</AliancaJanelinha>
+<AliancaJanelinha cortina ancora={btMais} bind:aberto={maisAberto} larguraMin={264} papel="menu" acao="biblioteca-mais-pop">
+    <div class="popBib">
+        <!-- 26/nov: musicas/apresentacoes saiu daqui (as categorias da arvore ja fazem isso); o funil so filtra pendencias -->
+        <div class="sec">Mostrar só</div>
+        <button class="item" role="menuitemcheckbox" aria-checked={$soSemLetraNaBiblioteca} data-acao="filtro-sem-letra" tabindex="-1" on:mousedown|preventDefault on:click={() => soSemLetraNaBiblioteca.update((v) => !v)}><span class="ck">{$soSemLetraNaBiblioteca ? "✓" : ""}</span>Sem letra</button>
+        {#if $linguaDaCobertura}
+            <button class="item" role="menuitemcheckbox" aria-checked={$linguaNaBiblioteca === "sem"} data-acao="filtro-sem-lingua" title="{idsMusica.length - comLingua} músicas sem {C}" tabindex="-1" on:mousedown|preventDefault on:click={() => alternarLingua("sem")}><span class="ck">{$linguaNaBiblioteca === "sem" ? "✓" : ""}</span>Sem {C}<span class="n">{idsMusica.length - comLingua}</span></button>
+            <button class="item" role="menuitemcheckbox" aria-checked={$linguaNaBiblioteca === "com"} data-acao="filtro-com-lingua" title="{comLingua} músicas com {C}" tabindex="-1" on:mousedown|preventDefault on:click={() => alternarLingua("com")}><span class="ck">{$linguaNaBiblioteca === "com" ? "✓" : ""}</span>Com {C}</button>
+        {/if}
+        {#if filtro.visivel}
+            <button class="item" role="menuitemcheckbox" aria-checked={filtro.ativo} data-acao="filtro-sem-categoria" tabindex="-1" on:mousedown|preventDefault on:click={alternarSemCategoria}><span class="ck">{filtro.ativo ? "✓" : ""}</span>Sem categoria<span class="n">{semCategoria}</span></button>
+        {/if}
+        <hr />
+        <AliancaShowsControles on:escolheu={() => (maisAberto = false)} />
+        <hr />
+        <!-- leva F (F4): organizar as partes (Verso, Refrão, Ponte...) das músicas da biblioteca -->
+        <button class="item" role="menuitem" data-acao="organizar-partes" tabindex="-1" on:mousedown|preventDefault on:click={() => ((maisAberto = false), abrirOrganizarPartes())}><span class="ck"></span>Organizar partes das músicas…</button>
+    </div>
+</AliancaJanelinha>
+
 <style>
     .painelBib {
         flex: 1;
@@ -226,13 +225,12 @@
         flex-direction: column;
     }
     .cab {
-        height: 44px;
+        height: 48px;
         flex-shrink: 0;
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 0 12px;
-        border-bottom: 1px solid var(--luz-linha);
+        gap: 4px;
+        padding: 0 8px 0 16px;
     }
     /* funil e ＋ (tambem na Midia e na Biblia: por isso :global sob .cab): botoes de icone de 28 px; o funil ligado fica claro, com a bolinha do numero de filtros */
     .cab :global(.ico) {
@@ -243,8 +241,8 @@
         align-items: center;
         justify-content: center;
         padding: 0;
-        border: 1px solid var(--luz-borda);
-        border-radius: 6px;
+        border: 0;
+        border-radius: var(--luz-raio-botao);
         background: transparent;
         cursor: pointer;
     }
@@ -253,7 +251,6 @@
         background: var(--luz-hover);
     }
     .cab :global(.ico.ligado) {
-        border-color: var(--luz-borda-forte);
         background: var(--luz-hover);
     }
     .cab :global(.bolinha) {
@@ -291,20 +288,22 @@
     .cab :global(.menuRaiz) {
         position: relative;
     }
-    .cab :global(.sec) {
-        padding: 6px 10px 2px;
-        font-size: 10px;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
+    .cab :global(.sec),
+    .popBib :global(.sec) {
+        padding: 4px 12px;
+        font-size: 12px;
+        font-weight: 500;
         color: var(--luz-mudo);
     }
-    .cab :global(.ck) {
+    .cab :global(.ck),
+    .popBib :global(.ck) {
         display: inline-flex;
         justify-content: center;
         width: 16px;
         margin-inline-end: 8px;
     }
-    .cab :global(.n) {
+    .cab :global(.n),
+    .popBib :global(.n) {
         margin-inline-start: auto;
         padding-inline-start: 10px;
         font-size: 11px;
@@ -314,18 +313,51 @@
         flex: 1;
     }
     .busca {
-        height: 28px;
-        width: 300px;
+        height: 32px;
+        width: 100%;
+        margin: 0;
         box-sizing: border-box;
-        border: 1px solid var(--luz-borda);
-        border-radius: 6px;
-        background: transparent;
-        padding: 0 10px;
+        border: 0;
+        border-radius: var(--luz-raio-campo);
+        background: var(--luz-entrada);
+        box-shadow: var(--luz-entrada-sombra);
+        padding: 0 12px;
         color: var(--luz-texto);
         font: inherit;
+        font-size: 13px;
+    }
+    .popBib {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 8px;
+    }
+    .popBib hr {
+        width: calc(100% - 24px);
+        margin: 4px 12px;
+        border: 0;
+        border-top: 1px solid var(--luz-linha);
+    }
+    .ligado {
+        height: 24px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: 4px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: var(--luz-raio-selo);
+        background: var(--luz-texto);
+        color: var(--luz-tinta);
+        font: inherit;
         font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
     }
     .buscaCaixa {
+        flex: 0 1 320px; /* cede quando os filtros ligados tomam o cabecalho: ＋ e ⋯ nunca saem da tela */
+        min-width: 140px;
+        margin: 0 4px;
         position: relative;
         display: flex;
         align-items: center;
@@ -335,7 +367,7 @@
     }
     .limpar {
         position: absolute;
-        right: 4px;
+        right: 8px;
         width: 24px;
         height: 24px;
         border: 0;
@@ -364,20 +396,19 @@
         gap: 2px;
         padding: 6px;
         background: var(--luz-pop);
-        border: 1px solid var(--luz-borda);
-        border-radius: 10px;
-        box-shadow:
-            inset 0 0 0 1px var(--luz-borda),
-            var(--luz-sombra-pop);
+        border-radius: var(--luz-raio-menu);
+        box-shadow: var(--luz-janela-sombra);
         animation: luz-surgir 120ms ease-out;
     }
-    .cab :global(.item) {
+    .cab :global(.item),
+    .popBib :global(.item) {
         display: flex;
         align-items: center;
-        min-height: 30px;
-        padding: 4px 8px;
+        width: 100%;
+        min-height: 32px;
+        padding: 0 12px 0 8px;
         border: none;
-        border-radius: 8px;
+        border-radius: var(--luz-raio-selo);
         background: transparent;
         font: inherit;
         font-size: 13px;
@@ -385,7 +416,8 @@
         color: var(--luz-texto);
         cursor: pointer;
     }
-    .cab :global(.item:hover) {
+    .cab :global(.item:hover),
+    .popBib :global(.item:hover) {
         background: var(--luz-hover);
     }
     .cab :global(.pop.direita) {
@@ -405,17 +437,11 @@
         flex-shrink: 0;
         min-height: 0;
     }
-    .sep {
-        width: 1px;
-        flex-shrink: 0;
-        margin: 0 4px 0 3px;
-        background: var(--luz-linha);
-    }
     .conteudo {
         flex: 1;
         min-width: 0;
         overflow: auto;
-        padding: 6px 8px;
+        padding: 0 8px 8px;
         display: flex;
         flex-direction: column;
         position: relative;

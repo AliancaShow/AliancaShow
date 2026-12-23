@@ -83,7 +83,7 @@ S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.activeDrawerTa
     await esperar(1500)
     const linhas = await dom(`document.querySelectorAll('[data-regiao="biblioteca"] .conteudo .linha').length`)
     ok("C1 a busca achou resultado", linhas >= 1, String(linhas))
-    ok("C2 cada resultado tem ＋ roteiro e ▶", await dom(`[...document.querySelectorAll('[data-regiao="biblioteca"] .conteudo .linha')].every(l=>l.querySelector('.mais') && l.querySelector('[data-acao=biblioteca-tocar]'))`))
+    ok("C2 cada resultado tem o ▶", await dom(`[...document.querySelectorAll('[data-regiao="biblioteca"] .conteudo .linha')].every(l=>l.querySelector('[data-acao=biblioteca-tocar]'))`))
     await print("busca-mais-e-tocar-1920")
     const antes = await dom(`get(S.projects)[get(S.activeProject)].shows.length`)
     const id1 = await dom(`document.querySelector('[data-regiao="biblioteca"] .conteudo .linha').dataset.show`)
@@ -99,7 +99,7 @@ S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.activeDrawerTa
     await esperar(1200)
     const depois = await dom(`get(S.projects)[get(S.activeProject)].shows.length`)
     const no = await noAr()
-    ok("C4 ▶ poe o show no roteiro (uma vez, mesmo com toque duplo) e manda o 1o slide ao ar", depois === antes + 1 && no && no.startsWith(id1 + "#"), `roteiro ${antes}->${depois} noAr=${no}`)
+    ok("C4 ▶ manda o 1o slide ao ar e NAO poe no roteiro (o que a dica do botao diz)", depois === antes && no && no.startsWith(id1 + "#"), `roteiro ${antes}->${depois} noAr=${no}`)
     await print("busca-tocar-no-ar-1920")
     await j.ev(`S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a}); return 1`)
 
@@ -111,14 +111,8 @@ S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.activeDrawerTa
         await esperar(250)
         await clique(`document.querySelector('[role=menuitem][data-item="settings"]')`)
         await esperar(900)
-        ok(`D1(${origem}) Configuracoes tem Salvar e Fechar no cabecalho`, await dom(`!!document.querySelector('[data-acao=pagina-cabecalho] [data-acao=pagina-salvar]') && !!document.querySelector('[data-acao=pagina-cabecalho] [data-acao=pagina-fechar]')`))
-        if (origem === "show") {
-            await clique(`document.querySelector('[data-acao=pagina-salvar]')`)
-            await esperar(1500)
-            const av = await dom(`document.querySelector('[data-acao=pagina-aviso]')?.innerText`)
-            ok("D2 Salvar confirma em texto", /Salvo|Salvando/.test(av || ""), av)
-            await print("configuracoes-salvar-fechar-1920")
-        }
+        // leva 44: tudo vale na hora; nao ha Salvar nem Descartar
+        ok(`D1(${origem}) Configuracoes tem Fechar e nao tem Salvar`, await dom(`!!document.querySelector('[data-acao=pagina-fechar]') && !document.querySelector('[data-acao=pagina-salvar]')`))
         await clique(`document.querySelector('[data-acao=pagina-fechar]')`)
         await esperar(900)
         ok(`D3(${origem}) Fechar volta a ${origem === "show" ? "Mostrar" : "Editar"}`, (await dom(`get(S.activePage)`)) === origem, await dom(`get(S.activePage)`))

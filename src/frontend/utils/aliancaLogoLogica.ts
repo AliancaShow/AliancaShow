@@ -143,12 +143,12 @@ export function algumLogoNoAr(outputs: Record<string, any>, ids: string[]): bool
 
 // ---------------------------------------------------------------- textos
 
-export const textoSemLogo = (): string => "Nenhum logo escolhido. Escolha a arte em Configurações › Visual. O telão não mudou; o Esc deixa preto."
+export const textoSemLogo = (): string => "Nenhum logo escolhido. Escolha a arte em Configurações › Preferências. O telão não mudou; o Esc deixa preto."
 export const textoCarregando = (): string => "O logo ainda está carregando. O telão não mudou; o Esc deixa preto."
-export const textoIlegivel = (l: Logo, motivo: string): string => `O logo não abre no programa (${motivo}): ${l.caminho}. O telão não mudou; o Esc deixa preto. Escolha a arte de novo em Configurações › Visual.`
-export const textoInvalido = (erro: string): string => `O registro do logo está com problema (${erro}). O F6 não muda o telão; escolha a arte de novo em Configurações › Visual.`
+export const textoIlegivel = (l: Logo, motivo: string): string => `O logo não abre no programa (${motivo}): ${l.caminho}. O telão não mudou; o Esc deixa preto. Escolha a arte de novo em Configurações › Preferências.`
+export const textoInvalido = (erro: string): string => `O registro do logo está com problema (${erro}). O F6 não muda o telão; escolha a arte de novo em Configurações › Preferências.`
 export const textoDiscoDemorou = (): string => "O logo não entrou: o disco demorou. O telão ficou como estava; o Esc deixa preto."
-export const textoImagemDemorou = (): string => "O logo não entrou: a imagem demorou para abrir (arte grande demais?). O telão ficou como estava; o Esc deixa preto. Se repetir, escolha uma arte menor em Configurações › Visual."
+export const textoImagemDemorou = (): string => "O logo não entrou: a imagem demorou para abrir (arte grande demais?). O telão ficou como estava; o Esc deixa preto. Se repetir, escolha uma arte menor em Configurações › Preferências."
 export const textoSemFundo = (): string => "O logo não entrou: nenhuma saída ativa mostra a camada Fundo no Visual atual. O telão não mudou; o Esc deixa preto."
 export const textoGrandeDemais = (largura: number, altura: number): string => `Esta imagem é grande demais para o logo (${largura} × ${altura}; o limite é ${LIMITE_PIXELS / 1_000_000} megapixels): o F6 não conseguiria abri-la a tempo. Diminua a arte e escolha de novo. Nada mudou.`
 export const textoTelaMudou = (): string => "O logo não entrou: a tela mudou enquanto o disco respondia. O telão ficou como estava."
@@ -187,8 +187,8 @@ export function estadoDoBotaoLogo(e: { travada: boolean; estado: EstadoLogo; off
     const s = e.estado
     if (e.travada) return { desabilitada: true, aceso: false, marca: "pronto", rotulo: "Telão congelado" }
     if (s.fase === "carregando") return { desabilitada: false, aceso: false, marca: "pendente", rotulo: "Logo carregando… · F6" }
-    if (s.fase === "sem") return { desabilitada: false, aceso: false, marca: "pendente", rotulo: "Sem logo: escolha a arte em Configurações › Visual" }
-    if (s.fase === "invalido") return { desabilitada: false, aceso: false, marca: "problema", rotulo: `Logo com problema (${s.motivo}) · escolha a arte de novo em Configurações › Visual` }
+    if (s.fase === "sem") return { desabilitada: false, aceso: false, marca: "pendente", rotulo: "Sem logo: escolha a arte em Configurações › Preferências" }
+    if (s.fase === "invalido") return { desabilitada: false, aceso: false, marca: "problema", rotulo: `Logo com problema (${s.motivo}) · escolha a arte de novo em Configurações › Preferências` }
     if (s.fase === "ilegivel") return { desabilitada: false, aceso: false, marca: "problema", rotulo: `O logo não abre (${s.motivo}): ${s.logo.caminho}` }
     if (s.fase === "sumido" && s.motivo && !e.offline) return { desabilitada: false, aceso: false, marca: "problema", rotulo: `Logo sem resposta do disco (${s.motivo}): ${s.logo.caminho} · F6 confere de novo` }
     if (s.fase === "sumido" || e.offline) return { desabilitada: false, aceso: false, marca: "problema", rotulo: `Logo não encontrado: ${s.logo.caminho} · F6 confere de novo` }

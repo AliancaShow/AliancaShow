@@ -1,4 +1,5 @@
 <script lang="ts">
+    // Configuracoes > Backup e sistema (leva 44): copia, salvar sozinho, pasta e nuvem.
     import { onDestroy, onMount } from "svelte"
     import type { ContentProviderId } from "../../../../electron/contentProviders/base/types"
     import { Main } from "../../../../types/IPC/Main"
@@ -7,19 +8,16 @@
     import { changeTeam, setupCloudSync, socketDisconnect, updateCloudDeviceName } from "../../../utils/cloudSync"
     import { previousAutosave, startAutosave, wait } from "../../../utils/common"
     import { validateKeys } from "../../../utils/drive"
-    import { translateText } from "../../../utils/language"
     import { save } from "../../../utils/save"
     import { convertAutosave } from "../../../values/autosave"
-    import T from "../../helpers/T.svelte"
     import { getTimeFromInterval, joinTimeBig } from "../../helpers/time"
-    import InputRow from "../../input/InputRow.svelte"
-    import Title from "../../input/Title.svelte"
-    import MaterialButton from "../../inputs/MaterialButton.svelte"
-    import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialMediaPicker from "../../inputs/MaterialFilePicker.svelte"
     import MaterialFolderPicker from "../../inputs/MaterialFolderPicker.svelte"
-    import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
-    import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
+    import AliancaCfgCampo from "../AliancaCfgCampo.svelte"
+    import AliancaCfgChave from "../AliancaCfgChave.svelte"
+    import AliancaCfgEscolha from "../AliancaCfgEscolha.svelte"
+    import AliancaCfgGrupo from "../AliancaCfgGrupo.svelte"
+    import AliancaCfgLinha from "../AliancaCfgLinha.svelte"
 
     function updateSpecial(value, key) {
         special.update((a) => {
@@ -30,42 +28,14 @@
         })
     }
 
-    const autosaveList = [
-        { value: "never", label: translateText("settings.never") },
-        { value: "2min", label: translateText("2 settings.minutes") },
-        { value: "5min", label: translateText("5 settings.minutes") },
-        { value: "10min", label: translateText("10 settings.minutes") },
-        { value: "15min", label: translateText("15 settings.minutes") },
-        { value: "30min", label: translateText("30 settings.minutes") },
-        { value: "60min", label: translateText("60 settings.minutes") },
-        { value: "120min", label: translateText("120 settings.minutes") }
-    ]
-
+    const autosaveList = [{ value: "never", label: "Nunca" }, ...[2, 5, 10, 15, 30, 60, 120].map((n) => ({ value: `${n}min`, label: `${n} minutos` }))]
     // NOTE: monthly is misspelled as "mothly"
     const autobackupList = [
-        { value: "never", label: translateText("settings.never") },
-        { value: "daily", label: translateText("interval.daily") },
-        { value: "weekly", label: translateText("interval.weekly") },
-        { value: "mothly", label: translateText("interval.mothly") }
+        { value: "never", label: "Nunca" },
+        { value: "daily", label: "Todo dia" },
+        { value: "weekly", label: "Toda semana" },
+        { value: "mothly", label: "Todo mês" }
     ]
-
-    // RESET
-
-    // function reset() {
-    //     const customLocation = !!$special.customUserDataLocation
-    //     if (customLocation) save(false, { backup: true, isAutoBackup: true })
-
-    //     autosave.set("15min")
-    //     special.update((a) => {
-    //         delete a.autoBackup
-    //         delete a.customUserDataLocation
-    //         return a
-    //     })
-
-    //     requestMain(Main.DATA_PATH, undefined, (path) => {
-    //         dataPath.set(path)
-    //     })
-    // }
 
     let mediaFolderPath = ""
     async function updateMediaFolderPath(e: any) {
@@ -151,14 +121,19 @@
         })
     }
 
-    function updateAutosave(e) {
-        autosave.set(e.detail)
+    function updateAutosave(valor: string) {
+        autosave.set(valor)
         startAutosave()
     }
 
-    const infoStyle = "color: var(--text);opacity: 0.5;font-weight: normal;font-size: 0.8em;margin-left: 10px;"
-    $: autosaveInfo = nextAutosave ? `<span style="${infoStyle}">${joinTimeBig(nextAutosave / 1000)}<span>` : ""
-    $: autoBackupInfo = nextAutobackup ? `<span style="${infoStyle}">${joinTimeBig(nextAutobackup < 0 ? 0 : nextAutobackup / 1000)}<span>` : ""
+    $: salvaEm = nextAutosave ? `Salva de novo em ${joinTimeBig(Math.abs(nextAutosave) / 1000)}` : ""
+    function emQuanto(ms: number) {
+        const horas = Math.round(ms / 3600000)
+        if (horas < 1) return "em menos de 1 hora"
+        if (horas < 48) return `em ${horas} hora${horas > 1 ? "s" : ""}`
+        return `em ${Math.round(horas / 24)} dias`
+    }
+    $: copiaEm = nextAutobackup > 0 ? `Próximo ${emQuanto(nextAutobackup)}` : ""
     $: autoBackup = $special.autoBackup || "weekly"
 
     async function updateDataPath(e: any) {
@@ -245,10 +220,6 @@
         activePopup.set("alert")
     }
 
-    // function deleteCloudData() {
-    //     console.log(1)
-    // }
-
     let bundled = false
     async function toggleMediaFolder(e: any) {
         updateSpecial(e.detail, "cloudSyncMediaFolder")
@@ -264,88 +235,72 @@
             sendMain(Main.BUNDLE_MEDIA_FILES, { openFolder: true, outputPath: mediaFolderPath })
         }
     }
+
+    const dataHora = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
+    $: ultimo = $special.autoBackupPrevious ? dataHora.format(new Date($special.autoBackupPrevious)) : "Ainda não foi feito"
+    let pedido = false
+    function fazerBackup() {
+        pedido = true
+        setTimeout(() => (pedido = false), 4000)
+        save(false, { backup: true })
+    }
+    let trocandoPasta = false
+    const nuvemPadrao = (p: string) => p.endsWith("Documents\\AliancaShow\\Media") || p.endsWith("Documents/AliancaShow/Media")
 </script>
 
-<MaterialDropdown label="settings.autosave{autosaveInfo}" value={$autosave} defaultValue="15min" options={autosaveList} on:change={updateAutosave} />
-<MaterialDropdown label="settings.auto_backup{autoBackupInfo}" value={autoBackup} defaultValue="weekly" options={autobackupList} on:change={(e) => updateSpecial(e.detail, "autoBackup")} />
-
-<MaterialFolderPicker label="settings.data_location" value={$dataPath} on:change={updateDataPath} />
-
-<!-- DEPRECATED -->
-<!-- shows path should be a "Shows" folder inside of "Data location" -->
-<!-- {#if !$showsPath?.includes($dataPath) || !$showsPath?.includes("Shows")} -->
-<!-- <MaterialFolderPicker label="settings.show_location" value={$showsPath || ""} on:change={(e) => showsPath.set(e.detail)} /> -->
-<!-- {/if} -->
-<!-- {#key refreshInput}
-    <MaterialToggleSwitch label="settings.user_data_location" disabled={!$dataPath} checked={$special.customUserDataLocation || false} defaultValue={false} on:change={(e) => toggle(e.detail, "customUserDataLocation")} />
-{/key} -->
-
-<!-- Enable without cloud sync? (People with existing custom media management/drives should know to not enable this) -->
-<!-- <MaterialToggleSwitch label="media.media_sync_folder" title="media.media_sync_folder_tip" style="width: 100%;" checked={$special.cloudSyncMediaFolder} on:change={mediaFolder} /> -->
-
-<!-- cloud -->
-<Title label="settings.cloud" icon="cloud" title="cloud.info" />
-
-{#if !$providerConnections.churchApps || (!$special.churchAppsCloudOnly && !$cloudSyncData.enabled)}
-    <InputRow>
-        <MaterialButton on:click={() => contentProviderConnect("churchApps")} style="flex: 1;" icon="login">
-            <T id="settings.connect_to" replace={["ChurchApps"]} />
-        </MaterialButton>
-    </InputRow>
-{:else}
-    <InputRow>
-        <MaterialButton disabled={disconnecting} on:click={() => contentProviderConnect("churchApps")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
-            <T id="settings.disconnect_from" replace={["ChurchApps"]} />
-        </MaterialButton>
+<AliancaCfgGrupo titulo="Backup">
+    <AliancaCfgLinha nome="Último backup" ajuste="backup" dica={ultimo}><button type="button" class="luz-bt" data-acao="sis-backup" disabled={pedido} on:click={fazerBackup}>{pedido ? "Fazendo…" : "Fazer agora"}</button></AliancaCfgLinha>
+    <AliancaCfgLinha nome="Backup automático" ajuste="backup-auto" dica={copiaEm}><AliancaCfgEscolha rotulo="Backup automático" acao="sis-backup-auto" valor={autoBackup} opcoes={autobackupList} on:muda={(e) => updateSpecial(e.detail, "autoBackup")} /></AliancaCfgLinha>
+    <AliancaCfgLinha nome="Salvar sozinho" ajuste="salvar" dica={salvaEm}><AliancaCfgEscolha rotulo="Salvar sozinho" acao="sis-salvar" valor={$autosave || "15min"} opcoes={autosaveList} on:muda={(e) => updateAutosave(e.detail)} /></AliancaCfgLinha>
+    <AliancaCfgLinha nome="Voltar de um backup" ajuste="restaurar"><button type="button" class="luz-bt" data-acao="sis-restaurar" on:click={() => activePopup.set("restore")}>Escolher</button></AliancaCfgLinha>
+    <AliancaCfgLinha nome="Pasta dos dados" ajuste="pasta" dica={$dataPath}>
+        <button type="button" class="luz-bt" data-acao="sis-pasta-abrir" on:click={() => sendMain(Main.OPEN_FOLDER_PATH, $dataPath)}>Abrir</button>
+        <button type="button" class="luz-bt" class:on={trocandoPasta} data-acao="sis-pasta-mudar" aria-expanded={trocandoPasta} on:click={() => (trocandoPasta = !trocandoPasta)}>{trocandoPasta ? "Fechar" : "Mudar"}</button>
+        <div slot="mais">
+            {#if trocandoPasta}<div class="dentro campo"><MaterialFolderPicker label="settings.data_location" value={$dataPath} on:change={updateDataPath} /></div>{/if}
+        </div>
+    </AliancaCfgLinha>
+</AliancaCfgGrupo>
+<AliancaCfgGrupo titulo="Nuvem">
+    {#if !$providerConnections.churchApps || (!$special.churchAppsCloudOnly && !$cloudSyncData.enabled)}
+        <AliancaCfgLinha nome="Copiar para a nuvem" ajuste="nuvem" dica="Pelo ChurchApps"><button type="button" class="luz-bt" data-acao="nuvem-conectar" on:click={() => contentProviderConnect("churchApps")}>Conectar</button></AliancaCfgLinha>
+    {:else}
+        <AliancaCfgLinha nome="ChurchApps" ajuste="nuvem" dica={$cloudSyncData.team?.name || ""}>
+            {#if $cloudSyncData.enabled}<button type="button" class="luz-bt" data-acao="nuvem-agora" disabled={$statusIndicator === "syncing"} on:click={syncNow}>Atualizar</button>{/if}
+            <button type="button" class="luz-bt" data-acao="nuvem-desconectar" disabled={disconnecting} on:click={() => contentProviderConnect("churchApps")}>Desconectar</button>
+        </AliancaCfgLinha>
+        <AliancaCfgLinha nome="Manter igual em todos os computadores">
+            {#if $cloudSyncData.enabled && ($cloudSyncData.team?.count || 0) > 1}<button type="button" class="luz-bt" data-acao="nuvem-equipe" on:click={changeTeam}>Trocar a equipe</button>{/if}
+            {#key resetValue}<AliancaCfgChave rotulo="Manter igual em todos os computadores" acao="nuvem-ligar" ligada={!!$cloudSyncData.enabled} on:muda={(e) => toggleSync(e.detail)} />{/key}
+        </AliancaCfgLinha>
         {#if $cloudSyncData.enabled}
-            <MaterialButton icon="cloud_sync" disabled={$statusIndicator === "syncing"} on:click={syncNow}>
-                <T id="cloud.sync" />
-            </MaterialButton>
-        {/if}
-    </InputRow>
-
-    <InputRow arrow={$cloudSyncData.enabled}>
-        <InputRow style="flex: 1;">
-            {#key resetValue}
-                <MaterialToggleSwitch label="cloud.enable_sync" data={$cloudSyncData?.team?.name} checked={$cloudSyncData.enabled} style="flex: 1;" on:change={(e) => toggleSync(e.detail)} />
-            {/key}
-
-            {#if $cloudSyncData.enabled && ($cloudSyncData.team?.count || 0) > 1}
-                <MaterialButton variant="outlined" icon="people" on:click={changeTeam}><T id="cloud.change_team" /></MaterialButton>
-            {/if}
-        </InputRow>
-
-        <svelte:fragment slot="menu">
-            <MaterialTextInput label="settings.device_name" value={$cloudSyncData.deviceName || ""} on:change={(e) => updateCloudData("deviceName", e.detail)} />
-
-            <!-- changing team directly without toggling "Enable sync" off/on -->
-            <MaterialToggleSwitch label="cloud.read_only" title="cloud.readonly_tip" checked={$cloudSyncData.cloudMethod === "read_only"} defaultValue={false} on:change={(e) => updateCloudData("cloudMethod", e.detail ? "read_only" : "merge")} />
-
-            <!-- Documents/AliancaShow/Media -->
-            <!-- This should only be needed if no custom media management is already existing -->
-            <!-- Custom drives should work without as long as the path location is the same -->
+            <AliancaCfgLinha nome="Nome deste computador"><AliancaCfgCampo rotulo="Nome deste computador" acao="nuvem-nome" valor={$cloudSyncData.deviceName || ""} on:muda={(e) => updateCloudData("deviceName", e.detail)} /></AliancaCfgLinha>
+            <AliancaCfgLinha nome="Só receber" dica="O que mudar aqui não vai para os outros"><AliancaCfgChave rotulo="Só receber" acao="nuvem-so-ler" ligada={$cloudSyncData.cloudMethod === "read_only"} on:muda={(e) => updateCloudData("cloudMethod", e.detail ? "read_only" : "merge")} /></AliancaCfgLinha>
             <!-- Files in this folder will automatically be checked to find missing files -->
-            <MaterialToggleSwitch label="media.media_sync_folder" title="media.media_sync_folder_tip" style="width: 100%;" checked={$special.cloudSyncMediaFolder} defaultValue={false} on:change={toggleMediaFolder} />
+            <AliancaCfgLinha nome="Levar fotos e vídeos" dica="Junta os arquivos usados numa pasta só">
+                <AliancaCfgChave rotulo="Levar fotos e vídeos" acao="nuvem-midia" ligada={!!$special.cloudSyncMediaFolder} on:muda={toggleMediaFolder} />
+                <div slot="mais">
+                    {#if $special.cloudSyncMediaFolder}<div class="dentro campo"><MaterialFolderPicker label="media.media_sync_folder" value={mediaFolderPath} on:change={updateMediaFolderPath} allowEmpty={!nuvemPadrao(mediaFolderPath)} /></div>{/if}
+                </div>
+            </AliancaCfgLinha>
+            <AliancaCfgLinha nome="Voltar da cópia da nuvem"><button type="button" class="luz-bt" data-acao="nuvem-restaurar" disabled={$statusIndicator === "syncing"} on:click={restoreCloudBackupState}>Voltar</button></AliancaCfgLinha>
+        {/if}
+    {/if}
+    <!-- o Google Drive antigo do FreeShow: so para quem ja tinha a chave -->
+    {#if !$providerConnections.churchApps && validKeys}
+        <div class="dentro campo"><MaterialMediaPicker label="Google Drive" title="Import keys file" value="Trocar a chave" filter={{ name: "Key file", extensions: ["json"] }} icon="key" on:change={receiveKeysFile} allowEmpty /></div>
+        <AliancaCfgLinha nome="Usar o Google Drive"><AliancaCfgChave rotulo="Usar o Google Drive" acao="drive-usar" ligada={!$driveData.disabled} on:muda={(e) => toggleData(e.detail, "disabled", true)} /></AliancaCfgLinha>
+        <AliancaCfgLinha nome="Só receber do Drive"><AliancaCfgChave rotulo="Só receber do Drive" acao="drive-so-ler" ligada={!!$driveData.disableUpload} on:muda={(e) => toggleData(e.detail, "disableUpload")} /></AliancaCfgLinha>
+        <AliancaCfgLinha nome="Pasta do Drive"><AliancaCfgCampo rotulo="Pasta do Drive" acao="drive-pasta" valor={$driveData?.mainFolderId || ""} on:muda={(e) => updateValue(e.detail, "mainFolderId")} /></AliancaCfgLinha>
+    {/if}
+</AliancaCfgGrupo>
 
-            {#if $special.cloudSyncMediaFolder}
-                <MaterialFolderPicker label="media.media_sync_folder" value={mediaFolderPath} on:change={updateMediaFolderPath} allowEmpty={!mediaFolderPath.endsWith("Documents\\AliancaShow\\Media") && !mediaFolderPath.endsWith("Documents/AliancaShow/Media")} />
-            {/if}
-
-            <!-- <MaterialButton variant="outlined" icon="delete" on:click={deleteCloudData} red white>Delete cloud data</MaterialButton> -->
-
-            <MaterialButton variant="outlined" icon="import" disabled={$statusIndicator === "syncing"} on:click={restoreCloudBackupState}>
-                <p><T id="cloud.restore_weekly_backup" /></p>
-            </MaterialButton>
-        </svelte:fragment>
-    </InputRow>
-{/if}
-
-<!-- DEPRECATED: -->
-
-{#if !$providerConnections.churchApps && validKeys}
-    <MaterialMediaPicker label="Google API service account key" title="Import keys file" value="Update keys file" filter={{ name: "Key file", extensions: ["json"] }} icon="key" on:change={receiveKeysFile} allowEmpty />
-    <MaterialToggleSwitch label="Disable uploading data" checked={$driveData.disableUpload} defaultValue={false} on:change={(e) => toggleData(e.detail, "disableUpload")} />
-
-    <MaterialToggleSwitch label="cloud.enable" checked={!$driveData.disabled} defaultValue={true} on:change={(e) => toggleData(e.detail, "disabled", true)} />
-    <MaterialTextInput label="Set main folder manually{$driveData?.mainFolderId ? `<span style="margin-left: 10px;font-size: 0.7em;opacity: 0.5;color: var(--text);">drive.google.com/drive/folders/</span>` : ''}" value={$driveData?.mainFolderId || ""} on:change={(e) => updateValue(e.detail, "mainFolderId")} />
-{/if}
+<style>
+    .dentro {
+        border-top: 1px solid var(--luz-linha);
+        padding-left: 12px;
+    }
+    .campo {
+        padding: 8px 12px 8px 16px;
+    }
+</style>

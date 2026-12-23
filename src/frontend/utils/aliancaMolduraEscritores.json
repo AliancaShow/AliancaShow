@@ -2,186 +2,107 @@
     "portas": {
         "components/context/aliancaMenusEditar.ts": {
             "classe": "gesto: botao direito (Editar na linha de show da biblioteca)",
-            "chamadas": [
-                "\"edit\", \"botao-direito\""
-            ]
+            "chamadas": ["\"edit\", \"botao-direito\""]
         },
         "components/context/menuClick.ts": {
             "classe": "gesto: botao direito (Editar e abrir em Mostrar) e paginas do menu",
-            "chamadas": [
-                "\"settings\", \"botao-de-pagina\"",
-                "\"edit\", \"botao-direito\"",
-                "\"edit\", \"botao-direito\"",
-                "\"edit\", \"botao-direito\"",
-                "\"edit\", \"botao-direito\"",
-                "\"edit\", \"botao-direito\"",
-                "\"edit\", \"botao-direito\"",
-                "\"edit\", \"botao-direito\"",
-                "\"settings\", \"botao-de-pagina\"",
-                "\"stage\", \"botao-de-pagina\"",
-                "\"settings\", \"botao-de-pagina\"",
-                "\"show\", \"botao-direito\"",
-                "\"show\", \"botao-direito\""
-            ]
+            "chamadas": ["\"settings\", \"botao-de-pagina\"", "\"edit\", \"botao-direito\"", "\"edit\", \"botao-direito\"", "\"edit\", \"botao-direito\"", "\"edit\", \"botao-direito\"", "\"edit\", \"botao-direito\"", "\"edit\", \"botao-direito\"", "\"edit\", \"botao-direito\"", "\"settings\", \"botao-de-pagina\"", "\"stage\", \"botao-de-pagina\"", "\"settings\", \"botao-de-pagina\"", "\"show\", \"botao-direito\"", "\"show\", \"botao-direito\""]
         },
         "components/drawer/info/ScriptureInfo.svelte": {
             "classe": "gesto: botao de pagina",
-            "chamadas": [
-                "\"settings\", \"botao-de-pagina\"",
-                "\"edit\", \"botao-de-pagina\""
-            ]
+            "chamadas": ["\"settings\", \"botao-de-pagina\"", "\"edit\", \"botao-de-pagina\""]
         },
         "components/edit/tools/SlideStyle.svelte": {
             "classe": "gesto: botao de pagina (editar o modelo)",
-            "chamadas": [
-                "\"edit\", \"botao-de-pagina\"",
-                "\"edit\", \"botao-de-pagina\""
-            ]
+            "chamadas": ["\"edit\", \"botao-de-pagina\"", "\"edit\", \"botao-de-pagina\""]
         },
         "components/main/AliancaCorpoPagina.svelte": {
             "classe": "gesto: botao Fechar do cabecalho das paginas do menu (volta a Mostrar ou a Editar, de onde veio)",
-            "chamadas": [
-                "\"edit\", \"voltar-de-pagina\"",
-                "\"show\", \"voltar-de-pagina\""
-            ]
+            "chamadas": ["\"edit\", \"voltar-de-pagina\"", "\"show\", \"voltar-de-pagina\""]
         },
         "components/main/AliancaMenuApp.svelte": {
             "classe": "gesto: menu do app",
-            "chamadas": [
-                "p, \"menu-app\""
-            ]
-        },
-        "components/main/AliancaModeloBiblia.svelte": {
-            "classe": "gesto: botao Editar modelo da Biblia (cabecalho da biblioteca, cabine-5)",
-            "chamadas": [
-                "\"edit\", \"botao-de-pagina\""
-            ]
+            "chamadas": ["p, \"menu-app\""]
         },
         "components/main/AliancaOrigemModelo.svelte": {
             "classe": "gesto: clique numa etiqueta da linha de origem abre o modelo no Editar (cabine 6, V1)",
-            "chamadas": [
-                "\"edit\", \"botao-de-pagina\""
-            ]
+            "chamadas": ["\"edit\", \"botao-de-pagina\""]
         },
         "components/main/AliancaSirvoPilula.svelte": {
             "classe": "gesto: pilula Sirvo",
-            "chamadas": [
-                "\"settings\", \"pilula-sirvo\""
-            ]
+            "chamadas": ["\"settings\", \"pilula-sirvo\""]
         },
         "components/main/AliancaTelaoPilula.svelte": {
             "classe": "gesto: pilula do telao (abrir Configuracoes; e o item Editar visuais do Visual, cabine 6)",
-            "chamadas": [
-                "\"settings\", \"pilula-telao\"",
-                "\"settings\", \"botao-de-pagina\""
-            ]
+            "chamadas": ["\"settings\", \"pilula-telao\"", "\"settings\", \"botao-de-pagina\""]
         },
         "components/main/AliancaTopo.svelte": {
             "classe": "gesto: segmentado Mostrar | Editar",
-            "chamadas": [
-                "\"show\", \"segmentado\"",
-                "\"edit\", \"segmentado\""
-            ]
+            "chamadas": ["\"show\", \"segmentado\"", "\"edit\", \"segmentado\""]
         },
         "components/main/StatusIndicator.svelte": {
             "classe": "gesto: botao de pagina",
-            "chamadas": [
-                "\"settings\", \"botao-de-pagina\""
-            ]
+            "chamadas": ["\"settings\", \"botao-de-pagina\""]
         },
         "components/main/popups/MetadataDisplay.svelte": {
             "classe": "gesto: botao de pagina (popup)",
-            "chamadas": [
-                "\"edit\", \"popup\""
-            ]
+            "chamadas": ["\"edit\", \"popup\""]
         },
         "components/main/popups/OutputSelector.svelte": {
             "classe": "gesto: botao de pagina (popup)",
-            "chamadas": [
-                "\"settings\", \"popup\""
-            ]
+            "chamadas": ["\"settings\", \"popup\""]
         },
         "components/main/popups/SelectStageLayout.svelte": {
             "classe": "gesto: botao de pagina (popup)",
-            "chamadas": [
-                "\"stage\", \"popup\""
-            ]
+            "chamadas": ["\"stage\", \"popup\""]
         },
         "components/main/popups/SelectStyle.svelte": {
             "classe": "gesto: botao de pagina (popup)",
-            "chamadas": [
-                "\"settings\", \"popup\""
-            ]
+            "chamadas": ["\"settings\", \"popup\""]
         },
         "components/main/popups/TemplateInfo.svelte": {
             "classe": "gesto: botao de pagina (popup)",
-            "chamadas": [
-                "\"settings\", \"popup\"",
-                "\"edit\", \"popup\""
-            ]
+            "chamadas": ["\"settings\", \"popup\"", "\"edit\", \"popup\""]
         },
         "components/main/popups/TemplateStyleOverrides.svelte": {
             "classe": "gesto: botao de pagina (popup)",
-            "chamadas": [
-                "\"edit\", \"popup\""
-            ]
+            "chamadas": ["\"edit\", \"popup\""]
         },
         "components/output/preview/MultiOutputs.svelte": {
             "classe": "gesto, morre com o arquivo",
-            "chamadas": [
-                "\"settings\", \"botao-de-pagina\""
-            ]
-        },
-        "components/settings/SettingsTabs.svelte": {
-            "classe": "gesto, morre com o arquivo (fatia 4)",
-            "chamadas": [
-                "\"show\", \"voltar-de-pagina\""
-            ]
+            "chamadas": ["\"settings\", \"botao-de-pagina\""]
         },
         "components/show/ListaFaixa.svelte": {
             "classe": "gesto: botao de pagina (Editar modelo, na faixa da Apresentacao da Lista do Sirvo)",
-            "chamadas": [
-                "\"edit\", \"botao-de-pagina\""
-            ]
+            "chamadas": ["\"edit\", \"botao-de-pagina\""]
         },
         "components/stage/StageLayout.svelte": {
             "classe": "gesto: botao de pagina",
-            "chamadas": [
-                "\"settings\", \"botao-de-pagina\""
-            ]
+            "chamadas": ["\"settings\", \"botao-de-pagina\""]
         },
         "utils/aliancaBiblioteca.ts": {
             "classe": "gesto: Editar da biblioteca",
-            "chamadas": [
-                "\"edit\", \"biblioteca-editar\""
-            ]
+            "chamadas": ["\"edit\", \"biblioteca-editar\""]
         },
         "utils/aliancaChamadas.ts": {
             "classe": "gesto: botao Salvar e ajustar da chamada (Chamadas, coluna No ar) abre a sobreposicao no Editar",
-            "chamadas": [
-                "\"edit\", \"biblioteca-editar\""
-            ]
+            "chamadas": ["\"edit\", \"biblioteca-editar\""]
+        },
+        "utils/aliancaGaleriaAcoes.ts": {
+            "classe": "gesto: botao Editar da galeria de modelos e o ‹ Voltar do cabecalho do modelo (leva 44)",
+            "chamadas": ["\"edit\", \"botao-de-pagina\"", "\"show\", \"voltar-de-pagina\"", "\"settings\", \"voltar-de-pagina\""]
         },
         "utils/aliancaModelosRetorno.ts": {
             "classe": "gesto: abas Slides | Retorno de Modelos (Editar e a pagina Modelos de retorno) e o lapis do modelo do retorno em Telas (25/nov, aprovo papeis-saida)",
-            "chamadas": [
-                "\"stage\", \"botao-de-pagina\"",
-                "\"edit\", \"botao-de-pagina\""
-            ]
+            "chamadas": ["\"stage\", \"botao-de-pagina\"", "\"edit\", \"botao-de-pagina\""]
         },
         "utils/aliancaPilula.ts": {
             "classe": "gesto: chips que levam a Mostrar",
-            "chamadas": [
-                "\"show\", \"chip\""
-            ]
+            "chamadas": ["\"show\", \"chip\""]
         },
         "utils/aliancaSpotlight.ts": {
             "classe": "gesto: busca Spotlight (Ctrl+K): Configuracoes, Telas e abrir o que vive em Mostrar quando a busca abre numa pagina do menu",
-            "chamadas": [
-                "\"show\", \"spotlight\"",
-                "\"settings\", \"spotlight\"",
-                "\"stage\", \"spotlight\""
-            ]
+            "chamadas": ["\"show\", \"spotlight\"", "\"settings\", \"spotlight\"", "\"stage\", \"spotlight\""]
         }
     },
     "retirados": {

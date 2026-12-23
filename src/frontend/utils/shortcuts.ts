@@ -1,3 +1,4 @@
+import { gravarCampoAberto } from "./aliancaCampoAberto"
 import { get } from "svelte/store"
 import { emDesvio, recusarNoModo, soRetornoLigado, suspenderDesvio } from "./aliancaSoRetorno"
 import { OUTPUT } from "../../types/Channels"
@@ -56,7 +57,7 @@ const ctrlKeys = {
             return a
         }),
     o: () => (teclaIgnorada({ key: "o", ctrlKey: true }) ? null : toggleOutputs()),
-    s: () => save(),
+    s: () => gravarCampoAberto(() => save(), { devolver: true }),
     y: () => (redo(), atualizarCaixasDaLista()),
     z: () => (undo(), atualizarCaixasDaLista()),
     "?": () => activePopup.set("shortcuts")

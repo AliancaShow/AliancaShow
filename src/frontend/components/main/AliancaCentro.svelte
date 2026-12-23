@@ -49,6 +49,10 @@
         min-height: 0;
         overflow: auto;
         scroll-behavior: smooth;
+        margin: 0 8px 8px;
+        border-radius: var(--luz-raio-botao);
+        background: var(--luz-poco);
+        box-shadow: var(--luz-poco-sombra);
     }
     .numero {
         position: absolute;

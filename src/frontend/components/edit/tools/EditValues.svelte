@@ -6,6 +6,8 @@
     import { linhaSoDeNumeros } from "../../../utils/aliancaCampoNumeroLogica"
     import { idDoInput, linhasFiltradas, secoesDoGrupo, type Grupo, type MapaGrupos } from "../../../utils/aliancaEditorLogica"
     import { timelineAtiva } from "../../../utils/aliancaModo"
+    import { ajustesDoPainel, pedidoDeAjuste } from "../../../utils/aliancaEditarAjustes"
+    import type { Ajuste, PlanoDeAjustes } from "../../../utils/aliancaEditarAjustesLogica"
     import { resumoDaSecao, resumoDoGrupo } from "../../../utils/aliancaResumoSecao"
     import { throttle } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
@@ -41,6 +43,9 @@
     export let fixas: string[] = []
     // cabine 4: de que tipo e a caixa (text, media, item...): a chave do bloco aberto/recolhido que o operador deixou, guardada entre aberturas do app
     export let escopo = ""
+
+    // leva 44: painel "so o que esta em uso": as fixas sempre a vista, cada ajuste vira uma linha com valor e ×, e o resto entra por "Adicionar ajuste"
+    export let plano: PlanoDeAjustes | null = null
 
     function getValue(input: EditInput, _updater: any = null) {
         if (!item) return ""
@@ -246,6 +251,7 @@
         const id = entrada.id
         sections[id].inputs.forEach((inputRow, rowIndex) => {
             inputRow.forEach((input) => {
+                if (entrada.ids && !entrada.ids.includes(idDoInput(input))) return
                 const customDefaultValue = sections[id].defaultValues?.[rowIndex]
                 if (isDefaultValue(input, customDefaultValue)) return
 
@@ -274,13 +280,17 @@
     // O bloco que o operador abriu AGORA nao fecha sozinho quando o valor volta ao padrao (arrasto da regua ate 0): vale ate ele fechar o bloco
     // ou trocar de selecao. So o estado vindo do armazenamento passa pela regra "so aberto com o recurso ligado".
     let abertosAgora = new Set<string>()
+    // leva 44: ajustes que o operador acabou de adicionar (ficam a vista mesmo com o valor padrao, ate trocar de selecao ou tocar no ×)
+    let adicionados = new Set<string>()
     let selecaoAnterior = ""
     $: selecao = JSON.stringify([$activeEdit?.type, $activeEdit?.id, $activeEdit?.slide, $activeEdit?.items, $activeStage?.id, $activeStage?.items])
     $: if (selecao !== selecaoAnterior) {
         selecaoAnterior = selecao
         abertosAgora = new Set()
+        adicionados = new Set()
     }
     function blocoEstaAberto(entrada: Entrada, mudou: boolean, _estado: any = null, _agora: any = null): boolean {
+        if (entrada.ajuste) return abertosAgora.has(entrada.chave)
         const semCabecalho = entrada.id === "default" && !entrada.rotulo
         if (semCabecalho || entrada.fixa || entrada.section.alwaysOpen) return true
         const padrao = grupos ? abertoPorPadrao(entrada.grupo || null) : mudou
@@ -311,7 +321,7 @@
     }
 
     // lista unica que o {#each} desenha: sem `grupos` sao as secoes de hoje; com `grupos`, a vista + cabecalhos Mais/Avancado
-    type Entrada = { chave: string; id: string; section: EditBoxSection; linhas: EditInput[][]; ids: string[] | null; fixa: boolean; rotulo?: string; semReset: boolean; cabecalho?: Grupo; grupo?: Grupo }
+    type Entrada = { chave: string; id: string; section: EditBoxSection; linhas: EditInput[][]; ids: string[] | null; fixa: boolean; rotulo?: string; semReset: boolean; cabecalho?: Grupo; grupo?: Grupo; ajuste?: Ajuste }
 
     // Mais e Avancado: o cabecalho tambem guarda a escolha (nasce recolhido)
     $: gruposAbertos = { mais: blocoAberto($blocos, chaveDoBloco(escopo || type, "grupo:mais"), false), avancado: blocoAberto($blocos, chaveDoBloco(escopo || type, "grupo:avancado"), false) }
@@ -333,7 +343,64 @@
         }
         return lista
     }
-    $: entradas = montarEntradas(sections, grupos, fixas, gruposAbertos)
+    $: entradas = plano ? entradasDoPlano(plano, sections, adicionados, { styles, item, customValues }) : montarEntradas(sections, grupos, fixas, gruposAbertos)
+
+    // ----- leva 44: so o que esta em uso -----
+    const campos = (secao: string, ids: string[] | null) => (sections[secao]?.inputs || []).flat().filter((i) => !i.hidden && (!ids || ids.includes(idDoInput(i))))
+    const emUso = (a: Ajuste) => !sections[a.secao]?.noReset && !!hasChangedValues(a.secao, null, a.ids)
+    function entradasDoPlano(p: PlanoDeAjustes, secoes: { [key: string]: EditBoxSection }, postos: Set<string>, _updater: any): Entrada[] {
+        const linhasDe = (secao: string, ids: string[] | null) => linhasFiltradas(secoes[secao].inputs, ids)
+        const daVista = p.fixas.filter((f) => secoes[f.secao]).map((f) => ({ chave: "vista:" + f.secao, id: f.secao, section: secoes[f.secao], linhas: linhasDe(f.secao, f.ids), ids: f.ids, fixa: true, semReset: true, grupo: "vista" as Grupo }))
+        const usados = p.ajustes.filter((a) => secoes[a.secao] && campos(a.secao, a.ids).length && (postos.has(a.chave) || emUso(a)))
+        return [...daVista, ...usados.map((a) => ({ chave: a.chave, id: a.secao, section: secoes[a.secao], linhas: linhasDe(a.secao, a.ids), ids: a.ids, fixa: false, semReset: false, rotulo: a.rotulo, ajuste: a }))]
+    }
+    // a lista do "Adicionar ajuste" (um botao so para os dois paineis) mora num store: aqui se publica e se atende
+    $: if (plano) publicarAjustes(plano, entradas)
+    let publicado = ""
+    function publicarAjustes(p: PlanoDeAjustes, lista: Entrada[]) {
+        const naTela = new Set(lista.map((e) => e.chave))
+        const nova = p.ajustes.filter((a) => campos(a.secao, a.ids).length).map((a) => ({ origem: type, chave: a.chave, rotulo: a.rotulo, grupo: a.grupo, emUso: naTela.has(a.chave) }))
+        const chave = JSON.stringify(nova)
+        if (chave === publicado) return
+        publicado = chave
+        ajustesDoPainel.update((l) => ({ ...l, [type]: nova }))
+    }
+    onDestroy(() => plano && ajustesDoPainel.update((l) => ({ ...l, [type]: [] })))
+    $: if (plano && $pedidoDeAjuste?.origem === type) atenderPedido($pedidoDeAjuste.chave)
+    function atenderPedido(chave: string) {
+        pedidoDeAjuste.set(null)
+        const a = plano?.ajustes.find((x) => x.chave === chave)
+        if (!a) return
+        adicionados = new Set([...adicionados, chave])
+        abertosAgora = new Set([...abertosAgora, chave])
+        // ajuste que e um recurso (contorno, sombra...) ou uma chave unica ja entra ligado
+        if (a.ids === null && sections[a.secao].expandAutoValue) return poeValoresBase(a.secao)
+        const so = campos(a.secao, a.ids)
+        if (so.length === 1 && so[0].type === "checkbox" && !getValue(so[0])) changed({ detail: true }, so[0], a.secao)
+    }
+    function tirarAjuste(entrada: Entrada, mudou: boolean) {
+        adicionados.delete(entrada.chave)
+        adicionados = adicionados
+        abertosAgora.delete(entrada.chave)
+        abertosAgora = abertosAgora
+        if (mudou) resetSection(entrada)
+    }
+    function alternarAjuste(entrada: Entrada) {
+        if (abertosAgora.has(entrada.chave)) abertosAgora.delete(entrada.chave)
+        else abertosAgora.add(entrada.chave)
+        abertosAgora = abertosAgora
+    }
+    /** o valor da linha recolhida: numero com unidade, nome da opcao ou a cor */
+    function valorDoAjuste(entrada: Entrada, _updater: any = null): { texto: string; cor: string } {
+        const lista = campos(entrada.id, entrada.ids)
+        const cor = lista.find((i) => i.type === "color" && getValue(i))
+        const primeiro = lista.find((i) => i.type !== "color" && i.type !== "checkbox") || lista[0]
+        let texto = ""
+        if (primeiro?.type === "number") texto = `${Math.round(Number(getValue(primeiro)) * 100) / 100}${primeiro.multiplier ? "" : primeiro.extension || ""}`
+        else if (primeiro?.type === "dropdown") texto = translateText(getOptions(getValues(primeiro).options).find((o) => o.value === getValue(primeiro))?.label || "")
+        else if (primeiro?.type === "checkbox") texto = getValue(primeiro) ? "Ligado" : "Desligado"
+        return { texto, cor: cor ? String(getValue(cor)) : "" }
+    }
 
     // "•" no cabecalho do grupo fechado quando algo dentro dele foi mudado (nao abre o grupo)
     function grupoAlterado(g: Grupo, _updater: any = null) {
@@ -404,7 +471,7 @@
     })
 </script>
 
-<div class="tools">
+<div class="tools" class:plano={!!plano} data-painel={plano ? type : null}>
     {#each entradas as entrada (entrada.chave)}
         {#if entrada.cabecalho}
             <div class="section grupo">
@@ -419,12 +486,23 @@
             {@const id = entrada.id}
             {@const section = entrada.section}
             {@const hasChanged = section.noReset || entrada.semReset ? false : !!hasChangedValues(id, { styles, item }, entrada.ids)}
-            {@const comCabecalho = id !== "default" || !!entrada.rotulo}
+            {@const comCabecalho = plano ? !!entrada.ajuste : id !== "default" || !!entrada.rotulo}
             {@const expanded = blocoEstaAberto(entrada, hasChanged, $blocos, abertosAgora)}
             {@const travado = !!(section.alwaysOpen || entrada.fixa)}
 
-            <div class="section luz-bloco" class:filho={!!entrada.grupo && entrada.grupo !== "vista"} data-acao="bloco" data-bloco={entrada.chave}>
-                {#if comCabecalho}
+            <div class="section luz-bloco" class:filho={!!entrada.grupo && entrada.grupo !== "vista"} class:uso={!!entrada.ajuste} class:aberto={expanded} data-acao="bloco" data-bloco={entrada.chave}>
+                {#if entrada.ajuste}
+                    {@const v = valorDoAjuste(entrada, { styles, item, customValues })}
+                    <div class="usoCab">
+                        <button type="button" class="usoNome" tabindex="-1" data-acao="bloco-cabecalho" aria-expanded={expanded} on:click={() => alternarAjuste(entrada)}>
+                            <span>{entrada.rotulo}</span>
+                            {#if !expanded}<small data-acao="secao-resumo"
+                                    >{#if v.cor}<i style="background: {v.cor};"></i>{/if}{v.texto}</small
+                                >{/if}
+                        </button>
+                        <button type="button" class="luz-ic" tabindex="-1" data-acao="ajuste-tirar" data-title="Tirar este ajuste" aria-label="Tirar {entrada.rotulo}" on:click={() => tirarAjuste(entrada, hasChanged)}>×</button>
+                    </div>
+                {:else if comCabecalho}
                     <div class="title">
                         <div class="luz-sec{travado ? '' : ' dob'}" role="button" tabindex="-1" data-acao="bloco-cabecalho" aria-expanded={expanded} on:click={() => !travado && alternarBloco(entrada, expanded, hasChanged)} on:keydown={(e) => !travado && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), alternarBloco(entrada, expanded, hasChanged))}>
                             {#if !travado}
@@ -482,17 +560,7 @@
                                                 </p>
                                             {:else if input.type === "color"}
                                                 <!-- cabine 27/nov: as cores do editor no padrao dos campos da pele Luz (rotulo em cima, paleta presa ao campo) -->
-                                                <AliancaCampoCor
-                                                    label={values.label}
-                                                    {value}
-                                                    defaultValue={section.noReset || typeof input.value !== "string" ? null : input.value}
-                                                    allowGradients={!!values.allowGradients}
-                                                    allowOpacity={!!values.allowOpacity}
-                                                    allowEmpty={!!values.allowEmpty}
-                                                    disabled={!!values.disabled}
-                                                    style={values.style || ""}
-                                                    on:change={(e) => changed(e, input, id)}
-                                                />
+                                                <AliancaCampoCor label={values.label} {value} defaultValue={section.noReset || typeof input.value !== "string" ? null : input.value} allowGradients={!!values.allowGradients} allowOpacity={!!values.allowOpacity} allowEmpty={!!values.allowEmpty} disabled={!!values.disabled} style={values.style || ""} on:change={(e) => changed(e, input, id)} />
                                             {:else if input.type === "number"}
                                                 <AliancaCampoNumero
                                                     {...values}
@@ -528,6 +596,70 @@
         flex-direction: column;
         /* gap: 5px; */
         gap: 2px;
+    }
+
+    /* leva 44: os dois paineis (texto e caixa) dividem a mesma coluna do EditTools: a ordem e fixas do texto, fixas da caixa, ajustes em uso */
+    .tools.plano {
+        display: contents;
+    }
+    .plano .section {
+        order: 1;
+    }
+    .plano[data-painel="item"] .section {
+        order: 2;
+    }
+    .plano .section.uso {
+        order: 4;
+    }
+    .uso {
+        border-radius: var(--luz-raio-botao);
+        background: var(--luz-campo);
+    }
+    .usoCab {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding-right: 4px;
+    }
+    .usoNome {
+        flex: 1;
+        min-width: 0;
+        height: 36px;
+        padding: 0 4px 0 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 0;
+        border-radius: var(--luz-raio-botao);
+        background: transparent;
+        color: var(--luz-texto);
+        font: inherit;
+        font-size: 13px;
+        text-align: left;
+        cursor: pointer;
+    }
+    .usoNome span {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .usoNome small {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--luz-mudo);
+        font-variant-numeric: tabular-nums;
+    }
+    .usoNome i {
+        width: 14px;
+        height: 14px;
+        border-radius: var(--luz-raio-selo);
+        box-shadow: inset 0 0 0 1px var(--luz-borda-forte);
+    }
+    .uso.aberto .luz-corpo {
+        padding: 0 8px 8px;
     }
 
     /* C4: titulo de secao = rotulo em caixa alta + fio (o visual e o .luz-sec de global.css); aqui so a seta que gira */

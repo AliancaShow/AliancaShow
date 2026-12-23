@@ -9,6 +9,7 @@
     import { clone } from "../../helpers/array"
     import { history } from "../../helpers/history"
     import { getResolution } from "../../helpers/output"
+    import { verEmTela } from "../../../utils/aliancaEditarEstado"
     import { saidaDoEditor } from "../../../utils/aliancaSaidaDoEditorLogica"
     import { getStyles } from "../../helpers/style"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
@@ -41,7 +42,7 @@
 
     let width = 0
     let height = 0
-    $: resolution = getResolution(null, { $outputs, $styles }, false, saidaDoEditor($outputs, $special?.aliancaSaidaPrincipal))
+    $: resolution = getResolution(null, { $outputs, $styles }, false, $verEmTela || saidaDoEditor($outputs, $special?.aliancaSaidaPrincipal))
 
     let ratio = 1
 

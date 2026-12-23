@@ -1,9 +1,8 @@
 <script lang="ts">
-    // Leiaute v2, centro de Mostrar: o cabecalho de 48 px (item aberto, "depois: ..."). Leva 43: o selo "AO VIVO" saiu (a borda vermelha do slide e a coluna NO AR ja dizem).
-    // Leva F (F1): a dica fixa saiu; no lugar, o "?" com a folha dos atalhos (montada da mesma tabela que o teclado usa). O selo "rascunho"
-    // (categoria "Novas do Sirvo"), o sinal das notas e o ponto laranja quando a origem das saidas tem problema (abre o ⋮, que tem "Saídas e
-    // modelos"). F2: tamanho dos slides e modo de ver. F4: "Organizar partes desta música" vem do ⋮.
-    import { activeProject, activeShow, outputs, projects, shows, showsCache, special, stageShows, styles, templates } from "../../stores"
+    // Leva 44: o cabecalho do centro tem o nome do que esta aberto, a segunda lingua (EN) e o ⋯. Tamanho dos slides, modo de ver, atalhos, notas,
+    // linha do tempo, organizar partes, saidas e modelos moram no ⋯ (AliancaCentroMais). Os selos "rascunho" e "nota" e o ponto laranja (problema
+    // no modelo de alguma saida) so aparecem quando ha o que dizer.
+    import { activeShow, outputs, shows, showsCache, special, stageShows, styles, templates } from "../../stores"
     import { folhaDeAtalhos } from "../../utils/aliancaMostrarLogica"
     import { abrirOrganizarPartes } from "../../utils/aliancaPartesLote"
     import { CATEGORIA_NOVAS } from "../../utils/aliancaSirvoMusicas"
@@ -12,8 +11,8 @@
     import { linhaDeOrigem, visualAtivo } from "../../utils/aliancaVisualLogica"
     import { getFileName, removeExtension } from "../helpers/media"
     import AliancaCentroMais from "./AliancaCentroMais.svelte"
-    import AliancaCentroVista from "./AliancaCentroVista.svelte"
     import AliancaJanelinha from "./AliancaJanelinha.svelte"
+    import AliancaLinguaPilula from "./AliancaLinguaPilula.svelte"
     import AliancaNotasShow from "./AliancaNotasShow.svelte"
 
     export let automatico = 6
@@ -27,9 +26,6 @@
     }
 
     $: atual = nomeDe($activeShow as any, $shows)
-    $: lista = ($activeProject ? $projects[$activeProject]?.shows || [] : []).filter((a) => typeof a === "object")
-    $: indice = typeof $activeShow?.index === "number" ? $activeShow.index : lista.findIndex((a) => a.id === $activeShow?.id)
-    $: proximo = nomeDe(lista.slice(indice + 1).find((a) => a.type !== "section") as any, $shows)
     $: showId = $activeShow?.id && ($activeShow.type || "show") === "show" ? $activeShow.id : ""
     $: rascunho = !!showId && ($shows as any)[showId]?.category === CATEGORIA_NOVAS
     $: aberto = showId ? $showsCache[showId] : undefined
@@ -44,11 +40,10 @@
     let notasAbertas = false
     let atalhosAbertos = false
     let cab: HTMLElement
-    let botaoAtalhos: HTMLElement
     let folha = folhaDeAtalhos(new Set())
     function abrirAtalhos() {
         folha = folhaDeAtalhos(teclasOcupadasAgora())
-        atalhosAbertos = !atalhosAbertos
+        atalhosAbertos = true
     }
 </script>
 
@@ -56,16 +51,14 @@
     <span class="item">{atual || "Nenhum item aberto"}</span>
     {#if rascunho}<span class="selo" data-acao="selo-rascunho" data-title="Rascunho vindo do Sirvo (categoria Novas do Sirvo)">rascunho</span>{/if}
     {#if temNota}<button type="button" class="selo nota" data-acao="selo-nota" data-title="Esta música tem notas: abrir" tabindex="-1" on:mousedown|preventDefault on:click={() => (notasAbertas = true)}>nota</button>{/if}
-    {#if atual}<span class="depois">depois: {proximo || "—"}</span>{/if}
     <span class="vao"></span>
-    {#if showId}<AliancaCentroVista {automatico} {largura} />{/if}
-    <button type="button" class="ajuda" class:aberto={atalhosAbertos} data-acao="centro-atalhos" data-title="Atalhos desta tela" aria-label="Atalhos desta tela" tabindex="-1" bind:this={botaoAtalhos} on:mousedown|preventDefault on:click={abrirAtalhos}>?</button>
-    {#if problemaNaOrigem}<button type="button" class="ponto" data-acao="origem-aviso" data-title="Problema no modelo de alguma saída: ver em ⋮ › Saídas e modelos" aria-label="Problema no modelo de alguma saída" tabindex="-1" on:mousedown|preventDefault on:click={() => (maisAberto = true)}></button>{/if}
-    <AliancaCentroMais bind:aberto={maisAberto} on:notas={() => (notasAbertas = true)} on:organizar={() => showId && abrirOrganizarPartes([showId])} />
+    {#if problemaNaOrigem}<button type="button" class="ponto" data-acao="origem-aviso" data-title="Problema no modelo de alguma saída: ver em Saídas e modelos" aria-label="Problema no modelo de alguma saída" tabindex="-1" on:mousedown|preventDefault on:click={() => (maisAberto = true)}></button>{/if}
+    <AliancaLinguaPilula />
+    <AliancaCentroMais bind:aberto={maisAberto} {automatico} {largura} on:notas={() => (notasAbertas = true)} on:atalhos={abrirAtalhos} on:organizar={() => showId && abrirOrganizarPartes([showId])} />
 </div>
 
 <AliancaNotasShow ancora={cab} bind:aberto={notasAbertas} />
-<AliancaJanelinha ancora={botaoAtalhos} bind:aberto={atalhosAbertos} larguraMin={380} acao="folha-atalhos" soltarEsc>
+<AliancaJanelinha cortina ancora={cab} bind:aberto={atalhosAbertos} larguraMin={380} acao="folha-atalhos">
     <div class="folha">
         <div class="tit">Atalhos do Mostrar</div>
         {#each folha as l}
@@ -81,21 +74,15 @@
         flex-shrink: 0;
         display: flex;
         align-items: center;
-        gap: 12px;
-        padding: 0 12px 0 16px;
-        border-bottom: 1px solid var(--luz-linha);
+        gap: 8px;
+        padding: 0 8px 0 16px;
     }
     .item {
-        font-size: 17px;
-        font-weight: 600;
+        font-size: 15px;
+        font-weight: 650;
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .depois {
-        color: var(--luz-mudo);
-        font-size: 13px;
         white-space: nowrap;
     }
     .selo {
@@ -110,7 +97,7 @@
         box-shadow: inset 0 0 0 1px var(--luz-linha);
         color: var(--luz-mudo);
         font: inherit;
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 600;
     }
     .selo.nota {
@@ -122,25 +109,6 @@
     }
     .vao {
         margin-left: auto;
-    }
-    .ajuda {
-        width: 28px;
-        height: 28px;
-        flex-shrink: 0;
-        border: 0;
-        border-radius: var(--luz-raio-botao);
-        background: transparent;
-        box-shadow: inset 0 0 0 1px var(--luz-linha);
-        color: var(--luz-mudo);
-        font: inherit;
-        font-size: 13px;
-        font-weight: 700;
-        cursor: pointer;
-    }
-    .ajuda:hover,
-    .ajuda.aberto {
-        background: var(--luz-campo);
-        color: var(--luz-texto);
     }
     .ponto {
         width: 12px;
@@ -170,7 +138,7 @@
         display: grid;
         grid-template-columns: 150px 1fr;
         gap: 10px;
-        font-size: 12.5px;
+        font-size: 13px;
         line-height: 1.35;
     }
     .k {
@@ -182,7 +150,7 @@
     }
     .obs {
         margin-top: 4px;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
     }
 </style>

@@ -169,3 +169,14 @@ export function estadoDaSaida(s: SaidaComConteudo, janelasLigadas: boolean): "" 
     if (s.enabled === false) return ""
     return janelasLigadas && temConteudoNoAr(s) ? "ar" : "ligada"
 }
+
+/**
+ * Leva 44: mexer na saida desta tela agora apareceria para alguem? Mais larga que "ar": o retorno nao guarda o que mostra em `out` (basta estar
+ * ligado com as janelas), a tela sem janela (NDI) segue mandando com as janelas desligadas, e quem transmite pela internet esta sempre no ar.
+ */
+export function telaTrava(s: (SaidaComConteudo & { stageOutput?: any; rtmpData?: any; webrtcData?: any }) | null | undefined, janelasLigadas: boolean): boolean {
+    if (!s || s.enabled === false) return false
+    if (s.rtmpData?.streaming || s.webrtcData?.streaming) return true
+    if (s.stageOutput) return janelasLigadas || !!s.invisible
+    return (janelasLigadas || !!s.invisible) && temConteudoNoAr(s)
+}

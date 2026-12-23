@@ -304,9 +304,6 @@ try {
     const vao = await j.ev(`return document.querySelectorAll('.avisoLugar').length`)
     ok("F sem o lugar vazio do aviso do Sirvo", vao === 0, "avisoLugar=" + vao)
 
-    // ---- G: Outras telas lado a lado ----
-    const outras = await j.ev(`const g=document.querySelector('[data-acao=outras-telas-grade]'); return g ? g.querySelectorAll('.prev').length : -1`)
-    console.log("     previas em Outras telas:", outras, "(-1 = secao recolhida ou so uma saida)")
     await foto("g-mostrar")
 } catch (e) {
     ok("sem excecao", false, String(e?.stack || e))

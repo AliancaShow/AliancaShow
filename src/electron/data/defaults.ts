@@ -53,7 +53,7 @@ export const defaultSettings: { [key in SaveListSettings]: any } = {
     drawerTabsData: {},
     drawer: { height: 300, stored: null },
     // leiaute v2: larguras da esquerda e da direita e altura da biblioteca (aliancaTelaEstado.ts)
-    aliancaTela: { esq: 280, dir: 330, bib: 260 },
+    aliancaTela: { esq: 320, dir: 460, bib: 316 },
     language: null,
     labelsDisabled: false,
     groupNumbers: true,

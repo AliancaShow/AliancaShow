@@ -43,11 +43,14 @@ describe("leva J: caminhos que escolhem ou movem a janela de uma saida", () => {
         const valores = ler("src/frontend/components/main/popups/ChangeOutputValues.svelte")
         expect(valores).toMatch(/falhaAlta\("valores-sem-recusa"/)
         expect(valores).not.toMatch(/recusarCabine\?\.\(/)
-        // os 3 botoes de Outputs.svelte que abrem o popup estao dentro do bloco das saidas so de rede
+        // o unico botao de Outputs.svelte que abre o popup esta dentro do bloco das saidas so de rede
         const outputs = ler("src/frontend/components/settings/tabs/Outputs.svelte")
         const bloco = outputs.indexOf("{#if currentOutput.invisible && !currentOutput.blackmagic}")
         expect(bloco).toBeGreaterThan(-1)
-        for (const m of outputs.matchAll(/popupId="change_output_values"/g)) expect(m.index!).toBeGreaterThan(bloco)
+        const abre = [...outputs.matchAll(/change_output_values/g)].map((m) => m.index!)
+        expect(abre).toHaveLength(1)
+        expect(abre[0]).toBeGreaterThan(bloco)
+        expect(outputs.slice(bloco, abre[0])).not.toContain("{/if}")
     })
 
     it("o mapa do FreeShow (settings/Screens.svelte) so e desenhado pela JanelaMonitor, com a recusa; o ChooseScreen esta morto", () => {

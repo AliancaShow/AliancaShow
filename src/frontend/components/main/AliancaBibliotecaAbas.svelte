@@ -7,7 +7,6 @@
     import { getAccess } from "../../utils/profile"
     import type { DrawerTabIds } from "../../../types/Tabs"
 
-
     $: aberta = raizDaAba($activeDrawerTab)
     $: filhosFerramentas = FILHOS_FERRAMENTAS.filter((f) => getAccess(f.id).global !== "none")
     $: raizes = RAIZES.filter((r) => (r.id === "ferramentas" ? filhosFerramentas.length > 0 : getAccess(r.abre).global !== "none"))
@@ -33,38 +32,32 @@
 </div>
 
 <style>
+    /* leva 44: abas sao so texto; a aberta e clara. Quem salta na barra sao os botoes */
     .abas {
         display: flex;
-        gap: 2px;
-        padding: 3px;
-        border-radius: 8px;
-        background: var(--luz-trilho);
-        box-shadow: inset 0 0 0 1px var(--luz-linha);
+        gap: 4px;
+        margin-left: -8px;
         flex-shrink: 0;
     }
     .aba {
-        height: 26px;
+        height: 32px;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        padding: 0 10px;
+        padding: 0 8px;
         border: none;
-        border-radius: 6px;
+        border-radius: var(--luz-raio-selo);
         background: transparent;
         color: var(--luz-mudo);
         font: inherit;
-        font-size: 12px;
+        font-size: 13px;
+        font-weight: 600;
         cursor: pointer;
     }
     .aba:hover {
+        background: var(--luz-campo);
         color: var(--luz-texto);
     }
     .aba.on {
-        background: var(--luz-texto);
-        color: var(--luz-tinta);
-        font-weight: 600;
-    }
-    .aba.on :global(svg) {
-        fill: var(--luz-tinta);
+        color: var(--luz-texto);
     }
 </style>

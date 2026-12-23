@@ -16,3 +16,13 @@ export const modoDoEditar = writable<"slides" | "modelos">("slides")
 export const categoriaDosModelos = writable<string>("todos")
 /** o ultimo modelo aberto em Editar: voltar para MODELOS reabre ele */
 export const ultimoModelo = writable<string>("")
+
+// ----- leva 44 -----
+/** a tela cuja PROPORCAO o centro mostra ("Ver em"); vazio = a principal. So muda o desenho do editor: nada aqui escreve em `outputs` */
+export const verEmTela = writable<string>("")
+/** a aba da coluna da direita; quem decide quais existem e aliancaEditarPainelLogica */
+export const abaDoEditar = writable<"ficha" | "slide" | "texto" | "previa">("ficha")
+/** Letra: a folha de sempre ou o texto corrido, com acordes ("Dividir de novo" mora em aliancaDividir) */
+export const letraComo = writable<"folha" | "corrido">("folha")
+/** Letra: o ingles ao lado, linha a linha */
+export const enNaLetra = writable<boolean>(false)

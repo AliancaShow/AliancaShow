@@ -34,6 +34,7 @@ import {
     media,
     mediaFolders,
     openedInteractionId,
+    outputDisplay,
     outputs,
     overlayCategories,
     overlays,
@@ -58,6 +59,7 @@ import {
     variables,
     videoMarkers
 } from "../../stores"
+import { telaTrava } from "../../utils/aliancaSaidasLogica"
 import { newToast, setStatus, triggerFunction } from "../../utils/common"
 import { translateText } from "../../utils/language"
 import { confirmCustom } from "../../utils/popup"
@@ -1025,7 +1027,13 @@ const deleteActions = {
             history({ id: "UPDATE", newData: { id }, location: { page: "settings", id: "settings_style" } })
         })
     },
-    output: (data: any) => {
+    output: async (data: any) => {
+        // leva 44: Delete com o cartao da tela selecionado apagava a tela na hora, mesmo no ar
+        const ligadas = data.filter(({ id }) => telaTrava(get(outputs)[id] as any, get(outputDisplay)))
+        if (ligadas.length) return void newToast(`“${get(outputs)[ligadas[0].id]?.name || "Esta tela"}” está em uso agora. Desligue a tela antes de apagar.`)
+        const nomes = data.map(({ id }) => get(outputs)[id]?.name || "Sem nome").join(", ")
+        if (!(await confirmCustom(`Apagar a tela “${nomes}”?`))) return
+
         data.forEach(({ id }) => {
             history({ id: "UPDATE", newData: { id }, location: { page: "settings", id: "settings_output" } })
             removeOutputAudioChannel(id)

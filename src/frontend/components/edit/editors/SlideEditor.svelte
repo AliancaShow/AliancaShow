@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { onMount } from "svelte"
     import type { MediaStyle } from "../../../../types/Main"
     import { activeEdit, activePopup, activeShow, alertMessage, editMode, focusMode, media, outputs, overlays, playerVideos, resized, showsCache, slideNotesActive, special, styles } from "../../../stores"
     import { notasAtivas, timelineAtiva } from "../../../utils/aliancaModo"
@@ -36,8 +35,7 @@
     import Editbox from "../editbox/Editbox.svelte"
     import { getUsedChords } from "../scripts/chords"
     import { addItem } from "../scripts/itemHelpers"
-    import { setCaretAtEnd } from "../scripts/textStyle"
-    import { zoomDoEditor } from "../../../utils/aliancaEditarEstado"
+    import { verEmTela, zoomDoEditor } from "../../../utils/aliancaEditarEstado"
     import { centerZoom } from "../scripts/zoom"
 
     $: currentShowId = $activeShow?.id || $activeEdit.showId || ""
@@ -60,7 +58,7 @@
     let width = 0
     let height = 0
     // Slide?.settings?.resolution
-    $: resolution = getResolution(null, { $outputs, $styles }, false, saidaDoEditor($outputs, $special?.aliancaSaidaPrincipal))
+    $: resolution = getResolution(null, { $outputs, $styles }, false, $verEmTela || saidaDoEditor($outputs, $special?.aliancaSaidaPrincipal))
 
     let ratio = 1
 
@@ -258,20 +256,8 @@
 
     $: slideFilter = getSlideFilter(layoutSlide)
 
-    onMount(() =>
-        // timeout to prevent number 2 from getting typed if changing with shortcuts
-        setTimeout(() => {
-            // set focus to textbox if only one
-            if (Slide?.items?.length === 1 && !$activeEdit.items.length) {
-                activeEdit.update((a) => ({ ...(a || {}), items: [0] }))
-                const elem = document.querySelector(".editItem")?.querySelector(".edit")
-                if (elem && !$timelineAtiva) {
-                    elem.addEventListener("focus", () => setCaretAtEnd(elem))
-                    ;(elem as HTMLElement).focus()
-                }
-            }
-        })
-    )
+    // AliancaShow (leva 44): abrir o Editar nao escolhe a caixa nem poe o cursor na letra (o FreeShow fazia os dois quando havia uma caixa so).
+    // Quem vem de Mostrar tem a mao no espaco e nas setas: la passam o slide; aqui o espaco era escrito na letra e a seta empurrava a caixa
 
     let profile = getAccess("shows")
     $: isGroupLocked = isSlideLocked(currentShowId, ref[$activeEdit.slide ?? -1]?.id || "", $showsCache)

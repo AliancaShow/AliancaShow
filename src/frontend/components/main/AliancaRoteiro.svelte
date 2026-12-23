@@ -1,5 +1,5 @@
 <script lang="ts">
-    // Leiaute v2: a coluna do roteiro em Mostrar. Cabecalho (ROTEIRO, N itens), os dois botoes de local e dia (SeletorDeCulto),
+    // Leiaute v2: a coluna do roteiro em Mostrar. Cabecalho de uma linha (leva 44): agenda e dia (SeletorDeCulto), avisos, Sirvo e ＋,
     // a linha reservada de 36 px para o aviso "o roteiro mudou" (D12), a lista em blocos com selo NO AR e o bloco ao vivo, e
     // "＋ Adicionar ao roteiro" (sem rotulo de atalho: Ctrl+K so existe na fatia 5; hoje abre a busca de Ctrl+G/F8). Marcacao nova; da lista de antes ficam a ordem, a selecao e o arrastar (SelectElem + DropArea), os
     // itens tirados (a linha "removido · N s" com Desfazer, que some sozinha) e a faixa do Sirvo do projeto (SirvoProjetoFaixa), sem mudar a regra de nenhum.
@@ -18,7 +18,7 @@
     import { loadShows } from "../helpers/setShow"
     import { CATEGORIA_NOVAS } from "../../utils/aliancaSirvoMusicas"
     import { soSemLetraNaBiblioteca, tipoDaBiblioteca } from "../../utils/aliancaBibliotecaEstado"
-    import SirvoSelo from "../show/SirvoSelo.svelte"
+    import AliancaSirvoPilula from "./AliancaSirvoPilula.svelte"
     import { telaoLigadoEm } from "../../utils/aliancaAoVivoLogica"
     import { noAr } from "../../utils/aliancaModo"
     import { abrirItemDoRoteiro } from "../../utils/aliancaRoteiroClique"
@@ -173,14 +173,14 @@
     $: noArIds = lerNoAr($outputs)
     $: telaoLigado = telaoLigadoEm($outputs, $outputState)
     $: musicas = categoriasDeMusica($categories as Parameters<typeof categoriasDeMusica>[0])
-    // `_deps` existe so para o Svelte reavaliar o texto quando os stores chegam depois da montagem
-    function tipoDe(item: ProjectShowRef, _deps?: unknown): string {
+    // leva 44: o simbolo so aparece no que se comporta diferente de uma letra (toca, e Biblia), apagado, no fim da linha
+    function tipoDe(item: ProjectShowRef): string {
         const t = (item.type || "show") as string
-        if (t === "show") return musicas.has($shows[item.id]?.category || "") ? "♪" : "T"
-        if (t === "video" || t === "image" || t === "player") return "▶"
+        if (t === "show") return ""
+        if (t === "video" || t === "player") return "▶"
         if (t === "audio") return "♪"
         if (t === "scripture") return "✝"
-        return "T"
+        return ""
     }
     // leva K (Lista do Sirvo): a Apresentação da Lista mostra só símbolos (3✓ 1⏳ 1⚠), e nada quando tudo está ✓; o detalhe na dica
     function simbolosDe(item: ProjectShowRef, cache: any) {
@@ -338,24 +338,21 @@
     }
 </script>
 
-<div class="cab">
-    <span class="rot">ROTEIRO</span>
-    <span class="selos">
-        {#if avisos.rascunhos}
-            <button class="selo rasc" data-acao="selo-rascunhos" data-title="{avisos.rascunhos} {avisos.rascunhos === 1 ? 'música é rascunho' : 'músicas são rascunho'}: a letra veio do Sirvo e ainda não foi revisada. Clique para abrir Novas do Sirvo." tabindex="-1" on:mousedown|preventDefault on:click={irParaNovas}>✎ {avisos.rascunhos}</button>
-        {/if}
-        {#if avisos.faltas}
-            <span class="selo falta" data-title="{avisos.faltas} {avisos.faltas === 1 ? 'música do Sirvo ainda não existe' : 'músicas do Sirvo ainda não existem'} na biblioteca deste computador.">⚠ {avisos.faltas}</span>
-        {/if}
-        <SirvoSelo />
-        {#if resumoLingua}<span class="selo linguaResumo" data-acao="lingua-resumo-roteiro">{resumoLingua}</span>{/if}
-        <span class="cont">{totalItens} {totalItens === 1 ? "item" : "itens"}</span>
-    </span>
+<!-- leva 44: uma linha so. O dia (e quantos itens ha em cada culto) e a agenda no seletor; avisos do Sirvo so quando existem; Sirvo e ＋ -->
+<div class="cab" data-acao="roteiro-cabecalho">
+    <div class="seletor" data-acao="seletor-culto" data-itens={totalItens}>
+        <SeletorDeCulto {tree} abas={ABAS} {agendaAtiva} on:agenda={(e) => escolherAba(e.detail)} />
+    </div>
+    {#if avisos.rascunhos}
+        <button class="selo rasc" data-acao="selo-rascunhos" data-title="{avisos.rascunhos} {avisos.rascunhos === 1 ? 'música é rascunho' : 'músicas são rascunho'}: a letra veio do Sirvo e ainda não foi revisada. Clique para abrir Novas do Sirvo." tabindex="-1" on:mousedown|preventDefault on:click={irParaNovas}>✎ {avisos.rascunhos}</button>
+    {/if}
+    {#if avisos.faltas}
+        <span class="selo falta" data-title="{avisos.faltas} {avisos.faltas === 1 ? 'música do Sirvo ainda não existe' : 'músicas do Sirvo ainda não existem'} na biblioteca deste computador.">⚠ {avisos.faltas}</span>
+    {/if}
+    <AliancaSirvoPilula />
+    <button class="luz-ic" data-acao="adicionar-ao-roteiro" data-title="Adicionar ao roteiro (Ctrl+K)" aria-label="Adicionar ao roteiro" tabindex="-1" on:mousedown|preventDefault on:click={() => quickSearchActive.set(true)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg></button>
 </div>
-
-<div class="seletor" data-acao="seletor-culto">
-    <SeletorDeCulto {tree} abas={ABAS} {agendaAtiva} on:agenda={(e) => escolherAba(e.detail)} />
-</div>
+{#if resumoLingua}<div class="linguaResumo" data-acao="lingua-resumo-roteiro">{resumoLingua}</div>{/if}
 
 <!-- lugar (36 px) do aviso do Sirvo. Cabine 27/nov: so existe enquanto ha aviso; antes ficava sempre reservado e virava um vao vazio -->
 {#if $sirvoAvisos.linhas.length > 0 || $sirvoAvisos.anteriores}
@@ -444,7 +441,6 @@
                             {:else}
                                 <SelectElem id="show" dropAbove={false} triggerOnHover data={{ ...l.item, name: nomeDe(l.item, $shows), index: l.index }} {fileOver} borders={l.item.type === "show_placeholder" ? "all" : "edges"} trigger="column" draggable={!trava} selectable={!trava}>
                                     <button class="item {classeDoMenu(l.item.type, suf, !!projetoSoLeitura)}" data-indice={l.index} data-id={l.item.id} data-show={(l.item.type || "show") === "show" ? l.item.id : undefined} data-menu-titulo={nomeDe(l.item, $shows)} class:sel={$activeShow?.index === l.index && $activeShow?.id === l.item.id} tabindex="-1" on:click={(e) => abrir(l.item, l.index, e)}>
-                                        <span class="tipo">{tipoDe(l.item, [$shows, musicas])}</span>
                                         <span class="nome">{nomeDe(l.item, $shows)}</span>
                                         {#each selosLingua(l.item) as sl}
                                             <span class="seloL {sl.tipo}" role="none" data-acao="lingua-selo" data-tipo={sl.tipo} data-title="{sl.dica}. Clique para abrir a segunda língua." on:click|stopPropagation={() => abrirEditorDaLingua(l.item.id, $linguaDaCobertura || undefined)}>{sl.texto}</span>
@@ -456,6 +452,7 @@
                                                 >{#if sl?.ok}<span class="ok">{sl.ok}✓</span>{/if}{#if sl?.esp}<span class="esp">{sl.esp}⏳</span>{/if}{#if sl?.fal}<span class="fal">{sl.fal}⚠</span>{/if}</span
                                             >
                                         {/if}
+                                        {#if tipoDe(l.item)}<span class="tipo" aria-hidden="true">{tipoDe(l.item)}</span>{/if}
                                         {#if fora.has(l.index)}<span class="fora" data-acao="fora-do-roteiro" data-title={TEXTO_FORA[fora.get(l.index) || "solto"]}>⚠</span>{/if}
                                         {#if noArDe(l.item)}<span class="noar">NO AR</span>{/if}
                                         {#if podeTirar}<span class="x" role="none" />{/if}
@@ -467,7 +464,7 @@
                             {/each}
                         {/each}
                     {/each}
-                    {#if !itens.length}<p class="vazio">{ligado ? "O Sirvo ainda não mandou blocos." : "Roteiro vazio. Clique em “＋ Novo bloco” e arraste itens da biblioteca para ele."}</p>{/if}
+                    {#if !itens.length}<p class="vazio">{ligado ? "O Sirvo ainda não mandou blocos." : "Roteiro vazio. Arraste itens da biblioteca ou aperte Ctrl+K."}</p>{/if}
                     {#if mostrarSinal && rodapeEm < 0}
                         <button class="novoBloco nocontext" data-acao="novo-bloco" tabindex="-1" on:mousedown|preventDefault on:click={() => novoBloco(null)}>＋ Novo bloco</button>
                     {/if}
@@ -479,27 +476,25 @@
     <div class="lista"><p class="vazio">Nenhum culto aberto. Escolha o dia acima.</p></div>
 {/if}
 
-<button class="trazer" data-acao="adicionar-ao-roteiro" tabindex="-1" on:mousedown|preventDefault on:click={() => quickSearchActive.set(true)}>＋ Adicionar ao roteiro <span class="atalhoK">· Ctrl+K</span></button>
-
 <style>
     .cab {
+        flex-shrink: 0;
+        height: 48px;
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        padding: 12px 12px 6px;
-    }
-    .rot {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--luz-mudo);
-        letter-spacing: 0.04em;
-    }
-    .cont {
-        font-size: 12px;
-        color: var(--luz-mudo);
+        gap: 4px;
+        padding: 0 8px;
     }
     .seletor {
-        position: relative;
+        flex: 1;
+        min-width: 0;
+    }
+    .linguaResumo {
+        flex-shrink: 0;
+        padding: 0 16px 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--luz-ambar);
     }
     .avisoLugar {
         position: relative;
@@ -522,32 +517,29 @@
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        padding: 0 8px;
+        padding: 0 8px 8px;
     }
     .lista :global(.autoscroll),
     .lista :global(.scroll) {
         min-height: 0;
     }
-    /* roteiro enxuto (26/nov): o bloco e uma faixa de largura toda (fundo um tom acima, maiusculas pequenas, tempo a direita);
-       os itens sao linhas de 30 px, recuadas, texto normal. A diferenca vem do fundo e do tamanho, nao de icones */
+    /* leva 44: o nome do bloco e so texto apagado com respiro em cima; o item e uma linha de 32 px; o item aberto salta */
     .bloco {
         width: 100%;
         height: 24px;
-        margin-top: 8px;
+        margin-top: 12px;
         padding: 0 8px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
         font: inherit;
-        font-size: 11px;
+        font-size: 13px;
         font-weight: 600;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        color: var(--luz-texto-80, var(--luz-texto));
-        background: var(--luz-campo);
+        color: var(--luz-mudo);
+        background: transparent;
         border: none;
-        border-radius: 4px;
+        border-radius: var(--luz-raio-selo);
         cursor: pointer;
         text-align: left;
     }
@@ -563,19 +555,18 @@
     .tempo {
         flex: none;
         color: var(--luz-mudo);
+        font-size: 12px;
         font-weight: 400;
-        letter-spacing: 0;
-        text-transform: none;
     }
     .item {
         width: 100%;
-        min-height: 30px;
+        min-height: 32px;
         display: flex;
         align-items: center;
         gap: 6px;
-        padding: 0 8px 0 12px;
+        padding: 0 8px;
         border: none;
-        border-radius: 6px;
+        border-radius: var(--luz-raio-botao);
         text-align: left;
         font: inherit;
         font-size: 13px;
@@ -587,8 +578,8 @@
         background: var(--luz-campo);
     }
     .item.sel {
-        background: var(--luz-hover);
-        box-shadow: inset 2px 0 0 var(--luz-texto);
+        background: var(--luz-bt);
+        box-shadow: var(--luz-bt-sombra);
         font-weight: 600;
     }
     .tipo {
@@ -603,16 +594,11 @@
     }
     .marca {
         opacity: 1;
-        color: #ffb066;
+        color: var(--luz-laranja);
     }
     .marca.falta_criar,
     .marca.falta_pc {
-        color: #ff8f97;
-    }
-    .selos {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
+        color: var(--luz-vermelho-claro);
     }
     .selo {
         display: inline-flex;
@@ -627,16 +613,16 @@
         background: transparent;
     }
     .selo.rasc {
-        color: #ffb066;
-        background: rgb(255 128 0 / 0.14);
+        color: var(--luz-laranja);
+        background: var(--luz-laranja-lavagem);
         cursor: pointer;
     }
     .selo.rasc:hover {
-        background: rgb(255 128 0 / 0.28);
+        background: var(--luz-hover);
     }
     .selo.falta {
-        color: #ff8f97;
-        background: rgb(255 80 90 / 0.12);
+        color: var(--luz-vermelho-claro);
+        background: var(--luz-vermelho-lavagem);
         cursor: default;
     }
     .nome {
@@ -679,9 +665,6 @@
         color: var(--luz-mudo);
         background: var(--luz-campo);
         cursor: default;
-    }
-    .selo.linguaResumo {
-        color: var(--luz-ambar);
     }
     /* leva K: os símbolos da Lista do Sirvo (só o que não é zero) */
     .simbLista {
@@ -753,40 +736,26 @@
         cursor: grab;
     }
     .novoBloco {
-        width: calc(100% - 12px);
-        height: 24px;
-        margin: 8px 0 0 12px;
-        border: 1px dashed var(--luz-linha);
+        width: 100%;
+        height: 28px;
+        margin: 12px 0 0;
+        padding: 0 8px;
+        border: 0;
         border-radius: var(--luz-raio-botao);
         background: transparent;
+        text-align: left;
         font: inherit;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
         cursor: pointer;
     }
     .novoBloco:hover {
-        border-color: var(--luz-borda-forte);
         color: var(--luz-texto);
         background: var(--luz-hover);
     }
     .vazio {
         margin: 12px 8px;
         font-size: 12px;
-        color: var(--luz-mudo);
-    }
-    .trazer {
-        margin: 8px;
-        flex-shrink: 0;
-        height: 44px;
-        border: 1px dashed var(--luz-borda-forte);
-        border-radius: 8px;
-        background: var(--luz-campo);
-        font: inherit;
-        font-size: 13px;
-        color: var(--luz-texto);
-        cursor: pointer;
-    }
-    .atalhoK {
         color: var(--luz-mudo);
     }
 </style>

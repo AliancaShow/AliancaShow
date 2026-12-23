@@ -26,24 +26,42 @@
 }
 
 body[data-tema="luz"] {
-    --luz-fundo: #0d0d0f;
-    --luz-painel: rgba(19, 19, 21, 0.62);
-    --luz-painel-opaco: #131315;
-    --luz-pop-opaco: #1c1c1f;
+    --luz-fundo: #1c1d20;
+    /* leva 44 (grafite, André 23/dez): tres alturas. Poco = conteudo (afunda); superficie/botao = da para apertar (salta); janela = popover (solto). */
+    --luz-p1: rgba(58, 60, 66, 0.68);
+    --luz-p2: rgba(46, 48, 53, 0.66);
+    --luz-superficie: linear-gradient(var(--luz-p1), var(--luz-p2));
+    --luz-superficie-sombra: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 0 rgba(0, 0, 0, 0.5), 0 6px 16px rgba(0, 0, 0, 0.22);
+    --luz-poco: rgba(17, 18, 20, 0.68);
+    --luz-poco-opaco: #17181a;
+    --luz-poco-sombra: inset 0 2px 6px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.06);
+    --luz-entrada: rgba(0, 0, 0, 0.38);
+    --luz-entrada-sombra: inset 0 1px 4px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.07);
+    --luz-bt: linear-gradient(#5b5d65, #484a51);
+    --luz-bt-sombra: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 3px rgba(0, 0, 0, 0.55);
+    --luz-bt-fundo: rgba(0, 0, 0, 0.4);
+    --luz-bt-fundo-sombra: inset 0 2px 5px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 255, 255, 0.07);
+    --luz-janela-sombra: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.4);
+    --luz-imagem-sombra: 0 2px 5px rgba(0, 0, 0, 0.55);
+    --luz-medio: rgba(248, 248, 240, 0.8);
+    --luz-ambar-lavagem: rgba(241, 210, 120, 0.12);
+    --luz-painel: rgba(52, 54, 59, 0.67);
+    --luz-painel-opaco: #2e3035;
+    --luz-pop-opaco: #45474e;
     /* D16 (vidro): o desfoque NAO foi medido na cabine (scripts/prova-culto/vidro.mjs exige a saida real com video 1080p) e o plano manda
        o caminho seguro: popover opaco, sem backdrop-filter. Para ligar o vidro, depois de a medicao passar, so estas duas linhas mudam:
        --luz-pop: rgba(28, 28, 31, 0.82);  --luz-vidro: blur(22px) saturate(150%); */
     --luz-pop: var(--luz-pop-opaco);
     --luz-vidro: none;
     --luz-texto: #f8f8f0;
-    --luz-mudo: rgba(248, 248, 240, 0.5);
-    --luz-fraco: rgba(248, 248, 240, 0.3);
+    --luz-mudo: rgba(248, 248, 240, 0.66);
+    --luz-fraco: rgba(248, 248, 240, 0.44);
     --luz-linha: rgba(248, 248, 240, 0.075);
     --luz-borda: rgba(248, 248, 240, 0.13);
     --luz-borda-forte: rgba(248, 248, 240, 0.3);
     --luz-campo: rgba(248, 248, 240, 0.06);
     --luz-hover: rgba(248, 248, 240, 0.1);
-    --luz-trilho: rgba(0, 0, 0, 0.28);
+    --luz-trilho: rgba(0, 0, 0, 0.32);
     --luz-vermelho: #f21a27;
     --luz-verde: #5ec48d;
     --luz-ambar: #f1d278;
@@ -71,7 +89,7 @@ body[data-tema="luz"] {
     --luz-raio-botao: 6px;
     --luz-raio-thumb: 5px;
     --luz-raio-selo: 4px;
-    --luz-raio-menu: 12px;
+    --luz-raio-menu: 8px;
     --luz-raio-item: 7px;
     /* cartao de midia (C1): escala de texto e medidas do board, em um lugar so */
     --luz-fs-micro: 10px;
@@ -93,10 +111,10 @@ body[data-tema="luz"] {
     --luz-texto-85: rgba(248, 248, 240, 0.85);
     --luz-barra-fundo: rgba(248, 248, 240, 0.12);
     --luz-barra-cheio: rgba(248, 248, 240, 0.5);
-    --luz-raio: 14px;
+    --luz-raio: 8px;
     /* C4: campos e botoes das telas de configuracao */
     --luz-raio-campo: 6px;
-    --luz-raio-acao: 8px;
+    --luz-raio-acao: 6px;
     --luz-halo-foco: rgba(248, 248, 240, 0.12);
     --luz-campo-h: 44px;
     --luz-botao-h: 36px;
@@ -144,6 +162,141 @@ body[data-tema="luz"] ::-webkit-scrollbar-thumb:hover {
         transform: none;
     }
 }
+/* ===== leva 44: as pecas comuns das tres alturas. Usar estas classes (ou os tokens) em vez de desenhar de novo em cada componente. ===== */
+body[data-tema="luz"] :where(.luz-poco) {
+    background: var(--luz-poco);
+    border-radius: var(--luz-raio-botao);
+    box-shadow: var(--luz-poco-sombra);
+}
+body[data-tema="luz"] :where(.luz-bt) {
+    height: 32px;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: var(--luz-raio-botao);
+    background: var(--luz-bt);
+    box-shadow: var(--luz-bt-sombra);
+    color: var(--luz-texto);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+body[data-tema="luz"] :where(.luz-bt:hover:not(:disabled)) {
+    filter: brightness(1.12);
+}
+body[data-tema="luz"] :where(.luz-bt:active:not(:disabled)),
+body[data-tema="luz"] :where(.luz-bt.on) {
+    background: var(--luz-bt-fundo);
+    box-shadow: var(--luz-bt-fundo-sombra);
+    filter: none;
+}
+body[data-tema="luz"] :where(.luz-bt.forte) {
+    background: var(--luz-texto);
+    color: var(--luz-tinta);
+}
+body[data-tema="luz"] :where(.luz-bt:disabled) {
+    opacity: 0.4;
+    cursor: default;
+}
+body[data-tema="luz"] :where(.luz-ic) {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: var(--luz-raio-selo);
+    background: transparent;
+    color: var(--luz-medio);
+    font: inherit;
+    cursor: pointer;
+}
+body[data-tema="luz"] :where(.luz-ic > svg) {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+body[data-tema="luz"] :where(.luz-ic:hover:not(:disabled)),
+body[data-tema="luz"] :where(.luz-ic.on) {
+    background: var(--luz-hover);
+    color: var(--luz-texto);
+}
+body[data-tema="luz"] :where(.luz-ic):focus-visible,
+body[data-tema="luz"] :where(.luz-bt):focus-visible,
+body[data-tema="luz"] :where(.luz-seg > button):focus-visible {
+    outline: 2px solid var(--luz-anel);
+    outline-offset: 1px;
+}
+body[data-tema="luz"] :where(.luz-seg) {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--luz-raio-cartao);
+    background: var(--luz-entrada);
+    box-shadow: var(--luz-entrada-sombra);
+}
+body[data-tema="luz"] :where(.luz-seg > button) {
+    height: 28px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--luz-raio-botao);
+    background: transparent;
+    color: var(--luz-medio);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+body[data-tema="luz"] :where(.luz-seg > button:hover:not(.on):not(:disabled)) {
+    color: var(--luz-texto);
+}
+body[data-tema="luz"] :where(.luz-seg > button.on) {
+    background: var(--luz-bt);
+    box-shadow: var(--luz-bt-sombra);
+    color: var(--luz-texto);
+}
+body[data-tema="luz"] :where(.luz-entrada) {
+    height: 32px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--luz-raio-botao);
+    background: var(--luz-entrada);
+    box-shadow: var(--luz-entrada-sombra);
+    color: var(--luz-texto);
+    font: inherit;
+    font-size: 13px;
+}
+body[data-tema="luz"] :where(.luz-entrada)::placeholder {
+    color: var(--luz-mudo);
+    opacity: 1;
+}
+body[data-tema="luz"] :where(.luz-entrada:focus) {
+    outline: 2px solid var(--luz-anel);
+    outline-offset: 1px;
+}
+body[data-tema="luz"] :where(.luz-janela) {
+    padding: 8px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: var(--luz-raio-cartao);
+    background: var(--luz-pop-opaco);
+    box-shadow: var(--luz-janela-sombra);
+    color: var(--luz-texto);
+}
 /* ===== C4 (cabine 18/nov): pele Luz das pecas de entrada (inputs/Material*) em Configuracoes, propriedades do Editar e popups =====
    So CSS, so aqui: os Material*.svelte estao no fecho da janela de saida e nao podem mudar. O escopo e a classe `.luz-pele` (posta nas
    cascas da janela PRINCIPAL), sob body[data-tema="luz"]: a saida nunca recebe o atributo, entao nada disto existe la. Cores e raios so por token. */
@@ -166,9 +319,10 @@ body[data-tema="luz"] .luz-pele .textfield {
     height: var(--luz-campo-h);
     min-height: var(--luz-campo-h);
     margin-bottom: 8px;
-    border: 1px solid var(--luz-borda);
+    border: 1px solid transparent;
     border-radius: var(--luz-raio-campo);
-    background: var(--luz-campo);
+    background: var(--luz-entrada);
+    box-shadow: var(--luz-entrada-sombra);
     color: var(--luz-texto);
     box-sizing: border-box;
     transition: border-color 0.12s ease, box-shadow 0.12s ease;
@@ -428,39 +582,36 @@ body[data-tema="luz"] .luz-pele .luz-sec svg {
 body[data-tema="luz"] .luz-pele h3.luz-sec svg {
     display: none;
 }
-/* pecas pequenas: abas (seg), botao (bt), selo NOVO */
+/* pecas pequenas: abas (seg), botao (bt), selo NOVO. Os mesmos valores das classes comuns la de cima: aqui so vencem a pele geral dos botoes */
 body[data-tema="luz"] .luz-pele .luz-seg {
-    display: inline-flex;
+    display: flex;
     gap: 2px;
-    padding: 3px;
-    background: var(--luz-trilho);
-    box-shadow: inset 0 0 0 1px var(--luz-linha);
-    border-radius: var(--luz-raio-seg);
-    max-width: 100%;
-    overflow-x: auto;
+    padding: 2px;
+    border-radius: var(--luz-raio-cartao);
+    background: var(--luz-entrada);
+    box-shadow: var(--luz-entrada-sombra);
 }
 body[data-tema="luz"] .luz-pele .luz-seg button {
-    height: 30px;
-    padding: 0 16px;
+    height: 28px;
+    padding: 0 12px;
     border: 0;
-    border-radius: var(--luz-raio-item);
+    border-radius: var(--luz-raio-botao);
     background: transparent;
-    color: var(--luz-mudo);
+    color: var(--luz-medio);
     font: inherit;
     font-size: 13px;
     font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 6px;
     white-space: nowrap;
     cursor: pointer;
 }
-body[data-tema="luz"] .luz-pele .luz-seg button:hover:not(.a) {
+body[data-tema="luz"] .luz-pele .luz-seg button:hover:not(.a):not(.on) {
     color: var(--luz-texto);
 }
-body[data-tema="luz"] .luz-pele .luz-seg button.a {
-    background: var(--luz-texto);
-    color: var(--luz-tinta);
+body[data-tema="luz"] .luz-pele .luz-seg button.a,
+body[data-tema="luz"] .luz-pele .luz-seg button.on {
+    background: var(--luz-bt);
+    box-shadow: var(--luz-bt-sombra);
+    color: var(--luz-texto);
 }
 body[data-tema="luz"] .luz-pele .luz-tag-novo {
     font-size: 10px;
@@ -472,24 +623,36 @@ body[data-tema="luz"] .luz-pele .luz-tag-novo {
     color: var(--luz-tinta);
 }
 body[data-tema="luz"] .luz-pele .luz-bt {
-    height: var(--luz-botao-h);
-    padding: 0 14px;
-    border: 1px solid var(--luz-borda);
-    border-radius: var(--luz-raio-acao);
-    background: var(--luz-campo);
+    height: 32px;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: var(--luz-raio-botao);
+    background: var(--luz-bt);
+    box-shadow: var(--luz-bt-sombra);
     color: var(--luz-texto);
     font: inherit;
     font-size: 13px;
     font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
     white-space: nowrap;
     cursor: pointer;
 }
 body[data-tema="luz"] .luz-pele .luz-bt:hover {
-    background: var(--luz-hover);
-    border-color: var(--luz-borda-forte);
+    filter: brightness(1.12);
+}
+body[data-tema="luz"] .luz-pele .luz-bt:active,
+body[data-tema="luz"] .luz-pele .luz-bt.on {
+    background: var(--luz-bt-fundo);
+    box-shadow: var(--luz-bt-fundo-sombra);
+    filter: none;
+}
+body[data-tema="luz"] .luz-pele .luz-bt.forte {
+    background: var(--luz-texto);
+    color: var(--luz-tinta);
 }
 body[data-tema="luz"] .luz-pele .luz-bt.fan {
     background: transparent;
@@ -1035,3 +1198,45 @@ body[data-tema="luz"] .contextMenu > div[role="button"] > span > svg {
 }
 /* ===== /MENU DO BOTAO DIREITO ===== */
 /* LUZ:FIM */
+
+/* ===== leva 44: a biblioteca. A cor da marca nas pecas do FreeShow vira creme (vermelho e so do que esta no ar: --live); as barrinhas que
+   flutuavam por cima do conteudo (Biblia, audio, temporizadores...) ganham um lugar proprio no pe, e a lista termina antes delas ===== */
+body[data-tema="luz"] .painelBib {
+    --secondary: var(--luz-texto);
+    --secondary-text: var(--luz-tinta);
+    --live: var(--luz-vermelho);
+    --primary: var(--luz-painel-opaco);
+    --primary-darkest: #26282c; /* as faixas de nome e os botoes de lista eram pretos chapados */
+}
+body[data-tema="luz"] .painelBib .checkered {
+    background: #000 !important; /* igual a grade dos slides: preto, como sai na tela */
+}
+body[data-tema="luz"] .painelBib .conteudo:has(.row:is(.right, .left):not([style*="sticky"])) {
+    padding-bottom: 48px;
+}
+body[data-tema="luz"] .painelBib .conteudo :has(> .row:is(.left, .right)) {
+    position: static;
+}
+body[data-tema="luz"] .painelBib .row:is(.left, .right) {
+    --size: 32px;
+    --background: transparent;
+    bottom: 8px !important;
+    border: 0;
+    border-radius: var(--luz-raio-botao);
+    box-shadow: none;
+    backdrop-filter: none;
+    background: transparent;
+}
+body[data-tema="luz"] .painelBib .row.right {
+    right: 8px;
+    gap: 4px;
+}
+body[data-tema="luz"] .painelBib .row.right button:not(.isActive) {
+    height: 32px;
+    border-radius: var(--luz-raio-botao);
+    background: var(--luz-bt) !important;
+    box-shadow: var(--luz-bt-sombra);
+}
+body[data-tema="luz"] .painelBib .row:is(.left, .right) .divider {
+    display: none;
+}

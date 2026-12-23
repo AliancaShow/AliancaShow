@@ -65,7 +65,7 @@
 </script>
 
 {#if ehTexto}
-    <div class="ligado" data-acao="texto-ligado">
+    <div class="ligado" class:sem={atual.tipo === "nenhum"} data-acao="texto-ligado">
         <label class="campo">
             <span>Texto ligado</span>
             <select class="edit" value={valorAtual} on:change={escolher} data-acao="texto-ligado-escolher">
@@ -92,9 +92,15 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
-        padding: 10px 12px 4px;
+        padding: 0;
+        margin-bottom: 8px;
         font-size: 13px;
         color: var(--luz-texto);
+    }
+    /* sem ligacao (o comum) ela nao toma o primeiro lugar: vem depois da posicao, antes dos ajustes em uso (EditTools ordena por `order`) */
+    .ligado.sem {
+        order: 3;
+        margin: 8px 0 0;
     }
     .campo {
         display: flex;

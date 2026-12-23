@@ -59,7 +59,9 @@ function posicaoNoAr(showId: string): number | null {
 function algoAberto(): boolean {
     if (get(activePopup) || get(quickSearchActive)) return true
     // revisao M3: qualquer janela (role=dialog), como a de Organizar partes, tambem conta
-    return typeof document !== "undefined" && !!document.querySelector('[role="menu"], [role="dialog"], .luz-janelinha, .contextMenu')
+    // leva 44: so o que esta VISIVEL. As de Chamar e Recado ficam montadas e escondidas (guardam o texto digitado); a dica ao passar o mouse nao conta
+    if (typeof document === "undefined") return false
+    return [...document.querySelectorAll('[role="menu"], [role="dialog"], .luz-janelinha:not([role="tooltip"]), .contextMenu')].some((e) => e.getClientRects().length > 0)
 }
 
 /** as teclas do Mostrar valem agora (e nao a regra antiga do FreeShow)? */

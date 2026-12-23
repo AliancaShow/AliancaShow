@@ -162,7 +162,7 @@ S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0]
         await arrastar([F.jpgAgora], [pB])
         const r = await j.ev(`return get(S.projects).f3.shows.map(s=>({id:String(s.id).slice(0,30),type:s.type||"show"}))`)
         const i = r.findIndex((s) => s.id === "t37c")
-        ok("B .jpg recém-modificado vai pelo caminho base64 e entra logo abaixo do cabeçalho, não no fim (M1)", r[i + 1]?.type === "image" && String(r[i + 1]?.id).startsWith("data:"), JSON.stringify(r.slice(i)))
+        ok("B .jpg recém-salvo no computador entra pelo caminho (leva 44: não embutido) e logo abaixo do cabeçalho, não no fim (M1)", r[i + 1]?.type === "image" && norm(F.jpgAgora).startsWith(norm(r[i + 1]?.id)), JSON.stringify(r.slice(i)))
     }
 
     // ---------- C passar por cima e sair; D dois arrastos seguidos
@@ -298,9 +298,9 @@ S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0]
 const dt=new DataTransfer(); const b=alvo.querySelector("button")||alvo; b.dispatchEvent(new DragEvent("dragover",{bubbles:true,cancelable:true,dataTransfer:dt})); b.dispatchEvent(new DragEvent("drop",{bubbles:true,cancelable:true,dataTransfer:dt})); await esp(900); return get(S.shows)[${JSON.stringify(showId)}].category`)
         await j.ev(`T.trocarTela("show","segmentado"); await esp(900); return 1`)
         const noMostrar = await soltarNaCat()
-        ok("H no Mostrar a música não muda de categoria e avisa", noMostrar !== "t37sc" && (await avisos()).some((t) => /No Mostrar a música não muda de categoria/.test(t)), String(noMostrar))
+        ok("H no Mostrar a música não muda de categoria e avisa", noMostrar !== "t37sc" && (await avisos()).some((t) => /Em Mostrar a música não muda de categoria/.test(t)), String(noMostrar))
         // cada tela guarda a sua aba da biblioteca: no Editar a aba volta a que era dele (Midia no perfil de prova). Reabre Shows ali
-        await j.ev(`T.trocarTela("edit","segmentado"); await esp(900); S.activeDrawerTab.set("shows"); await esp(900); return 1`)
+        await j.ev(`MODO("preparar"); await esp(900); S.activeDrawerTab.set("shows"); await esp(900); return 1`)
         const noEditar = await soltarNaCat()
         ok("H no Editar troca a categoria e avisa com Ctrl+Z", noEditar === "t37sc" && (await avisos()).some((t) => /Música movida para a categoria "T37 Cat" · Ctrl\+Z desfaz/.test(t)), String(noEditar))
         // revisão M4.3: o Ctrl+Z que o aviso promete desfaz MESMO (o mesmo undo do atalho)

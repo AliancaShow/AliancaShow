@@ -74,72 +74,74 @@
 <div class="faixa" data-acao="camadas">
     {#each camadas as c (c.id)}
         <button class="ic" class:limpo={!c.noAr} style="--cor: {COR_DA_CAMADA[c.id]}" disabled={c.desabilitada} aria-label={c.rotulo} data-title={c.rotulo} data-camada={c.id} tabindex="-1" on:mousedown|preventDefault on:click={() => limpar(c.id)}>
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICONES[c.id]} /></svg>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICONES[c.id]} /></svg>
         </button>
     {/each}
     <button class="ic logo" class:aceso={botaoLogo.aceso} class:pendente={botaoLogo.marca === "pendente"} class:problema={botaoLogo.marca === "problema"} disabled={botaoLogo.desabilitada} aria-label={botaoLogo.rotulo} data-title={botaoLogo.rotulo} data-camada="logo" data-marca={botaoLogo.marca} data-aceso={botaoLogo.aceso ? "1" : "0"} tabindex="-1" on:mousedown|preventDefault on:click={() => limparParaLogo()}>
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICONES.logo} /></svg>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICONES.logo} /></svg>
         {#if botaoLogo.marca === "problema"}
-            <svg class="x" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8 M12 4l-8 8" /></svg>
+            <svg class="x" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8 M12 4l-8 8" /></svg>
         {/if}
     </button>
 </div>
 
 <style>
+    /* os cinco icones numa barra afundada; o que esta no ar salta (e a cor da camada), o que esta vazio fica no fundo */
     .faixa {
-        width: 30px;
         flex-shrink: 0;
         display: flex;
-        flex-direction: column;
-        gap: 3px;
+        gap: 2px;
+        padding: 2px;
+        border-radius: var(--luz-raio-cartao);
+        background: var(--luz-trilho);
+        box-shadow: var(--luz-entrada-sombra);
         user-select: none;
         -webkit-touch-callout: none;
     }
     .ic {
         position: relative;
         flex: 1 1 0;
-        min-height: 26px;
+        height: 32px;
         display: flex;
         align-items: center;
         justify-content: center;
         padding: 0;
-        border-radius: 5px;
-        cursor: pointer;
-        overflow: hidden;
-        border: 1px solid var(--luz-borda);
-        background: var(--luz-campo);
+        border: 0;
+        border-radius: var(--luz-raio-botao);
+        background: var(--luz-bt);
+        box-shadow: var(--luz-bt-sombra);
         color: var(--cor);
+        cursor: pointer;
     }
-    .ic.limpo {
-        border-color: var(--luz-linha);
-        color: rgba(248, 248, 240, 0.2);
+    .ic:hover:not(:disabled) {
+        filter: brightness(1.12);
+    }
+    .ic.limpo,
+    .logo {
+        background: transparent;
+        box-shadow: none;
+        color: var(--luz-fraco);
     }
     .ic:disabled {
         cursor: default;
     }
-    /* Logo (F6): so tokens --luz-* (cores e raio) */
     .logo {
-        margin-top: 4px;
-        border-radius: var(--luz-raio-thumb);
-        border-color: var(--luz-gelo);
         color: var(--luz-gelo);
     }
-    .logo.aceso {
-        background: var(--luz-gelo-lavagem);
+    .logo:hover:not(:disabled) {
+        background: var(--luz-hover);
+        filter: none;
     }
-    .logo.pendente {
-        border-style: dashed;
-        border-color: var(--luz-linha);
+    .logo.aceso {
+        background: var(--luz-bt);
+        box-shadow: var(--luz-bt-sombra);
+    }
+    .logo.pendente,
+    .logo:disabled {
         color: var(--luz-mudo);
     }
     .logo.problema {
-        border-color: var(--luz-laranja);
         color: var(--luz-laranja);
-    }
-    .logo:disabled {
-        border-style: solid;
-        border-color: var(--luz-linha);
-        color: var(--luz-fraco);
     }
     .logo .x {
         position: absolute;

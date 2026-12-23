@@ -16,8 +16,8 @@ vi.mock("./save", async () => {
 })
 
 import { loaded, loadedState, outputs, special, stageShows, styles, templates } from "../stores"
-import { alteracoesNaoSalvas, descartarAlteracoes, iniciarRascunho, marcarGestoNaPagina, pararRascunho, tirarFoto } from "./aliancaConfigRascunho"
-import { ativarVisual, cancelarPendenciasDoVisual, darEstiloProprio, iniciarVisual, mudarCasa, mudarTelaFisica, mudarVisual, problemasDoVisual, visualPendente } from "./aliancaVisualAplicador"
+import { alteracoesNaoSalvas, iniciarRascunho, marcarGestoNaPagina, pararRascunho, voltarComoEstava } from "./aliancaConfigRascunho"
+import { aplicarVisualAtivo, ativarVisual, cancelarPendenciasDoVisual, darEstiloProprio, gravarVisuais, iniciarVisual, mudarCasa, mudarLinha, mudarTelaFisica, mudarVisual, problemasDoVisual, visualPendente } from "./aliancaVisualAplicador"
 import { lerVisuais, type Visual } from "./aliancaVisualLogica"
 import { segundaLingua } from "./aliancaLinguaEstado"
 
@@ -68,7 +68,6 @@ beforeEach(() => {
         aliancaVisuais: [padrao, impulso],
         aliancaVisualAtivo: "pad"
     })
-    tirarFoto()
 })
 
 describe("ativar um Visual", () => {
@@ -86,23 +85,65 @@ describe("ativar um Visual", () => {
         expect((get(styles) as any).s2.templateScripture).toBeUndefined()
         expect((get(styles) as any).s2.template).toBe("letraLed")
     })
-    it("com Configurações aberta: não conta como não salvo e Descartar não desfaz; o que o operador mexeu à mão continua no rascunho", async () => {
+    // leva 44: sem Descartar. O que veio da pagina volta com "Voltar como estava" (pelo aplicador); o que veio de fora (a pilula) fica
+    const voltar = () =>
+        voltarComoEstava({
+            visual: (lista, ativo) => {
+                cancelarPendenciasDoVisual()
+                if (lista) gravarVisuais(lista, ativo)
+                aplicarVisualAtivo()
+            },
+            travada: () => false,
+            relogioDeSalvar: () => {},
+            clicker: () => {}
+        })
+    it("trocado na página de Configurações: Voltar como estava traz o Visual, o estilo e o retorno; o resto do special não é tocado", async () => {
         iniciarRascunho()
-        marcarGestoNaPagina() // leva B (I3): so conta o que vem logo depois de um gesto no painel
-        special.update((s) => ({ ...s, outra: 2 })) // mexida à mão
+        special.update((s) => ({ ...s, outra: 2 })) // fora da lista da pagina
+        marcarGestoNaPagina()
         ativarVisual("imp")
         await new Promise((r) => setTimeout(r, 200))
-        expect(get(alteracoesNaoSalvas)).toBe(1)
-        descartarAlteracoes()
-        expect(get(special).outra).toBe(1)
+        expect(get(alteracoesNaoSalvas)).toBeGreaterThan(0)
+        voltar()
+        expect(get(special).aliancaVisualAtivo).toBe("pad")
+        expect(get(special).outra).toBe(2)
+        expect((get(styles) as any).s2.template).toBe("letraLed")
+        expect((get(outputs) as any).ret.stageOutput).toBe("palco1")
+        expect(get(alteracoesNaoSalvas)).toBe(0)
+    })
+    it("trocado por fora com Configurações aberta (sem gesto na página): não conta e Voltar não desfaz", async () => {
+        iniciarRascunho()
+        ativarVisual("imp")
+        await new Promise((r) => setTimeout(r, 200))
+        expect(get(alteracoesNaoSalvas)).toBe(0)
+        voltar()
         expect(get(special).aliancaVisualAtivo).toBe("imp")
         expect((get(styles) as any).s2.template).toBe("letraImp")
         expect((get(outputs) as any).ret.stageOutput).toBe("palco2")
-        expect(get(alteracoesNaoSalvas)).toBe(0)
     })
     it("Visual que não existe quebra alto e não muda nada", () => {
         ativarVisual("nao-existe")
         expect(get(special).aliancaVisualAtivo).toBe("pad")
+    })
+})
+
+describe("leva 44: tirar um campo tira do estilo", () => {
+    it("Tirar a imagem de fundo e Linhas 'Todas' chegam ao estilo; o que a outra tela pede fica", () => {
+        mudarLinha("pad", "led", (l) => (l.aparencia = { backgroundImage: "C:/x.jpg", layers: ["slide"] }))
+        mudarTelaFisica("led", { lines: 2 })
+        expect((get(styles) as any).s2).toMatchObject({ backgroundImage: "C:/x.jpg", lines: 2, layers: ["slide"] })
+        mudarLinha("pad", "led", (l) => (l.aparencia = { layers: ["slide"] }))
+        mudarTelaFisica("led", { lines: undefined })
+        const s2 = (get(styles) as any).s2
+        expect(s2.backgroundImage).toBeUndefined()
+        expect(s2.lines).toBeUndefined()
+        expect(s2).toMatchObject({ layers: ["slide"], template: "letraLed" })
+    })
+    it("um campo que o Visual nunca pediu não é tocado", () => {
+        styles.update((s: any) => ({ ...s, s2: { ...s.s2, volume: 40 } }))
+        mudarTelaFisica("led", { lines: 2 })
+        mudarTelaFisica("led", { lines: undefined })
+        expect((get(styles) as any).s2.volume).toBe(40)
     })
 })
 

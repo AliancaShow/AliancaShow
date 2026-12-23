@@ -56,8 +56,9 @@ export async function conectar(url) {
             ws.send(JSON.stringify({ id, method, params }))
         })
     return {
+        // a promessa fica presa na janela ate acabar: solta, o coletor de lixo a levava e o teste caia com "Promise was collected"
         async avaliar(corpo) {
-            const d = await enviar("Runtime.evaluate", { expression: `(async () => { ${corpo} })()`, awaitPromise: true, returnByValue: true })
+            const d = await enviar("Runtime.evaluate", { expression: `(() => { const g = (globalThis.__provas ||= new Set()); const p = (async () => { ${corpo} })(); g.add(p); p.then(() => g.delete(p), () => g.delete(p)); return p })()`, awaitPromise: true, returnByValue: true })
             if (!d.result) throw new Error("CDP: " + JSON.stringify(d.error))
             if (d.result.exceptionDetails) throw new Error(d.result.exceptionDetails.exception?.description || d.result.exceptionDetails.text)
             return d.result.result.value

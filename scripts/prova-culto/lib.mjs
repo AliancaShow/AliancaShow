@@ -24,7 +24,9 @@ const U=(n)=>{const e=performance.getEntriesByType("resource").map(r=>r.name).fi
 const S=await import(U("stores")); const get=(s)=>{let x;s.subscribe(v=>x=v)();return x}
 // fatia 2: a tela e a porta (utils/aliancaTela.ts). MODO/MODOATUAL mantem o vocabulario dos roteiros: culto = Mostrar, preparar = Editar
 const T=await import(U("utils/aliancaTela"))
-const MODO=(m)=>T.trocarTela(m==="preparar"?"edit":"show","segmentado")
+// leva 44: em Editar a biblioteca so abre pelo botao Biblioteca do pe; quem prova a biblioteca la dentro a quer aberta
+const GAL=await import(U("utils/aliancaGaleria"))
+const MODO=(m)=>{GAL.bibliotecaNoEditar.set(m==="preparar"); return T.trocarTela(m==="preparar"?"edit":"show","segmentado")}
 const MODOATUAL=()=>get(T.tela)==="editar"?"preparar":"culto"
 const esp=(ms)=>new Promise(r=>setTimeout(r,ms))
 `
@@ -86,22 +88,32 @@ export async function clicarEm(j, x, y, count = 1) {
  */
 export async function localizar(j, expr) {
     return j.ev(
-        `const e=(${expr}); if(!e) return {ok:false,motivo:"alvo nao existe"}; e.scrollIntoView({block:"center",inline:"center"}); await esp(300); const r=e.getBoundingClientRect(); if(r.width<1||r.height<1) return {ok:false,motivo:"alvo sem tamanho"}; const x=r.x+r.width/2,y=r.y+r.height/2; const topo=document.elementFromPoint(x,y); const dentro=!!topo&&(topo===e||e.contains(topo)); return {ok:dentro,motivo:dentro?"":"coberto por <"+(topo?topo.tagName+"."+String(topo.className).slice(0,40):"nada")+">",x,y}`
+        `const e=(${expr}); if(!e) return {ok:false,motivo:"alvo nao existe"}; e.scrollIntoView({block:"center",inline:"center"}); await esp(300); const r=e.getBoundingClientRect(); if(r.width<1||r.height<1) return {ok:false,motivo:"alvo sem tamanho"}; const x=r.x+r.width/2,y=r.y+r.height/2; const topo=document.elementFromPoint(x,y); const dentro=!!topo&&(topo===e||e.contains(topo)||(topo.dataset.acao==="cortina"&&!!e.closest("button[data-atravessa]"))); return {ok:dentro,motivo:dentro?"":"coberto por <"+(topo?topo.tagName+"."+String(topo.className).slice(0,40):"nada")+">",x,y}`
     )
 }
 
 /** cabine-5: a raiz da Midia e a BIBLIOTECA (nao le mais as pastas do disco). As fumacas que clicam f1/v1 na raiz importam os dois para a raiz antes.
  *  Usa a chave que o `media` ja tem (o perfil grava "C:/..." com barra). */
-/** 25/nov: a Mensagem pro palco e as Chamadas moram na secao recolhivel "Recados" (nasce recolhida). Abre na aba pedida (use dentro de j.ev). */
-export const RECADOS = (aba) => `const _BE=await import(U("utils/aliancaBlocosEstado")); _BE.definirBloco("noar|recados", true); _BE.definirBloco("noar|recados-aba-palco", ${aba === "palco"}); await esp(300);`
+/** Leva 44: Chamadas e Recado ao palco sao janelinhas presas a dois botoes da coluna No ar. Abre a pedida se estiver fechada (use dentro de j.ev). */
+export const RECADOS = (aba) => `const _jn=()=>document.querySelector('[data-acao="janela-${aba === "palco" ? "palco" : "chamadas"}"]'); if(!_jn()?.getClientRects().length){(document.querySelector('[data-acao="abrir-${aba === "palco" ? "palco" : "chamadas"}"]')||document.querySelector('[data-acao="pilula-${aba === "palco" ? "palco" : "chamadas"}"] .nome')).click(); await esp(300)}`
+/** abre a janelinha dona do elemento, se ele mora numa que esta fechada (um clique fora a fecha: menus, pilulas...) */
+export const ABRIR_DONA = (expr) => `const _e=${expr}; const _d=_e?.closest('.luz-janelinha'); if(_d&&!_d.getClientRects().length){const _t=_d.dataset.acao.replace("janela-",""); (document.querySelector('[data-acao="abrir-'+_t+'"]')||document.querySelector('[data-acao="pilula-'+_t+'"] .nome'))?.click(); await esp(300)}`
 export const BIB_RAIZ = `const _B=await import(U("utils/aliancaBibliotecaMidia")); const _r=Object.values(get(S.mediaFolders))[0].path; _B.importarCaminhos([_r+"/f1.png", _r+"/v1.mp4"], null); await esp(400);`
 
+/** com uma janelinha aberta o 1o clique fora so a fecha (leva 44): faz esse clique, de verdade */
+export async function fecharJanelinha(j) {
+    if (!(await j.ev(`return !!document.querySelector('[data-acao=cortina]')`))) return
+    await clicarEm(j, 640, 20)
+    await esperar(200)
+}
+
 /**
- * Leva E (E5): o "Só retorno" mora no menu do botao do telao (topo; saiu da aba Palco de Recados). Abre o menu, clica no item (cliques reais) e, se o
+ * Leva E (E5): o "Só retorno" mora no ⋯ da coluna No ar. Abre o menu, clica no item (cliques reais) e, se o
  * item estava inerte (o menu continua aberto), fecha o menu pelo proprio botao. O item so liga com o telao ligado e descongelado: as fumacas que nao
  * abrem janela poem so o store (`S.outputDisplay.set(true)`), como o t13 e o t16 ja fazem.
  */
 export async function clicarSoRetorno(j) {
+    await fecharJanelinha(j)
     const b = await localizar(j, `document.querySelector('[data-acao=telao-menu]')`)
     if (!b.ok) throw new Error("telao-menu: " + b.motivo)
     await clicarEm(j, b.x, b.y)
@@ -111,15 +123,15 @@ export async function clicarSoRetorno(j) {
     await clicarEm(j, r.x, r.y)
     await esperar(350)
     if (await j.ev(`return !!document.querySelector('[data-acao=telao-menu-pop]')`)) {
-        // o menu aberto poe a cortina (AliancaCortina) por cima da pilula: fecha clicando nela (o clique fora de verdade)
-        const c = await j.ev(`const e=document.querySelector('[data-acao=cortina]'); if(!e) return {ok:false}; const r=e.getBoundingClientRect(); const x=r.x+20, y=r.y+r.height-20; return {ok:document.elementFromPoint(x,y)===e,x,y}`)
-        if (c.ok) await clicarEm(j, c.x, c.y)
+        // leva 44: sem cortina; o proprio botao fecha
+        await clicarEm(j, b.x, b.y)
         await esperar(250)
     }
 }
 
 /** Leva E (E5): o item "Só retorno" do menu do telao (abre o menu, le e fecha): { existe, ligado, inerte, sub } */
 export async function lerSoRetorno(j) {
+    await fecharJanelinha(j)
     const b = await localizar(j, `document.querySelector('[data-acao=telao-menu]')`)
     if (!b.ok) throw new Error("telao-menu: " + b.motivo)
     await clicarEm(j, b.x, b.y)

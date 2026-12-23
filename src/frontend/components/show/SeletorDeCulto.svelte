@@ -118,8 +118,8 @@
         const r = linhaElem.getBoundingClientRect()
         const bt = (qual === "agenda" ? btnAgenda : btnDia).getBoundingClientRect()
         const p = posicaoDoPopover({ linha: { left: r.left + 12, width: r.width - 24 }, base: bt.bottom, janelaAltura: window.innerHeight })
-        // local: lista curta de 240 px; dia: a largura da coluna (grade de 3). Ate 380 de altura, como o prototipo.
-        pos = { ...p, width: qual === "agenda" ? Math.min(240, p.width) : p.width, maxHeight: Math.max(120, Math.min(380, window.innerHeight - p.top - 12)) }
+        // leva 44: largura propria (o botao e curto): agenda 240, dia 320 com a grade de 3. Ate 480 de altura
+        pos = { ...p, left: Math.max(8, bt.left), width: qual === "agenda" ? 240 : 320, maxHeight: Math.max(120, Math.min(480, window.innerHeight - p.top - 12)) }
         hojeISO = hojeLocalISO()
         noAr = algoNoAr()
         ultimaAssinatura = ""
@@ -404,7 +404,7 @@
                     {:else}
                         {#each grupos as g (g.chave)}
                             <div class="grupo" role="presentation">
-                                <div class="cab" role="presentation"><span>{g.titulo}</span><span class="dica">próximos cultos</span></div>
+                                <div class="cab" role="presentation"><span>{g.titulo}</span></div>
                                 <div class="grade" role="presentation">
                                     {#each g.opcoes as o (o.id)}
                                         {@const partes = partesDoDia(o.cultoId)}
@@ -435,47 +435,49 @@
 {/if}
 
 <style>
-    /* leiaute v2: o seletor logo abaixo do cabecalho ROTEIRO (12 px de lado, 8 de baixo), botoes de 36 px como o prototipo */
+    /* leva 44: o seletor E o titulo do roteiro: o dia em destaque, a agenda como uma bolinha ao lado (o nome dela esta na dica e na lista) */
     .seletor {
         display: flex;
-        flex: none;
-        gap: 6px;
-        padding: 0 12px 8px;
+        width: 100%; /* a largura medida decide o texto curto: tem de ser a do lugar, nunca a do proprio texto */
+        min-width: 0;
+        gap: 0;
     }
     .bt {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
         min-width: 0;
-        height: 36px;
+        height: 32px;
         box-sizing: border-box;
-        padding: 0 10px;
-        border: 1px solid var(--luz-borda, rgb(248 248 240 / 0.13));
-        border-radius: 8px;
-        background: var(--luz-campo, rgb(248 248 240 / 0.06));
+        padding: 0 8px;
+        border: 0;
+        border-radius: var(--luz-raio-selo, 4px);
+        background: transparent;
         color: var(--luz-texto, #f8f8f0);
         font-family: inherit;
-        font-size: 13px;
-        font-weight: 600;
+        font-size: 15px;
+        font-weight: 650;
         white-space: nowrap;
         cursor: pointer;
     }
     .bt.agenda {
+        order: 2;
         flex: 0 0 auto;
+        gap: 6px;
+    }
+    .bt.agenda .txt {
+        display: none;
     }
     .bt.dia {
-        flex: 1 1 0;
+        flex: 0 1 auto;
     }
-    .bt:hover {
+    .bt:hover,
+    .bt.aberto {
         background: var(--luz-hover, rgb(248 248 240 / 0.1));
     }
     .bt:focus-visible {
         outline: 2px solid var(--focus-ring, var(--secondary));
         outline-offset: 2px;
-    }
-    .bt.aberto {
-        border-color: var(--luz-texto, #f8f8f0);
-        box-shadow: 0 0 0 3px rgb(248 248 240 / 0.14);
     }
     .bt .txt {
         min-width: 0;
@@ -547,12 +549,10 @@
         flex-direction: column;
         box-sizing: border-box;
         overflow: hidden;
-        background: var(--luz-pop, rgb(28 28 31 / 0.82));
-        border: 1px solid var(--luz-borda, rgb(248 248 240 / 0.13));
-        border-radius: 12px;
-        box-shadow:
-            inset 0 0 0 1px var(--luz-borda, rgb(248 248 240 / 0.13)),
-            var(--luz-sombra-pop);
+        background: var(--luz-pop, #45474e);
+        border: 0;
+        border-radius: var(--luz-raio-menu, 8px);
+        box-shadow: var(--luz-janela-sombra);
         backdrop-filter: var(--luz-vidro, none);
         transform-origin: top left;
         animation: luz-surgir 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -562,12 +562,10 @@
     }
     .aviso {
         flex: none;
-        padding: 7px 10px;
-        font-size: 11.5px;
-        line-height: 1.3;
-        color: var(--text, #ffffff);
-        background: var(--sel-wash, rgb(242 26 39 / 0.16));
-        border-bottom: 1px solid var(--sel-line, rgb(242 26 39 / 0.3));
+        padding: 12px 16px 0;
+        font-size: 12px;
+        line-height: 1.4;
+        color: var(--luz-medio, rgb(248 248 240 / 0.8));
     }
     .lista {
         flex: 1 1 auto;
@@ -589,9 +587,6 @@
         font-size: 12px;
         font-weight: 600;
         color: var(--luz-mudo, rgb(248 248 240 / 0.5));
-    }
-    .cab .dica {
-        font-weight: 400;
     }
     .grupo + .grupo {
         margin-top: 6px;
@@ -649,13 +644,10 @@
         gap: 1px;
         min-width: 0;
         padding: 8px 4px 6px;
-        border: 1px solid var(--luz-linha, rgb(248 248 240 / 0.075));
-        border-radius: 10px;
+        border: 0;
+        border-radius: var(--luz-raio-botao, 6px);
         background: var(--luz-campo, rgb(248 248 240 / 0.06));
         color: var(--luz-texto, #f8f8f0);
-        transition:
-            background 120ms,
-            transform 120ms;
     }
     .op.cartao.larga {
         grid-column: 1 / -1;
@@ -668,7 +660,6 @@
         background: var(--luz-hover, rgb(248 248 240 / 0.1));
     }
     .op.cartao.ativa {
-        border-color: var(--luz-texto, #f8f8f0);
         background: var(--luz-texto, #f8f8f0);
         color: var(--luz-tinta, #161616);
     }
@@ -719,9 +710,8 @@
     .op.avulso {
         margin-top: 6px;
         padding: 8px 10px;
-        border: 1px dashed var(--luz-borda-forte, rgb(248 248 240 / 0.3));
-        border-radius: 8px;
-        text-align: center;
+        border-radius: var(--luz-raio-botao, 6px);
+        text-align: left;
         font-weight: 600;
     }
     .op.avulso:hover {

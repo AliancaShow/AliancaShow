@@ -1,13 +1,13 @@
 <script context="module" lang="ts">
     import { writable } from "svelte/store"
-    // roteiro enxuto (26/nov): o selo do Sirvo no cabecalho do roteiro (SirvoSelo.svelte) pede o "Desligar?" aqui
+    // roteiro enxuto (26/nov): o selo do Sirvo no cabecalho do roteiro (AliancaSirvoPilula) pede o "Desligar?" aqui
     export const pedirDesligarSirvo = writable(false)
 </script>
 
 <script lang="ts">
     // Faixa do Sirvo no topo do projeto aberto (F0b, passos 4 e 6).
     // Roteiro enxuto (26/nov, pedido do André): parado e ligado, a faixa some. "Ligado a um culto do Sirvo" e "cabeçalhos trancados"
-    // viram a bolinha verde do cabeçalho (SirvoSelo), com a explicação na dica; o clique nela pede o "Desligar?" que continua aqui.
+    // viram a bolinha verde do cabeçalho (AliancaSirvoPilula), com a explicação na dica; o clique nela pede o "Desligar?" que continua aqui.
     // A faixa só aparece quando há algo a fazer: ordem pendente, sugestão de avanço, "é esta?", "você tirou", erro ou o próprio Desligar.
     //
     // Fica FORA da área que rola (#projectArea, antes do Autoscroll): não rola

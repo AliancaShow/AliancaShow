@@ -135,10 +135,10 @@ describe("faixa de transporte (guarda de texto)", () => {
         expect(ler("components/main/AliancaTransporte.svelte")).toMatch(/class="faixa"[^>]*data-sem-trava/)
         expect(ler("components/main/AliancaTransporteLinha.svelte")).toMatch(/class="tk"[^>]*data-sem-trava/)
     })
-    it("mora no No ar, entre a tela e as outras telas, e a caixa da faixa nao e posicionada sobre ela", () => {
-        expect(ler("components/main/AliancaNoAr.svelte")).toMatch(/<AliancaCamadas \/>\s*<\/div>\s*<AliancaTransporte \/>\s*<AliancaOutrasTelas/)
+    it("mora no No ar, depois das camadas e dos recados e antes do chat (leva 44: quem cede altura e o chat), e a caixa da faixa nao e posicionada sobre ela", () => {
+        expect(ler("components/main/AliancaNoAr.svelte")).toMatch(/<AliancaCamadas \/>\s*<AliancaRecados \/>\s*<AliancaTransporte \/>\s*<AliancaChat \/>/)
         const css = ler("components/main/AliancaTransporte.svelte")
-        const caixa = css.slice(css.indexOf("    .faixa {"), css.indexOf("    .vazio {"))
+        const caixa = css.slice(css.indexOf("    .faixa {"), css.indexOf("    .vu {"))
         expect(caixa).not.toMatch(/position:\s*(absolute|fixed)/)
     })
     it("a faixa e a tela No ar escolhem a saida pela MESMA funcao (achado 4)", () => {

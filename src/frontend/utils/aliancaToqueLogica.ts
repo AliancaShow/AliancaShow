@@ -27,10 +27,11 @@ export function criarEscSeguro(ms = ESC_SEGURA_MS) {
     let ate = 0
     return {
         /** algo foi fechado/desselecionado por um Esc: o proximo Esc espera */
-        fechou(agora: number) {
+        fechou(agora: number, sempre = false) {
+            // `sempre`: uma PAGINA inteira fechou (leva 44). Nao e a mesma rajada: quem saia da busca e fechava a pagina limpava o telao no Esc seguinte
             // uma espera por RAJADA: um Esc que passa logo depois de a espera acabar (menu de contexto fechado, depois a selecao desfeita) nao arma
             // outra, ou o telao levaria 3 toques e mais de 1,4 s para limpar (revisao da fatia 2, achado 6)
-            if (ate > 0 && agora >= ate && agora - ate < ms) return
+            if (!sempre && ate > 0 && agora >= ate && agora - ate < ms) return
             ate = agora + ms
         },
         /** true: este Esc esta dentro da espera e deve ser engolido */

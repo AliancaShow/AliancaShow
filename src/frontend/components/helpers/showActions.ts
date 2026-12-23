@@ -1373,7 +1373,10 @@ function getSlideText({ outSlide, show, ref }, slideIndex: number = 0) {
         else if (slideIndex > 0) slideItemLines = getTextLines({ items: outSlide?.nextSlides[0] }, true)
         else slideItemLines = getTextLines({ items: outSlide?.tempItems }, true)
     } else {
-        const slide = show?.slides?.[ref[slideIndex]?.id]
+        // AliancaShow, leva 44: na janela da saida, o "texto do slide atual" e o da FOTO que foi ao ar (como o proprio slide). Lendo o show ao vivo,
+        // apagar, mover ou desfazer um slide trocava a letra da NDI com modelo ligado, sem ninguem mandar nada ao ar
+        const doAr = isOutputWindow() && outSlide?.foto?.slide && slideIndex === outSlide.index ? outSlide.foto.slide : null
+        const slide = doAr || show?.slides?.[ref[slideIndex]?.id]
         slideItemLines = getTextLines(slide, true)
     }
 

@@ -1,7 +1,7 @@
 // Leva G (G6): uma "lista" no lugar da edicao. Causa mais provavel: a vista Texto do editor (Ctrl+Shift+T) grudava de uma ida ao Editar para a outra.
 // Fumaca contra o Show de dev (CDP), perfil de prova (FS_PERFIL_DIR=C:/prova-perfil), 1920x1080. Cliques e teclas REAIS, sem force.
 //   node scripts/prova-culto/t33-editar-lista.mjs
-//   A  Editar, Ctrl+Shift+T (Texto), Mostrar, Editar de novo: abre na vista Slide (aba "Slide" acesa) e deixa rastro "abriu-em-texto" no localStorage
+//   A  Editar, Ctrl+Shift+T (Letra), Mostrar, Editar de novo: abre na vista Visual (aba "Visual" acesa) e deixa rastro "abriu-em-texto" no localStorage
 //   B  dentro do Editar, Ctrl+Shift+T continua alternando Texto <-> Slide
 //   C  Mostrar/Editar 20 vezes: nenhum centro do Mostrar no documento 300 ms depois de cada ida ao Editar, nenhuma falha "mostrar-dentro-do-editar"
 //   D  detector: um no [data-acao="grade-slides"] escondido no Editar so deixa rastro; um no visivel no centro acende a faixa de falha (~1,5 s)
@@ -49,7 +49,7 @@ localStorage.removeItem("aliancaShow.diag.editarTexto"); return 1`)
     await irEditar()
     await esperar(600)
     const v = await vista()
-    ok("A voltar ao Editar abre na vista Slide (aba Slide acesa)", v.modo === "default" && /Slide/.test(v.aba), JSON.stringify(v))
+    ok("A voltar ao Editar abre na vista Visual (aba Visual acesa)", v.modo === "default" && /Visual/.test(v.aba), JSON.stringify(v))
     const r1 = await rastro()
     ok("A rastro 'abriu-em-texto' no localStorage", r1.some((r) => r.tipo === "abriu-em-texto" && r.modo === "text_edit"), JSON.stringify(r1))
 
@@ -61,7 +61,7 @@ localStorage.removeItem("aliancaShow.diag.editarTexto"); return 1`)
     await tecla(j, "t", { ctrl: true, shift: true })
     await esperar(400)
     const b2 = await vista()
-    ok("B no Editar, Ctrl+Shift+T alterna Texto e volta a Slide", b1.modo === "text_edit" && /Texto/.test(b1.aba) && b2.modo === "default", JSON.stringify([b1, b2]))
+    ok("B no Editar, Ctrl+Shift+T alterna Letra e volta a Visual", b1.modo === "text_edit" && /Letra/.test(b1.aba) && b2.modo === "default", JSON.stringify([b1, b2]))
 
     // ---------- C
     let sobrou = 0

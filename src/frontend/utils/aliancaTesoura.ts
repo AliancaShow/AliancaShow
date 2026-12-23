@@ -5,6 +5,7 @@ import { clone } from "../components/helpers/array"
 import { history } from "../components/helpers/history"
 import { outputs, showsCache } from "../stores"
 import { newToast } from "./common"
+import { reapontarFoto } from "./aliancaFotoLogica"
 import type { ModoDeDivisao } from "./aliancaLetra"
 import { caixasComLinhas, cortarComLinhas, cortarEntreLinhas, juntarComAnterior, motivoDeNaoCortar, motivoDeNaoJuntar, motivoDeNaoRedividir, paiDe, redividirGrupo, textoDaLinha, type RascunhoDoShow } from "./aliancaTesouraLogica"
 
@@ -28,12 +29,12 @@ function gravar(showId: string, rascunho: RascunhoDoShow & { [chave: string]: an
 }
 
 /** a foto de quem estava no ar e foi apagado passa a ser do slide que ficou (a saída não redesenha: `foto.slide` não muda) */
-function reapontarFotos(showId: string, apagados: string[], paraId: string) {
+export function reapontarFotos(showId: string, apagados: string[], paraId: string) {
     // muda no lugar, SEM `outputs.update`: o update mandaria o slide inteiro de novo e a janela de saída redesenharia
     // (a foto.slide, que é o que ela mostra, não muda; o slideId só serve ao app principal para achar a posição)
     for (const out of Object.values(get(outputs))) {
         const slide: any = out?.out?.slide
-        if (slide?.id === showId && slide.foto && apagados.includes(slide.foto.slideId)) slide.foto.slideId = paraId
+        if (slide?.id === showId && slide.foto && apagados.includes(slide.foto.slideId)) reapontarFoto(slide.foto, paraId)
     }
 }
 

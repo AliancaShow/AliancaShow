@@ -10,7 +10,7 @@
 //   F  Valores dinamicos: o botao direito abre a janela em portugues (nao o popup do FreeShow); clicar "Hora" poe o codigo no cursor;
 //      leva 41: nao existe mais "Todos os codigos (avancado)" e o popup original nunca aparece (t44 cobre a lista nova)
 //   G  nada sobrou: nenhuma chamada no ar, chamada e modelo de teste apagados
-import { abrir, clicarEm, esperar, localizar, RECADOS, tecla } from "./lib.mjs"
+import { abrir, clicarEm, esperar, localizar, ABRIR_DONA, RECADOS, tecla } from "./lib.mjs"
 
 const falhas = []
 const ok = (n, c, x = "") => (console.log(`${c ? "ok   " : "FALHA"} ${n}${x ? " :: " + x : ""}`), c || falhas.push(n))
@@ -18,6 +18,7 @@ const j = await abrir("principal", { buffer: true })
 await j.enviar("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
 await esperar(800)
 const clicar = async (nome, expr) => {
+    await j.ev(`${ABRIR_DONA(expr)} return 1`)
     const l = await localizar(j, expr)
     ok("clique: " + nome, l.ok, l.motivo)
     if (l.ok) await clicarEm(j, l.x, l.y)

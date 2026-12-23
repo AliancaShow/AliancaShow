@@ -1,18 +1,20 @@
 <script lang="ts">
-    // Leiaute v2, topo: a pilula "Sirvo" (bolinha na cor do estado + a palavra). Fatia 4: o clique abre um popover (surgir curto, fecha por
+    // Leva 44: o Sirvo no cabecalho do roteiro e UMA bolinha na cor do estado (antes eram a pilula do topo e o SirvoSelo, lado a lado). Fatia 4: o clique abre um popover (surgir curto, fecha por
     // clique fora ou Esc) com o culto seguido, se a chave conduz, o material e o chat, mais o texto do estado; o botao do pe leva a
     // Configuracoes na conexao (antes o clique ia direto, e so com problema). Sem chave (`sem_chave`) a pilula NAO some: fica apagada ("○ Sirvo")
     // e o popover explica e leva as Configuracoes do Sirvo. Texto do Sirvo so por interpolacao {...}, nunca {@html}.
     import { onDestroy } from "svelte"
     import { settingsTab } from "../../stores"
     import { trocarTela } from "../../utils/aliancaTela"
-    import { escFechou } from "../../utils/aliancaToque"
     import { dicaSegura } from "../../utils/aliancaDica"
     import { sirvo } from "../../utils/aliancaSirvo"
     import { calcular, quando } from "../../utils/aliancaSirvoPilulaLogica"
     import { sirvoChat } from "../../utils/aliancaSirvoChat"
     import { sirvoMaterialEstado } from "../../utils/aliancaSirvoMaterial"
-    import AliancaCortina from "./AliancaCortina.svelte"
+    import AliancaJanelinha from "./AliancaJanelinha.svelte"
+    import { activeProject, projects } from "../../stores"
+    import { sirvoMontagem } from "../../utils/aliancaSirvoMontar"
+    import { pedirDesligarSirvo } from "../show/SirvoProjetoFaixa.svelte"
 
     let agoraMs = Date.now()
     const relogio = setInterval(() => (agoraMs = Date.now()), 2_000)
@@ -56,204 +58,152 @@
         settingsTab.set("connection")
         trocarTela("settings", "pilula-sirvo")
     }
-    function fora(e: MouseEvent) {
-        if (aberto && !(e.target as HTMLElement)?.closest?.(".sirvoRaiz")) aberto = false
+    let botao: HTMLElement
+
+    // o roteiro aberto esta ligado a um culto do Sirvo? (o que o SirvoSelo dizia). Desligar pergunta na faixa do roteiro (SirvoProjetoFaixa)
+    $: projeto = $activeProject ? $projects[$activeProject] : null
+    $: roteiroLigado = !!projeto?.sirvo?.eventId
+    $: montagem = $activeProject && $sirvoMontagem.projetoId === $activeProject && projeto?.sirvo?.eventId === $sirvoMontagem.eventId ? $sirvoMontagem : null
+    $: pendente = roteiroLigado && !!montagem?.pendente
+    $: problema = !!visual && (visual.tom === "laranja" || visual.tom === "vermelho")
+    $: tom = !visual ? "apagado" : visual.tom === "verde" && pendente ? "laranja" : visual.tom
+    function desligarRoteiro() {
+        aberto = false
+        pedirDesligarSirvo.set(true)
     }
-    function tecla(e: KeyboardEvent) {
-        if (aberto && e.key === "Escape") {
-            e.preventDefault()
-            e.stopImmediatePropagation()
-            escFechou()
-            aberto = false
-        }
-    }
-    if (typeof window !== "undefined") window.addEventListener("keydown", tecla, true)
-    onDestroy(() => typeof window !== "undefined" && window.removeEventListener("keydown", tecla, true))
 </script>
 
-<svelte:window on:mousedown={fora} />
-
-<div class="sirvoRaiz">
-    {#if visual}
-        <button class="sirvo {visual.tom}" class:aberto data-acao="sirvo" aria-haspopup="dialog" aria-expanded={aberto} aria-label={`Sirvo: ${visual.texto}`} data-title={aberto ? "" : dicaSegura(`${visual.texto}. ${visual.dica}`)} tabindex="-1" on:mousedown|preventDefault on:click={() => (aberto = !aberto)}>
-            <span class="ponto" />
-            Sirvo
-        </button>
-        {#if aberto}
-            <AliancaCortina on:fechar={() => (aberto = false)} />
-            <div class="pop" role="dialog" aria-label="Culto do Sirvo" data-acao="sirvo-pop">
-                <div class="secao">CULTO DO SIRVO</div>
-                {#if culto}
-                    <div class="culto">{culto.titulo}</div>
-                    <div class="txt">{quando(culto.comeca_em)} · {escolha}</div>
-                {:else}
-                    <div class="txt">Nenhum culto por perto.</div>
-                {/if}
-                <div class="linha">
-                    <span>Conduz o culto</span>
-                    <span class="chip" class:on={$sirvo.podeConduzir} data-acao="sirvo-conduz">{$sirvo.podeConduzir ? "sim" : "só lê"}</span>
-                </div>
-                <div class="txt">Material: {material}</div>
-                <div class="txt">Chat: {chat}</div>
-                {#if visual.tom === "laranja" || visual.tom === "vermelho"}<div class="txt estado" data-acao="sirvo-problema">{visual.texto}. {visual.dica}</div>{/if}
-                <button class="ir" tabindex="-1" on:mousedown|preventDefault on:click={irParaConfig}>Abrir Conexão do Sirvo</button>
-            </div>
-        {/if}
-    {:else}
-        <button class="sirvo apagado" class:aberto data-acao="sirvo" data-estado="sem_chave" aria-haspopup="dialog" aria-expanded={aberto} aria-label="Sirvo: sem chave" tabindex="-1" on:mousedown|preventDefault on:click={() => (aberto = !aberto)}>
-            <span class="ponto vazio" />
-            Sirvo
-        </button>
-        {#if aberto}
-            <AliancaCortina on:fechar={() => (aberto = false)} />
-            <div class="pop" role="dialog" aria-label="Sirvo sem chave" data-acao="sirvo-pop">
-                <div class="titulo">Sirvo desconectado</div>
-                <div class="txt">Falta a chave. Sem ela não há roteiro, avisos nem chat.</div>
-                <button class="ir" tabindex="-1" on:mousedown|preventDefault on:click={irParaConfig}>Abrir Configurações do Sirvo</button>
-            </div>
-        {/if}
-    {/if}
+<div class="sirvoRaiz" bind:this={botao}>
+    <button class="sirvo {tom}" class:aberto class:problema data-acao="sirvo" data-estado={visual ? undefined : "sem_chave"} aria-haspopup="dialog" aria-expanded={aberto} aria-label={`Sirvo: ${visual ? visual.texto : "sem chave"}`} data-title={aberto ? "" : visual ? dicaSegura(`Sirvo: ${visual.texto}. ${visual.dica}`) : "Sirvo: sem chave"} tabindex="-1" on:mousedown|preventDefault on:click={() => (aberto = !aberto)}>
+        <span class="ponto" />{#if problema || !visual}Sirvo{/if}
+    </button>
 </div>
+<AliancaJanelinha cortina ancora={botao} bind:aberto larguraMin={320} acao="sirvo-pop">
+    <div class="pop">
+        {#if visual}
+            <div class="secao">Culto do Sirvo</div>
+            {#if culto}
+                <div class="culto">{culto.titulo}</div>
+                <div class="txt">{quando(culto.comeca_em)} · {escolha}</div>
+            {:else}
+                <div class="txt">Nenhum culto por perto.</div>
+            {/if}
+            <div class="linha">
+                <span>Conduz o culto</span>
+                <span class="chip" class:on={$sirvo.podeConduzir} data-acao="sirvo-conduz">{$sirvo.podeConduzir ? "sim" : "só lê"}</span>
+            </div>
+            <div class="txt">Material: {material}</div>
+            <div class="txt">Chat: {chat}</div>
+            {#if problema}<div class="txt estado" data-acao="sirvo-problema">{visual.texto}. {visual.dica}</div>{/if}
+        {:else}
+            <div class="culto">Sirvo desconectado</div>
+            <div class="txt">Falta a chave. Sem ela não há roteiro, avisos nem chat.</div>
+        {/if}
+        {#if roteiroLigado}
+            <div class="txt" data-acao="sirvo-roteiro">
+                Este roteiro segue {montagem?.titulo ? `“${montagem.titulo}”` : "um culto do Sirvo"}{#if montagem?.blocos}, {montagem.blocos} {montagem.blocos === 1 ? "bloco" : "blocos"}{/if}{#if pendente}. Há mudança para aplicar{/if}.
+            </div>
+            <button class="luz-bt" data-acao="selo-sirvo" tabindex="-1" on:mousedown|preventDefault on:click={desligarRoteiro}>Desligar este roteiro do Sirvo</button>
+        {/if}
+        <button class="luz-bt" data-acao="sirvo-configurar" tabindex="-1" on:mousedown|preventDefault on:click={irParaConfig}>{visual ? "Abrir Conexão do Sirvo" : "Abrir Configurações do Sirvo"}</button>
+    </div>
+</AliancaJanelinha>
 
 <style>
-    .sirvo {
-        height: 32px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 0 10px;
-        border: none;
-        border-radius: 16px;
-        background: var(--luz-campo);
-        font: inherit;
-        font-size: 12px;
-        font-weight: 600;
-        cursor: default;
-        color: var(--luz-mudo);
-    }
-    .sirvo {
-        cursor: pointer;
-    }
-    .sirvo.aberto {
-        box-shadow: inset 0 0 0 1px var(--luz-borda-forte);
-    }
     .sirvoRaiz {
-        position: relative;
+        flex-shrink: 0;
     }
-    .sirvo.apagado {
-        background: transparent;
-        box-shadow: inset 0 0 0 1px var(--luz-linha);
-        color: var(--luz-mudo);
-    }
-    .sirvo.apagado:hover {
-        color: var(--luz-texto-80);
-    }
-    .ponto.vazio {
-        background: transparent;
-        box-shadow: inset 0 0 0 1.5px var(--luz-fraco);
-    }
-    .pop {
-        position: absolute;
-        z-index: 40;
-        top: 38px;
-        left: 0;
-        width: 320px;
+    .sirvo {
+        min-width: 28px;
+        height: 28px;
         display: flex;
-        flex-direction: column;
-        gap: 8px;
-        padding: 12px;
-        background: var(--luz-pop);
-        border: 1px solid var(--luz-borda);
-        border-radius: 12px;
-        box-shadow:
-            inset 0 0 0 1px var(--luz-borda),
-            var(--luz-sombra-pop);
-        backdrop-filter: var(--luz-vidro, none);
-        transform-origin: top left;
-        animation: luz-surgir 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
-        font-size: 13px;
-        color: var(--luz-texto);
-    }
-    .pop .titulo {
-        font-weight: 600;
-    }
-    .pop .secao {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--luz-mudo);
-    }
-    .pop .culto {
-        font-size: 14px;
-        font-weight: 600;
-    }
-    .pop .linha {
-        display: flex;
-        justify-content: space-between;
         align-items: center;
-    }
-    .pop .chip {
-        padding: 2px 10px;
-        border-radius: 10px;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 8px;
+        border: none;
+        border-radius: var(--luz-raio-botao);
+        background: transparent;
+        font: inherit;
         font-size: 12px;
         font-weight: 600;
-        background: var(--luz-campo);
-        color: var(--luz-mudo);
-    }
-    .pop .chip.on {
-        background: var(--luz-verde-lavagem);
-        color: var(--luz-verde);
-    }
-    .pop .estado {
-        padding-top: 6px;
-        border-top: 1px solid var(--luz-linha);
-    }
-    .pop .txt {
-        margin: 0;
-        font-size: 12px;
-        color: var(--luz-mudo);
-        line-height: 1.4;
-    }
-    .ir {
-        height: 36px;
-        border: 1px solid var(--luz-borda);
-        border-radius: 8px;
-        background: var(--luz-campo);
-        color: var(--luz-texto);
-        font: inherit;
-        font-size: 13px;
         cursor: pointer;
+        color: var(--luz-mudo);
     }
-    .ir:hover {
+    .sirvo:hover,
+    .sirvo.aberto {
         background: var(--luz-hover);
     }
     .ponto {
-        width: 7px;
-        height: 7px;
-        border-radius: 4px;
+        width: 8px;
+        height: 8px;
+        flex-shrink: 0;
+        border-radius: 50%;
         background: var(--luz-mudo);
     }
-    .verde {
-        background: var(--luz-verde-lavagem);
-        color: var(--luz-verde);
+    .apagado .ponto {
+        background: transparent;
+        box-shadow: inset 0 0 0 1.5px var(--luz-mudo);
     }
     .verde .ponto {
         background: var(--luz-verde);
-        box-shadow: 0 0 0 3px rgba(94, 196, 141, 0.28);
     }
     .laranja {
-        background: var(--luz-laranja-lavagem);
         color: var(--luz-laranja);
     }
     .laranja .ponto {
         background: var(--luz-laranja);
-        box-shadow: 0 0 0 3px rgba(235, 166, 64, 0.28);
     }
     .vermelho {
-        background: rgba(242, 26, 39, 0.14);
         color: var(--luz-vermelho-claro);
     }
     .vermelho .ponto {
         background: var(--luz-vermelho);
-        box-shadow: 0 0 0 3px rgba(242, 26, 39, 0.28);
+    }
+    .pop {
+        width: 320px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 16px;
+        font-size: 13px;
+    }
+    .secao {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--luz-mudo);
+    }
+    .culto {
+        font-size: 15px;
+        font-weight: 650;
+    }
+    .linha {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .chip {
+        padding: 2px 8px;
+        border-radius: var(--luz-raio-selo);
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--luz-campo);
+        color: var(--luz-mudo);
+    }
+    .chip.on {
+        background: var(--luz-verde-lavagem);
+        color: var(--luz-verde);
+    }
+    .estado {
+        padding-top: 8px;
+        border-top: 1px solid var(--luz-linha);
+    }
+    .txt {
+        line-height: 1.4;
+        color: var(--luz-medio);
+    }
+    .pop .luz-bt {
+        justify-content: center;
     }
 </style>

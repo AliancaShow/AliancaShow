@@ -60,7 +60,7 @@ const tocandoNoStore = () => dom(`get(S.playingVideos).length`)
 try {
     const tela = await dom(`Object.keys(get(S.outputs))[0]`)
     await j.enviar("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
-    await j.ev(`S.activePopup.set(null); S.outLocked.set(false); S.activeProject.set("f3"); T.trocarTela("show","segmentado"); S.activeDrawerTab.set("media"); ${BIB_RAIZ} await esp(2500); return 1`)
+    await j.ev(`S.activePopup.set(null); S.outLocked.set(false); S.activeProject.set("f3"); T.trocarTela("show","segmentado"); S.activeDrawerTab.set("media"); S.drawerTabsData.update(a=>({...a, media:{...(a.media||{}), activeSubTab:"all", aliancaFiltro:[]}})); ${BIB_RAIZ} await esp(2500); return 1`)
     await limpar()
 
     // A1: clique no cartao de um video marcado FUNDO (mudo, em repeticao) com o Spotify tocando: nada acontece
@@ -183,8 +183,9 @@ try {
     S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.activeDrawerTab.set("shows"); await esp(900)
     T.trocarTela("edit","segmentado"); await esp(1200)
     S.activeEdit.set({type:"show",slide:0,items:[0],showId:get(S.activeShow).id}); await esp(1500); return 1`)
-            for (let i = 0; i < 20 && (await dom(`document.querySelector('[data-acao=editar-ferramentas]')?.querySelectorAll('[data-acao=bloco-cabecalho]').length || 0`)) < 4; i++) await esperar(250)
-            if ((await dom(`document.querySelector('[data-acao=editar-ferramentas]')?.querySelectorAll('[data-acao=bloco-cabecalho]').length || 0`)) >= 4) return
+            await j.ev(`document.querySelector('[data-acao=editar-abas] [data-aba=texto]')?.click(); return 1`)
+            for (let i = 0; i < 20 && !(await dom(`!!document.querySelector('[data-acao=ajuste-adicionar]')`)); i++) await esperar(250)
+            if (await dom(`!!document.querySelector('[data-acao=ajuste-adicionar]')`)) return
         }
     }
     const print = async (nome) => {
@@ -199,90 +200,45 @@ try {
         await clicarEm(j, a.x, a.y)
     }
     const painel = `document.querySelector('[data-acao=editar-ferramentas]')`
-    const bloco = (chave) => `${painel}.querySelector('[data-bloco="${chave}"]')`
-    const aberto = (chave) => dom(`${bloco(chave)}?.querySelector('[data-acao=bloco-cabecalho]')?.getAttribute('aria-expanded')`)
-    // limpa a escolha guardada de execucoes anteriores (a prova parte dos padroes)
-    await j.ev(`try{localStorage.removeItem("aliancashow.editar.blocos.v1")}catch(e){} return 1`)
+    // leva 44: aba Texto com os campos de sempre a vista e so os ajustes EM USO; o resto entra por "Adicionar ajuste"
     await abrirEditar()
-    // recarrega para provar que o padrao vale com o armazenamento limpo
-    const rotulos = await dom(`[...${painel}.querySelectorAll('[data-acao=bloco-cabecalho]')].map(h=>({k:h.closest('[data-bloco]').dataset.bloco, a:h.getAttribute('aria-expanded'), t:h.innerText.replace(/\\s+/g,' ').trim()}))`)
-
-    ok(
-        "B1: Fonte, Alinhamento, Texto e Linhas nascem ABERTOS, em caixa alta e nessa ordem",
-        ["vista:default", "vista:align", "vista:text", "vista:lines"].every((k) => rotulos.find((r) => r.k === k)?.a === "true") &&
-            rotulos
-                .slice(0, 4)
-                .map((r) => r.t.toUpperCase())
-                .join("|") === "FONTE|ALINHAMENTO|TEXTO|LINHAS",
-        JSON.stringify(rotulos)
-    )
-    ok("B1b: Mais e Avancado nascem recolhidos com resumo de 1 linha", (await dom(`[...${painel}.querySelectorAll('[data-acao=editar-grupo]')].every(b=>b.getAttribute('aria-expanded')==='false' && /tudo no padrão/.test(b.innerText))`)) === true)
+    ok("B1: fonte, alinhamento e posicao a vista, sem titulo de bloco nem grupos recolhidos", await dom(`!!${painel}.querySelector('.textfield') && ${painel}.querySelectorAll('.luz-num').length>=5 && !${painel}.querySelector('[data-acao=editar-grupo]')`))
     await print("c4-depois-texto")
-
-    // grade: alturas e respiros iguais em todos os blocos
     const grade = await dom(`(()=>{const P=${painel}; const h=(s)=>[...new Set([...P.querySelectorAll(s)].map(e=>Math.round(e.getBoundingClientRect().height)))];
-      const campos=h('.luz-lin > .textfield, .luz-lin > .luz-num'); const past=h('.luz-lin:has(.highlight)');
-      const rotulosCampo=[...new Set([...P.querySelectorAll('.luz-num > label, .textfield > label.selected')].map(e=>getComputedStyle(e).fontSize))];
-      const secs=[...new Set([...P.querySelectorAll('.luz-sec')].map(e=>{const c=getComputedStyle(e); return c.fontSize+'/'+c.textTransform}))];
-      const gaps=[...new Set([...P.querySelectorAll('.luz-lin:not(:has(.highlight))')].map(e=>getComputedStyle(e).columnGap+'/'+getComputedStyle(e).rowGap))];
-      // distancia vertical entre linhas vizinhas do mesmo bloco = altura + 8
-      const dist=[]; for(const c of P.querySelectorAll('.luz-corpo')){const ls=[...c.querySelectorAll(':scope > .luz-lin')]; for(let i=1;i<ls.length;i++){dist.push(Math.round(ls[i].getBoundingClientRect().top-ls[i-1].getBoundingClientRect().bottom))}}
-      return {campos,past,rotulosCampo,secs,gaps,dist:[...new Set(dist)]}})()`)
-    ok("B2: grade unica: campo 44 px em todo bloco, pastilha 36 px, rotulo de campo 10,5 px, titulo de bloco 12 px caixa alta, respiro 8 px entre campos e entre linhas", JSON.stringify(grade.campos) === "[44]" && JSON.stringify(grade.past) === "[36]" && JSON.stringify(grade.rotulosCampo) === '["10.5px"]' && JSON.stringify(grade.secs) === '["12px/uppercase"]' && JSON.stringify(grade.gaps) === '["8px/8px"]' && JSON.stringify(grade.dist) === "[8]", JSON.stringify(grade))
-
-    // numero com regua: so onde o campo PEDE (showSlider). Na caixa isso e o bloco de Filtros (em Avancado); Texto e Posicao nao tem regua.
-    const FILTROS = "avancado:backdrop_filters"
-    ok("B2b: Posicao volta a forma compacta: 2 campos por linha e NENHUMA regua", (await dom(`${bloco("vista:position")}.querySelectorAll('.luz-lin').length`)) === 2 && (await dom(`${bloco("vista:position")}.querySelectorAll('.luz-num.regua').length`)) === 0 && (await dom(`${bloco("vista:text")}.querySelectorAll('.luz-num.regua').length`)) === 0)
-    await clique(`${painel}.querySelectorAll('[data-grupo=avancado]')[1]`)
+      return {campos:h('.luz-lin > .textfield, .luz-lin > .luz-num'),past:h('.luz-lin:has(.highlight)'),rot:[...new Set([...P.querySelectorAll('.luz-num > label, .textfield > label.selected')].map(e=>getComputedStyle(e).fontSize))]}})()`)
+    ok("B2: grade unica: campo 44 px, pastilha 36 px, rotulo de campo 10,5 px", JSON.stringify(grade) === '{"campos":[44],"past":[36],"rot":["10.5px"]}', JSON.stringify(grade))
+    // o ajuste entra pela busca, muda de verdade e sai pelo x
+    const usos = () => dom(`[...${painel}.querySelectorAll('.uso')].map(u=>u.innerText.replace(/\\s+/g,' ').trim())`)
+    const tirar = async (nome) => {
+        const n = (await usos()).findIndex((t) => t.startsWith(nome))
+        if (n >= 0) await clique(`${painel}.querySelectorAll('.uso')[${n}].querySelector('[data-acao=ajuste-tirar]')`)
+        await esperar(700)
+    }
+    await tirar("Contorno")
+    const antesDoContorno = await usos()
+    await clique(`${painel}.querySelector('[data-acao=ajuste-adicionar]')`)
     await esperar(500)
-    await clique(`${bloco(FILTROS)}.querySelector('[data-acao=bloco-cabecalho]')`)
-    await esperar(500)
-    const num = await dom(`(()=>{const f=${bloco(FILTROS)}.querySelector('.luz-num.regua'); if(!f) return null; const q=[...f.querySelectorAll('.q')].map(b=>{const r=b.getBoundingClientRect(); return Math.round(r.width)+'x'+Math.round(r.height)}); const reg=f.querySelector('input.reg'); const r=reg.getBoundingClientRect(), fr=f.getBoundingClientRect(); return {q, dentro: r.left>=fr.left && r.right<=fr.right && r.top>=fr.top && r.bottom<=fr.bottom, h:Math.round(fr.height)}})()`)
-    ok("B3: numero com regua: regua DENTRO do campo de 44 px e botoes - / + de 22 x 22 px", !!num && num.dentro && num.h === 44 && num.q.join(",") === "22x22,22x22", JSON.stringify(num))
-    const antes = await dom(`${bloco(FILTROS)}.querySelector('.luz-num.regua input:not(.reg)').value`)
-    await clique(`${bloco(FILTROS)}.querySelector('[data-acao=numero-mais]')`)
-    await esperar(500)
-    const depois = await dom(`${bloco(FILTROS)}.querySelector('.luz-num.regua input:not(.reg)').value`)
-    ok("B4: clicar em + muda o valor de verdade (e aparece o pontinho de 'mudou do padrao')", Number(depois) > Number(antes) && (await dom(`!!${bloco(FILTROS)}.querySelector('.luz-num.regua .ponto')`)) === true, antes + " -> " + depois)
-    await clique(`${bloco(FILTROS)}.querySelector('[data-acao=numero-menos]')`)
-    await esperar(500)
-    ok("B4b: clicar em - volta ao valor e o pontinho some", (await dom(`${bloco(FILTROS)}.querySelector('.luz-num.regua input:not(.reg)').value`)) === antes && (await dom(`!${bloco(FILTROS)}.querySelector('.luz-num.regua .ponto')`)) === true)
-
-    // Mais: Contorno e Sombra recolhidos com resumo
-    await clique(`${painel}.querySelector('[data-grupo=mais]')`)
-    await esperar(600)
-    const raros = await dom(`[...${painel}.querySelectorAll('[data-acao=bloco-cabecalho]')].filter(h=>/^(contorno|sombra do texto|lista|acordes)/i.test(h.innerText.trim())).map(h=>h.getAttribute('aria-expanded')+':'+h.innerText.replace(/\\s+/g,' ').trim())`)
-    ok('B5: dentro de Mais, Contorno, Sombra, Lista e Acordes nascem recolhidos com resumo "desligado"', raros.length === 4 && raros.every((r) => r.startsWith("false:") && /desligado/.test(r)), JSON.stringify(raros))
-    await print("c4-depois-mais")
-
-    // persistencia: recolher Fonte, abrir Mais ja esta aberto; recarregar e conferir
-    await clique(`${bloco("vista:default")}.querySelector('[data-acao=bloco-cabecalho]')`)
+    await j.enviar("Input.insertText", { text: "contor" })
     await esperar(400)
-    ok("B6: clicar no titulo recolhe o bloco e mostra o resumo", (await aberto("vista:default")) === "false" && /padrão/.test(await dom(`${bloco("vista:default")}.innerText`)))
-    const guardado = await dom(`localStorage.getItem("aliancashow.editar.blocos.v1")`)
-    ok("B6b: a escolha foi guardada no armazenamento do app", /vista:default/.test(guardado || "") && /grupo:mais/.test(guardado || ""), guardado)
-    await j.enviar("Page.reload", { ignoreCache: true })
-    await esperar(9000)
-    await abrirEditar()
-    ok("B7: depois de recarregar o app, Fonte continua RECOLHIDA, Alinhamento aberto e Mais aberto", (await aberto("vista:default")) === "false" && (await aberto("vista:align")) === "true" && (await dom(`${painel}.querySelector('[data-grupo=mais]').getAttribute('aria-expanded')`)) === "true")
-    // B8 (revisao do PR #42, achado 8): bloco que LIGA um recurso nao fecha sozinho quando o valor volta ao padrao (desmarcar Lista deixava o bloco sumir debaixo do mouse)
-    await clique(`${bloco("mais:list")}.querySelector('[data-acao=bloco-cabecalho]')`)
-    await esperar(600)
-    ok("B8a: abrir Lista liga o recurso e mostra a caixa de marcar ligada", (await aberto("mais:list")) === "true" && (await dom(`${bloco("mais:list")}.querySelector('.checkboxfield input')?.checked`)) === true)
-    await clique(`${bloco("mais:list")}.querySelector('.checkboxfield')`)
+    ok("B3: a busca de ajustes acha so o Contorno", JSON.stringify(await dom(`[...document.querySelectorAll('[data-acao=ajuste-lista] [data-ajuste]')].map(b=>b.innerText.trim())`)) === '["Contorno"]')
+    await clique(`document.querySelector('[data-acao=ajuste-lista] [data-ajuste]')`)
     await esperar(800)
-    ok("B8b: desmarcar Lista (valor volta ao padrao) NAO fecha o bloco: ele continua aberto, com a caixa na mao", (await aberto("mais:list")) === "true" && (await dom(`${bloco("mais:list")}.querySelector('.checkboxfield input')?.checked`)) === false)
-    await clique(`${bloco("mais:list")}.querySelector('.checkboxfield')`)
+    ok("B4: o ajuste escolhido entra em uso", (await usos()).some((t) => t.startsWith("Contorno")) && (await usos()).length === antesDoContorno.length + 1, JSON.stringify(await usos()))
+    const linha = `[...${painel}.querySelectorAll('.uso')].find(u=>u.innerText.trim().startsWith("Contorno"))`
+    const valor = () => dom(`${linha}.querySelector('.luz-num input:not(.reg)').value`)
+    const v0 = await valor()
+    await clique(`${linha}.querySelector('[data-acao=numero-mais]')`)
     await esperar(600)
-    ok("B8c: marcar de novo funciona com o bloco aberto", (await aberto("mais:list")) === "true" && (await dom(`${bloco("mais:list")}.querySelector('.checkboxfield input')?.checked`)) === true)
-    // escopos distintos (achado 9): recolher Fonte no Editar de texto nao mexe nas chaves guardadas dos outros usos
-    ok("B9: as chaves guardadas do Editar de texto levam o escopo da caixa (nenhuma cai em x|)", !/"x[|]/.test((await dom(`localStorage.getItem("aliancashow.editar.blocos.v1")`)) || ""))
+    ok("B5: clicar em + muda o valor de verdade", Number(await valor()) > Number(v0), `${v0} -> ${await valor()}`)
+    await print("c4-depois-ajuste")
+    await tirar("Contorno")
+    ok("B6: o x tira o ajuste de uso", JSON.stringify(await usos()) === JSON.stringify(antesDoContorno), JSON.stringify(await usos()))
     // devolve o padrao para o resto da rodada
     await j.ev(`try{localStorage.removeItem("aliancashow.editar.blocos.v1")}catch(e){} return 1`)
 
     // ---------------- C. fundo/frente no clique do cartao (C1)
     await j.enviar("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
-    await j.ev(`S.activePopup.set(null); S.outLocked.set(false); S.activeProject.set("f3"); T.trocarTela("show","segmentado"); S.activeDrawerTab.set("media"); ${BIB_RAIZ} await esp(2500); return 1`)
+    await j.ev(`S.activePopup.set(null); S.outLocked.set(false); S.activeProject.set("f3"); T.trocarTela("show","segmentado"); S.activeDrawerTab.set("media"); S.drawerTabsData.update(a=>({...a, media:{...(a.media||{}), activeSubTab:"all", aliancaFiltro:[]}})); ${BIB_RAIZ} await esp(2500); return 1`)
     const cartao = (nome) => `[...document.querySelectorAll('[data-acao=midia-cartao]')].find(c=>c.querySelector('.nm').innerText.trim()===${JSON.stringify(nome)})`
     const caixaC = (expr) => dom(`(()=>{const e=${expr}; if(!e) return null; const r=e.getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height}})()`)
     // o caminho do jeito que o cartao usa (cabine-5: a chave da BIBLIOTECA no `media`)

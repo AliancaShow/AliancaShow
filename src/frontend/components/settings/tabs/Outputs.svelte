@@ -1,4 +1,6 @@
 <script lang="ts">
+    // Configuracoes > Telas (leva 44): a tela escolhida em tres colunas: Conteudo (o que mostra, no Visual), Saida (por onde sai) e Ajustes (o
+    // fisico da tela). A coluna Saida trava enquanto ESTA tela esta no ar; Destravar vale so nesta visita a pagina.
     import { onDestroy } from "svelte"
     import { uid } from "uid"
     import { BLACKMAGIC, NDI, OUTPUT } from "../../../../types/Channels"
@@ -7,30 +9,28 @@
     import type { Output, RtmpDestination } from "../../../../types/Output"
     import { AudioAnalyser } from "../../../audio/audioAnalyser"
     import { requestMain, sendMain } from "../../../IPC/main"
-    import { activePopup, alertMessage, currentOutputSettings, ndiData, outputDisplay, outputs, rtmpStatus, saved, settingsTab, special, stageShows, templates, toggleOutputEnabled } from "../../../stores"
-    import { configSecao } from "../../../utils/aliancaConfigSecao"
-    import { casaDe, COLUNAS, SEM_MODELO, SLIDE, visualAtivo } from "../../../utils/aliancaVisualLogica"
+    import { activePopup, alertMessage, currentOutputSettings, ndiData, outputDisplay, outputs, popupData, rtmpStatus, saved, special, toggleOutputEnabled } from "../../../stores"
+    import { ajusteAchado, telasDestravadas } from "../../../utils/aliancaConfigSecao"
+    import { lugarDaTela, telasDoSistema } from "../../../utils/aliancaConfigTelas"
     import { newToast } from "../../../utils/common"
-    import { translateText } from "../../../utils/language"
     import { destroy, receive, send } from "../../../utils/request"
     import { clone } from "../../helpers/array"
     import { addRtmpDestination, checkFFmpeg, refreshOut, removeRtmpDestination, startRtmpStreaming, startStreaming, stopRtmpStreaming, stopStreaming, toggleOutput, updateOutputRtmpData, updateOutputWebrtcData, updateRtmpDestination } from "../../helpers/output"
     import { hasStreamableDestination } from "../../helpers/rtmpDestinations"
-    import InputRow from "../../input/InputRow.svelte"
-    import Title from "../../input/Title.svelte"
-    import { estadoDaSaida, resumoDeRede } from "../../../utils/aliancaSaidasLogica"
-    import AliancaMapaTelas from "../AliancaMapaTelas.svelte"
-    import AliancaTelaDaSaida from "../AliancaTelaDaSaida.svelte"
+    import { estadoDaSaida, telaTrava, resumoDeRede } from "../../../utils/aliancaSaidasLogica"
     import { mudarPapel, papelDe, primeiroModeloDeRetorno } from "../../../utils/aliancaPapelDaSaida"
-    import { abrirModelosDeRetorno } from "../../../utils/aliancaModelosRetorno"
-    import SecaoLuz from "../SecaoLuz.svelte"
-    import MaterialButton from "../../inputs/MaterialButton.svelte"
-    import MaterialCheckbox from "../../inputs/MaterialCheckbox.svelte"
-    import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
-    import MaterialPopupButton from "../../inputs/MaterialPopupButton.svelte"
-    import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
-    import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
+    import AliancaCfgAjustes from "../AliancaCfgAjustes.svelte"
+    import AliancaCfgCampo from "../AliancaCfgCampo.svelte"
+    import AliancaCfgChave from "../AliancaCfgChave.svelte"
+    import AliancaCfgConteudo from "../AliancaCfgConteudo.svelte"
+    import AliancaCfgEscolha from "../AliancaCfgEscolha.svelte"
+    import AliancaCfgGrupo from "../AliancaCfgGrupo.svelte"
+    import AliancaCfgLinha from "../AliancaCfgLinha.svelte"
+    import AliancaMapaTelas from "../AliancaMapaTelas.svelte"
 
+    /** o perfil ativo ve o Visual? ve as saidas? */
+    export let verConteudo = true
+    export let verSaida = true
 
     let currentOutput: Output | null = null
     $: if ($currentOutputSettings) currentOutput = clone({ id: $currentOutputSettings, ...$outputs[$currentOutputSettings] })
@@ -100,28 +100,15 @@
         }, 100)
     }
 
-    // cabine 6 (V1): resumo do Visual valendo para esta saida
-    $: visualDaSaida = visualAtivo($special)
-    function abrirVisual() {
-        settingsTab.set("styles")
-        configSecao.set("visual")
-    }
-
-    $: stageId = currentOutput?.stageOutput || ""
-    // 25/nov ("aprovo papeis-saida"): o modelo do retorno se edita em Editar > Modelos > Retorno (a pagina "Telas e monitor de retorno" saiu do menu)
-    function editStage() {
-        abrirModelosDeRetorno(stageId)
-    }
     // o que esta tela mostra (Slides ou Retorno): qualquer tela vira retorno e volta
     $: papel = papelDe(currentOutput)
-    $: semModeloDeRetorno = !Object.keys($stageShows || {}).length
     let avisoPapel = ""
     $: if (currentOutput?.id) avisoPapel = ""
     function trocarPapel(p: "slides" | "retorno") {
         avisoPapel = ""
         if (!currentOutput?.id || p === papel) return
         if (p === "retorno" && !primeiroModeloDeRetorno()) {
-            avisoPapel = "Ainda não há modelo de retorno. Crie um em Editar → Modelos → Retorno."
+            avisoPapel = "Crie primeiro um modelo do palco, em Modelos"
             return
         }
         mudarPapel(currentOutput.id, p)
@@ -205,7 +192,6 @@
     }
 
     $: if (currentOutput?.rtmp && encoderOptions.length === 1) loadEncoders()
-    $: if (currentOutput?.rtmp && !currentOutput?.rtmpData?.destinations?.length) addDestination()
 
     // RTMP destinations
 
@@ -341,13 +327,11 @@
         return device.data?.supportsInternalKeying || device.data?.supportsExternalKeying || false
     }
 
-    $: isCropped = currentOutput?.cropping && (currentOutput.cropping.left || 0) + (currentOutput.cropping.right || 0) + (currentOutput.cropping.top || 0) + (currentOutput.cropping.bottom || 0) > 0
-    $: outputLabel = (currentOutput?.blackmagicData?.displayMode || `${currentOutput?.bounds?.width || 1920}x${currentOutput?.bounds?.height || 1080}`) + (isCropped ? ` - settings.cropped` : "")
+    $: resolucao = currentOutput?.blackmagicData?.displayMode || `${currentOutput?.bounds?.width || 1920} × ${currentOutput?.bounds?.height || 1080}`
 
     // C4: ligar/desligar o envio por rede de DENTRO da propria secao (o mesmo updateOutput do fluxo de criacao).
     // Desligar com a saida NO AR (transmitindo por RTMP/WebRTC, ou mostrando conteudo) pede confirmacao inline: a mesma trava `isStreaming` do "Habilitada".
     let confirmaDesligar: { id: string; chave: "ndi" | "blackmagic" | "webrtc" | "rtmp" } | null = null
-    let versaoDasChaves = 0 // refaz os interruptores para eles voltarem ao valor real quando o pedido nao passa
     $: if (confirmaDesligar && confirmaDesligar.id !== currentOutput?.id) confirmaDesligar = null
     $: transmitindo = !!(currentOutput?.webrtcData?.streaming || currentOutput?.rtmpData?.streaming)
     $: noAr = !!currentOutput && estadoDaSaida(currentOutput as any, $outputDisplay) === "ar"
@@ -355,7 +339,6 @@
     function alternarRede(chave: "ndi" | "blackmagic" | "webrtc" | "rtmp", ligar: boolean) {
         if (!ligar && currentOutput?.id && (transmitindo || noAr)) {
             confirmaDesligar = { id: currentOutput.id, chave }
-            versaoDasChaves++
             return
         }
         aplicarRede(chave, ligar)
@@ -364,10 +347,11 @@
         confirmaDesligar = null
         const id = currentOutput?.id || ""
         if (ligar && chave === "rtmp" && !(await checkFFmpeg())) {
-            versaoDasChaves++
             return
         }
         updateOutput(chave, ligar)
+        // RTMP nasce com um destino em branco (antes ele era escrito so de abrir a pagina)
+        if (ligar && chave === "rtmp" && id && !($outputs[id] as any)?.rtmpData?.destinations?.length) addRtmpDestination(id)
         // desligar a placa devolve a resolucao do telao (a resolucao forcada so existe enquanto a placa esta em uso)
         if (!ligar && chave === "blackmagic" && id) {
             outputs.update((a: any) => {
@@ -376,389 +360,271 @@
             })
         }
         if (ligar && chave !== "blackmagic") newToast("toast.output_capture_enabled")
+        if (ligar) aberta = chave === "rtmp" || chave === "webrtc" ? "rede" : chave
     }
     $: placas = blackmagicDevices.length
     $: nomeNaRede = currentOutput?.ndiData?.name || `AliancaShow NDI${currentOutput?.name ? ` - ${currentOutput.name}` : ""}`
+
+    // ---- a trava: so a coluna Saida, so enquanto ESTA tela mostra conteudo
+    $: id = currentOutput?.id || ""
+    $: travada = telaTrava(currentOutput as any, $outputDisplay) && !$telasDestravadas[id]
+    $: saidaPorRede = !currentOutput?.stageOutput || !!(currentOutput?.ndi || currentOutput?.webrtc || currentOutput?.rtmp || currentOutput?.blackmagic)
+    // tem de sobrar uma tela de slides, e a que esta transmitindo nao se desliga
+    $: naoDesliga = !!currentOutput?.enabled && (transmitindo || (!currentOutput.stageOutput && activeOutputs.length < 2))
+    $: lugar = currentOutput ? lugarDaTela(currentOutput as any, $telasDoSistema.telas, $telasDoSistema.cabine, $outputs as any) : { texto: "", problema: false }
+
+    // ---- uma linha aberta por vez
+    type Linha = "" | "monitor" | "ndi" | "rede" | "blackmagic"
+    let aberta: Linha = ""
+    let abertaDe = ""
+    $: if (id !== abertaDe) {
+        aberta = ""
+        abertaDe = id
+    }
+    const ACHADOS: { [a: string]: Linha } = { monitor: "monitor", ndi: "ndi", transmissao: "rede", blackmagic: "blackmagic" }
+    $: if (ACHADOS[$ajusteAchado]) aberta = ACHADOS[$ajusteAchado]
+    $: if (travada) {
+        aberta = ""
+        confirmaDesligar = null
+    }
+    const abre = (l: Linha) => (aberta = aberta === l ? "" : l)
+
+    function abrirMonitor() {
+        popupData.set({ active: resolucao, trigger: () => null })
+        activePopup.set("choose_screen")
+    }
+    $: comJanela = Object.values($outputs).filter((o) => !o.invisible).length
+    function verTodas() {
+        popupData.set({})
+        activePopup.set("output_selector")
+    }
+    const NOMES_DE_REDE = { ndi: "a NDI", blackmagic: "a placa", webrtc: "a transmissão", rtmp: "a transmissão" }
+    $: usadas = getUsedBlackmagicDeviceIds(id)
 </script>
 
-<div class="duas" data-acao="saidas-conteudo">
-<div class="coluna">
-<SecaoLuz titulo="Saída" id="saida">
-{#if currentOutput}
-    {@const isStreaming = currentOutput?.webrtcData?.streaming || currentOutput?.rtmpData?.streaming}
-    <MaterialToggleSwitch label="settings.enabled" checked={currentOutput?.enabled} defaultValue={true} disabled={(!currentOutput?.stageOutput && currentOutput?.enabled && activeOutputs.length < 2) || (currentOutput?.enabled && isStreaming)} on:change={(e) => _toggleOutput(e.detail)} />
-{/if}
-
-<div data-acao="saida-nome"><MaterialTextInput label="inputs.name" value={currentOutput?.name || ""} on:change={(e) => updateOutput("name", e.detail)} /></div>
-
-<div class="papel" data-acao="saida-papel">
-    <span class="papelRot">Esta tela mostra</span>
-    <div class="papelSeg" role="tablist">
-        <button type="button" role="tab" class:on={papel === "slides"} aria-selected={papel === "slides"} data-papel="slides" on:click={() => trocarPapel("slides")}>Slides</button>
-        <button type="button" role="tab" class:on={papel === "retorno"} aria-selected={papel === "retorno"} data-papel="retorno" title={semModeloDeRetorno ? "Crie um modelo de retorno em Editar → Modelos → Retorno" : "Monitor do palco: mostra um modelo de retorno"} on:click={() => trocarPapel("retorno")}>Retorno</button>
-    </div>
-</div>
-{#if avisoPapel}<p class="notaTela" data-acao="saida-papel-aviso">{avisoPapel}</p>{/if}
-
-{#if stageId}
-    <InputRow>
-        <MaterialPopupButton label="Modelo do retorno" value={stageId} name={$stageShows[stageId]?.name} icon="stage" popupId="select_stage_layout" on:change={(e) => updateOutput("stageOutput", e.detail)} />
-        {#if $stageShows[stageId]}
-            <MaterialButton title="titlebar.edit" icon="edit" on:click={editStage} />
-        {/if}
-    </InputRow>
-{/if}
-
-</SecaoLuz>
-
-<!-- "aprovo tela-visual" (23/nov): no lugar do "Estilo ativo", a Tela fisica da saida. Teste do Andre (24/nov): escondida dentro de "Saida",
-     ninguem achava; agora e uma secao propria, logo abaixo do nome. -->
-<SecaoLuz titulo="Tela · proporção, fonte, vídeos" id="tela">
-{#if stageId}
-    <p class="notaTela" data-acao="saida-tela-retorno">Os modelos de retorno ficam em Editar → Modelos → Retorno.</p>
-{:else}
-    {#if currentOutput?.id}<AliancaTelaDaSaida outputId={currentOutput.id} />{/if}
-    {#if visualDaSaida && currentOutput?.id}
-        <!-- cabine 6 (V1, D13): a tela de saidas so mostra o resumo; quem manda e o Visual -->
-        <div class="resumoVisual" data-acao="saida-resumo-visual">
-            <span>No Visual <b>{visualDaSaida.nome}</b>, esta saída usa:</span>
-            {#each COLUNAS as c}
-                {@const casa = casaDe(visualDaSaida, currentOutput?.id || "", c.id)}
-                <span>{c.rotulo}: <b>{casa === SLIDE ? SEM_MODELO : $templates[casa]?.name || "modelo não existe mais"}</b></span>
-            {/each}
-            <button type="button" class="abrirVisual" on:click={abrirVisual}>Abrir Visual</button>
-        </div>
-    {/if}
-{/if}
-
-</SecaoLuz>
-
-<!-- WIP toggle fullscreen (Mac) ?? Only working one time for some reason -->
-<!-- WIP toggle visibleOnAllWorkspaces (Mac) -->
-
-{#if !currentOutput?.invisible}
-    <!-- window -->
-    <Title label="settings.window" icon="hdmi" />
-
-    <MaterialPopupButton label="settings.output_screen" value={outputLabel} name={outputLabel} icon={currentOutput?.boundsLocked ? "locked" : "screen"} popupId="choose_screen" />
-    <MaterialToggleSwitch label="settings.always_on_top" checked={currentOutput?.alwaysOnTop !== false} defaultValue={true} on:change={(e) => updateOutput("alwaysOnTop", e.detail)} />
-{/if}
-
-{#if !currentOutput?.stageOutput}
-<SecaoLuz titulo="Blackmagic Design" id="blackmagic" recolhivel aberta={!!currentOutput?.blackmagic} resumo={resumoDeRede("blackmagic", currentOutput || {}, placas)}>
-    <div class="linha" data-acao="saida-blackmagic">{#key versaoDasChaves}<MaterialToggleSwitch label="Enviar esta saída por Blackmagic" checked={!!currentOutput?.blackmagic} defaultValue={false} on:change={(e) => alternarRede("blackmagic", e.detail)} />{/key}</div>
-    {#if confirmaDesligar?.chave === "blackmagic"}<div class="desliga" data-acao="saida-desligar-confirma" role="alertdialog"><span>Desligar Blackmagic com a saída no ar? A transmissão cai.</span><button type="button" class="luz-bt" data-acao="saida-desligar-sim" tabindex="-1" on:click={() => aplicarRede("blackmagic", false)}>Desligar</button><button type="button" class="luz-bt" data-acao="saida-desligar-nao" tabindex="-1" on:click={() => (confirmaDesligar = null)}>Cancelar</button></div>{/if}
-{#if currentOutput?.blackmagic}
-
-    <MaterialDropdown
-        label="settings.device"
-        value={currentOutput?.blackmagicData?.deviceId || ""}
-        options={(() => {
-            const usedIds = getUsedBlackmagicDeviceIds(currentOutput?.id)
-            return blackmagicDevices.map((device) => ({
-                label: usedIds.includes(String(device.id || "")) ? `${device.name} (in use)` : device.name,
-                value: device.id ? String(device.id) : "",
-                disabled: usedIds.includes(String(device.id))
-            }))
-        })()}
-        on:change={(e) => updateBlackmagicData(e.detail, "deviceId")}
-    />
-
-    {#if currentOutput?.blackmagicData?.deviceId}
-        <InputRow>
-            <MaterialDropdown label="settings.display_mode" value={currentOutput.blackmagicData?.displayMode} options={currentOutput.blackmagicData?.displayModes?.map((mode) => ({ label: mode.name, value: mode.name })) || []} on:change={(e) => updateBlackmagicData(e.detail, "displayMode")} />
-            <MaterialDropdown label="settings.pixel_format" value={currentOutput.blackmagicData?.pixelFormat} options={currentOutput.blackmagicData?.pixelFormats?.map((format) => ({ label: format.name, value: format.name })) || []} on:change={(e) => updateBlackmagicData(e.detail, "pixelFormat")} />
-        </InputRow>
-
-        {#if currentOutput.blackmagicData?.pixelFormat?.includes("YUV")}
-            <MaterialToggleSwitch label="SDR" title="SDR Encoding (Rec. 709)" checked={currentOutput.blackmagicData?.sdr !== false} defaultValue={true} on:change={(e) => updateBlackmagicData(e.detail, "sdr")} />
-        {/if}
-
-        {#if isAlphaSupported()}
-            <MaterialToggleSwitch label="settings.alpha_key" checked={currentOutput.blackmagicData?.alphaKey} on:change={(e) => updateBlackmagicData(e.detail, "alphaKey")} />
-        {/if}
-    {/if}
-{/if}
-</SecaoLuz>
-
-<SecaoLuz titulo="NDI®" id="ndi" recolhivel aberta={!!currentOutput?.ndi} resumo={currentOutput?.ndi ? "ligado" : "desligado"}>
-    <div class="linha" data-acao="saida-ndi">{#key versaoDasChaves}<MaterialToggleSwitch label="Enviar esta saída por NDI" checked={!!currentOutput?.ndi} defaultValue={false} on:change={(e) => alternarRede("ndi", e.detail)} />{/key}</div>
-    {#if confirmaDesligar?.chave === "ndi"}<div class="desliga" data-acao="saida-desligar-confirma" role="alertdialog"><span>Desligar NDI com a saída no ar? A transmissão cai.</span><button type="button" class="luz-bt" data-acao="saida-desligar-sim" tabindex="-1" on:click={() => aplicarRede("ndi", false)}>Desligar</button><button type="button" class="luz-bt" data-acao="saida-desligar-nao" tabindex="-1" on:click={() => (confirmaDesligar = null)}>Cancelar</button></div>{/if}
-{#if currentOutput?.ndi}
-    <p class="dica">Aparece na rede como “{nomeNaRede}”</p>
-
-    <InputRow>
-        {#if currentOutput.invisible && !currentOutput.blackmagic}
-            <MaterialPopupButton label="edit.size" value={outputLabel} name={outputLabel} icon="resize" popupId="change_output_values" />
-        {/if}
-        <MaterialDropdown label="settings.frame_rate" value={currentOutput.ndiData?.framerate || "30"} defaultValue="30" options={framerates} on:change={(e) => updateNdiData(e.detail, "framerate")} />
-    </InputRow>
-
-    <InputRow>
-        <MaterialTextInput label="Nome na rede" value={currentOutput.ndiData?.name || `AliancaShow NDI${currentOutput.name ? ` - ${currentOutput.name}` : ""}`} defaultValue={`AliancaShow NDI${currentOutput.name ? ` - ${currentOutput.name}` : ""}`} on:change={(e) => updateNdiData(e.detail, "name")} />
-        <MaterialTextInput label="inputs.group" title="settings.comma_seperated" value={currentOutput.ndiData?.groups || ""} defaultValue="" placeholder="public" on:change={(e) => updateNdiData(e.detail, "groups")} />
-    </InputRow>
-
-    <!-- not sure if we need to toggle this off? -->
-    <MaterialToggleSwitch label="settings.transparent" checked={currentOutput.transparent} defaultValue={true} on:change={(e) => updateOutput("transparent", e.detail)} />
-
-    <!-- Connections count (connection status visible by blue indicator) -->
-    <!-- {#if $ndiData[currentOutput?.id || ""]?.connections > 0}
-        <div style="padding: 10px;font-size: 0.8em;opacity: 0.4;text-align: center;">
-            {$ndiData[currentOutput?.id || ""].connections}
-        </div>
-    {/if} -->
-{/if}
-</SecaoLuz>
-
-<SecaoLuz titulo="RTMP · WebRTC" id="rtmp-webrtc" recolhivel aberta={!!currentOutput?.webrtc || !!currentOutput?.rtmp} resumo={[currentOutput?.rtmp ? "RTMP " + resumoDeRede("rtmp", currentOutput) : "", currentOutput?.webrtc ? "WebRTC " + resumoDeRede("webrtc", currentOutput) : ""].filter(Boolean).join(" · ") || "desligado"}>
-    <div class="linha" data-acao="saida-webrtc">{#key versaoDasChaves}<MaterialToggleSwitch label="Enviar esta saída por WebRTC" checked={!!currentOutput?.webrtc} defaultValue={false} on:change={(e) => alternarRede("webrtc", e.detail)} />{/key}</div>
-    {#if confirmaDesligar?.chave === "webrtc"}<div class="desliga" data-acao="saida-desligar-confirma" role="alertdialog"><span>Desligar WebRTC com a saída no ar? A transmissão cai.</span><button type="button" class="luz-bt" data-acao="saida-desligar-sim" tabindex="-1" on:click={() => aplicarRede("webrtc", false)}>Desligar</button><button type="button" class="luz-bt" data-acao="saida-desligar-nao" tabindex="-1" on:click={() => (confirmaDesligar = null)}>Cancelar</button></div>{/if}
-    <div class="linha" data-acao="saida-rtmp">{#key versaoDasChaves}<MaterialToggleSwitch label="Enviar esta saída por RTMP" checked={!!currentOutput?.rtmp} defaultValue={false} on:change={(e) => alternarRede("rtmp", e.detail)} />{/key}</div>
-    {#if confirmaDesligar?.chave === "rtmp"}<div class="desliga" data-acao="saida-desligar-confirma" role="alertdialog"><span>Desligar RTMP com a saída no ar? A transmissão cai.</span><button type="button" class="luz-bt" data-acao="saida-desligar-sim" tabindex="-1" on:click={() => aplicarRede("rtmp", false)}>Desligar</button><button type="button" class="luz-bt" data-acao="saida-desligar-nao" tabindex="-1" on:click={() => (confirmaDesligar = null)}>Cancelar</button></div>{/if}
-{#if currentOutput?.webrtc}
-    <Title label="WebRTC" icon="broadcast" />
-
-    {#if currentOutput.invisible && !currentOutput.blackmagic}
-        <MaterialPopupButton label="edit.size" value={outputLabel} name={outputLabel} icon="resize" popupId="change_output_values" />
-    {/if}
-    <InputRow>
-        <MaterialDropdown label="settings.frame_rate" value={currentOutput.webrtcData?.fps?.toString() || "30"} defaultValue="30" options={framerates} on:change={(e) => updateWebrtcData(e.detail, "fps")} />
-        <MaterialTextInput label="Bitrate (kbps)" value={currentOutput.webrtcData?.bitrate?.toString() || "4000"} defaultValue="4000" placeholder="4000" on:change={(e) => updateWebrtcData(e.detail, "bitrate")} />
-    </InputRow>
-    <MaterialTextInput label="WHIP Endpoint URL" value={currentOutput.webrtcData?.url || ""} placeholder="e.g. https://live.restream.io/whip/live/YOUR_KEY" on:change={(e) => updateWebrtcData(e.detail, "url")} pasteBtn />
-    <MaterialTextInput label="Bearer Token (Optional)" value={currentOutput.webrtcData?.token || ""} placeholder="Authorization token" on:change={(e) => updateWebrtcData(e.detail, "token")} pasteBtn />
-    <!-- <MaterialToggleSwitch label="settings.transparent" checked={currentOutput.transparent} defaultValue={false} on:change={(e) => updateOutput("transparent", e.detail)} /> -->
-
-    {#if currentOutput?.enabled && currentOutput?.webrtcData?.url}
-        <div style="padding-bottom: 10px;">
-            <MaterialButton variant="outlined" icon={currentOutput.webrtcData?.streaming ? "stop" : "record"} style="width: 100%; justify-content: center; {currentOutput.webrtcData?.streaming ? 'background: var(--luz-vermelho) !important;' : ''}" on:click={() => (currentOutput?.webrtcData?.streaming ? stopStreaming(currentOutput.id, true) : startStreaming(currentOutput?.id))} white>
-                {translateText(currentOutput.webrtcData?.streaming ? "output.stop_streaming" : "output.start_streaming")}
-            </MaterialButton>
-        </div>
-    {/if}
-{/if}
-
-{#if currentOutput?.rtmp}
-    <Title label="RTMP" icon="broadcast" />
-
-    {#if currentOutput.invisible && !currentOutput.blackmagic}
-        <MaterialPopupButton label="edit.size" value={outputLabel} name={outputLabel} icon="resize" popupId="change_output_values" />
-    {/if}
-    <InputRow>
-        <MaterialDropdown label="settings.frame_rate" value={currentOutput.rtmpData?.fps?.toString() || "30"} defaultValue="30" options={framerates} on:change={(e) => updateRtmpData(e.detail, "fps")} />
-        <MaterialTextInput label="settings.bitrate (kbps)" value={currentOutput.rtmpData?.bitrate?.toString() || "4000"} defaultValue="4000" placeholder="4000" on:change={(e) => updateRtmpData(e.detail, "bitrate")} />
-    </InputRow>
-
-    <InputRow style="margin-bottom: 10px;">
-        <MaterialDropdown label="settings.video_encoder" value={$special.rtmpEncoder || "auto"} defaultValue="auto" options={encoderOptions} on:change={(e) => setEncoder(e.detail)} />
-        <!-- <MaterialButton variant="outlined" icon="refresh" title="Re-detect encoders" disabled={detectingEncoders} on:click={() => loadEncoders(true)} /> -->
-    </InputRow>
-
-    <div class="destinations">
-        {#each currentOutput.rtmpData?.destinations || [] as destination (destination.id)}
-            {@const status = $rtmpStatus[currentOutput?.id || ""]?.[destination.id]}
-
-            <div class="destination">
-                <div style="display: flex;align-items: center;gap: 10px;padding-bottom: 4px;text-transform: uppercase;">
-                    <span class="dot {status?.state || 'idle'}" data-title={status?.error || status?.state || "idle"}></span>
-                    <div style="font-size: 0.8em; opacity: 0.5;">{extractPlatformName(destination.url) || ""}</div>
-                </div>
-
-                {#if (currentOutput.rtmpData?.destinations || []).length > 1 || destination.enabled === false}
-                    <InputRow>
-                        <MaterialCheckbox label="settings.enabled" checked={destination.enabled} defaultValue={true} style="flex: 1;" on:change={(e) => updateDestination(destination.id, "enabled", e.detail)} />
-                        {#if !destination.enabled || !destination.url}
-                            <MaterialButton variant="outlined" icon="delete" title="settings.remove" on:click={() => removeDestination(destination.id)} red />
+{#if currentOutput && $outputs[id]}
+    <div class="det" data-acao="saidas-conteudo">
+        {#if verConteudo}<AliancaCfgConteudo {id} />{/if}
+        {#if verSaida}
+            <div class="col">
+                <AliancaCfgGrupo titulo="Saída">
+                    <svelte:fragment slot="antes">
+                        {#if travada}
+                            <div class="trava" data-acao="saida-trava">
+                                <span>{currentOutput.stageOutput ? "Travado: o palco está vendo esta tela" : "Travado: esta tela está no ar"}</span>
+                                <button type="button" class="luz-bt" data-acao="saida-destravar" on:click={() => telasDestravadas.update((a) => ({ ...a, [id]: true }))}>Destravar</button>
+                            </div>
                         {/if}
-                    </InputRow>
-                {/if}
-
-                <MaterialTextInput label="Stream URL" value={destination.url} placeholder="e.g. rtmp://a.rtmp.youtube.com/live2" on:change={(e) => updateDestination(destination.id, "url", e.detail)} pasteBtn />
-                <MaterialTextInput label="Stream key" value={destination.key} type="password" on:change={(e) => updateDestination(destination.id, "key", e.detail)} pasteBtn />
-
-                <!-- kept visible after recovery: a destination that reconnects repeatedly still looks
-                     "live" between drops, so the count is the only signal that it is struggling -->
-                {#if status?.restarts}
-                    <div class="destination-warning">
-                        {status.restarts === 1 ? "Reconnected once" : `Reconnected ${status.restarts} times`}{status.lastIssue && !status.error ? ` — ${status.lastIssue}` : ""}
+                    </svelte:fragment>
+                    <!-- o nome nao muda nada no ar: fica fora da trava -->
+                    <AliancaCfgLinha nome="Nome" ajuste="nome-tela" acao="saida-nome"><AliancaCfgCampo rotulo="Nome da tela" valor={currentOutput.name || ""} on:muda={(e) => updateOutput("name", e.detail)} /></AliancaCfgLinha>
+                    <div class:travada inert={travada || undefined} data-acao="saida-miolo">
+                        <AliancaCfgLinha nome="Mostra" ajuste="papel" acao="saida-papel" dica={avisoPapel} alerta>
+                            <div class="luz-seg" role="tablist">
+                                <button type="button" role="tab" class:on={papel === "slides"} class:a={papel === "slides"} aria-selected={papel === "slides"} data-papel="slides" on:click={() => trocarPapel("slides")}>Slides</button>
+                                <button type="button" role="tab" class:on={papel === "retorno"} class:a={papel === "retorno"} aria-selected={papel === "retorno"} data-papel="retorno" on:click={() => trocarPapel("retorno")}>Palco</button>
+                            </div>
+                        </AliancaCfgLinha>
+                        <AliancaCfgLinha nome="Ligada" ajuste="ligada">
+                            <AliancaCfgChave rotulo="Ligada" acao="saida-ligada" ligada={!!currentOutput.enabled} travada={naoDesliga} dica={naoDesliga ? (transmitindo ? "Pare a transmissão antes" : "Precisa ficar uma tela ligada") : ""} on:muda={(e) => _toggleOutput(e.detail)} />
+                        </AliancaCfgLinha>
+                        {#if !currentOutput.invisible}
+                            <AliancaCfgLinha nome="Monitor" ajuste="monitor" dica={lugar.texto} alerta={lugar.problema}>
+                                <button type="button" class="luz-bt" class:on={aberta === "monitor"} data-acao="saida-monitor" aria-expanded={aberta === "monitor"} on:click={() => abre("monitor")}>{aberta === "monitor" ? "Fechar" : "Trocar"}</button>
+                                <div slot="mais">
+                                    {#if aberta === "monitor"}
+                                        <div class="dentro mapa">
+                                            <AliancaMapaTelas />
+                                            <button type="button" class="luz-bt" data-acao="saida-monitor-mais" on:click={abrirMonitor}>Tamanho, posição e cortes</button>
+                                            {#if comJanela > 1}<button type="button" class="luz-bt" data-acao="saidas-selecionar" on:click={verTodas}>Ver todas nos monitores</button>{/if}
+                                        </div>
+                                    {/if}
+                                </div>
+                            </AliancaCfgLinha>
+                        {/if}
+                        {#if currentOutput.invisible && !currentOutput.blackmagic}
+                            <AliancaCfgLinha nome="Tamanho" acao="saida-tamanho" dica={resolucao}>
+                                <button
+                                    type="button"
+                                    class="luz-bt"
+                                    data-acao="saida-tamanho-mudar"
+                                    on:click={() => {
+                                        popupData.set({ active: resolucao, trigger: () => null })
+                                        activePopup.set("change_output_values")
+                                    }}>Mudar</button
+                                >
+                            </AliancaCfgLinha>
+                        {/if}
+                        {#if saidaPorRede}
+                            <AliancaCfgLinha nome="NDI" ajuste="ndi" acao="saida-ndi" dica={currentOutput.ndi ? `Nome na rede: ${nomeNaRede}` : ""}>
+                                {#if currentOutput.ndi}<button type="button" class="luz-bt" class:on={aberta === "ndi"} data-acao="saida-ndi-mais" aria-expanded={aberta === "ndi"} on:click={() => abre("ndi")}>{aberta === "ndi" ? "Fechar" : "Ajustar"}</button>{/if}
+                                <AliancaCfgChave rotulo="Enviar por NDI" ligada={!!currentOutput.ndi} on:muda={(e) => alternarRede("ndi", e.detail)} />
+                                <div slot="mais">
+                                    {#if confirmaDesligar?.chave === "ndi"}<div class="desliga" data-acao="saida-desligar-confirma" role="alertdialog"><span>Desligar {NOMES_DE_REDE["ndi"]} com a tela no ar?</span><button type="button" class="luz-bt" data-acao="saida-desligar-sim" on:click={() => aplicarRede("ndi", false)}>Desligar</button><button type="button" class="luz-bt" data-acao="saida-desligar-nao" on:click={() => (confirmaDesligar = null)}>Cancelar</button></div>{/if}
+                                    {#if currentOutput.ndi && aberta === "ndi"}<div class="dentro">
+                                            <AliancaCfgLinha nome="Nome na rede"><AliancaCfgCampo rotulo="Nome na rede" acao="ndi-nome" valor={nomeNaRede} on:muda={(e) => updateNdiData(e.detail, "name")} /></AliancaCfgLinha>
+                                            <AliancaCfgLinha nome="Grupo" dica="Mais de um, separe por vírgula"><AliancaCfgCampo rotulo="Grupo" acao="ndi-grupo" valor={currentOutput.ndiData?.groups || ""} exemplo="public" vazio largura={140} on:muda={(e) => updateNdiData(e.detail, "groups")} /></AliancaCfgLinha>
+                                            <AliancaCfgLinha nome="Quadros por segundo"><AliancaCfgEscolha rotulo="Quadros por segundo" acao="ndi-quadros" valor={String(currentOutput.ndiData?.framerate || "30")} opcoes={framerates} on:muda={(e) => updateNdiData(e.detail, "framerate")} /></AliancaCfgLinha>
+                                            <AliancaCfgLinha nome="Fundo transparente"><AliancaCfgChave rotulo="Fundo transparente na NDI" acao="ndi-transparente" ligada={!!currentOutput.transparent} on:muda={(e) => updateOutput("transparent", e.detail)} /></AliancaCfgLinha>
+                                        </div>{/if}
+                                </div>
+                            </AliancaCfgLinha>
+                            <AliancaCfgLinha nome="Transmissão pela internet" ajuste="transmissao" acao="saida-rede" dica={[currentOutput.rtmp && "RTMP " + resumoDeRede("rtmp", currentOutput), currentOutput.webrtc && "WebRTC " + resumoDeRede("webrtc", currentOutput)].filter(Boolean).join(" · ")}>
+                                <button type="button" class="luz-bt" class:on={aberta === "rede"} data-acao="saida-rede-mais" aria-expanded={aberta === "rede"} on:click={() => abre("rede")}>{aberta === "rede" ? "Fechar" : "Ajustar"}</button>
+                                <div slot="mais">
+                                    {#if aberta === "rede"}<div class="dentro">
+                                            <AliancaCfgLinha nome="RTMP" dica="YouTube, Facebook e outros" acao="saida-rtmp">
+                                                <AliancaCfgChave rotulo="Enviar por RTMP" ligada={!!currentOutput.rtmp} on:muda={(e) => alternarRede("rtmp", e.detail)} />
+                                                <div slot="mais">
+                                                    {#if confirmaDesligar?.chave === "rtmp"}<div class="desliga" data-acao="saida-desligar-confirma" role="alertdialog"><span>Desligar {NOMES_DE_REDE["rtmp"]} com a tela no ar?</span><button type="button" class="luz-bt" data-acao="saida-desligar-sim" on:click={() => aplicarRede("rtmp", false)}>Desligar</button><button type="button" class="luz-bt" data-acao="saida-desligar-nao" on:click={() => (confirmaDesligar = null)}>Cancelar</button></div>{/if}
+                                                </div>
+                                            </AliancaCfgLinha>
+                                            {#if currentOutput.rtmp}
+                                                {#each currentOutput.rtmpData?.destinations || [] as destination, i (destination.id)}
+                                                    {@const status = $rtmpStatus[id]?.[destination.id]}
+                                                    {@const varios = (currentOutput?.rtmpData?.destinations || []).length > 1}
+                                                    <div class="destino" data-destino={destination.id}>
+                                                        <AliancaCfgLinha nome={`Destino ${i + 1}`} dica={[extractPlatformName(destination.url), status?.error || (status?.restarts ? `Reconectou ${status.restarts}×${status.lastIssue ? `: ${status.lastIssue}` : ""}` : "")].filter(Boolean).join(" · ")} alerta={!!(status?.error || status?.restarts)}>
+                                                            <span class="dot {status?.state || 'idle'}" title={status?.error || status?.state || "parado"}></span>
+                                                            {#if varios || destination.enabled === false}
+                                                                {#if !destination.enabled || !destination.url}<button type="button" class="luz-bt" data-acao="rtmp-tirar" on:click={() => removeDestination(destination.id)}>Tirar</button>{/if}
+                                                                <AliancaCfgChave rotulo={`Usar o destino ${i + 1}`} acao="rtmp-usar" ligada={destination.enabled !== false} on:muda={(e) => updateDestination(destination.id, "enabled", e.detail)} />
+                                                            {/if}
+                                                        </AliancaCfgLinha>
+                                                        <AliancaCfgLinha nome="Endereço"><AliancaCfgCampo rotulo="Endereço" acao="rtmp-url" valor={destination.url || ""} exemplo="rtmp://…" vazio on:muda={(e) => updateDestination(destination.id, "url", e.detail)} /></AliancaCfgLinha>
+                                                        <AliancaCfgLinha nome="Chave"><AliancaCfgCampo rotulo="Chave" acao="rtmp-chave" valor={destination.key || ""} tipo="password" vazio on:muda={(e) => updateDestination(destination.id, "key", e.detail)} /></AliancaCfgLinha>
+                                                    </div>
+                                                {/each}
+                                                <AliancaCfgLinha nome="Mais um destino"><button type="button" class="luz-bt" data-acao="rtmp-novo" disabled={(currentOutput?.rtmpData?.destinations || []).some((a) => !a.url)} on:click={addDestination}>Pôr destino</button></AliancaCfgLinha>
+                                                <AliancaCfgLinha nome="Quadros por segundo"><AliancaCfgEscolha rotulo="Quadros por segundo" acao="rtmp-quadros" valor={String(currentOutput.rtmpData?.fps || "30")} opcoes={framerates} on:muda={(e) => updateRtmpData(e.detail, "fps")} /></AliancaCfgLinha>
+                                                <AliancaCfgLinha nome="Qualidade"><AliancaCfgCampo rotulo="Qualidade" acao="rtmp-taxa" valor={String(currentOutput.rtmpData?.bitrate || "4000")} largura={80} unidade="kbps" on:muda={(e) => updateRtmpData(e.detail, "bitrate")} /></AliancaCfgLinha>
+                                                <AliancaCfgLinha nome="Codificador" dica="Vale para todas as telas"><AliancaCfgEscolha rotulo="Codificador" acao="rtmp-codificador" valor={$special.rtmpEncoder || "auto"} opcoes={encoderOptions} on:muda={(e) => setEncoder(e.detail)} /></AliancaCfgLinha>
+                                                {#if currentOutput.enabled && hasStreamableDestination(currentOutput.rtmpData)}<div class="vai"><button type="button" class="luz-bt" class:forte={!currentOutput.rtmpData?.streaming} data-acao="rtmp-transmitir" on:click={() => (currentOutput?.rtmpData?.streaming ? stopRtmpStreaming(id, true) : startRtmpStreaming(id))}>{currentOutput.rtmpData?.streaming ? "Parar a transmissão" : "Começar a transmitir"}</button></div>{/if}
+                                            {/if}
+                                            <AliancaCfgLinha nome="WebRTC" dica="Pouco atraso" acao="saida-webrtc">
+                                                <AliancaCfgChave rotulo="Enviar por WebRTC" ligada={!!currentOutput.webrtc} on:muda={(e) => alternarRede("webrtc", e.detail)} />
+                                                <div slot="mais">
+                                                    {#if confirmaDesligar?.chave === "webrtc"}<div class="desliga" data-acao="saida-desligar-confirma" role="alertdialog">
+                                                            <span>Desligar {NOMES_DE_REDE["webrtc"]} com a tela no ar?</span><button type="button" class="luz-bt" data-acao="saida-desligar-sim" on:click={() => aplicarRede("webrtc", false)}>Desligar</button><button type="button" class="luz-bt" data-acao="saida-desligar-nao" on:click={() => (confirmaDesligar = null)}>Cancelar</button>
+                                                        </div>{/if}
+                                                </div>
+                                            </AliancaCfgLinha>
+                                            {#if currentOutput.webrtc}
+                                                <AliancaCfgLinha nome="Endereço WHIP"><AliancaCfgCampo rotulo="Endereço WHIP" acao="webrtc-url" valor={currentOutput.webrtcData?.url || ""} exemplo="https://…" vazio on:muda={(e) => updateWebrtcData(e.detail, "url")} /></AliancaCfgLinha>
+                                                <AliancaCfgLinha nome="Código de acesso" dica="Só se o serviço pedir"><AliancaCfgCampo rotulo="Código de acesso" acao="webrtc-token" valor={currentOutput.webrtcData?.token || ""} tipo="password" vazio on:muda={(e) => updateWebrtcData(e.detail, "token")} /></AliancaCfgLinha>
+                                                <AliancaCfgLinha nome="Quadros por segundo"><AliancaCfgEscolha rotulo="Quadros por segundo" acao="webrtc-quadros" valor={String(currentOutput.webrtcData?.fps || "30")} opcoes={framerates} on:muda={(e) => updateWebrtcData(e.detail, "fps")} /></AliancaCfgLinha>
+                                                <AliancaCfgLinha nome="Qualidade"><AliancaCfgCampo rotulo="Qualidade" acao="webrtc-taxa" valor={String(currentOutput.webrtcData?.bitrate || "4000")} largura={80} unidade="kbps" on:muda={(e) => updateWebrtcData(e.detail, "bitrate")} /></AliancaCfgLinha>
+                                                {#if currentOutput.enabled && currentOutput.webrtcData?.url}<div class="vai"><button type="button" class="luz-bt" class:forte={!currentOutput.webrtcData?.streaming} data-acao="webrtc-transmitir" on:click={() => (currentOutput?.webrtcData?.streaming ? stopStreaming(id, true) : startStreaming(id))}>{currentOutput.webrtcData?.streaming ? "Parar a transmissão" : "Começar a transmitir"}</button></div>{/if}
+                                            {/if}
+                                        </div>{/if}
+                                </div>
+                            </AliancaCfgLinha>
+                            <AliancaCfgLinha nome="Placa Blackmagic" ajuste="blackmagic" acao="saida-blackmagic" dica={currentOutput.blackmagic ? resumoDeRede("blackmagic", currentOutput, placas) : ""}>
+                                {#if currentOutput.blackmagic}<button type="button" class="luz-bt" class:on={aberta === "blackmagic"} data-acao="saida-blackmagic-mais" aria-expanded={aberta === "blackmagic"} on:click={() => abre("blackmagic")}>{aberta === "blackmagic" ? "Fechar" : "Ajustar"}</button>{/if}
+                                <AliancaCfgChave rotulo="Enviar pela placa Blackmagic" ligada={!!currentOutput.blackmagic} on:muda={(e) => alternarRede("blackmagic", e.detail)} />
+                                <div slot="mais">
+                                    {#if confirmaDesligar?.chave === "blackmagic"}<div class="desliga" data-acao="saida-desligar-confirma" role="alertdialog">
+                                            <span>Desligar {NOMES_DE_REDE["blackmagic"]} com a tela no ar?</span><button type="button" class="luz-bt" data-acao="saida-desligar-sim" on:click={() => aplicarRede("blackmagic", false)}>Desligar</button><button type="button" class="luz-bt" data-acao="saida-desligar-nao" on:click={() => (confirmaDesligar = null)}>Cancelar</button>
+                                        </div>{/if}
+                                    {#if currentOutput.blackmagic && aberta === "blackmagic"}<div class="dentro">
+                                            <AliancaCfgLinha nome="Placa" dica={placas ? "" : "Nenhuma placa encontrada"}
+                                                ><AliancaCfgEscolha rotulo="Placa" acao="placa-qual" valor={String(currentOutput.blackmagicData?.deviceId || "")} opcoes={blackmagicDevices.map((d) => ({ value: String(d.id || ""), label: usadas.includes(String(d.id || "")) ? `${d.name} (em uso)` : d.name, disabled: usadas.includes(String(d.id || "")) }))} on:muda={(e) => updateBlackmagicData(e.detail, "deviceId")} /></AliancaCfgLinha
+                                            >
+                                            {#if currentOutput.blackmagicData?.deviceId}
+                                                <AliancaCfgLinha nome="Formato"><AliancaCfgEscolha rotulo="Formato" acao="placa-formato" valor={currentOutput.blackmagicData?.displayMode || ""} opcoes={(currentOutput.blackmagicData?.displayModes || []).map((m) => ({ value: m.name, label: m.name }))} on:muda={(e) => updateBlackmagicData(e.detail, "displayMode")} /></AliancaCfgLinha>
+                                                <AliancaCfgLinha nome="Formato de cor"><AliancaCfgEscolha rotulo="Formato de cor" acao="placa-cor" valor={currentOutput.blackmagicData?.pixelFormat || ""} opcoes={(currentOutput.blackmagicData?.pixelFormats || []).map((m) => ({ value: m.name, label: m.name }))} on:muda={(e) => updateBlackmagicData(e.detail, "pixelFormat")} /></AliancaCfgLinha>
+                                                {#if currentOutput.blackmagicData?.pixelFormat?.includes("YUV")}
+                                                    <AliancaCfgLinha nome="Cor comum (SDR)" dica="Rec. 709"><AliancaCfgChave rotulo="Cor comum (SDR)" acao="placa-sdr" ligada={currentOutput.blackmagicData?.sdr !== false} on:muda={(e) => updateBlackmagicData(e.detail, "sdr")} /></AliancaCfgLinha>
+                                                {/if}
+                                                {#if isAlphaSupported()}
+                                                    <AliancaCfgLinha nome="Fundo transparente"><AliancaCfgChave rotulo="Fundo transparente na placa" acao="placa-alpha" ligada={!!currentOutput.blackmagicData?.alphaKey} on:muda={(e) => updateBlackmagicData(e.detail, "alphaKey")} /></AliancaCfgLinha>
+                                                {/if}
+                                            {/if}
+                                        </div>{/if}
+                                </div>
+                            </AliancaCfgLinha>
+                        {/if}
                     </div>
-                {/if}
-                {#if status?.error}
-                    <div class="destination-error">{status.error}</div>
-                {/if}
+                </AliancaCfgGrupo>
             </div>
-        {/each}
-
-        <MaterialButton variant="outlined" icon="add" disabled={(currentOutput.rtmpData?.destinations || []).some((a) => !a.url)} on:click={() => addDestination()}>
-            {translateText("settings.add_destination")}
-        </MaterialButton>
+            <AliancaCfgAjustes {id} mudar={updateOutput} />
+        {/if}
     </div>
-
-    {#if currentOutput?.enabled && hasStreamableDestination(currentOutput.rtmpData)}
-        <div style="padding: 10px 0;">
-            <MaterialButton variant="outlined" icon={currentOutput.rtmpData?.streaming ? "stop" : "record"} style="width: 100%; justify-content: center; {currentOutput.rtmpData?.streaming ? 'background: var(--luz-vermelho) !important;' : ''}" on:click={() => (currentOutput?.rtmpData?.streaming ? stopRtmpStreaming(currentOutput.id, true) : startRtmpStreaming(currentOutput?.id))} white>
-                {translateText(currentOutput.rtmpData?.streaming ? "output.stop_streaming" : "output.start_streaming")}
-            </MaterialButton>
-        </div>
-    {/if}
 {/if}
-</SecaoLuz>
-{/if}
-</div>
-<AliancaMapaTelas />
-</div>
 
 <style>
-    .duas {
-        display: flex;
-        gap: 32px;
-        align-items: flex-start;
+    .det {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 20px;
+        align-items: start;
     }
-    .coluna {
-        width: 560px;
-        flex-shrink: 0;
+    /* perfil que so ve uma coluna: a linha nao estica a tela inteira */
+    .det > :global(:only-child) {
+        max-width: 820px;
+    }
+    .col {
         min-width: 0;
     }
-    /* 25/nov (papeis-saida): o que a tela mostra */
-    .papel {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin: 8px 0;
-    }
-    .papelRot {
-        width: 140px;
-        font-size: 13px;
-        color: var(--luz-texto-80);
-    }
-    .papelSeg {
-        display: flex;
-        gap: 2px;
-        padding: 2px;
-        border-radius: 7px;
-        background: var(--luz-trilho);
-    }
-    .papelSeg button {
-        height: 28px;
-        padding: 0 14px;
-        border: 0;
-        border-radius: 5px;
-        background: transparent;
-        color: var(--luz-mudo);
-        font: inherit;
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
-    }
-    .papelSeg button.on {
-        background: var(--luz-texto);
-        color: var(--luz-tinta);
-    }
-    /* cabine 6 (V1, D13): resumo do Visual (neutro) */
-    .notaTela {
-        margin: 4px 0 8px;
-        font-size: 12.5px;
-        opacity: 0.7;
-    }
-    .resumoVisual {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 12px;
-        margin: 4px 0 8px;
-        padding: 8px 10px;
-        border-radius: var(--luz-raio-cartao);
-        background: var(--luz-campo);
-        box-shadow: inset 0 0 0 1px var(--luz-linha);
-        font-size: 12px;
-        color: var(--luz-mudo);
-    }
-    .resumoVisual b {
-        color: var(--luz-texto);
-        font-weight: 600;
-    }
-    .abrirVisual {
-        height: 26px;
-        margin-left: auto;
-        padding: 0 8px;
-        border: 1px solid var(--luz-borda);
-        border-radius: var(--luz-raio-botao);
-        background: var(--luz-campo);
-        color: var(--luz-texto);
-        font: inherit;
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
-    }
+    .trava,
     .desliga {
         display: flex;
         align-items: center;
-        gap: 8px;
-        margin: 4px 0 10px;
-        padding: 8px 10px;
-        border-radius: var(--luz-raio-campo);
-        box-shadow: inset 0 0 0 1px var(--luz-laranja);
-        font-size: 13px;
-        color: var(--luz-texto);
+        gap: 12px;
+        min-height: 48px;
+        padding: 6px 8px 6px 16px;
+        box-sizing: border-box;
+        background: var(--luz-ambar-lavagem);
+        color: var(--luz-ambar);
+        font-size: 14px;
+        font-weight: 600;
     }
+    .trava {
+        margin-bottom: 8px;
+        border-radius: var(--luz-raio-cartao);
+    }
+    .trava span,
     .desliga span {
-        margin-right: auto;
+        flex: 1;
+        min-width: 0;
     }
-    .dica {
-        margin: -2px 0 10px;
-        font-size: 11px;
-        color: var(--luz-mudo);
+    .travada {
+        opacity: 0.45;
     }
-    .hint {
-        padding: 0 10px 10px;
-        font-size: 0.8em;
-        opacity: 0.5;
+    .dentro {
+        border-top: 1px solid var(--luz-linha);
+        padding-left: 12px;
     }
-
-    /* Stream destinations */
-
-    .destinations {
+    .mapa {
+        padding: 12px 12px 12px 16px;
         display: flex;
         flex-direction: column;
-        gap: 5px;
+        align-items: flex-start;
+        gap: 12px;
     }
-
-    .destination {
-        display: flex;
-        flex-direction: column;
-
-        padding: 8px;
-        border: 1px solid var(--luz-borda);
-        border-radius: var(--luz-raio-campo);
+    .destino {
+        border-top: 1px solid var(--luz-linha);
+        padding-left: 12px;
     }
-
+    .vai {
+        padding: 8px 12px 12px 16px;
+        border-top: 1px solid var(--luz-linha);
+    }
     .dot {
+        width: 8px;
+        height: 8px;
         flex-shrink: 0;
-        width: 10px;
-        height: 10px;
         border-radius: 50%;
-        background-color: var(--luz-fraco);
+        background: var(--luz-fraco);
+    }
+    .dot.live {
+        background: var(--luz-verde);
     }
     .dot.connecting,
     .dot.reconnecting {
-        background-color: var(--luz-laranja);
-    }
-    .dot.live {
-        background-color: var(--luz-verde);
+        background: var(--luz-ambar);
     }
     .dot.error {
-        background-color: var(--luz-vermelho);
-    }
-
-    .destination-warning {
-        padding-top: 4px;
-        font-size: 0.8em;
-        color: var(--luz-ambar);
-    }
-    .destination-error {
-        padding-top: 4px;
-        color: var(--luz-vermelho-claro);
-        font-size: 0.8em;
+        background: var(--luz-vermelho);
     }
 </style>

@@ -699,7 +699,7 @@
             <!-- cabine 27/nov: clicar no resumo abre as propriedades (leva 33: o menu do botao direito da categoria) -->
             <button type="button" class="pastaResumo clicavel" data-acao="pasta-resumo" title="Propriedades da categoria" on:click={abrirMenuDaCategoria}>{resumoDaPasta}</button>
         {:else}
-            <span class="pastaResumo" title={active === PASTA_SIRVO ? "" : "As propriedades da categoria mudam no Editar"}>{active === PASTA_SIRVO ? "só para ver" : resumoDaPasta}</span>
+            <span class="pastaResumo" title={active === PASTA_SIRVO ? "" : "As propriedades da categoria mudam no Editar, em Biblioteca"}>{active === PASTA_SIRVO ? "só para ver" : resumoDaPasta}</span>
         {/if}
         {#if !soVer && ehCategoria}
             <button type="button" class="pastaGear" data-pasta-gear title="Propriedades da categoria" on:click={abrirMenuDaCategoria}>

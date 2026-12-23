@@ -1,9 +1,9 @@
 <script lang="ts">
-    // Leiaute v2: a tela unica da janela principal (substitui MainLayout.svelte). Topo de 56 px + corpo
+    // Leiaute v2: a tela unica da janela principal (substitui MainLayout.svelte). Topo de 44 px + corpo (leva 44)
     //   [ (esquerda | centro) / biblioteca ] | direita
     // As larguras (esquerda, direita) e a altura (biblioteca) sao px, gravadas em `aliancaTela`; o centro absorve a sobra.
     // Em Editar (fatia 3) as colunas trocam de conteudo: slides do item (AliancaItemEditando) a esquerda, o editor (AliancaEditarCentro) no centro e as
-    // propriedades (AliancaEditarFerramentas) a direita; a biblioteca segue por baixo, de ponta a ponta.
+    // propriedades (AliancaEditarFerramentas) a direita; a biblioteca, por baixo, so abre em Editar quando pedida.
     // Cada regiao leva `data-regiao` (topo, roteiro, centro, no-ar, biblioteca, corpo-pagina): a Prova do Culto e a de fidelidade usam.
     //
     // MOTOR (montado desde o primeiro dia e fora de qualquer {#if}): o Preview escondido (teclado do telao, temporizadores de slide),
@@ -39,12 +39,19 @@
     import AliancaCorpoPagina from "./AliancaCorpoPagina.svelte"
     import AliancaDivisoria from "./AliancaDivisoria.svelte"
     import AliancaNoAr from "./AliancaNoAr.svelte"
+    import AliancaTelaoMotor from "./AliancaTelaoMotor.svelte"
     import AliancaTopo from "./AliancaTopo.svelte"
     import AnteparoDeModo from "./AnteparoDeModo.svelte"
     import AliancaAvisos from "./AliancaAvisos.svelte"
     import { ligarFalhasNosAvisos } from "../../utils/aliancaAvisos"
     import { ligarGravacaoNosAvisos } from "../../utils/aliancaGravacaoAvisos"
     import ProfileChangerMenu from "./ProfileChangerMenu.svelte"
+    import AliancaGaleriaModelos from "./AliancaGaleriaModelos.svelte"
+    import AliancaLingua from "./AliancaLingua.svelte"
+    import { bibliotecaNoEditar, galeria } from "../../utils/aliancaGaleria"
+    import { iniciarLingua } from "../../utils/aliancaLingua"
+    import { iniciarSoRetorno } from "../../utils/aliancaSoRetorno"
+    import { luzDoFundo } from "../../utils/aliancaLuzAmbiente"
 
     // as duas travas de gesto da fatia 2 (Esc que fechou algo segura o seguinte 700 ms; clique repetido no mesmo item < 700 ms e engolido). Ligadas
     // AGORA (na criacao, antes dos filhos): o ouvinte de Esc tem de rodar na captura ANTES dos popovers, que tambem capturam.
@@ -124,6 +131,9 @@
     let desligarSetasDaBiblia: (() => void) | null = null
     onDestroy(() => desligarSetasDaBiblia?.())
     onMount(() => {
+        // leva 44: os servicos que moravam nos botoes do topo sobem aqui, para valer tambem em Editar e em Configuracoes (os botoes agora so existem em Mostrar)
+        iniciarLingua()
+        iniciarSoRetorno((m) => falhaAlta("so-retorno", m))
         // Cabine 4: o Spotify para sozinho quando midia com som entra no ar (AliancaTela so existe na janela principal; idempotente, vale em todas as paginas)
         iniciarSpotifyParaComSom()
         // cabine 27/nov: e o contrario: o Spotify comecar a tocar limpa o audio de arquivo (nunca os dois juntos)
@@ -142,8 +152,7 @@
 <svelte:window on:mousemove={mover} on:mouseup={soltar} />
 
 <div class="tela" class:arrastando={!!arrasto} class:otimizado={$special.optimizedMode} bind:clientWidth={w} bind:clientHeight={h} data-tela="luz">
-    <div class="ambiente" class:acesa={luz} aria-hidden="true" />
-    <div class="vinheta" aria-hidden="true" />
+    <div class="ambiente" class:acesa={luz && !!$luzDoFundo} style={$luzDoFundo ? `--c1: ${$luzDoFundo[0]}; --c2: ${$luzDoFundo[1]}` : ""} aria-hidden="true" />
 
     <AliancaTopo />
 
@@ -169,10 +178,13 @@
                         {#if pagina === "edit"}<AliancaEditarCentro />{:else}<AliancaCentro />{/if}
                     </section>
                 </div>
-                <AliancaDivisoria eixo="h" on:pegar={pegar("bib")} />
-                <section class="painel bibliotecaPainel" data-regiao="biblioteca" style="height: {valores.bib}px">
-                    <AliancaBibliotecaPainel esq={valores.esq} />
-                </section>
+                <!-- leva 44: em Editar a mesa fica com a altura toda; o botao Biblioteca, no pe do editor, abre e fecha esta parte -->
+                {#if pagina !== "edit" || $bibliotecaNoEditar}
+                    <AliancaDivisoria eixo="h" on:pegar={pegar("bib")} />
+                    <section class="painel bibliotecaPainel" data-regiao="biblioteca" style="height: {valores.bib}px">
+                        <AliancaBibliotecaPainel esq={valores.esq} />
+                    </section>
+                {/if}
             </div>
             <AliancaDivisoria eixo="v" on:pegar={pegar("dir")} />
             <aside class="painel dir" data-regiao="no-ar" style="width: {valores.dir}px">
@@ -187,6 +199,12 @@
 <!-- motor: sem markup visivel, sempre montado -->
 <Preview escondida />
 <AnteparoDeModo />
+<AliancaTelaoMotor />
+<!-- leva K: o editor da segunda lingua e leva 44: a galeria unica de modelos -->
+<AliancaLingua />
+{#if $galeria}
+    <AliancaGaleriaModelos />
+{/if}
 {#if $valoresAbertos}
     <AliancaValoresDinamicos />
 {/if}
@@ -202,7 +220,7 @@
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        padding: 0 10px 6px;
+        padding: 0 8px 8px;
         overflow: hidden;
         background: var(--luz-fundo);
         color: var(--luz-texto);
@@ -212,8 +230,7 @@
     .tela.arrastando {
         user-select: none;
     }
-    .ambiente,
-    .vinheta {
+    .ambiente {
         position: absolute;
         inset: 0;
         z-index: 0;
@@ -222,13 +239,10 @@
     .ambiente {
         opacity: 0;
         transition: opacity 400ms;
-        background: radial-gradient(70% 90% at 78% 28%, #5b3aa8 0%, transparent 62%), radial-gradient(60% 80% at 25% 90%, #b4366b 0%, transparent 60%), linear-gradient(160deg, #2a1650, #120a22);
+        background: radial-gradient(46% 62% at 86% 22%, var(--c1, transparent), transparent 72%), radial-gradient(60% 60% at 48% 40%, var(--c2, transparent), transparent 75%), radial-gradient(60% 50% at 12% 100%, var(--c1, transparent), transparent 70%);
     }
     .ambiente.acesa {
-        opacity: 0.55;
-    }
-    .vinheta {
-        background: radial-gradient(130% 100% at 60% 40%, transparent 30%, #0d0d0f 95%);
+        opacity: 0.95;
     }
     .corpo {
         position: relative;
@@ -257,9 +271,9 @@
         display: flex;
     }
     .painel {
-        background: var(--luz-painel);
+        background: var(--luz-superficie);
         border-radius: var(--luz-raio);
-        box-shadow: inset 0 0 0 1px var(--luz-linha);
+        box-shadow: var(--luz-superficie-sombra);
         display: flex;
         flex-direction: column;
         min-height: 0;
@@ -286,8 +300,8 @@
         overflow: hidden;
     }
     .dir {
-        padding: 12px;
-        gap: 10px;
+        padding: 0 12px 12px;
+        gap: 12px;
         box-sizing: border-box;
         overflow: auto;
     }

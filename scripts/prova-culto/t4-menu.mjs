@@ -34,7 +34,7 @@ const {loadShows}=await import(U("components/helpers/setShow")); await loadShows
     // ---------- A
     ok("A1 nao existe barra de menus", await dom(`!document.querySelector(".menus") && !document.querySelector("[id=file]")`))
     ok("A2 o topo comeca em y=0 e a tela ocupa a janela", await dom(`(()=>{const t=document.querySelector('[data-regiao=topo]').getBoundingClientRect(); const e=document.querySelector('.tela').getBoundingClientRect(); return t.top===0 && e.top===0 && Math.round(e.height)===innerHeight})()`))
-    ok("A3 o topo e area de arrastar e o que e botao nao (a regiao vale pelo ancestral mais proximo que a declara)", await dom(`(()=>{const reg=(e)=>{for(;e;e=e.parentElement){const v=getComputedStyle(e).webkitAppRegion; if(v!=="none") return v} return "none"}; const q=(s)=>reg(document.querySelector(s)); return getComputedStyle(document.querySelector("[data-regiao=topo]")).webkitAppRegion==="drag" && q("[data-acao=menu-app]")==="no-drag" && q("[data-acao=sirvo]")==="no-drag" && q("[data-acao=segmentado]")==="no-drag" && q("[data-acao=telao]")==="no-drag" && q("[data-acao=telao-menu]")==="no-drag"})()`))
+    ok("A3 o topo e area de arrastar e o que e botao nao (a regiao vale pelo ancestral mais proximo que a declara)", await dom(`(()=>{const reg=(e)=>{for(;e;e=e.parentElement){const v=getComputedStyle(e).webkitAppRegion; if(v!=="none") return v} return "none"}; const q=(s)=>reg(document.querySelector(s)); return getComputedStyle(document.querySelector("[data-regiao=topo]")).webkitAppRegion==="drag" && q("[data-acao=menu-app]")==="no-drag" && q("[data-acao=segmentado]")==="no-drag"})()`))
 
     // slide no ar para provar que Esc dos popovers nao limpa
     { const a = await localizar(j, `document.querySelectorAll("#showArea .slide")[1]`); await clicarEm(j, a.x, a.y) }
@@ -46,7 +46,7 @@ const {loadShows}=await import(U("components/helpers/setShow")); await loadShows
     await clique(`document.querySelector('[data-acao=menu-app]')`)
     await esperar(300)
     const itens = await dom(`JSON.stringify([...document.querySelectorAll('[role=menuitem][data-item]')].map(b=>b.dataset.item))`)
-    ok("B1 itens do menu (com os de dev)", itens === JSON.stringify(["settings", "stage", "draw", "save", "undo", "redo", "import", "export", "history", "fullscreen", "shortcuts", "about", "reload", "devtools"]), itens)
+    ok("B1 itens do menu (com os de dev)", itens === JSON.stringify(["settings", "draw", "save", "undo", "redo", "import", "export", "history", "fullscreen", "shortcuts", "about", "reload", "devtools"]), itens)
     // B1b: clique REAL no vazio do topo (area de arrastar) fecha o menu aberto (a cortina recebe o clique); reabre para o resto da secao
     { const r = await dom(`(()=>{const c=document.querySelector('[data-regiao=topo] .centro').getBoundingClientRect(); return JSON.stringify({x:c.right-24,y:28})})()`); const { x, y } = JSON.parse(r); await clicarEm(j, x, y, 1); await esperar(300) }
     ok("B1b clique no vazio do topo fecha o menu do app", await dom(`!document.querySelector('[role=menu]')`))
@@ -74,7 +74,7 @@ const {loadShows}=await import(U("components/helpers/setShow")); await loadShows
     await esperar(250)
     await clique(`document.querySelector('[role=menuitem][data-item="settings"]')`)
     await esperar(900)
-    ok("C1 Configuracoes abre com o cabecalho", await dom(`document.querySelector('[data-regiao=corpo-pagina]')?.dataset.pagina==="settings" && document.querySelector('[data-acao=pagina-cabecalho] h1')?.innerText==="Configurações"`))
+    ok("C1 Configuracoes abre com o cabecalho", await dom(`document.querySelector('[data-regiao=corpo-pagina]')?.dataset.pagina==="settings" && !!document.querySelector('[data-acao=config-painel]')`))
     await print("M2-configuracoes-1920")
     await clique(`document.querySelector('[data-acao=pagina-fechar]')`)
     await esperar(900)

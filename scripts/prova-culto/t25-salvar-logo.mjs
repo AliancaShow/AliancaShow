@@ -40,7 +40,11 @@ const pastaShows = () => join(dataPath, "Shows")
 const mtimesShows = () => {
     const p = pastaShows()
     if (!existsSync(p)) return {}
-    return Object.fromEntries(readdirSync(p).filter((n) => n.endsWith(".show")).map((n) => [n, statSync(join(p, n)).mtimeMs]))
+    return Object.fromEntries(
+        readdirSync(p)
+            .filter((n) => n.endsWith(".show"))
+            .map((n) => [n, statSync(join(p, n)).mtimeMs])
+    )
 }
 const arqShow = (nome) => join(pastaShows(), nome + ".show")
 /** o slide vai ao ar pelo caminho real (tecla, como o A03 do roteiro) */
@@ -55,9 +59,7 @@ await esperar(7000)
 // guarda o que a prova vai mexer, para devolver no fim
 const ID = JSON.stringify(ID_SHOW)
 const original = JSON.parse(
-    await j.ev(
-        `const {loadShows}=await import(U("components/helpers/setShow")); await loadShows([${ID}]); return JSON.stringify({templates:get(S.templates), projects:get(S.projects), folders:get(S.folders), scriptureSettings:get(S.scriptureSettings), styles:get(S.styles), language:get(S.language), media:get(S.media), variables:get(S.variables), timers:get(S.timers), eqPresets:get(S.eqPresets), obsData:get(S.obsData), musica:get(S.showsCache)[${ID}], listaMusica:get(S.shows)[${ID}]})`
-    )
+    await j.ev(`const {loadShows}=await import(U("components/helpers/setShow")); await loadShows([${ID}]); return JSON.stringify({templates:get(S.templates), projects:get(S.projects), folders:get(S.folders), scriptureSettings:get(S.scriptureSettings), styles:get(S.styles), language:get(S.language), media:get(S.media), variables:get(S.variables), timers:get(S.timers), eqPresets:get(S.eqPresets), obsData:get(S.obsData), musica:get(S.showsCache)[${ID}], listaMusica:get(S.shows)[${ID}]})`)
 )
 const ID_TEMP = "t25_musica_temporaria"
 let caminhoBib = ""
@@ -187,7 +189,14 @@ try {
         const tam = statSync(arq("media")).size
         const em1 = await emLeve()
         await j.ev(`S.media.update(m=>{ m["C:/t25grande/arquivo-0.mp4"].volume=77; return m}); return 1`)
-        await esperarAte(async () => { const g = await ultimaLeve(); return g.em !== em1 && (g.chaves || []).includes("MEDIA") }, 25000, 250)
+        await esperarAte(
+            async () => {
+                const g = await ultimaLeve()
+                return g.em !== em1 && (g.chaves || []).includes("MEDIA")
+            },
+            25000,
+            250
+        )
         const tM = (await ultimaLeve()).tempos?.MEDIA
         ok("4e media.json ~2 MB: MEDIA <= 50 ms no main", tam > 1.5e6 && tM <= 50, `${(tam / 1e6).toFixed(1)} MB, ${tM} ms`)
         await j.ev(`S.media.update(m=>{ for(const k of Object.keys(m)) if(k.startsWith("C:/t25grande/")) delete m[k]; return m}); return 1`)
@@ -201,8 +210,7 @@ try {
         await esperar(11000)
         const marca = "T25 letra " + Date.now()
         const nome = String(original.musica?.name || ID_SHOW)
-        const EDITAR = (texto) =>
-            `S.showsCache.update(c=>{ const s=c[${ID}]; const sl=Object.values(s.slides).find(x=>x?.items?.[0]?.lines?.[0]?.text?.[0]); sl.items[0].lines[0].text[0].value=${texto}; s.timestamps={...s.timestamps, modified:Date.now()}; return c}); return 1`
+        const EDITAR = (texto) => `S.showsCache.update(c=>{ const s=c[${ID}]; const sl=Object.values(s.slides).find(x=>x?.items?.[0]?.lines?.[0]?.text?.[0]); sl.items[0].lines[0].text[0].value=${texto}; s.timestamps={...s.timestamps, modified:Date.now()}; return c}); return 1`
         const t0 = Date.now()
         await j.ev(EDITAR(JSON.stringify(marca)))
         ok("10a editar a letra (sem slide no ar) chega ao .show em ate 4 s", await esperarAte(() => existsSync(arqShow(nome)) && readFileSync(arqShow(nome), "utf8").includes(marca), 4500, 200), `${Date.now() - t0} ms`)
@@ -299,14 +307,14 @@ try {
         ok("8b o status nao fica preso em 'saving' (o \"saved\" some em 1 s)", (await j.ev(`return get(S.statusIndicator)`)) !== "saving")
     }
 
-    // 9. Descartar so desfaz o que a pagina mexeu (I3)
+    // 9. Voltar como estava (leva 44) so desfaz o que a pagina mexeu (I3)
     {
         await j.ev(`S.scriptureSettings.update(s=>({...s, aliancaT25gaveta:1})); T.trocarTela("settings","menu-app"); S.settingsTab.set("general"); await esp(1200); return 1`)
         const idioma0 = await j.ev(`return get(S.language)`)
-        // gesto no painel (o evento real de clique dentro de .painelCfg) e a mudanca logo depois
+        // gesto no painel (o evento real de clique dentro da pagina) e a mudanca logo depois
         await j.ev(`document.querySelector('[data-acao=config-painel]').dispatchEvent(new MouseEvent('click',{bubbles:true})); S.language.set(get(S.language)==="en"?"pt":"en"); await esp(600); return 1`)
-        await j.ev(`document.querySelector('[data-acao=pagina-descartar]').click(); await esp(800); return 1`)
-        ok("9a Descartar devolve o idioma", (await j.ev(`return get(S.language)`)) === idioma0)
+        await j.ev(`document.querySelector('[data-acao=pagina-voltar]').click(); await esp(800); return 1`)
+        ok("9a Voltar como estava devolve o idioma", (await j.ev(`return get(S.language)`)) === idioma0)
         ok("9b e a Biblia mudada na gaveta fica", (await j.ev(`return get(S.scriptureSettings).aliancaT25gaveta`)) === 1)
         const c0 = await j.ev(`const R=await import(U("utils/aliancaConfigRascunho")); return get(R.alteracoesNaoSalvas)`)
         await j.ev(`await esp(800); S.special.update(s=>({...s, aliancaT25semGesto:${Date.now()}})); await esp(800); return 1`)
@@ -352,18 +360,16 @@ try {
         // 10f. a ultima letra digitada (10e) ficou no disco
         ok("10f depois de matar e reabrir, a musica editada ficou", (await j.ev(`const {loadShows}=await import(U("components/helpers/setShow")); await loadShows([${JSON.stringify(ID_TEMP)}]); return JSON.stringify(get(S.showsCache)[${JSON.stringify(ID_TEMP)}]||{})`)).includes("aliancaT25digitando"))
         // 12e. a midia tirada da biblioteca continua fora (o app foi morto sem salvar: so o salvar logo gravou)
-        if (caminhoBib)
-            ok(
-                "12e depois de matar e reabrir, a midia continua fora da biblioteca",
-                (await j.ev(`const BL=await import(U("utils/aliancaBibliotecaMidiaLogica")); return BL.caminhosDaBiblioteca(get(S.media)).some(c=>c.toLowerCase()===${JSON.stringify(caminhoBib.toLowerCase())})`)) === false
-            )
+        if (caminhoBib) ok("12e depois de matar e reabrir, a midia continua fora da biblioteca", (await j.ev(`const BL=await import(U("utils/aliancaBibliotecaMidiaLogica")); return BL.caminhosDaBiblioteca(get(S.media)).some(c=>c.toLowerCase()===${JSON.stringify(caminhoBib.toLowerCase())})`)) === false)
     } else console.log("pulado 6 (matar e reabrir): rode com FS_T25_REINICIAR=1")
 } finally {
     // devolve o perfil de teste ao que era
     try {
         await j.ev(`const o=${JSON.stringify(original)}; S.templates.set(o.templates); S.projects.set(o.projects); S.folders.set(o.folders); S.scriptureSettings.set(o.scriptureSettings); S.styles.set(o.styles); S.media.set(o.media); S.special.update(s=>{ delete s.aliancaT25semGesto; return s}); S.variables.set(o.variables); S.timers.set(o.timers); S.eqPresets.set(o.eqPresets); S.obsData.set(o.obsData); S.language.set(o.language); return 1`)
         // musicas: devolve a letra da musica do perfil e apaga a temporaria (o save completo grava a musica e apaga o arquivo)
-        await j.ev(`const o=${JSON.stringify({ musica: original.musica, listaMusica: original.listaMusica })}; const id=${JSON.stringify(ID_SHOW)}; const tmp=${JSON.stringify(ID_TEMP)}; const {loadShows}=await import(U("components/helpers/setShow")); await loadShows([tmp]).catch(()=>{}); const nomeTmp=get(S.showsCache)[tmp]?.name; S.showsCache.update(c=>{ if(o.musica) c[id]={...o.musica}; delete c[tmp]; return c}); S.shows.update(l=>{ if(o.listaMusica) l[id]=o.listaMusica; delete l[tmp]; return l}); for(const n of [nomeTmp,"T25 renomeada","T25 temporaria"]) if(n) S.deletedShows.update(d=>[...d,{id:tmp, name:n}]); return 1`)
+        await j.ev(
+            `const o=${JSON.stringify({ musica: original.musica, listaMusica: original.listaMusica })}; const id=${JSON.stringify(ID_SHOW)}; const tmp=${JSON.stringify(ID_TEMP)}; const {loadShows}=await import(U("components/helpers/setShow")); await loadShows([tmp]).catch(()=>{}); const nomeTmp=get(S.showsCache)[tmp]?.name; S.showsCache.update(c=>{ if(o.musica) c[id]={...o.musica}; delete c[tmp]; return c}); S.shows.update(l=>{ if(o.listaMusica) l[id]=o.listaMusica; delete l[tmp]; return l}); for(const n of [nomeTmp,"T25 renomeada","T25 temporaria"]) if(n) S.deletedShows.update(d=>[...d,{id:tmp, name:n}]); return 1`
+        )
         await j.ev(`const SV=await import(U("utils/save")); SV.save(); await esp(3500); return 1`)
         ok("limpeza: musica temporaria apagada do disco", !existsSync(arqShow("T25 renomeada")) && !existsSync(arqShow("T25 temporaria")))
         ok("limpeza: perfil devolvido e salvo", (await j.ev(`return get(S.saved)`)) === true)

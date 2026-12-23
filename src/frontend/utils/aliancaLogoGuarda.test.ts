@@ -115,10 +115,10 @@ describe("29: CSS novo so com tokens --luz-*", () => {
         const css = t.slice(t.indexOf("<style>"))
         return [...css.matchAll(/(^|\n)\s*([^{}\n]*\.logo[^{}\n]*)\{([^}]*)\}/g)].map((m) => m[2] + "{" + m[3] + "}")
     }
-    for (const rel of ["src/frontend/components/main/AliancaCamadas.svelte", "src/frontend/components/settings/AliancaVisual.svelte"]) {
+    for (const rel of ["src/frontend/components/main/AliancaCamadas.svelte", "src/frontend/components/settings/AliancaCfgLogo.svelte"]) {
         it(rel, () => {
             const blocos = blocosLogo(rel)
-            expect(blocos.length).toBeGreaterThan(2)
+            expect(blocos.length).toBeGreaterThan(1)
             for (const b of blocos) {
                 expect(b, b).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)
                 expect(b, b).not.toMatch(/border-radius:\s*[\d.]+px/)
@@ -127,8 +127,8 @@ describe("29: CSS novo so com tokens --luz-*", () => {
     }
 })
 
-describe("A3: o dialogo do Visual", () => {
-    const t = semComentarios(ler("src/frontend/components/settings/AliancaVisual.svelte"))
+describe("A3: o dialogo do logo (Configuracoes > Preferencias)", () => {
+    const t = semComentarios(ler("src/frontend/components/settings/AliancaCfgLogo.svelte"))
     it("multiple:false, canal proprio, files[0]", () => {
         const i = t.indexOf("sendMain(Main.OPEN_FILE")
         expect(i).toBeGreaterThan(0)

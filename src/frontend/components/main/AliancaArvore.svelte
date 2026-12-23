@@ -100,7 +100,7 @@
 
 <style>
     .arvore {
-        padding: 6px;
+        padding: 0 8px 8px;
         box-sizing: border-box;
         overflow: auto;
         height: 100%;
@@ -124,13 +124,13 @@
     /* filhos que sao outra aba (Ferramentas) e as linhas de Midia que nao sao pasta (Audio, Entradas, Online: levam icone) */
     .fil {
         width: 100%;
-        height: 26px;
+        height: 28px;
         display: flex;
         align-items: center;
         gap: 8px;
         padding: 0 8px;
         border: none;
-        border-radius: 6px;
+        border-radius: var(--luz-raio-selo);
         text-align: left;
         font: inherit;
         font-size: 13px;

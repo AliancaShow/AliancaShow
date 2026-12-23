@@ -58,6 +58,7 @@ console.log("     linhas ＋ na arvore: " + JSON.stringify(biblia.add))
 // ---------------------------------------------------------------- C
 const raizMidia = await localizar(j, `[...document.querySelectorAll("button.no")].find(b=>b.querySelector(".nome")?.textContent.trim()==="Mídia")`)
 if (raizMidia.ok) await clicarEm(j, raizMidia.x, raizMidia.y)
+else await j.ev(`MODO("culto"); await esp(300); S.activeDrawerTab.set("media"); await esp(600); return 1`) // leva 44: a Midia e uma aba da biblioteca
 await esperar(900)
 // a migracao roda ao abrir a Midia (o perfil tem `media` cheio: nao espera os 15 s)
 let mig = null
@@ -68,9 +69,10 @@ for (let i = 0; i < 20 && !mig?.cat; i++) {
 ok("C1 a pasta do disco do perfil virou categoria", !!mig?.cat, JSON.stringify(mig))
 ok("C2 f1 entrou na biblioteca, na categoria", !!mig?.tagsF1?.includes("alianca:bib") && mig.tagsF1.includes(mig.cat), JSON.stringify(mig?.tagsF1))
 ok("C3 nenhuma pasta do disco na arvore", (await j.ev(`return document.querySelectorAll('[class*="#category_media_button"]').length`)) === 0)
-ok("C4 linha '＋ importar mídia' na arvore", (await j.ev(`return [...document.querySelectorAll('[data-acao="arvore-add"]')].some(b=>/importar m/.test(b.textContent))`)) === true)
+ok("C4 (26/nov) 'importar mídia' saiu da arvore: mora no ＋ do cabecalho", (await j.ev(`return ![...document.querySelectorAll('[data-acao="arvore-add"]')].some(b=>/importar m/.test(b.textContent))`)) === true)
 // tirar da biblioteca e Ctrl+Z
 const tirar = await j.ev(`
+  MODO("preparar"); await esp(500)
   const B=await import(U("utils/aliancaBibliotecaMidia")); const H=await import(U("components/helpers/history"))
   const f1=${JSON.stringify(mig?.f1 || "")}
   const n=B.tirarDaBiblioteca([f1]); await esp(300); const depois=get(S.media)[f1]?.tags||[]
@@ -155,7 +157,7 @@ const c15 = await j.ev(`
   return {vis, antes, depois, n, ms:Math.round(ms), toasts:await (async()=>{ const A=await import(U("utils/aliancaAvisos")); await esp(200); return get(A.historicoDeAvisos).slice(0, 6).map(a=>a.texto) })()}`)
 ok("C15 no Mostrar o menu do cartao nao mostra Tirar/Apagar", !!c15.vis && c15.vis.length > 0 && !c15.vis.some((t) => /Tirar da biblioteca|Apagar do computador/.test(t)), JSON.stringify(c15.vis))
 ok("C15 no Mostrar a acao Tirar da biblioteca nao muda as tags", c15.antes === c15.depois, c15.antes + " -> " + c15.depois)
-ok("C15 no Mostrar apagarDoComputador devolve 0 sem IPC (sem caixa)", c15.n === 0 && c15.ms < 1000 && c15.toasts.some((t) => /No Mostrar a biblioteca não muda/.test(t)), JSON.stringify(c15))
+ok("C15 no Mostrar apagarDoComputador devolve 0 sem IPC (sem caixa)", c15.n === 0 && c15.ms < 1000 && c15.toasts.some((t) => /Em Mostrar a biblioteca não muda/.test(t)), JSON.stringify(c15))
 const c16 = await j.ev(`
   MODO("preparar"); await esp(400)
   const out=Object.keys(get(S.outputs)).find(id=>!get(S.outputs)[id].stageOutput) || Object.keys(get(S.outputs))[0]

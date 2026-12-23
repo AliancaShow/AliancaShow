@@ -14,10 +14,21 @@ const sem = (src: string) =>
         .map((l) => (/^\s*(\/\/|\*|\/\*)/.test(l) ? "" : l))
         .join("\n")
 
-const BARRA = ["src/frontend/components/main/AliancaTopo.svelte", "src/frontend/components/main/AliancaMenuApp.svelte", "src/frontend/components/main/AliancaSirvoPilula.svelte", "src/frontend/components/main/AnteparoDeModo.svelte", "src/frontend/utils/aliancaPilula.ts"]
+const BARRA = [
+    "src/frontend/components/main/AliancaTopo.svelte",
+    "src/frontend/components/main/AliancaMenuApp.svelte",
+    "src/frontend/components/main/AliancaSirvoPilula.svelte",
+    "src/frontend/components/main/AnteparoDeModo.svelte",
+    "src/frontend/components/main/AliancaEscolherTela.svelte",
+    "src/frontend/components/main/AliancaCentroCabecalho.svelte",
+    "src/frontend/components/main/AliancaCentroMais.svelte",
+    "src/frontend/components/main/AliancaLinguaPilula.svelte",
+    "src/frontend/utils/aliancaPilula.ts",
+    "src/frontend/utils/aliancaVerTela.ts"
+]
 const PROIBIDO_NA_BARRA = [/\bsetOutput\b/, /\bclear(?!Timeout|Interval)\w*\s*\(/, /\boutputs\.update\(/, /\boutputs\.set\(/, /\btoggleOutputs\b/, /\bsend\(\s*OUTPUT/, /\bsendMain\(/]
 const NOVOS_TS = ["src/frontend/utils/aliancaPilula.ts", "src/frontend/utils/aliancaPilulaLogica.ts", "src/frontend/utils/aliancaSaidaMenuLogica.ts"]
-const COMPONENTES = [...BARRA.filter((f) => f.endsWith(".svelte")), "src/frontend/components/main/AliancaTelaoPilula.svelte"]
+const COMPONENTES = [...BARRA.filter((f) => f.endsWith(".svelte")), "src/frontend/components/main/AliancaTelaoPilula.svelte", "src/frontend/components/main/AliancaTelaoMotor.svelte"]
 
 export function citacoesProibidas(src: string, padroes: RegExp[]): string[] {
     const s = sem(src)

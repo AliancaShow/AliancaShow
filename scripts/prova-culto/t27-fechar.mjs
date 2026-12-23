@@ -8,7 +8,7 @@
 import { execSync } from "node:child_process"
 import { chmodSync, existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { abrir, esperar, perfilDaProva, RAIZ } from "./lib.mjs"
+import { abrir, clicarEm, esperar, localizar, perfilDaProva, RAIZ } from "./lib.mjs"
 import { ID_SHOW } from "./roteiro.mjs"
 
 const falhas = []
@@ -92,7 +92,11 @@ try {
         const pid = pidDoApp()
         ok("1-0 achei o processo principal do Electron do perfil", pid > 0, String(pid))
         const r = queryEndSession(pid, 0x80000000)
-        ok("1a pelo menos uma janela pediu para segurar (respondeu 0)", r.split(",").some((x) => x.endsWith("=0")), r)
+        ok(
+            "1a pelo menos uma janela pediu para segurar (respondeu 0)",
+            r.split(",").some((x) => x.endsWith("=0")),
+            r
+        )
         ok("1b o app fecha sozinho em ate 10 s", await fechouSozinho(pid, 10000))
         ok("1c a letra esta no .show", existsSync(arqShow(nomeShow)) && readFileSync(arqShow(nomeShow), "utf8").includes(marca))
         ok("1d o ajuste de midia esta no media.json", ler("media")?.["C:/t27.mp4"]?.aliancaT27 === marca)
@@ -141,6 +145,27 @@ try {
         queryEndSession(pid, 0x80000000)
         ok("4a fecha em ate 10 s", await fechouSozinho(pid, 10000))
         ok("4b o settings.json tem o eqPreset", ler("settings")?.eqPresets?.t27_eq?.name === nome)
+        j = await reabrir()
+    }
+
+    // 5 e 6 (leva 44). o texto digitado na folha Letra, com o cursor AINDA dentro da linha: nem o Windows desligando nem o X perdem a linha
+    for (const [n, como] of [
+        ["5", "windows"],
+        ["6", "x"]
+    ]) {
+        await esperar(7000)
+        await j.ev(`const L=await import(U("components/helpers/setShow")); await L.loadShows([${ID}]); MODO("culto"); S.activeShow.set({id:${ID},type:"show"}); await esp(1500); await T.trocarTela("edit","segmentado"); await esp(1500); [...document.querySelectorAll("button")].find(b=>b.innerText.trim()==="Letra")?.click(); await esp(900); return 1`)
+        const linha = await localizar(j, `document.querySelector("input[data-pt]")`)
+        ok(`${n}a a folha Letra abriu`, linha.ok, linha.motivo)
+        const marca = "T27CURSOR" + n + Date.now()
+        await clicarEm(j, linha.x, linha.y)
+        await j.enviar("Input.insertText", { text: marca })
+        ok(`${n}b o cursor esta na linha e ela ainda nao foi gravada`, await j.ev(`return !!document.activeElement?.matches("input[data-pt]") && !JSON.stringify(get(S.showsCache)[${ID}]).includes(${JSON.stringify(marca)})`))
+        const pid = pidDoApp()
+        if (como === "windows") queryEndSession(pid, 0x80000000)
+        else await j.ev(`const SV=await import(U("utils/save")); setTimeout(()=>SV.initializeClosing(),50); return 1`) // a mesma funcao que o X da janela chama
+        ok(`${n}c o app fecha (${como})`, await fechouSozinho(pid, 15000))
+        ok(`${n}d a linha digitada esta no .show`, readFileSync(arqShow(nomeShow), "utf8").includes(marca))
         j = await reabrir()
     }
 } finally {

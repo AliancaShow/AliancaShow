@@ -1,13 +1,29 @@
+import { readFileSync } from "fs"
+import { join } from "path"
 import { describe, expect, it } from "vitest"
-import { alturaDaFaixa, arrastar, CENTRO_MIN_LARGURA, colunasDaGrade, FAIXA_MIN_ALTURA, larguraDoCentro, LIMITES, prender } from "./aliancaTelaLogica"
+import { normalizarTelaSalva, TELA_PADRAO } from "./aliancaTelaEstado"
+import { ALTURA_TOPO, alturaDaFaixa, arrastar, CENTRO_MIN_LARGURA, colunasDaGrade, FAIXA_MIN_ALTURA, larguraDoCentro, LIMITES, prender } from "./aliancaTelaLogica"
 
 const PADRAO = { esq: 280, dir: 330, bib: 260 }
+
+describe("padrao da leva 44", () => {
+    it("quem nunca mexeu nas divisorias recebe a coluna nova; quem mexeu fica com a sua", () => {
+        expect(normalizarTelaSalva(PADRAO)).toEqual(TELA_PADRAO)
+        expect(normalizarTelaSalva({ ...PADRAO, dir: 400 })).toEqual({ ...PADRAO, dir: 400 })
+        expect(larguraDoCentro(1920, TELA_PADRAO)).toBe(1108)
+    })
+    it("o topo tem a mesma altura no app, na conta e nos botoes do Windows", () => {
+        const ler = (r: string) => readFileSync(join(__dirname, "..", "..", "..", r), "utf8")
+        expect(ler("src/frontend/components/main/AliancaTopo.svelte")).toContain(`height: ${ALTURA_TOPO}px;`)
+        expect(ler("src/electron/index.ts")).toContain(`height: ${ALTURA_TOPO} }`)
+    })
+})
 
 describe("prender", () => {
     it("1920x1080: o padrao passa inteiro e o centro absorve a sobra", () => {
         const v = prender(PADRAO, { w: 1920, h: 1080 })
         expect(v).toEqual(PADRAO)
-        expect(larguraDoCentro(1920, v)).toBe(1274)
+        expect(larguraDoCentro(1920, v)).toBe(1278)
     })
     it("1920x976 (cabine real): a altura da faixa de cima fica folgada", () => {
         const v = prender(PADRAO, { w: 1920, h: 976 })
@@ -20,8 +36,8 @@ describe("prender", () => {
         expect(larguraDoCentro(1440, v)).toBeGreaterThanOrEqual(CENTRO_MIN_LARGURA)
     })
     it("valor fora dos limites e preso", () => {
-        expect(prender({ esq: 10, dir: 9999, bib: -4 }, { w: 3000, h: 2000 })).toEqual({ esq: 200, dir: 460, bib: 140 })
-        expect(prender({ esq: NaN, dir: NaN, bib: NaN } as any, { w: 1920, h: 1080 })).toEqual(PADRAO)
+        expect(prender({ esq: 10, dir: 9999, bib: -4 }, { w: 3000, h: 2000 })).toEqual({ esq: 200, dir: 560, bib: 140 })
+        expect(prender({ esq: NaN, dir: NaN, bib: NaN } as any, { w: 1920, h: 1080 })).toEqual(TELA_PADRAO)
     })
     it("janela estreita: cede primeiro a esquerda, depois a direita, nunca abaixo do minimo", () => {
         const v = prender({ esq: 460, dir: 460, bib: 260 }, { w: 1000, h: 900 })

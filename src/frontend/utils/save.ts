@@ -1,3 +1,4 @@
+import { gravarCampoAberto } from "./aliancaCampoAberto"
 import { aliancaTela } from "./aliancaTelaEstado"
 import { get, writable } from "svelte/store"
 import { Main } from "../../types/IPC/Main"
@@ -536,8 +537,14 @@ export function initializeClosing(skipPopup = false) {
     // completo (o main pula o que ja esta igual no disco), sem nuvem, e fecha mesmo se a gravacao falhar
     if (skipPopup) {
         comecarFechar(true)
-        return save(true)
+        return gravarCampoAberto(() => save(true), { agora: true })
     }
+    gravarCampoAberto(fecharDaPessoa)
+}
+
+function fecharDaPessoa() {
+    // o segundo X pode ter chegado enquanto o campo era gravado
+    if (fecharAtual()) return mostrarFechando()
     // don't save automatically if an error has happened in case it breaks something
     if (get(special).showClosePopup || get(errorHasOccurred)) activePopup.set("unsaved")
     // "saved" does not count for all minor changes, but should be fine

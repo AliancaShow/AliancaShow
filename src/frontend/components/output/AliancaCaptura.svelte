@@ -96,12 +96,16 @@
             await video.play().catch((e) => {
                 if (e?.name !== "AbortError") falha("captura-play", e)
             })
+            // a previa foi desmontada enquanto o video comecava (troca de tela): o onDestroy ja fechou a captura, e nao ha mais <video>
+            if (destruido) return
             motivo = null
             const v = video as any
             if (typeof v.requestVideoFrameCallback === "function") v.requestVideoFrameCallback(() => fluxo === novo && primeiroQuadro())
             else primeiroQuadro()
             errosSeguidos = 0
         } catch (e) {
+            // previa que ja saiu da tela nao tem falha a avisar
+            if (destruido) return
             parar(true)
             motivo = "erro"
             errosSeguidos++

@@ -128,7 +128,7 @@ export async function tratarLogo(data: any, raiz: string, agora: () => number = 
                     r = doTmp
                 } else {
                     const nomes = (await existe(pasta)) ? await fs.promises.readdir(pasta) : []
-                    if (copiasNaPasta(nomes).length) return { ok: false, erro: `o registro do logo (${reg}) sumiu; escolha a arte de novo em Configurações › Visual` }
+                    if (copiasNaPasta(nomes).length) return { ok: false, erro: `o registro do logo (${reg}) sumiu; escolha a arte de novo em Configurações › Preferências` }
                     return { ok: true, logo: null }
                 }
             }

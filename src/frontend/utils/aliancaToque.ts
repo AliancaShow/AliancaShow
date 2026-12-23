@@ -15,8 +15,8 @@ const esc = criarEscSeguro()
 const repeticao = criarRepeticao<Element>()
 
 /** Os popovers do leiaute chamam isto quando um Esc os FECHA (menu do app, pilulas, bloco, seletor). */
-export function escFechou(): void {
-    esc.fechou(performance.now())
+export function escFechou(pagina = false): void {
+    esc.fechou(performance.now(), pagina)
     dicaDoEsc()
 }
 

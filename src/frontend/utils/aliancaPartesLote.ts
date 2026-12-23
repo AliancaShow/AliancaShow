@@ -258,7 +258,7 @@ function restaurarRevisar(): ItemDoLote[] {
         .filter((g) => leve[g.showId])
         .map((g) => {
             const mudou = mudouDesde(g, modificadoNaLista(g.showId))
-            const avisos = mudou ? ["mudou desde a sugestão: rode só esta música (⋮ › Organizar partes) ou dispense com Dispensar"] : []
+            const avisos = mudou ? ["mudou desde a sugestão: rode só esta música (⋯ › Organizar partes) ou dispense com Dispensar"] : []
             const motivos = g.consulta ? [MOTIVO_DA_CONSULTA[g.consulta]].filter(Boolean) : []
             const estrutura: Estrutura | null = g.cadeias?.length || g.repetidos?.length ? { cadeias: g.cadeias || [], repetidos: g.repetidos || [], partes: [], arranjo: g.arranjo } : null
             return { showId: g.showId, nome: g.nome, decisao: { acao: "revisar", origem: g.origem, rotulos: g.rotulos, motivos, avisos, estrutura }, mudancas: [], estado: "revisar", consulta: g.consulta, rodada: 0, mudou, pendente: !mudou, modificado: g.modificado, soRepetidos: g.soRepetidos } as ItemDoLote
@@ -284,7 +284,7 @@ async function completarItem(i: ItemDoLote): Promise<ItemDoLote | "sumiu" | "sem
     const r = rascunhoDe(show)
     const desfeita = i.soRepetidos && e.arranjo && arranjoDe(r).join("|") !== e.arranjo.join("|")
     const motivo = desfeita ? MUDOU_NO_MEIO : aplicarEstrutura(r, { mudancas: mudancas.map((m) => ({ slideId: m.slideId, estado: m.depois })), cadeias: cadeiasDoItem(i), tirar: [], arranjo: e.arranjo })
-    if (motivo) return { ...i, mudancas, pendente: false, mudou: true, decisao: { ...i.decisao, avisos: [...i.decisao.avisos, "mudou desde a sugestão: rode só esta música (⋮ › Organizar partes) ou dispense com Dispensar"] } }
+    if (motivo) return { ...i, mudancas, pendente: false, mudou: true, decisao: { ...i.decisao, avisos: [...i.decisao.avisos, "mudou desde a sugestão: rode só esta música (⋯ › Organizar partes) ou dispense com Dispensar"] } }
     const agora = new Map(repetidosDe(r).map((x) => [chaveDoRepetido(x), x]))
     const repetidos = e.repetidos.filter((x) => agora.has(chaveDoRepetido(x))).map((x) => agora.get(chaveDoRepetido(x))!)
     const cadeias = cadeiasDoItem(i)

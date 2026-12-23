@@ -187,7 +187,7 @@
         padding: 4px 0;
     }
     .linha {
-        min-height: 30px;
+        min-height: 32px;
         display: flex;
         align-items: center;
         gap: 8px;
@@ -195,7 +195,7 @@
         border-radius: 5px;
         cursor: pointer;
         content-visibility: auto;
-        contain-intrinsic-size: 30px;
+        contain-intrinsic-size: 32px;
     }
     .linha[draggable="true"]:active {
         cursor: grab;
@@ -209,7 +209,7 @@
     }
     .linha:hover,
     .linha.on {
-        background: var(--luz-campo);
+        background: var(--luz-hover);
     }
     .nome {
         flex-grow: 1;
@@ -248,7 +248,7 @@
         gap: 8px;
         height: 26px;
         padding: 0 4px 0 8px;
-        background: var(--luz-fundo, var(--primary-darkest));
+        background: var(--luz-painel-opaco);
         border-bottom: 1px solid var(--luz-linha);
         font-size: var(--luz-fs-selo);
         color: var(--luz-mudo);

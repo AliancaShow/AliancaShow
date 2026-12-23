@@ -108,11 +108,11 @@ describe("soLogoNoAr", () => {
 })
 
 describe("decidirAntes", () => {
-    it("10: sem -> avisar (Configuracoes › Visual, o Esc deixa preto)", () => {
+    it("10: sem -> avisar (Configuracoes › Preferencias, o Esc deixa preto)", () => {
         const r = L.decidirAntes({ estado: { fase: "sem" }, soLogo: false })
         expect(r.acao).toBe("avisar")
         if (r.acao === "avisar") {
-            expect(r.aviso.texto).toContain("Configurações › Visual")
+            expect(r.aviso.texto).toContain("Configurações › Preferências")
             expect(r.aviso.texto).toContain("o Esc deixa preto")
         }
     })
@@ -162,11 +162,11 @@ describe("estadoDoBotaoLogo", () => {
         expect(b({ fase: "pronto", logo }, { travada: true, logoNoAr: true }).desabilitada).toBe(true)
         expect(b({ fase: "invalido", motivo: "x" }, { travada: true }).rotulo).toBe("Telão congelado")
     })
-    it("18: sem -> habilitada, pendente, rotulo com Configuracoes › Visual", () => {
+    it("18: sem -> habilitada, pendente, rotulo com Configuracoes › Preferencias", () => {
         const r = b({ fase: "sem" })
         expect(r.desabilitada).toBe(false)
         expect(r.marca).toBe("pendente")
-        expect(r.rotulo).toContain("Configurações › Visual")
+        expect(r.rotulo).toContain("Configurações › Preferências")
         expect(r.rotulo.startsWith("Sem logo")).toBe(true)
     })
     it("A13: carregando -> pendente", () => expect(b({ fase: "carregando" }).marca).toBe("pendente"))

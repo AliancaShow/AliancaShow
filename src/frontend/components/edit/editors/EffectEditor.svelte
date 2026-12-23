@@ -3,6 +3,7 @@
     import { translateText } from "../../../utils/language"
     import Icon from "../../helpers/Icon.svelte"
     import { getResolution } from "../../helpers/output"
+    import { verEmTela } from "../../../utils/aliancaEditarEstado"
     import { saidaDoEditor } from "../../../utils/aliancaSaidaDoEditorLogica"
     import T from "../../helpers/T.svelte"
     import Effect from "../../output/effects/Effect.svelte"
@@ -16,7 +17,7 @@
 
     let width = 0
     let height = 0
-    $: resolution = getResolution(null, { $outputs, $styles }, false, saidaDoEditor($outputs, $special?.aliancaSaidaPrincipal))
+    $: resolution = getResolution(null, { $outputs, $styles }, false, $verEmTela || saidaDoEditor($outputs, $special?.aliancaSaidaPrincipal))
 
     let zoom = 1
 </script>

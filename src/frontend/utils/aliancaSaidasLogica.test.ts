@@ -1,6 +1,6 @@
 // Configuracoes > Telas e saidas (C4): mapa das telas e lista "Todas as saidas". Parte pura.
 import { describe, expect, it } from "vitest"
-import { estadoDaSaida, monitorDesconectado, numeroDaTela, ocupaATela, ordenarTelas, podeMover, resumoDaSaida, resumoDeRede, rotuloDaTela, tamanhoProprio, recusaDaCabine, TEXTO_CABINE_DESCONHECIDA } from "./aliancaSaidasLogica"
+import { estadoDaSaida, monitorDesconectado, numeroDaTela, ocupaATela, ordenarTelas, podeMover, resumoDaSaida, resumoDeRede, rotuloDaTela, tamanhoProprio, recusaDaCabine, TEXTO_CABINE_DESCONHECIDA, telaTrava } from "./aliancaSaidasLogica"
 import { monitorDaCabine, monitorDaJanela } from "../../electron/output/aliancaMonitorLogica"
 
 const T = (id: number, x: number, internal = false) => ({ id, internal, bounds: { x, y: 0, width: 1920, height: 1080 } })
@@ -236,5 +236,24 @@ describe("leva J: recusaDaCabine (o gesto que escolhe/move a saida)", () => {
     it("o mapa chama de Cabine a tela da cabine (nao so a interna)", () => {
         expect(rotuloDaTela(T(20, 1920), {}, "", ts, "20").nome).toBe("Cabine")
         expect(rotuloDaTela(T(10, 0, true), {}, "", ts, "20").nome).toBe("Livre")
+    })
+})
+
+describe("leva 44: a trava da saida", () => {
+    const t = (s: any, janelas = true) => telaTrava(s, janelas)
+    const slide = { slide: { id: "x" } }
+    it("tela de slides trava so com conteudo e janelas ligadas", () => {
+        expect(t({ out: slide })).toBe(true)
+        expect(t({ out: {} })).toBe(false)
+        expect(t({ out: slide }, false)).toBe(false)
+        expect(t({ out: slide, enabled: false })).toBe(false)
+    })
+    it("retorno ligado trava mesmo sem `out`", () => {
+        expect(t({ stageOutput: "p", out: {} })).toBe(true)
+        expect(t({ stageOutput: "p" }, false)).toBe(false)
+    })
+    it("NDI sem janela trava com as janelas desligadas; transmissao trava sempre", () => {
+        expect(t({ invisible: true, out: slide }, false)).toBe(true)
+        expect(t({ rtmpData: { streaming: true }, out: {} }, false)).toBe(true)
     })
 })

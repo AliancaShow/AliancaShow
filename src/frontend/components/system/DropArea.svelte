@@ -2,6 +2,7 @@
     import { onDestroy } from "svelte"
     import { selected } from "../../stores"
     import { naoEMostrar } from "../../utils/aliancaTela"
+    import { emPastaTemporaria } from "../../utils/aliancaFotosLogica"
     import { CATEGORIA_NO_MOSTRAR } from "../../utils/aliancaSoltarArquivoLogica"
     import { newToast } from "../../utils/common"
     import { mediaExtensions } from "../../values/extensions"
@@ -213,7 +214,10 @@
         if (!isMediaFile) return false
 
         const modifiedAgeMs = Date.now() - file.lastModified
-        const hasRecentModifiedTime = Number.isFinite(file.lastModified) && modifiedAgeMs >= 0 && modifiedAgeMs < 5000
+        // leva 44: foto que acabou de ser salva no computador (menos de 5 s) tem caminho de verdade: entra pelo caminho, nao embutida
+        const doDisco = window.api.showFilePath(file)
+        const temCaminho = !!doDisco && !emPastaTemporaria(doDisco)
+        const hasRecentModifiedTime = !temCaminho && Number.isFinite(file.lastModified) && modifiedAgeMs >= 0 && modifiedAgeMs < 5000
 
         const isFromWeb =
             // Blob URLs are definitely from web

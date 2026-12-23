@@ -32,12 +32,12 @@ export const DOLAR_COLCHETE = ["components/helpers/historyStores.ts", "component
 
 /** a CLASSE de cada arquivo que chama a porta (secao 3 do plano). Arquivo novo sem classe reprova. */
 export const CLASSES: Record<string, string> = {
+    "utils/aliancaGaleriaAcoes.ts": "gesto: botao Editar da galeria de modelos e o ‹ Voltar do cabecalho do modelo (leva 44)",
     "components/context/aliancaMenusEditar.ts": "gesto: botao direito (Editar na linha de show da biblioteca)",
     "components/context/menuClick.ts": "gesto: botao direito (Editar e abrir em Mostrar) e paginas do menu",
     "components/drawer/info/ScriptureInfo.svelte": "gesto: botao de pagina",
     "components/edit/tools/SlideStyle.svelte": "gesto: botao de pagina (editar o modelo)",
     "components/main/AliancaCorpoPagina.svelte": "gesto: botao Fechar do cabecalho das paginas do menu (volta a Mostrar ou a Editar, de onde veio)",
-    "components/main/AliancaModeloBiblia.svelte": "gesto: botao Editar modelo da Biblia (cabecalho da biblioteca, cabine-5)",
     "components/main/AliancaMenuApp.svelte": "gesto: menu do app",
     "components/main/AliancaSirvoPilula.svelte": "gesto: pilula Sirvo",
     "components/main/AliancaTelaoPilula.svelte": "gesto: pilula do telao (abrir Configuracoes; e o item Editar visuais do Visual, cabine 6)",
@@ -51,7 +51,6 @@ export const CLASSES: Record<string, string> = {
     "components/main/popups/TemplateInfo.svelte": "gesto: botao de pagina (popup)",
     "components/main/popups/TemplateStyleOverrides.svelte": "gesto: botao de pagina (popup)",
     "components/output/preview/MultiOutputs.svelte": "gesto, morre com o arquivo",
-    "components/settings/SettingsTabs.svelte": "gesto, morre com o arquivo (fatia 4)",
     "components/show/ListaFaixa.svelte": "gesto: botao de pagina (Editar modelo, na faixa da Apresentacao da Lista do Sirvo)",
     "components/stage/StageLayout.svelte": "gesto: botao de pagina",
     "utils/aliancaChamadas.ts": "gesto: botao Salvar e ajustar da chamada (Chamadas, coluna No ar) abre a sobreposicao no Editar",

@@ -33,18 +33,17 @@
 
 {#if ativo && $activeShow?.id}
     <div class="origem" class:emMenu data-acao="origem-modelo" data-coluna={coluna}>
-        <span class="og vis">Visual: <b>{ativo.nome}</b></span>
+        <span class="og vis"><span>Visual</span><b>{ativo.nome}</b></span>
         {#each etiquetas as e (e.saida)}
             {@const modelo = modeloDe(e.saida)}
             <button type="button" class="og" class:prob={!!e.problema} class:clicavel={!!modelo} data-saida={e.saida} title={e.problema || (modelo ? "Abrir este modelo no Editar" : "")} tabindex="-1" on:mousedown|preventDefault on:click={() => abrir(e.saida)}>
-                {e.nome}: <b>{e.texto}</b>
-                {#if modelo && !e.problema}<em>MODELO DA SAÍDA</em>{/if}
+                <span>{e.nome}</span><b>{e.texto}</b>
                 {#if e.problema}<em>{e.problema}</em>{/if}
             </button>
         {/each}
     </div>
 {:else if !ativo && $activeShow?.id && Array.isArray($special?.aliancaVisuais)}
-    <div class="origem" class:emMenu data-acao="origem-modelo"><span class="og prob">Nenhum Visual valendo: escolha um no botão do telão</span></div>
+    <div class="origem" class:emMenu data-acao="origem-modelo"><span class="og prob">Nenhum Visual valendo: escolha um no ⋯ ao lado do nome da tela</span></div>
 {/if}
 
 <style>
@@ -62,17 +61,34 @@
         flex-direction: column;
         align-items: stretch;
         flex-wrap: nowrap;
-        gap: 4px;
-        padding: 2px 4px 4px;
+        gap: 0;
+        padding: 0 4px;
         border-bottom: 0;
     }
+    /* leva 44: no ⋯ do centro cada saida e uma linha do menu: a tela a esquerda, o modelo dela a direita */
     .emMenu .og {
         height: auto;
-        min-height: 26px;
+        min-height: 28px;
+        justify-content: space-between;
+        gap: 12px;
         padding: 4px 8px;
+        flex-wrap: wrap;
+        background: transparent;
+        box-shadow: none;
+        font-size: 13px;
         white-space: normal;
         text-align: left;
-        flex-wrap: wrap;
+    }
+    .emMenu .og b {
+        font-weight: 500;
+    }
+    .emMenu .og em {
+        width: 100%;
+        margin: 0;
+        font-size: 12px;
+    }
+    .emMenu .og.prob {
+        background: var(--luz-laranja-lavagem);
     }
     .og {
         height: 22px;

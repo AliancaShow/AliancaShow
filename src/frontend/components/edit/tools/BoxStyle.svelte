@@ -2,6 +2,8 @@
     import { onDestroy, onMount } from "svelte"
     import type { Item, ItemType, Slide } from "../../../../types/Show"
     import { activeEdit, activePopup, activeShow, alertMessage, categories, styles as outputStyles, overlays, selected, shownTips, showsCache, special, templates, theme, themes, timers } from "../../../stores"
+    import { planoDeAjustes } from "../../../utils/aliancaEditarAjustesLogica"
+    import { translateText } from "../../../utils/language"
     import { mapaDeBlocos } from "../../../utils/aliancaBlocosMapa"
     import { getNormalizedKey, isFormattingKey } from "../../../utils/shortcuts"
     import { newToast } from "../../../utils/common"
@@ -22,6 +24,8 @@
     export let item: Item | null = null
     // Preparar (8b): painel agrupado (a vista / Mais / Avancado)
     export let agrupar = false
+    // leva 44: so os ajustes em uso (o painel Texto do Editar)
+    export let emUso = false
 
     // -----
 
@@ -675,6 +679,7 @@
 
     $: boxSections = box?.sections || {}
     $: grupos = agrupar ? mapaDeBlocos("box", id, boxSections) : null
+    $: plano = emUso ? planoDeAjustes("box", id, boxSections, translateText) : null
     // tipos sem mapa fino (timer, relogio, camera...): como no Culto, mas fonte/alinhamento/posicao sempre abertos
     $: fixas = agrupar && !grupos ? ["default", "align", "position"] : []
     function updateValue2(e: any) {
@@ -760,5 +765,5 @@
 <svelte:window on:keyup={keyup} on:keydown={keydown} on:mouseup={getTextSelection} on:mousedown={mousedown} />
 
 {#if loaded}
-    <EditValues sections={boxSections} {item} {styles} {customValues} {grupos} {fixas} type="text" escopo={agrupar ? id : id + "-plano"} on:change={updateValue2} />
+    <EditValues sections={boxSections} {item} {styles} {customValues} {grupos} {plano} {fixas} type="text" escopo={agrupar ? id : id + "-plano"} on:change={updateValue2} />
 {/if}

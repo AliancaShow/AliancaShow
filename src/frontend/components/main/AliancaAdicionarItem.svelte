@@ -84,11 +84,7 @@
 
 <svelte:window on:mousedown={fora} on:keydown|capture={teclar} />
 
-<button type="button" class="gatilho" class:lig={aberto} tabindex="-1" disabled={isLocked} aria-haspopup="menu" aria-expanded={aberto} data-acao="adicionar-item" title="Adicionar item ao slide" on:mousedown|preventDefault on:click={abrir}>
-    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-    Adicionar item
-    <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
-</button>
+<button type="button" class="gatilho luz-bt" class:on={aberto} tabindex="-1" disabled={isLocked} aria-haspopup="menu" aria-expanded={aberto} data-acao="adicionar-item" title="Adicionar item ao slide" on:mousedown|preventDefault on:click={abrir}> Adicionar </button>
 
 {#if aberto}
     <div class="addMenu menu" role="menu" bind:this={raiz} data-vista={vista}>
@@ -119,31 +115,6 @@
 {/if}
 
 <style>
-    /* o gatilho: botao COM NOME na barra do Editar, ao lado do zoom (a barra e flex; o wrapper .addCab e a ancora do menu) */
-    .gatilho {
-        height: 30px;
-        padding: 0 8px 0 10px;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        border: 1px solid var(--luz-borda);
-        border-radius: var(--luz-raio-botao);
-        background: var(--luz-campo);
-        color: var(--luz-texto);
-        font: inherit;
-        font-size: 13px;
-        font-weight: 600;
-        white-space: nowrap;
-        cursor: pointer;
-    }
-    .gatilho:hover:not(:disabled),
-    .gatilho.lig {
-        background: var(--luz-hover);
-    }
-    .gatilho:disabled {
-        opacity: 0.4;
-        cursor: default;
-    }
     /* o menu: a mesma peca dos outros menus do Luz (fundo opaco, raio 12, borda de 1 px, sombra do pop); abre para baixo, colado no botao, alinhado pela direita */
     .menu {
         position: absolute;

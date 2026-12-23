@@ -26,7 +26,14 @@ export const ARQUIVOS_DA_PILHA = [
     "src/frontend/components/main/AliancaTela.svelte",
     "src/frontend/components/main/AliancaTopo.svelte",
     "src/frontend/components/main/AliancaTelaoPilula.svelte",
-    "src/frontend/components/main/AliancaBibliotecaPainel.svelte"
+    "src/frontend/components/main/AliancaBibliotecaPainel.svelte",
+    "src/frontend/components/main/AliancaTelaoMotor.svelte",
+    "src/frontend/components/main/AliancaEscolherTela.svelte",
+    "src/frontend/components/main/AliancaRecados.svelte",
+    "src/frontend/components/main/AliancaJanelinha.svelte",
+    "src/frontend/components/main/AliancaLinguaPilula.svelte",
+    "src/frontend/components/main/AliancaCentroCabecalho.svelte",
+    "src/frontend/components/main/AliancaCentroMais.svelte"
 ]
 
 /** os `catch` de aliancaFalha.ts que nao podem chamar falhaAlta (seria ela mesma), marcados na linha do `catch` ou na 1a linha do corpo (o prettier empurra o comentario para la) */

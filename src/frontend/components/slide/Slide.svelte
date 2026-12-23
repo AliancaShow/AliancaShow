@@ -432,7 +432,7 @@
                     <div data-title={name || ""} style="height: 2px;background-color: {color};" />
                 {:else if viewMode !== "lyrics" || noQuickEdit}
                     <!-- style="width: {resolution.width * zoom}px;" -->
-                    <div class="label" data-title={removeTagsAndContent(name || "")} style={$fullColors ? `background-color: ${color};color: ${getContrast(color || "")};` : `border-bottom: 2px solid ${color || "var(--primary-darkest)"};`}>
+                    <div class="label" class:quieto={!$fullColors} data-title={removeTagsAndContent(name || "")} style={$fullColors ? `background-color: ${color};color: ${getContrast(color || "")};` : `--grupo: ${color || "currentColor"};`}>
                         {#if name === null && $fullColors && $activePage === "show"}
                             <!-- WIP this works fine without full colors, but is it neccesary? (UI vs UX) -->
                             <div class="childLink" style="background-color: {color};" class:full={$fullColors} />
@@ -540,35 +540,30 @@
     .main {
         display: flex;
         position: relative;
-        /* 7px de cada lado = 14px de vao entre cards, o gap da grade no
-           handoff. E o espaco que a gloria luminosa do slide no ar ocupa. */
-        padding: 7px;
-        /* height: fit-content; */
+        padding: 6px;
     }
 
+    /* leva 44: o cartao e a imagem do slide com sombra, e o numero e a parte embaixo, soltos (sem caixa em volta) */
     .slide {
-        /* padding: 3px; */
-        background-color: var(--primary-darkest);
+        background-color: transparent;
         z-index: 0;
-        outline-offset: 0;
         width: 100%;
-
-        /* card do redesign: raio 10, borda hairline, sem regua dura */
-        border-radius: 10px;
-        overflow: hidden;
-        outline: 1px solid rgb(255 255 255 / 0.07);
-        outline-offset: -1px;
-        transition:
-            outline-color 120ms ease,
-            background-color 120ms ease;
-
         position: relative;
         display: flex;
-
-        /* height: fit-content; */
-        /* border: 2px solid var(--primary-lighter); */
-
-        /* border-radius: 4px; */
+    }
+    .slide :global(.zoomed) {
+        border-radius: 4px;
+        box-shadow: 0 2px 5px rgb(0 0 0 / 0.55);
+    }
+    .slide :global(.selectElem#slide) {
+        background-color: transparent !important; /* a cor do fundo vem escrita no elemento; ela e so da imagem, nao da linha do nome */
+    }
+    /* letra sem fundo: preto como sai na tela, em vez do quadriculado */
+    .slide :global(.zoomed .slide.checkered) {
+        background: #000 !important;
+    }
+    .slide:hover :global(.zoomed) {
+        box-shadow: 0 0 0 2px rgb(248 248 240 / 0.4);
     }
 
     /* .slide :global(.selectElem#slide) {
@@ -580,40 +575,25 @@
     } */
 
     .slide :global(.isSelected) {
-        outline: 5px solid var(--text) !important;
-        border-radius: 0 !important;
+        outline: 2px solid var(--text) !important;
+        outline-offset: 4px; /* por fora da moldura vermelha de "no ar": as duas se veem */
+        border-radius: 4px !important;
     }
 
-    /* o slide em edicao: fio claro de 2 px, como o prototipo (o vermelho e so de "no ar") */
-    .main.focused {
-        outline: 2px solid var(--luz-texto);
-        outline-offset: -1px;
-        z-index: 2;
+    /* o slide em edicao: fio claro de 2 px (o vermelho e so de "no ar") */
+    .main.focused .slide :global(.zoomed) {
+        box-shadow: 0 0 0 2px #f8f8f0;
+    }
+    /* no ar: moldura vermelha na propria imagem, identificavel a tres metros. Sem animacao */
+    .main.active .slide :global(.zoomed) {
+        box-shadow: 0 0 0 3px #f21a27;
     }
 
-    /* Slide no ar: "gloria luminosa" em vez da borda vermelha grossa. O brilho
-       fica atras do card, sangrando no vao da grade, e a borda do card so
-       clareia. Precisa ser identificavel a tres metros sem procurar -- e por
-       isso que o vermelho nao pode estar espalhado no resto da interface.
-       Entra em 160ms e nao anima em laco: piscar constante distrai na cabine.
-       Quem pulsa e apenas o badge NO AR da barra superior. */
-    .main.active::before {
-        content: "";
-        position: absolute;
-        inset: -13px;
-        border-radius: 18px;
-        background: rgb(242 26 39 / 0.6);
-        filter: blur(15px);
-        pointer-events: none;
-        z-index: -1;
-        transition:
-            opacity 160ms ease,
-            filter 160ms ease;
-    }
-    /* Sem contorno no slide no ar: quem sinaliza e o brilho atras. O fio
-       claro em volta lia como traco rosa e disputava com a letra. */
-    .main.active .slide {
-        outline: none;
+    /* em edicao E no ar: as duas marcas, uma por fora da outra */
+    .main.focused.active .slide :global(.zoomed) {
+        box-shadow:
+            0 0 0 3px #f21a27,
+            0 0 0 5px #f8f8f0;
     }
 
     /* selos do prototipo: EDITADO (branco translucido) e NO AR (vermelho), no canto de cima da miniatura (a faixa de baixo e do nome do grupo) */
@@ -659,6 +639,12 @@
         opacity: 0.2;
     }
 
+    /* desativado, mas no ar: a moldura vermelha tem de ser vista */
+    .main.active .slide.disabled,
+    .main.active .slide.afterEnd {
+        opacity: 1;
+    }
+
     .slide:hover > .hover {
         /* background-color: var(--primary-lighter); */
         /* filter: brightness(1.1); */
@@ -669,7 +655,8 @@
         width: 100%;
         height: 100%;
         opacity: 0;
-        background-color: rgb(255 255 255 / 0.05);
+        background-color: rgb(255 255 255 / 0.04);
+        border-radius: 4px;
         position: absolute;
         top: 0;
         left: 0;
@@ -711,6 +698,18 @@
         align-items: center;
         justify-content: center;
         gap: 5px;
+    }
+    .label.quieto {
+        background-color: transparent;
+        padding: 6px 2px 2px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .label.quieto > .text {
+        justify-content: flex-end;
+        margin-inline: 8px 0;
+        text-align: right;
+        color: color-mix(in srgb, var(--grupo) 62%, white);
     }
 
     .label .text :global(.group_count) {

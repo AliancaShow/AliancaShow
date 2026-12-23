@@ -108,7 +108,7 @@ const {loadShows}=await import(U("components/helpers/setShow")); await loadShows
     await telaoNoStore()
     await clicarSoRetorno(j)
     await esperar(300)
-    ok("A. o modo ligou e o botao do telao diz Só retorno", (await modoLigado()) === true && (await dom(`(${sel("telao")}?.textContent||"").trim()`)) === "Só retorno", await dom(`(${sel("telao")}?.textContent||"").trim()`))
+    ok("A. o modo ligou e a coluna diz SÓ RETORNO", (await modoLigado()) === true && (await dom(`/só retorno/i.test(document.querySelector("[data-acao=faixa-so-retorno]")?.textContent||"")`)))
     ok("A. a fonte do layout aponta para o retorno e CONTINUA apontando (R1: a recuperacao nao desfaz)", (await fonte()) === "ret_t10", String(await fonte()))
     ok("A. o retorno foi semeado com o slide do telao (nao apaga o monitor)", (await idxRet()) === 0, String(await idxRet()))
     ok("A. o telao nao foi tocado ao ligar", (await telao()) === tel0)

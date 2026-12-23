@@ -223,8 +223,7 @@ const SAIDA_RET = "ret_t26"
 const LAYOUT_RET = "L_t26"
 const SHOW_VIDEO = "t26v"
 /** foto do Visual e dos estilos ANTES de mexer: o Visual pode dar a B um estilo so dela, e a fumaca muda as camadas de A e B */
-const fotografarVisual = () =>
-    j.ev(`return JSON.parse(JSON.stringify({visuais:get(S.special)?.aliancaVisuais ?? null, styles:get(S.styles)||{}, estilos:Object.fromEntries(Object.entries(get(S.outputs)).map(([k,o])=>[k,o.style ?? null]))}))`)
+const fotografarVisual = () => j.ev(`return JSON.parse(JSON.stringify({visuais:get(S.special)?.aliancaVisuais ?? null, styles:get(S.styles)||{}, estilos:Object.fromEntries(Object.entries(get(S.outputs)).map(([k,o])=>[k,o.style ?? null]))}))`)
 /** devolve o Visual, os estilos (tira os que nasceram, volta os mudados) e o estilo de cada saida que existia; a foto do rascunho aceita */
 const devolverVisual = (f) =>
     j.ev(`const f=${JSON.stringify(f)}; const RAS=await import(U("utils/aliancaConfigRascunho")); const cam=[["special","aliancaVisuais"]]
@@ -232,12 +231,9 @@ S.special.update(s=>{const n={...s}; if(f.visuais===null) delete n.aliancaVisuai
 S.styles.update(a=>{for(const k of Object.keys(a)) if(!(k in f.styles)){delete a[k]; cam.push(["styles",k])} for(const [k,v] of Object.entries(f.styles)) if(JSON.stringify(a[k])!==JSON.stringify(v)){a[k]=v; cam.push(["styles",k])} return a})
 S.outputs.update(a=>{for(const [k,st] of Object.entries(f.estilos)) if(a[k] && (a[k].style ?? null)!==st){ if(st===null) delete a[k].style; else a[k].style=st; cam.push(["outputs",k,"style"]) } return a})
 RAS.aceitarCaminhosNaFoto(cam); await esp(800); return cam.length`)
-const apagarSaidaB = () =>
-    j.ev(`const O=await import(U("components/helpers/output")); O.toggleOutputs([${JSON.stringify(SAIDA_B)}],{state:false, force:true}); await esp(800); S.outputs.update(a=>{delete a[${JSON.stringify(SAIDA_B)}]; return a}); await esp(1500); return 1`)
-const apagarRetorno = () =>
-    j.ev(`const SR=await import(U("utils/aliancaSoRetorno")); SR.desligarSoRetorno(); await esp(300); S.outputs.update(a=>{delete a[${JSON.stringify(SAIDA_RET)}]; return a}); S.stageShows.update(s=>{const n={...s}; delete n[${JSON.stringify(LAYOUT_RET)}]; return n}); await esp(300); return 1`)
-const apagarShowVideo = (ids) =>
-    j.ev(`S.outputs.update(a=>{for(const id of ${JSON.stringify(ids)}) if(a[id]?.out?.slide?.id===${JSON.stringify(SHOW_VIDEO)}) a[id].out={...a[id].out, slide:null}; return a}); await esp(300); S.showsCache.update(s=>{delete s[${JSON.stringify(SHOW_VIDEO)}]; return s}); return 1`)
+const apagarSaidaB = () => j.ev(`const O=await import(U("components/helpers/output")); O.toggleOutputs([${JSON.stringify(SAIDA_B)}],{state:false, force:true}); await esp(800); S.outputs.update(a=>{delete a[${JSON.stringify(SAIDA_B)}]; return a}); await esp(1500); return 1`)
+const apagarRetorno = () => j.ev(`const SR=await import(U("utils/aliancaSoRetorno")); SR.desligarSoRetorno(); await esp(300); S.outputs.update(a=>{delete a[${JSON.stringify(SAIDA_RET)}]; return a}); S.stageShows.update(s=>{const n={...s}; delete n[${JSON.stringify(LAYOUT_RET)}]; return n}); await esp(300); return 1`)
+const apagarShowVideo = (ids) => j.ev(`S.outputs.update(a=>{for(const id of ${JSON.stringify(ids)}) if(a[id]?.out?.slide?.id===${JSON.stringify(SHOW_VIDEO)}) a[id].out={...a[id].out, slide:null}; return a}); await esp(300); S.showsCache.update(s=>{delete s[${JSON.stringify(SHOW_VIDEO)}]; return s}); return 1`)
 try {
     if (!anterior?.arquivo) throw new Error("rode a fase 'antes' primeiro (falta " + ESTADO + ")")
     await j.enviar("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
@@ -514,14 +510,22 @@ S.stageShows.update(s=>({...s, ${JSON.stringify(LAYOUT_RET)}:{name:"Retorno t26"
     }
     await f6()
     const s19b = await saidas()
-    ok("L19b F6 pos o logo no ar", Object.values(s19b).some((o) => ehLogo(o.background)), JSON.stringify(s19b))
+    ok(
+        "L19b F6 pos o logo no ar",
+        Object.values(s19b).some((o) => ehLogo(o.background)),
+        JSON.stringify(s19b)
+    )
     await abrirMenu()
     const it19b = await dom(`(()=>{const b=${itemLimpar}; return b ? {txt:b.innerText, inerte:b.getAttribute("aria-disabled")} : null})()`)
     ok("L19b o menu da pilula tem 'Limpar tudo (preto)', clicavel com o logo no ar", /Limpar tudo \(preto\)/.test(it19b?.txt || "") && it19b?.inerte === "false", JSON.stringify(it19b))
     await clique(itemLimpar)
     await esperar(900)
     const s19c = await saidas()
-    ok("L19b o clique deixa o telao limpo (sem fundo, sem slide)", Object.values(s19c).every((o) => !o.background && !o.slide), JSON.stringify(s19c))
+    ok(
+        "L19b o clique deixa o telao limpo (sem fundo, sem slide)",
+        Object.values(s19c).every((o) => !o.background && !o.slide),
+        JSON.stringify(s19c)
+    )
     ok("L19b o menu fechou depois do clique", !(await dom(`!!document.querySelector('[data-acao="telao-menu-pop"]')`)))
     await abrirMenu()
     const it19c = await dom(`(()=>{const b=${itemLimpar}; return b ? {txt:b.innerText, inerte:b.getAttribute("aria-disabled")} : null})()`)
@@ -529,17 +533,17 @@ S.stageShows.update(s=>({...s, ${JSON.stringify(LAYOUT_RET)}:{name:"Retorno t26"
     await esperar(1300) // carencia de 1 s do "Voltar"
     await clique(`document.querySelector('[data-acao="telao-menu-pop"] [data-item="restaurar"]')`)
     await esperar(900)
-    ok("L19b 'Voltar o que foi limpo' traz o logo de volta", Object.values(await saidas()).some((o) => ehLogo(o.background)))
+    ok(
+        "L19b 'Voltar o que foi limpo' traz o logo de volta",
+        Object.values(await saidas()).some((o) => ehLogo(o.background))
+    )
     await abrirMenu()
     await clique(itemLimpar)
     await esperar(900)
 
-    // L20: Tirar (clique real em Configuracoes › Visual)
-    await clique(`document.querySelector('[data-acao="telao-menu"]')`)
-    await esperar(300)
-    await clique(`document.querySelector('[data-acao="telao-menu-pop"] [data-acao="visual-editar"]')`)
-    await esperar(1200)
-    ok("L20 a faixa 'Logo (F6)' esta no topo do Visual, com o nome da arte", await dom(`/Logo \\(F6\\)/.test(document.querySelector('[data-acao=visual-logo]')?.innerText||"") && !!document.querySelector('[data-acao=visual-logo-nome]')`))
+    // L20: Tirar (clique real em Configuracoes > Preferencias)
+    await j.ev(`T.trocarTela("settings","menu-app"); S.settingsTab.set("general"); await esp(1200); return 1`)
+    ok("L20 a linha Logo esta em Preferencias, com a arte", await dom(`/^Logo/.test(document.querySelector('[data-acao=visual-logo]')?.innerText.trim()||"") && !!document.querySelector('[data-acao=visual-logo-nome]')`))
     await clique(`document.querySelector('[data-acao=visual-logo-tirar]')`)
     await esperar(800)
     const reg20 = JSON.parse(readFileSync(REG, "utf8"))

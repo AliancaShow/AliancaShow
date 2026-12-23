@@ -47,7 +47,7 @@ export function importarContando(caminhos: string[], categoria: string | null): 
     return { audios, midias: unicos.length - audios }
 }
 
-const NO_MOSTRAR = "No Mostrar a biblioteca não muda. Faça isso no Editar."
+const NO_MOSTRAR = "Em Mostrar a biblioteca não muda. No Editar, abra Biblioteca, embaixo."
 
 /** "Tirar da biblioteca": some do programa, o arquivo fica no disco. Shows e roteiros que usam a mídia não mudam */
 export function tirarDaBiblioteca(caminhos: string[]): number {

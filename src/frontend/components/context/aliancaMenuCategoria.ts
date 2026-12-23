@@ -63,7 +63,7 @@ export function criarItensDaCategoria(alvo: () => Element | null): { [id: string
         icon: "info",
         translate: false,
         get label() {
-            return (resumoDaPasta(pastaDe(alvo)) || "categoria") + " — muda no Editar"
+            return (resumoDaPasta(pastaDe(alvo)) || "categoria") + " · muda no Editar, em Biblioteca"
         }
     }
 
@@ -114,7 +114,7 @@ export function acaoDaCategoria(chamada: Chamada): boolean {
     try {
         const id = categoriaDoElemento(chamada.contextElem)
         if (!id) return (newToast("A categoria não existe mais. Abra o menu de novo."), true)
-        if (soVer()) return (newToast("As propriedades da categoria mudam no Editar"), true)
+        if (soVer()) return (newToast("As propriedades da categoria mudam no Editar, em Biblioteca"), true)
         const tag: any = get(mediaTags)[id]
         const pasta: AliancaPasta = tag.aliancaPasta
         const resto = item.slice(PREFIXO.length)
@@ -145,7 +145,7 @@ export function acaoDaCategoria(chamada: Chamada): boolean {
                     if (sim && apagarCategoria(id)) newToast(textoDeCategoriaApagada(nome, n))
                 })
                 .catch((erro) => falhaAlta("menu-categoria", erro))
-        } else if (resto === "info") newToast("As propriedades da categoria mudam no Editar")
+        } else if (resto === "info") newToast("As propriedades da categoria mudam no Editar, em Biblioteca")
         else falhaAlta("menu-categoria", `item sem acao: ${item}`)
     } catch (erro) {
         falhaAlta("menu-categoria", erro)

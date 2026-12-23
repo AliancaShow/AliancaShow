@@ -2,6 +2,7 @@
     import type { Item } from "../../../../types/Show"
     import { activeEdit, activeShow, selected, showsCache } from "../../../stores"
     import { wait } from "../../../utils/common"
+    import { translateText } from "../../../utils/language"
     import { clone } from "../../helpers/array"
     import { history } from "../../helpers/history"
     import { percentageToAspectRatio, stylePosToPercentage } from "../../helpers/output"
@@ -10,6 +11,7 @@
     import { addFilterString, addStyleString } from "../scripts/textStyle"
     import { setBoxInputValue } from "../values/boxes"
     import { itemSections } from "../values/item"
+    import { planoDeAjustes } from "../../../utils/aliancaEditarAjustesLogica"
     import { mapaDeBlocos } from "../../../utils/aliancaBlocosMapa"
     import EditValues from "./EditValues.svelte"
 
@@ -17,9 +19,13 @@
     export let item: Item | null
     // Preparar (8b): painel agrupado (a vista / Mais / Avancado)
     export let agrupar = false
+    // leva 44: so os ajustes em uso (o painel Texto do Editar)
+    export let emUso = false
 
     let currentItemSections = clone(itemSections)
     $: grupos = agrupar ? mapaDeBlocos("item", "item", currentItemSections) : null
+
+    $: plano = emUso ? planoDeAjustes("item", "item", currentItemSections, translateText) : null
 
     let data: { [key: string]: string } = {}
 
@@ -181,4 +187,4 @@
     }
 </script>
 
-<EditValues sections={currentItemSections} {item} styles={data} type="item" escopo={agrupar ? "item" : "item-plano"} {grupos} on:change={updateStyle2} />
+<EditValues sections={currentItemSections} {item} styles={data} type="item" escopo={agrupar ? "item" : "item-plano"} {grupos} {plano} on:change={updateStyle2} />

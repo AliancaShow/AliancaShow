@@ -152,6 +152,14 @@ describe("Esc: tecla segurada e esperas encadeadas (revisao da fatia 2, achado 6
         e.fechou(710) // ... e desseleciona: NAO arma outra espera
         expect(e.segura(720)).toBe(false) // Esc 3 limpa o telao
     })
+    it("a pagina fechada arma SEMPRE, mesmo logo depois da espera do campo de busca (leva 44: o Esc seguinte limpava o telao)", () => {
+        const e = criarEscSeguro()
+        e.fechou(0) // Esc 1 sai da busca
+        expect(e.segura(850)).toBe(false) // Esc 2 passa e fecha a pagina
+        e.fechou(850, true)
+        expect(e.segura(980)).toBe(true) // Esc 3 nao chega ao telao
+        expect(e.segura(1550)).toBe(false)
+    })
     it("um fechamento bem depois da rajada arma a espera de novo", () => {
         const e = criarEscSeguro()
         e.fechou(0)

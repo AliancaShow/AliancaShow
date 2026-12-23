@@ -1,12 +1,15 @@
 <script lang="ts">
-    // Leiaute v2, fatia 3: a coluna da esquerda de Editar. Cabecalho (EDITANDO, N slides), seletor do item ("No roteiro" / "Aberto da biblioteca",
-    // ate 5 avulsos em memoria), as miniaturas com os selos EDITADO / NO AR (`edit/Slides.svelte`, que guarda a logica de selecao, arrastar e
-    // lazy load), a dica do botao direito e o "＋ Slide" fixo no pe. Substitui `edit/Navigation.svelte` (apagado). Nada aqui escreve em `outputs`.
-    import { onDestroy } from "svelte"
+    import { tick } from "svelte"
+    // Leva 44: a coluna da esquerda de Editar. Em cima, o nome do item (abre a janelinha: busca na biblioteca, "No roteiro", "Aberto da biblioteca", ate 5 em
+    // memoria, e "Modelos") e o "+" (slide vazio, parte nova, fotos em sequencia); embaixo, as miniaturas com os selos EDITADO / NO AR (`edit/Slides.svelte`,
+    // que guarda a selecao, o arrastar e o carregar aos poucos). No modo Modelos, a lista de modelos no lugar. Nada aqui escreve em `outputs`.
     import { activeEdit, activePopup, activeProject, activeShow, categories, effects, overlays, popupData, projects, refreshEditSlide, shows, showsCache, templateCategories, templates, textCache } from "../../stores"
     import { avulsosEditando, modoDoEditar, ultimoModelo, type Avulso } from "../../utils/aliancaEditarEstado"
-    import { SIMBOLO_DO_TIPO, contagemDeSlides, editDoItemDoRoteiro, empurrarAvulso, estaNoRoteiro, itemEmEdicao, tipoDeEdicaoDesconhecido, opcoesDoSeletor, tirarAvulso, ROTULO_DO_TIPO, type OpcaoDoSeletor, type TipoEditavel } from "../../utils/aliancaEditarLogica"
-    import { escFechou } from "../../utils/aliancaToque"
+    import { SIMBOLO_DO_TIPO, editDoItemDoRoteiro, empurrarAvulso, estaNoRoteiro, itemEmEdicao, tipoDeEdicaoDesconhecido, opcoesDoSeletor, tirarAvulso, type OpcaoDoSeletor, type TipoEditavel } from "../../utils/aliancaEditarLogica"
+    import { prepararEdicaoDoShow } from "../../utils/aliancaEditarAcoes"
+    import { gaveta } from "../../utils/aliancaGaleria"
+    import { buscarShows } from "../../utils/aliancaSpotlight"
+    import { rascunhosLetra, ultimaDivisao } from "../../utils/aliancaVarias"
     import { falhaAlta } from "../../utils/aliancaFalha"
     import { abrirItemDoRoteiro } from "../../utils/aliancaRoteiroClique"
     import { showEstaSemLetra } from "../../utils/aliancaSemLetraLogica"
@@ -18,7 +21,7 @@
     import { loadShows } from "../helpers/setShow"
     import Slides from "../edit/Slides.svelte"
     import AliancaModelosLista from "./AliancaModelosLista.svelte"
-    import AliancaFichaMusica from "./AliancaFichaMusica.svelte"
+    import AliancaJanelinha from "./AliancaJanelinha.svelte"
     import { TODOS, modelosDaLista } from "../../utils/aliancaModelosLogica"
 
     // ----- o item que esta em edicao -----
@@ -53,20 +56,26 @@
     $: for (const a of $avulsosEditando) if (a.tipo === "show" && !$shows[a.id]) avulsosEditando.update((l) => tirarAvulso(l, a.chave) as Avulso[])
 
     // ----- slides -----
-    $: total = showId && $showsCache[showId] ? getLayoutRef(showId, $showsCache[showId]).length : 0
     $: temShow = !!showId && !!$showsCache[showId]
 
     const profile = getAccess("shows")
     $: show = showId ? $showsCache[showId] : undefined
     $: travado = !!(show?.locked || profile.global === "read" || profile[show?.category || ""] === "read")
 
-    function maisSlide(e: MouseEvent) {
+    let botaoMais: HTMLElement
+    let maisAberto = false
+    function maisSlide(e: { shiftKey: boolean; ctrlKey?: boolean; metaKey?: boolean }) {
+        maisAberto = false
         if (travado || !temShow) return
         let index = 1
         const slide = ($activeEdit as any)?.slide
         if (slide !== null && slide !== undefined && getLayoutRef(showId)[slide]) index = slide + 1
-        // shift cria um slide-pai (novo grupo); ctrl cria sem os itens do anterior (o que o botao de antes fazia)
+        // shift cria um slide-pai (parte nova); ctrl cria sem os itens do anterior (o que o botao de antes fazia)
         history({ id: "SLIDES", newData: { index, replace: { parent: e.shiftKey }, addItems: !(e.ctrlKey || e.metaKey) } })
+    }
+    function maisFotos() {
+        maisAberto = false
+        gaveta.set({ modo: "novos" })
     }
 
     // musica sem letra (veio da lista da banda): "Colar letra" no pe, com o "＋ Slide"
@@ -77,11 +86,11 @@
         activePopup.set("alianca_letra")
     }
 
-    // ----- seletor -----
+    // ----- o nome abre a janelinha: buscar, trocar de item, modelos -----
     let aberto = false
-    let botao: HTMLElement | undefined
-    let pop: HTMLElement | undefined
-    let destaque = -1
+    let botao: HTMLElement
+    let destaque = 0
+    let busca = ""
 
     // a conta (chaves unicas, avulso que ja esta no roteiro nao se repete) mora em `opcoesDoSeletor`; aqui so se pendura o `abrir`
     type Opcao = OpcaoDoSeletor & { abrir: () => void }
@@ -93,7 +102,24 @@
             return { ...o, abrir: () => (avulso ? abrirAvulso(avulso) : abrirDoRoteiro(roteiro[o.indice as number], o.indice as number)) }
         })
     }
-    $: lista = aberto ? (void $shows, void $avulsosEditando, void roteiro, void atual, opcoes()) : []
+    // com texto na busca, a biblioteca (musicas e apresentacoes; modelos nao); sem texto, o roteiro e o que se abriu ha pouco
+    type Linha = { chave: string; secao: string; tipo: TipoEditavel; nome: string; detalhe?: string; marcado: boolean; abrir: () => void }
+    $: consulta = busca.trim()
+    $: lista = (aberto ? (void $shows, void $avulsosEditando, void roteiro, void atual, consulta ? achados(consulta) : opcoes()) : []) as Linha[]
+    function achados(q: string): Linha[] {
+        const daBiblioteca = buscarShows(q).map((a) => ({ chave: "busca:" + a.id, secao: "Na biblioteca", tipo: "show" as TipoEditavel, nome: a.titulo, detalhe: a.detalhe, marcado: atual?.tipo === "show" && atual.id === a.id, abrir: () => prepararEdicaoDoShow(a.id) }))
+        // com uma letra so a busca da biblioteca ainda nao responde: vale o que ja esta na lista
+        const daLista = opcoes().filter((o) => q.length < 2 && o.nome.toLowerCase().includes(q.toLowerCase()))
+        return [...daLista, ...daBiblioteca]
+    }
+    // "Criar": a janela de letra nova de sempre, ja com o nome escrito
+    function criar() {
+        const nome = consulta
+        fechar()
+        rascunhosLetra.update((a) => ({ ...a, nova: { texto: a.nova?.texto || "", cantor: a.nova?.cantor || "", modo: a.nova?.modo || $ultimaDivisao.modo, n: a.nova?.n || $ultimaDivisao.n, manter: a.nova?.manter || [], nome } }))
+        popupData.set({ modo: "nova" })
+        activePopup.set("alianca_letra")
+    }
 
     function abrirDoRoteiro(it: { id: string; type?: string }, index: number) {
         try {
@@ -120,41 +146,26 @@
         }
     }
 
-    function escolher(o: Opcao) {
+    function escolher(o: Linha) {
         fechar()
         if (!o.marcado) o.abrir()
     }
     function fechar() {
         aberto = false
-        destaque = -1
-        window.removeEventListener("mousedown", fora, true)
-        window.removeEventListener("keydown", tecla, true)
     }
     function alternar() {
-        if (aberto) return fechar()
-        aberto = true
-        destaque = Math.max(
-            0,
-            opcoes().findIndex((o) => o.marcado)
-        )
-        window.addEventListener("mousedown", fora, true)
-        window.addEventListener("keydown", tecla, true)
+        busca = ""
+        aberto = !aberto
+        if (aberto)
+            destaque = Math.max(
+                0,
+                opcoes().findIndex((o) => o.marcado)
+            )
     }
-    function fora(e: MouseEvent) {
-        const alvo = e.target as Node
-        if (pop?.contains(alvo) || botao?.contains(alvo)) return
-        fechar()
-    }
+    // a janelinha se muda para o body ao montar (o foco dado na hora se perderia)
+    const focar = (no: HTMLElement) => void tick().then(() => no.focus())
     function tecla(e: KeyboardEvent) {
-        if (e.key === "Escape") {
-            // o Esc que FECHA o seletor nao chega ao Preview (em Editar o Esc limpa o telao): para aqui e segura o seguinte 700 ms
-            e.preventDefault()
-            e.stopImmediatePropagation()
-            e.stopPropagation()
-            escFechou()
-            fechar()
-            botao?.focus()
-        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault()
             e.stopPropagation()
             const n = lista.length
@@ -164,17 +175,17 @@
             e.stopPropagation()
             const o = lista[destaque]
             if (o) escolher(o)
+            else if (consulta) criar()
         }
     }
-    onDestroy(fechar)
-
-    $: etiqueta = atual && atual.tipo !== "template" ? (atual.tipo === "show" ? contagemDeSlides(total) : ROTULO_DO_TIPO[atual.tipo]) : ""
 
     // ----- Slides | Modelos (desenho C) -----
     // o item que estava aberto antes de ir para MODELOS: voltar para SLIDES reabre ele
     let antesDosModelos: any = null
     $: if (atual && atual.tipo !== "template") antesDosModelos = clone($activeEdit)
+    $: nomeAntes = antesDosModelos?.showId ? $shows[antesDosModelos.showId]?.name || "" : ""
     function irPara(modo: "slides" | "modelos") {
+        fechar()
         if (modo === $modoDoEditar) return
         modoDoEditar.set(modo)
         if (modo === "modelos") {
@@ -189,43 +200,56 @@
     }
 </script>
 
-<div class="cab">
-    <div class="modo" role="tablist" aria-label="O que editar" data-acao="editar-modo">
-        <button type="button" role="tab" aria-selected={$modoDoEditar === "slides"} class:on={$modoDoEditar === "slides"} tabindex="-1" data-acao="editar-modo-slides" on:click={() => irPara("slides")}>Slides</button>
-        <button type="button" role="tab" aria-selected={$modoDoEditar === "modelos"} class:on={$modoDoEditar === "modelos"} tabindex="-1" data-acao="editar-modo-modelos" on:click={() => irPara("modelos")}>Modelos</button>
-    </div>
-    <span class="cont" data-acao="editando-contagem">{$modoDoEditar === "slides" ? etiqueta : ""}</span>
-</div>
-
 {#if $modoDoEditar === "modelos"}
+    <div class="cab">
+        <button type="button" class="luz-bt" tabindex="-1" data-acao="editar-modo-slides" title={nomeAntes ? `Voltar para ${nomeAntes}` : "Voltar"} on:click={() => irPara("slides")}>‹ {nomeAntes || "Voltar"}</button>
+        <span class="tit">Modelos</span>
+    </div>
     <AliancaModelosLista />
 {:else}
-    <div class="seletor">
-        <button bind:this={botao} class="sel" class:aberto type="button" aria-haspopup="listbox" aria-expanded={aberto} data-acao="editando-seletor" on:click={alternar}>
-            <span class="nome">{atual?.nome || "Nenhum item aberto"}</span>
+    <div class="cab">
+        <button bind:this={botao} class="sel" class:aberto type="button" tabindex="-1" aria-haspopup="listbox" aria-expanded={aberto} title={atual?.nome || ""} data-acao="editando-seletor" on:click={alternar}>
+            <span class="nome">{atual?.nome || "Abrir"}</span>
             {#if atual && foraRoteiro}<span class="etq">BIBLIOTECA</span>{/if}
             <span class="chev" class:aberto>▾</span>
         </button>
-        {#if aberto}
-            <div bind:this={pop} class="pop" role="listbox" data-acao="editando-lista">
-                {#each lista as o, i (o.chave)}
-                    {#if i === 0 || lista[i - 1].secao !== o.secao}<div class="secao">{o.secao}</div>{/if}
-                    <button type="button" role="option" aria-selected={o.marcado} class="op" class:marcado={o.marcado} class:destaque={destaque === i} on:mouseenter={() => (destaque = i)} on:click={() => escolher(o)}>
-                        <span class="tp">{SIMBOLO_DO_TIPO[o.tipo]}</span>
-                        <span class="on">{o.nome || "—"}</span>
-                        <span class="ck">{o.marcado ? "✓" : ""}</span>
-                    </button>
-                {:else}
-                    <div class="vazio">Nada para abrir</div>
-                {/each}
-            </div>
+        <span class="folga"></span>
+        {#if temShow}
+            <button bind:this={botaoMais} type="button" class="luz-ic" class:on={maisAberto} tabindex="-1" disabled={travado} aria-haspopup="menu" aria-expanded={maisAberto} aria-label="Adicionar slides" data-title="Adicionar slides" data-acao="editando-mais" on:click={() => (maisAberto = !maisAberto)}>＋</button>
+            <AliancaJanelinha ancora={botaoMais} bind:aberto={maisAberto} alinhar="direita" larguraMin={220} papel="menu" acao="editando-mais-menu">
+                <div class="menu">
+                    <button type="button" class="op" tabindex="-1" data-acao="editando-mais-slide" title="Shift: parte nova · Ctrl: sem as caixas do anterior" on:click={maisSlide}>Slide novo</button>
+                    <button type="button" class="op" tabindex="-1" data-acao="editando-mais-parte" on:click={() => maisSlide({ shiftKey: true })}>Slide em parte nova</button>
+                    <button type="button" class="op" tabindex="-1" data-acao="editando-mais-fotos" on:click={maisFotos}>Fotos em sequência</button>
+                </div>
+            </AliancaJanelinha>
         {/if}
+        <AliancaJanelinha ancora={botao} bind:aberto alinhar="esquerda" larguraMin={320} alturaLimite={560} acao="editando-lista">
+            <div class="pop">
+                <input class="luz-entrada edit" type="text" placeholder="Abrir música…" spellcheck="false" bind:value={busca} use:focar on:input={() => (destaque = 0)} on:keydown={tecla} data-acao="editando-busca" />
+                <div class="rolar" role="listbox">
+                    {#each lista as o, i (o.chave)}
+                        {#if i === 0 || lista[i - 1].secao !== o.secao}<div class="secao">{o.secao}</div>{/if}
+                        <button type="button" role="option" tabindex="-1" aria-selected={o.marcado} class="op" class:marcado={o.marcado} class:destaque={destaque === i} on:mouseenter={() => (destaque = i)} on:click={() => escolher(o)}>
+                            <span class="tp">{SIMBOLO_DO_TIPO[o.tipo]}</span>
+                            <span class="on"
+                                >{o.nome || "—"}{#if o.detalhe}<small>{o.detalhe}</small>{/if}</span
+                            >
+                            <span class="ck">{o.marcado ? "✓" : ""}</span>
+                        </button>
+                    {:else}
+                        {#if !consulta}<div class="vazio">Nada no roteiro ainda</div>{/if}
+                    {/each}
+                    {#if consulta}<button type="button" class="op criar" tabindex="-1" data-acao="editando-criar" on:click={criar}>Criar “{consulta}”</button>{/if}
+                </div>
+                {#if !consulta}
+                    <button type="button" class="op rodape" tabindex="-1" data-acao="editar-modo-modelos" on:click={() => irPara("modelos")}><span class="on">Modelos</span><span class="ck">›</span></button>
+                {/if}
+            </div>
+        </AliancaJanelinha>
     </div>
 
-    {#if atual?.tipo === "show" && temShow}
-        <AliancaFichaMusica {showId} {travado} />
-    {/if}
-    <div class="slides" data-acao="editando-slides">
+    <div class="slides luz-poco" data-acao="editando-slides">
         {#if atual?.tipo === "show"}
             {#key showId}
                 <Slides />
@@ -233,83 +257,63 @@
         {:else if atual}
             <div class="semSlides">Sem slides.</div>
         {:else}
-            <div class="semSlides">Abra um item do roteiro.</div>
+            <div class="semSlides">Escolha uma música no nome aí em cima.</div>
         {/if}
     </div>
 
-    {#if temShow}
-        {#if semLetra}
-            <button type="button" class="mais letra" title="Colar a letra desta música (pode ter acordes em cima)" on:click={colarLetra}
-                >Colar letra{#if artista}&nbsp;· {artista}{/if}</button
-            >
-        {/if}
-        <button type="button" class="mais" disabled={travado} data-acao="editando-mais-slide" title="Shift: novo grupo · Ctrl: em branco" on:click={maisSlide}>＋ Slide</button>
+    {#if semLetra}
+        <button type="button" class="luz-bt letra" data-acao="editando-colar-letra" title="Colar a letra desta música (pode ter acordes em cima)" on:click={colarLetra}
+            >Colar letra{#if artista}&nbsp;· {artista}{/if}</button
+        >
     {/if}
 {/if}
 
 <style>
     .cab {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 12px 12px 6px;
-    }
-    .modo {
-        display: flex;
-        gap: 2px;
-        padding: 3px;
-        border-radius: 8px;
-        background: var(--luz-trilho);
-        box-shadow: inset 0 0 0 1px var(--luz-linha);
-    }
-    .modo button {
-        height: 26px;
-        padding: 0 12px;
-        border: none;
-        border-radius: 6px;
-        background: transparent;
-        color: var(--luz-mudo);
-        font: inherit;
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.02em;
-        cursor: pointer;
-    }
-    .modo button.on {
-        background: var(--luz-texto);
-        color: var(--luz-tinta);
-    }
-    .cont {
-        font-size: 12px;
-        color: var(--luz-mudo);
-    }
-    .seletor {
-        position: relative;
-        padding: 0 12px 8px;
-    }
-    .sel {
-        width: 100%;
-        height: 40px;
+        height: 48px;
+        flex-shrink: 0;
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 0 10px;
-        border: 1px solid var(--luz-borda);
-        border-radius: 8px;
-        background: var(--luz-campo);
+        padding: 0 8px;
+    }
+    .cab > .luz-bt {
+        min-width: 0;
+        max-width: 60%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: block;
+    }
+    .tit {
+        font-size: 13px;
+        color: var(--luz-mudo);
+    }
+    .folga {
+        flex: 1;
+    }
+    .sel {
+        min-width: 0;
+        max-width: 280px;
+        height: 32px;
+        padding: 0 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 0;
+        border-radius: var(--luz-raio-botao);
+        background: transparent;
         color: var(--luz-texto);
         font: inherit;
-        font-size: 13px;
+        font-size: 15px;
         font-weight: 600;
         cursor: pointer;
-        box-sizing: border-box;
     }
+    .sel:hover,
     .sel.aberto {
-        border-color: var(--luz-texto);
+        background: var(--luz-hover);
     }
     .nome {
-        flex-grow: 1;
-        text-align: left;
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -320,7 +324,7 @@
         font-weight: 700;
         color: var(--luz-mudo);
         background: var(--luz-trilho);
-        border-radius: 4px;
+        border-radius: var(--luz-raio-selo);
         padding: 2px 5px;
     }
     .chev {
@@ -333,37 +337,43 @@
     .chev.aberto {
         transform: rotate(180deg);
     }
+    .pop,
+    .menu {
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
     .pop {
-        position: absolute;
-        z-index: 40;
-        left: 12px;
-        right: 12px;
-        top: 44px;
-        max-height: 420px;
+        max-width: 420px;
+    }
+    .pop .luz-entrada {
+        flex-shrink: 0;
+        width: 100%;
+        margin-bottom: 4px;
+    }
+    .rolar {
+        max-height: 440px;
         overflow: auto;
-        padding: 6px;
-        border: 1px solid var(--luz-borda);
-        border-radius: 10px;
-        background: var(--luz-pop);
-        box-shadow: var(--luz-sombra-pop);
         display: flex;
         flex-direction: column;
         gap: 2px;
     }
     .secao {
-        padding: 6px 10px 2px;
-        font-size: 11px;
+        padding: 8px 8px 4px;
+        font-size: 12px;
         font-weight: 600;
         color: var(--luz-mudo);
     }
     .op {
+        flex-shrink: 0;
+        min-height: 32px;
+        padding: 0 8px;
         display: flex;
         align-items: center;
         gap: 8px;
-        min-height: 34px;
-        padding: 0 10px;
-        border: none;
-        border-radius: 6px;
+        border: 0;
+        border-radius: var(--luz-raio-selo);
         background: transparent;
         color: var(--luz-texto);
         font: inherit;
@@ -371,37 +381,54 @@
         text-align: left;
         cursor: pointer;
     }
+    .menu .op:hover,
+    .op.rodape:hover,
+    .op.criar:hover,
     .op.destaque {
         background: var(--luz-hover);
     }
     .op.marcado {
         font-weight: 600;
     }
+    .op.rodape {
+        margin-top: 8px;
+        box-shadow: 0 -5px 0 -4px var(--luz-borda);
+    }
     .tp {
         width: 20px;
+        flex-shrink: 0;
         color: var(--luz-mudo);
         font-size: 12px;
     }
     .on {
-        flex-grow: 1;
+        flex: 1;
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
+    .on small {
+        margin-left: 8px;
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--luz-mudo);
+    }
     .ck {
         width: 14px;
+        flex-shrink: 0;
         font-weight: 700;
     }
     .vazio {
-        padding: 10px;
+        padding: 12px 8px;
         color: var(--luz-mudo);
-        font-size: 12px;
+        font-size: 13px;
     }
     .slides {
         flex: 1;
         min-height: 0;
         display: flex;
-        padding: 0 4px 0 6px;
+        margin: 0 8px 8px;
+        overflow: hidden;
     }
     .slides :global(.autoscroll),
     .slides :global(.scroll) {
@@ -411,27 +438,11 @@
         margin: auto;
         padding: 16px;
         color: var(--luz-mudo);
-        font-size: 12px;
-        text-align: center;
-    }
-    .mais {
-        margin: 8px;
-        flex-shrink: 0;
-        height: 40px;
-        border: 1px dashed var(--luz-borda-forte);
-        border-radius: 8px;
-        background: var(--luz-campo);
-        font: inherit;
         font-size: 13px;
-        color: var(--luz-texto);
-        cursor: pointer;
+        text-align: center;
+        white-space: normal;
     }
-    .mais:disabled {
-        opacity: 0.4;
-        cursor: default;
-    }
-    .mais.letra {
-        margin-bottom: 0;
-        border-style: solid;
+    .letra {
+        margin: 0 8px 8px;
     }
 </style>

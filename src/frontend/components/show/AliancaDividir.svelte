@@ -2,7 +2,6 @@
     import { onDestroy } from "svelte"
     import type { Line } from "../../../types/Show"
     import { groups, outputs, showsCache } from "../../stores"
-    import { fecharDividir } from "../../utils/aliancaDividir"
     import { indiceDaFoto } from "../../utils/aliancaFotoLogica"
     import type { ModoDeDivisao } from "../../utils/aliancaLetra"
     import { contagemDepoisDeRedividir, cortarNaLinha, dadosDoFilhoNoLayout, gruposDaVista, juntarSlide, motivoDeNaoRedividir, redividirDoGrupo, textoDaLinha } from "../../utils/aliancaTesoura"
@@ -128,8 +127,7 @@
 
 <div class="dividir" role="none">
     <div class="topo">
-        <div class="titulo"><b>Dividir</b> · corte entre as linhas ou junte. Cada passo tem o seu Ctrl+Z.</div>
-        <button class="fechar" title="Voltar para os slides (Esc)" on:click={fecharDividir}>Voltar para os slides</button>
+        <div class="titulo"><b>Dividir de novo</b> · refaça a divisão de cada parte por parágrafo ou por número de linhas</div>
     </div>
 
     {#each grupos as grupo (grupo.paiId)}
@@ -218,10 +216,10 @@
     }
     button {
         font: inherit;
-        color: var(--text);
-        background: var(--primary-darker);
-        border: 1px solid var(--primary-lighter);
-        border-radius: 6px;
+        color: var(--luz-texto);
+        background: var(--luz-campo);
+        border: 1px solid var(--luz-borda);
+        border-radius: var(--luz-raio-botao);
         padding: 3px 10px;
         cursor: pointer;
     }
@@ -230,14 +228,14 @@
         cursor: not-allowed;
     }
     button:not(:disabled):hover {
-        background: var(--hover);
+        background: var(--luz-hover);
     }
     .grupo {
         margin-bottom: 18px;
-        border: 1px solid var(--primary-lighter);
-        border-radius: 8px;
+        border: 1px solid var(--luz-borda);
+        border-radius: var(--luz-raio-cartao);
         padding: 8px 12px 10px;
-        background: var(--primary-darkest);
+        background: transparent;
     }
     header {
         display: flex;
@@ -250,7 +248,7 @@
         letter-spacing: 0.02em;
         text-transform: uppercase;
         font-size: 0.8em;
-        color: var(--secondary);
+        color: var(--luz-medio);
     }
     .vezes {
         font-size: 0.75em;
@@ -269,33 +267,33 @@
         gap: 6px 14px;
         padding: 6px 8px;
         margin-bottom: 8px;
-        background: var(--primary-darker);
-        border-radius: 6px;
+        background: var(--luz-campo);
+        border-radius: var(--luz-raio-botao);
         font-size: 0.85em;
     }
     .refazer .n {
         width: 3.2em;
-        background: var(--primary);
-        color: var(--text);
-        border: 1px solid var(--primary-lighter);
-        border-radius: 6px;
+        background: var(--luz-campo);
+        color: var(--luz-texto);
+        border: 1px solid var(--luz-borda);
+        border-radius: var(--luz-raio-botao);
     }
     .previa {
         opacity: 0.8;
     }
     .aplicar:not(:disabled) {
-        background: var(--secondary);
-        color: var(--secondary-text, #fff);
+        background: var(--luz-bt);
+        color: var(--luz-texto);
     }
     .slide {
         position: relative;
         padding: 6px 10px;
-        background: var(--primary);
-        border-left: 3px solid var(--primary-lighter);
-        border-radius: 6px;
+        background: var(--luz-campo);
+        border-left: 3px solid var(--luz-borda);
+        border-radius: var(--luz-raio-botao);
     }
     .slide.noar {
-        border-left-color: var(--secondary);
+        border-left-color: var(--luz-medio);
     }
     .slide.escondido .l {
         text-decoration: line-through;
@@ -311,18 +309,18 @@
     .selo {
         font-size: 0.65em;
         padding: 1px 6px;
-        border-radius: 8px;
-        background: var(--secondary);
-        color: var(--secondary-text, #fff);
+        border-radius: var(--luz-raio-cartao);
+        background: var(--luz-bt);
+        color: var(--luz-texto);
     }
     .selo.mudou {
-        background: var(--aviso, #e0a030);
-        color: #1a1200;
+        background: var(--luz-ambar);
+        color: var(--luz-tinta);
     }
     .selo.esc,
     .selo.midia {
-        background: var(--primary-lighter);
-        color: var(--text);
+        background: var(--luz-borda);
+        color: var(--luz-texto);
     }
     .l {
         line-height: 1.5;
@@ -337,7 +335,7 @@
     .fina {
         display: block;
         height: 0.5em;
-        border-top: 1px dashed var(--primary-lighter);
+        border-top: 1px dashed var(--luz-borda);
         margin-top: 0.25em;
     }
     .pedaco {
@@ -349,7 +347,7 @@
         top: -1.05em;
         left: 0;
         font-size: 0.75em;
-        color: var(--text);
+        color: var(--luz-texto);
         opacity: 0.5;
         font-weight: 600;
     }
@@ -370,7 +368,7 @@
     .vao .linha {
         flex: 1;
         height: 0;
-        border-top: 1px dashed var(--text);
+        border-top: 1px dashed var(--luz-texto);
     }
     .vao .rotulo {
         opacity: 0;
@@ -385,7 +383,7 @@
     .vao:not(:disabled):hover .rotulo,
     .vao:not(:disabled):focus-visible .rotulo {
         opacity: 1;
-        color: var(--secondary);
+        color: var(--luz-medio);
     }
     .vao.juntar {
         opacity: 0.7;
@@ -394,7 +392,7 @@
     }
     .vao.juntar .linha {
         border-top-style: solid;
-        border-color: var(--secondary);
+        border-color: var(--luz-medio);
     }
     .vao.juntar .rotulo {
         opacity: 0.7;
@@ -404,7 +402,7 @@
     }
     .vao.juntar.confirma .rotulo {
         opacity: 1;
-        color: var(--prep, #e0a030);
+        color: var(--luz-ambar);
     }
     .vao:disabled {
         cursor: not-allowed;

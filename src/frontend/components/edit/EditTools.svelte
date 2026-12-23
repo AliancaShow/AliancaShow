@@ -1,18 +1,22 @@
 <script lang="ts">
+    import { tick } from "svelte"
     import type { Item, ItemType, Line, Slide } from "../../../types/Show"
     import type { TabsObj } from "../../../types/Tabs"
-    import { activeEdit, activeShow, copyPasteEdit, overlays, selected, showsCache, storedEditMenuState, templates } from "../../stores"
+    import { activeEdit, activeShow, copyPasteEdit, overlays, selected, showsCache, storedEditMenuState, templates, undoHistory } from "../../stores"
+    import { ajustesDoPainel, pedidoDeAjuste } from "../../utils/aliancaEditarAjustes"
+    import { gruposDaBusca } from "../../utils/aliancaEditarAjustesLogica"
+    import { avisar } from "../../utils/aliancaAvisos"
     import { alvoDoRodape } from "../../utils/aliancaEditorLogica"
-    import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
     import { clone } from "../helpers/array"
-    import { history } from "../helpers/history"
+    import { history, undo } from "../helpers/history"
     import { getLayoutRef, isSlideLocked } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import { getStyles } from "../helpers/style"
-    import MaterialButton from "../inputs/MaterialButton.svelte"
+    import AliancaJanelinha from "../main/AliancaJanelinha.svelte"
+    import AliancaNotas from "../main/AliancaNotas.svelte"
     import Center from "../system/Center.svelte"
     import { comDesfazerAgrupado } from "../../utils/aliancaDesfazerAgrupado"
     import { getBoxStyle, getItemStyle, getSlideStyle, setBoxStyle, setItemStyle, setSlideStyle } from "./scripts/itemClipboard"
@@ -29,6 +33,9 @@
     import TemplateStyle from "./tools/TemplateStyle.svelte"
     import { itemBoxes } from "./values/boxes"
     import { ehCampoDeDigitar } from "../../utils/aliancaCampoDeTexto"
+
+    // leva 44: a aba da coluna da direita que este painel desenha; "" = nenhuma (fica montado so pelas setas que movem a caixa)
+    export let parte: "texto" | "slide" | "" = ""
 
     let tabs: TabsObj = {
         text: { name: "items.text", icon: "text" },
@@ -121,7 +128,8 @@
     let tipoEdicao: "show" | "template" | "overlay" = "show"
     $: tipoEdicao = $activeEdit.type === "overlay" ? "overlay" : $activeEdit.type === "template" ? "template" : "show"
     $: escolhidos = $activeEdit.items.length
-    $: alvo = alvoDoRodape({ escolhidos, templateTextMode, templateItemMode, slideRemovido: !!tabs.slide.remove, tipo: tipoEdicao })
+    // leva 44: o alvo e o da aba aberta; alvoDoRodape continua valendo quando nenhuma aba diz (o teclado)
+    $: alvo = parte === "texto" ? (templateItemMode ? "item" : "text") : parte === "slide" ? "slide" : alvoDoRodape({ escolhidos, templateTextMode, templateItemMode, slideRemovido: !!tabs.slide.remove, tipo: tipoEdicao })
     $: aba = alvo
 
     $: itemType = aba === "text" ? item?.type || "text" : ""
@@ -165,8 +173,60 @@
     $: podeAplicarEmTodos = isShow && (aba === "text" || aba === "slide")
     async function aplicarEmTodos() {
         if (colando || !podeAplicarEmTodos) return
+        const guardado = $copyPasteEdit[type]
+        const caixa = $copyPasteEdit["item"]
+        const n = ref.length
+        const ultima = () => $undoHistory[$undoHistory.length - 1]
+        const antes = ultima()
         copyStyle()
         await pasteStyle(true)
+        const entrada = ultima()
+        // a copia do operador (Copiar estilo) volta a ser a dele
+        copyPasteEdit.update((c) => {
+            if (guardado) c[type] = guardado
+            else delete c[type]
+            if (caixa) c["item"] = caixa
+            else delete c["item"]
+            return c
+        })
+        if (n === 1) {
+            avisar("Só há um slide", "info", "editar-em-todos")
+            return
+        }
+        // nada mudou: sem entrada nova no historico, o Desfazer do aviso apagaria a mudanca ANTERIOR
+        if (!entrada || entrada === antes) {
+            avisar("Os slides já estão iguais", "info", "editar-em-todos")
+            return
+        }
+        const desfazer = () => (ultima() === entrada ? undo() : avisar("Você mudou outra coisa depois. Use Ctrl+Z para voltar passo a passo", "aviso", "editar-em-todos"))
+        avisar(`${aba === "slide" ? "Fundo e modelo aplicados" : "Texto aplicado"} nos ${n} slides`, "info", "editar-em-todos", { acao: { rotulo: "Desfazer", fazer: desfazer } })
+    }
+
+    // ----- leva 44: o ⋯ do rodape e a lista "Adicionar ajuste" -----
+    let botaoMais: HTMLElement
+    let maisAberto = false
+    let botaoAjuste: HTMLElement
+    let ajusteAberto = false
+    let busca = ""
+    $: if (!ajusteAberto) busca = ""
+    $: ajustes = [...($ajustesDoPainel["text"] || []), ...(mostrarCaixa ? $ajustesDoPainel["item"] || [] : [])]
+    $: gruposDeAjuste = gruposDaBusca(ajustes, busca)
+    $: temEmUso = ajustes.some((a) => a.emUso)
+    function porAjuste(a: { origem: string; chave: string }) {
+        ajusteAberto = false
+        pedidoDeAjuste.set({ origem: a.origem, chave: a.chave })
+    }
+    function aoTeclarBusca(e: KeyboardEvent) {
+        if (e.key !== "Enter") return
+        e.preventDefault()
+        const primeiro = gruposDeAjuste[0]?.itens[0]
+        if (primeiro) porAjuste(primeiro)
+    }
+    // a janelinha se muda para o body ao montar (o foco dado na hora se perderia)
+    const focar = (no: HTMLElement) => void tick().then(() => no.focus())
+    function doMais(acao: () => unknown) {
+        maisAberto = false
+        void acao()
     }
 
     // Preparar (8b): trava de clique duplo enquanto cola, e o desfazer da colagem em grupo e UMA entrada so
@@ -347,6 +407,13 @@
         // WIP refresh edit tools after resetting
     }
 
+    // colar em dezenas de slides leva segundos e a entrada do desfazer so nasce no fim: um Ctrl+Z no meio desfaria outra coisa, mais antiga
+    function seguraDesfazer(e: KeyboardEvent) {
+        if (!colando || !(e.ctrlKey || e.metaKey) || !["z", "y"].includes(e.key.toLowerCase())) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+    }
+
     function keydown(e: KeyboardEvent) {
         // revisao 27/nov: a mesma regra de "a tecla e do campo" do resto do app; antes, setas num campo de numero tambem moviam a caixa
         if (ehCampoDeDigitar(document.activeElement)) return
@@ -413,18 +480,13 @@
     $: mostrarCaixa = !templateTextMode && allSlideItems.length > 0 && (escolhidos > 0 || templateItemMode)
     $: secaoSlide = !tabs.slide.remove && tipoEdicao !== "overlay"
     $: tipoConteudo = item?.type || "text"
-    $: tituloConteudo = escolhidos === 0 ? (tipoConteudo === "text" ? "Texto de todas as caixas" : `${translateText("items." + tipoConteudo)}: todos os itens`) : translateText("items." + tipoConteudo)
-    $: rotuloRodape = aba === "slide" ? "Estilo do slide" : aba === "item" ? "Estilo da caixa" : "Estilo do texto"
+    $: comPlano = tipoConteudo === "text" || tipoConteudo === "media"
 
-    // a secao Slide abre sozinha quando nada esta escolhido; fora disso so se a pessoa abrir (volta a fechar ao trocar de slide/show)
-    let slideAbertoPeloUsuario = false
     let filtrosAbertos = false
     $: voltarASecaoFechada(activeSlide, $activeShow?.id, activeId)
     function voltarASecaoFechada(..._: any[]) {
-        slideAbertoPeloUsuario = false
         filtrosAbertos = false
     }
-    $: slideAberto = escolhidos === 0 || slideAbertoPeloUsuario
 
     // "Colar caixa": a caixa copiada (posicao, fundo...) so nas camadas escolhidas deste slide. Nao ha "caixa em todos": empilharia as caixas.
     $: caixaCopiada = $copyPasteEdit["item"]
@@ -476,113 +538,109 @@
     // }
 </script>
 
-<svelte:window on:keydown={keydown} />
+<svelte:window on:keydown={keydown} on:keydown|capture={seguraDesfazer} />
 
-<div class="main border editTools">
-    {#if slideActive && !isLocked}
-        <div class="content">
-            {#if modeloDaLista}<AliancaListaCampos {allSlideItems} />{/if}
-            <ItemsList {allSlideItems} recolhivel />
-
-            {#if mostrarConteudo}
-                <div class="bloco">
-                    <div class="blocoTitulo"><p>{tituloConteudo}</p></div>
-                    {#if tipoConteudo === "text" && escolhidos === 1}<AliancaTextoLigado {allSlideItems} />{/if}
-                    <BoxStyle id={tipoConteudo} agrupar bind:allSlideItems bind:item />
-                </div>
-            {:else if !templateItemMode}
-                <Center faded>
-                    <T id="empty.items" />
-                </Center>
-            {/if}
-
-            {#if mostrarCaixa}
-                <div class="bloco">
-                    <div class="blocoTitulo">
-                        <p>Caixa</p>
-                        {#if difereCaixa}
-                            <MaterialButton style="padding: 2px 8px;font-size: 0.8em;" title="Colar a caixa copiada (posição, fundo...) só nas camadas escolhidas" disabled={colando} on:click={colarCaixa}>Colar caixa</MaterialButton>
-                        {/if}
-                    </div>
-                    <ItemStyle agrupar bind:allSlideItems bind:item />
-                </div>
-            {/if}
-
-            {#if secaoSlide}
-                <div class="bloco">
-                    <div class="blocoTitulo">
-                        <MaterialButton style="width: 100%;padding: 8px 12px;justify-content: space-between;" disabled={escolhidos === 0} on:click={() => (slideAbertoPeloUsuario = !slideAbertoPeloUsuario)}>
-                            <p>{translateText("tools.slide")}</p>
-                            {#if escolhidos > 0}<Icon id="arrow_back_modern" class="seta {slideAberto ? 'aberta' : ''}" size={0.6} style="opacity: 0.5;" white />{/if}
-                        </MaterialButton>
-                    </div>
-                    {#if slideAberto}
+{#if parte}
+    <div class="main border editTools" data-parte={parte}>
+        {#if slideActive && !isLocked}
+            <div class="content">
+                {#if parte === "texto"}
+                    {#if allSlideItems.length > 1}<div class="camadas"><ItemsList {allSlideItems} recolhivel /></div>{/if}
+                    {#if escolhidos === 0 && allSlideItems.length > 1}<p class="todas" data-acao="texto-todas">Nada escolhido: vale para todas as caixas deste slide.</p>{/if}
+                    {#if mostrarConteudo || mostrarCaixa}
+                        <div class="campos">
+                            {#if mostrarConteudo}
+                                {#if tipoConteudo === "text" && escolhidos === 1}<AliancaTextoLigado {allSlideItems} />{/if}
+                                {#key tipoConteudo}<BoxStyle id={tipoConteudo} agrupar emUso={comPlano} bind:allSlideItems bind:item />{/key}
+                            {/if}
+                            {#if mostrarCaixa}<ItemStyle agrupar emUso bind:allSlideItems bind:item />{/if}
+                            {#if temEmUso}<div class="rotulo">Ajustes em uso</div>{/if}
+                            {#if ajustes.length}
+                                <button bind:this={botaoAjuste} type="button" class="luz-bt adicionar" tabindex="-1" aria-haspopup="dialog" aria-expanded={ajusteAberto} data-acao="ajuste-adicionar" on:click={() => (ajusteAberto = !ajusteAberto)}>Adicionar ajuste</button>
+                                <AliancaJanelinha ancora={botaoAjuste} bind:aberto={ajusteAberto} alinhar="direita" larguraMin={328} alturaLimite={480} acao="ajuste-lista">
+                                    <div class="lista editTools">
+                                        <input class="luz-entrada edit" type="text" placeholder="Buscar ajuste" bind:value={busca} use:focar on:keydown={aoTeclarBusca} data-acao="ajuste-busca" />
+                                        {#each gruposDeAjuste as g (g.grupo)}
+                                            <div class="grupo">{g.grupo}</div>
+                                            {#each g.itens as a (a.chave)}
+                                                <button type="button" class="op" tabindex="-1" data-ajuste={a.chave} on:click={() => porAjuste(a)}>{a.rotulo}</button>
+                                            {/each}
+                                        {:else}
+                                            <p class="nada">Nada com esse nome</p>
+                                        {/each}
+                                    </div>
+                                </AliancaJanelinha>
+                            {/if}
+                        </div>
+                    {:else}
+                        <Center faded>
+                            <T id="empty.items" />
+                        </Center>
+                    {/if}
+                {:else}
+                    {#if modeloDaLista}<AliancaListaCampos {allSlideItems} />{/if}
+                    {#if secaoSlide}
                         {#if $activeEdit.type === "template"}
-                            <TemplateStyle semCamadas bind:allSlideItems />
+                            <div class="doModelo"><TemplateStyle semCamadas bind:allSlideItems /></div>
                         {:else}
                             <SlideStyle semCamadas bind:allSlideItems />
                         {/if}
-
-                        {#if isShow}
-                            <div class="blocoTitulo sub">
-                                <MaterialButton style="width: 100%;padding: 6px 12px;justify-content: space-between;" on:click={() => (filtrosAbertos = !filtrosAbertos)}>
-                                    <p>Filtros do slide</p>
-                                    <Icon id="arrow_back_modern" class="seta {filtrosAbertos ? 'aberta' : ''}" size={0.6} style="opacity: 0.5;" white />
-                                </MaterialButton>
-                            </div>
-                            {#if filtrosAbertos}
-                                <SlideFilters />
-                            {/if}
+                    {/if}
+                    {#if isShow}
+                        <div class="nota"><AliancaNotas qual="slide" /></div>
+                    {/if}
+                    <div class="camadas"><ItemsList {allSlideItems} recolhivel /></div>
+                    {#if isShow && secaoSlide}
+                        <button type="button" class="dobra" tabindex="-1" aria-expanded={filtrosAbertos} data-acao="slide-filtros" on:click={() => (filtrosAbertos = !filtrosAbertos)}>
+                            <span>Filtros do slide</span>
+                            <Icon id="arrow_back_modern" class="seta {filtrosAbertos ? 'aberta' : ''}" size={0.6} style="opacity: 0.5;" white />
+                        </button>
+                        {#if filtrosAbertos}
+                            <SlideFilters />
                         {/if}
                     {/if}
-                </div>
-            {/if}
-        </div>
-
-        {#if item || aba === "slide"}
-            <!-- rodape fixo (nao flutua sobre o conteudo): o estilo copiado vale para o alvo de cima -->
-            <div class="rodape" data-acao="editar-rodape">
-                <span class="rotuloRodape">{rotuloRodape}</span>
-                <div class="botoes">
-                    {#if copiedStyleDifferent}
-                        <button type="button" class="b" disabled={colando} on:click={() => pasteStyle()}>Colar estilo</button>
-                    {/if}
-                    {#if currentCopied && !copiedStyleDifferent}
-                        {#if isShow}
-                            <button type="button" class="b" disabled={colando} on:click={() => pasteStyle(true)}>Colar em todos os slides</button>
-                        {/if}
-                    {:else}
-                        <button type="button" class="b" disabled={!currentItemStyle?.length} on:click={copyStyle}>Copiar estilo</button>
-                    {/if}
-                    {#if currentCopied}
-                        <button type="button" class="b" title="Esquecer o estilo copiado" on:click={clearClipboard}>Esquecer cópia</button>
-                    {:else if aba !== "item"}
-                        <button type="button" class="b" disabled={colando} title="Voltar ao estilo padrão" on:click={reset}>Restaurar</button>
-                    {/if}
-                </div>
-                {#if podeAplicarEmTodos && !currentCopied}
-                    <button type="button" class="b grande" disabled={colando || !currentItemStyle?.length} title="Copia o estilo deste slide e aplica em todos os slides do show" on:click={aplicarEmTodos}>Aplicar este estilo em todos os slides</button>
                 {/if}
             </div>
+
+            {#if (parte === "texto" && item) || (parte === "slide" && isShow)}
+                <!-- rodape fixo (nao flutua sobre o conteudo): vale para a aba de cima -->
+                <div class="rodape" data-acao="editar-rodape">
+                    {#if podeAplicarEmTodos}
+                        <button type="button" class="luz-bt grande" tabindex="-1" disabled={colando || !currentItemStyle?.length || ref.length < 2} data-acao="editar-em-todos" title={parte === "slide" ? "O fundo da cor e o modelo deste slide passam para todos" : "O texto dos outros slides fica igual ao deste"} on:click={aplicarEmTodos}>{colando ? "Aplicando…" : "Aplicar em todos os slides"}</button>
+                    {:else}<span class="grande"></span>{/if}
+                    <button bind:this={botaoMais} type="button" class="luz-ic" class:on={maisAberto} tabindex="-1" aria-haspopup="menu" aria-expanded={maisAberto} aria-label="Copiar e colar estilo" data-title="Copiar e colar estilo" data-acao="editar-estilo-mais" on:click={() => (maisAberto = !maisAberto)}>⋯</button>
+                    <AliancaJanelinha ancora={botaoMais} bind:aberto={maisAberto} alinhar="direita" larguraMin={240} papel="menu" acao="editar-estilo-menu">
+                        <div class="lista editTools">
+                            <button type="button" class="op" disabled={!currentItemStyle?.length} on:click={() => doMais(copyStyle)}>Copiar estilo</button>
+                            <button type="button" class="op" disabled={colando || !currentCopied || !copiedStyleDifferent} on:click={() => doMais(() => pasteStyle())}>Colar estilo</button>
+                            {#if isShow}<button type="button" class="op" disabled={colando || !currentCopied} on:click={() => doMais(() => pasteStyle(true))}>Colar em todos os slides</button>{/if}
+                            {#if difereCaixa}<button type="button" class="op" disabled={colando} title="Posição, fundo e borda da caixa copiada" on:click={() => doMais(colarCaixa)}>Colar caixa</button>{/if}
+                            {#if currentCopied}<button type="button" class="op" on:click={() => doMais(clearClipboard)}>Esquecer cópia</button>{/if}
+                            {#if aba !== "item"}<button type="button" class="op" disabled={colando} on:click={() => doMais(reset)}>Voltar ao padrão</button>{/if}
+                        </div>
+                    </AliancaJanelinha>
+                </div>
+            {/if}
+        {:else if isLocked}
+            <Center faded>
+                <Icon id="lock" size={2} white />
+                <p style="margin-top: 8px;"><T id="output.state_locked" /></p>
+            </Center>
+        {:else}
+            <Center faded>
+                <T id="empty.slides" />
+            </Center>
         {/if}
-    {:else if isLocked}
-        <Center faded>
-            <Icon id="lock" size={2} white />
-            <p style="margin-top: 8px;"><T id="output.state_locked" /></p>
-        </Center>
-    {:else}
-        <Center faded>
-            <T id="empty.slides" />
-        </Center>
-    {/if}
-</div>
+    </div>
+{/if}
 
 <style>
     .main {
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        height: 100%;
+        flex: 1;
+        min-height: 0;
     }
 
     .content {
@@ -590,94 +648,128 @@
         min-height: 0;
         overflow-y: auto;
         overflow-x: hidden;
-
         padding-bottom: 12px;
     }
     .content :global(section) {
         padding: 10px;
-        /* flex: 1; */
-        /* height: 100%; */
     }
     .content :global(section div) {
         display: flex;
         justify-content: space-between;
     }
 
-    /* Preparar (8b): painel organizado */
-    .bloco {
-        margin-top: 10px;
-        padding: 0 5px;
-    }
-    /* titulos de bloco como os do prototipo: TEXTO, CAIXA, SLIDE (rotulo pequeno em caixa alta, sem fundo) */
-    .blocoTitulo {
+    /* uma coluna so: os dois paineis (texto e caixa) entram com `display: contents` e a ordem diz quem vem antes */
+    .campos {
+        padding: 0 12px;
         display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 1px solid var(--luz-linha);
-        overflow: hidden;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .campos > .rotulo {
+        order: 3;
+        margin-top: 12px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--luz-medio);
+    }
+    .campos > .adicionar {
+        order: 5;
+        margin-top: 8px;
+        align-self: flex-start;
+    }
+    /* os campos do modelo ja trazem 5px: alinha com os 12 das outras abas */
+    .doModelo {
+        padding: 0 7px;
+    }
+    .camadas,
+    .nota {
+        margin-top: 12px;
         padding: 0 12px;
     }
-    .blocoTitulo.sub {
-        margin-top: 6px;
-        padding: 0;
-    }
-    .blocoTitulo :global(button) {
-        padding-inline: 0;
-    }
-    .blocoTitulo p {
-        font-weight: 600;
+    .todas {
+        margin: 0;
+        padding: 8px 12px 0;
         font-size: 12px;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
         color: var(--luz-mudo);
-        opacity: 1;
-        padding: 8px 0;
+        white-space: normal;
     }
-    .bloco :global(svg.seta) {
+    .dobra {
+        width: calc(100% - 24px);
+        height: 32px;
+        margin: 12px 12px 0;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border: 0;
+        background: transparent;
+        color: var(--luz-medio);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .dobra :global(svg.seta) {
         transition: 0.1s transform ease;
         transform: rotate(180deg);
     }
-    .bloco :global(svg.seta.aberta) {
+    .dobra :global(svg.seta.aberta) {
         transform: rotate(-90deg);
     }
-    .rodape {
-        flex-shrink: 0;
+
+    .lista {
+        width: 100%;
+        padding: 8px;
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        padding: 10px 12px 12px;
-        border-top: 1px solid var(--luz-linha);
+        gap: 2px;
     }
-    .rodape .botoes {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
+    .lista .luz-entrada {
+        margin-bottom: 4px;
     }
-    .rodape .b {
-        height: 36px;
+    .lista .grupo {
+        padding: 8px 8px 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--luz-mudo);
+    }
+    .lista .op {
+        height: 32px;
         padding: 0 8px;
-        border: 1px solid var(--luz-borda);
-        border-radius: 8px;
-        background: var(--luz-campo);
+        border: 0;
+        border-radius: var(--luz-raio-selo);
+        background: transparent;
         color: var(--luz-texto);
         font: inherit;
-        font-size: 12px;
+        font-size: 13px;
+        text-align: left;
+        white-space: nowrap;
         cursor: pointer;
     }
-    .rodape .b.grande {
-        height: 40px;
-        font-size: 13px;
+    .lista .op:hover:not(:disabled) {
+        background: var(--luz-hover);
     }
-    .rodape .b:disabled {
+    .lista .op:disabled {
         opacity: 0.4;
         cursor: default;
     }
-    .rotuloRodape {
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
+    .lista .nada {
+        margin: 0;
+        padding: 12px 8px;
+        font-size: 13px;
         color: var(--luz-mudo);
-        white-space: nowrap;
+    }
+
+    .rodape {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px;
+        border-top: 1px solid var(--luz-linha);
+    }
+    .rodape .grande {
+        flex: 1;
     }
 </style>

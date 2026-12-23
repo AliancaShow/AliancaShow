@@ -83,7 +83,7 @@ export function audioAceitaSoltar(e: { jaTratado: boolean; playlist: boolean; ab
 // O FreeShow troca a categoria da música solta numa categoria da árvore (dropActions.ts, `navigation`). Fica (decisão do André, 14/dez), mas
 // nunca calada: depois do drop, um aviso com o nome da categoria e o Ctrl+Z. No Mostrar a biblioteca não muda: recusa com aviso.
 
-export const CATEGORIA_NO_MOSTRAR = "No Mostrar a música não muda de categoria. Faça isso no Editar."
+export const CATEGORIA_NO_MOSTRAR = "Em Mostrar a música não muda de categoria. No Editar, abra Biblioteca, embaixo."
 
 /** o aviso depois de trocar a categoria (`nome` null = "Sem categoria") */
 export function avisoDaCategoria(quantas: number, nome: string | null): string {

@@ -1,16 +1,16 @@
 <script lang="ts">
-    // Configuracoes > Telas e saidas (C4): "Onde esta cada tela" (mapa) e "Todas as saidas" (lista). A tela vermelha e a que a saida ESCOLHIDA ocupa.
+    // Configuracoes > Telas, dentro da linha "Monitor" (C4; leva 44): o mapa dos monitores. A tela vermelha e a que a saida ESCOLHIDA ocupa.
     // Clicar numa tela NAO move: abre uma confirmacao no proprio mapa ("Mover Telao para Monitor 2?"), com o botao Mover em outro pixel e inerte por ~1 s.
     // Depois de mover, "Desfazer" por 10 s restaura a tela anterior. Recusa em voz alta a tela da cabine, tela ocupada, saida so de rede e saida com posicao travada.
     import { onDestroy, onMount } from "svelte"
     import { OUTPUT } from "../../../types/Channels"
     import { Main } from "../../../types/IPC/Main"
     import { requestMain } from "../../IPC/main"
-    import { currentOutputSettings, outputDisplay, outputs, stageShows } from "../../stores"
+    import { currentOutputSettings, outputs } from "../../stores"
     import { pedirCabine } from "../../utils/aliancaCabine"
-    import { estadoDaSaida, ordenarTelas, podeMover, recusaDaCabine, resumoDaSaida, rotuloDaTela, tamanhoProprio, TEXTO_CABINE_DESCONHECIDA, type TelaDoSistema } from "../../utils/aliancaSaidasLogica"
+    import { ordenarTelas, podeMover, recusaDaCabine, rotuloDaTela, tamanhoProprio, TEXTO_CABINE_DESCONHECIDA, type TelaDoSistema } from "../../utils/aliancaSaidasLogica"
     import { send } from "../../utils/request"
-    import { clone, keysToID, sortByName, sortObject } from "../helpers/array"
+    import { clone } from "../helpers/array"
 
     let telas: TelaDoSistema[] = []
     let cabineId: string | null = null
@@ -26,7 +26,6 @@
     onMount(lerTelas)
 
     $: escolhida = $currentOutputSettings || ""
-    $: lista = sortObject(sortByName(keysToID($outputs)), "stageOutput")
 
     // largura/altura do mapa: cada tela proporcional ao tamanho real, a maior cabe em 112 x 63 (a "1080p" do desenho)
     const BASE = 112
@@ -135,7 +134,6 @@
 </script>
 
 <aside class="lado" data-acao="saidas-mapa">
-    <div class="rot">ONDE ESTÁ CADA TELA</div>
     <div class="mapa" data-acao="saidas-mapa-telas">
         {#each telas as t, i (t.id)}
             {@const r = rotuloDaTela(t, $outputs, escolhida, telas, cabine(telas))}
@@ -167,43 +165,23 @@
             <button type="button" class="cancela" data-acao="saidas-mapa-desfazer" tabindex="-1" on:click={desfazerMover}>Desfazer</button>
         </div>
     {/if}
-    <p class="cota">Vermelho: tela desta saída. Clique em outra para trocar.</p>
-
-    <div class="rot todas">TODAS AS SAÍDAS</div>
-    <div class="lista" data-acao="saidas-todas">
-        {#each lista as o (o.id)}
-            {@const est = estadoDaSaida(o, $outputDisplay)}
-            <button type="button" class="linha" class:a={o.id === escolhida} data-saida={o.id} tabindex="-1" on:click={() => currentOutputSettings.set(o.id)}>
-                {#if est !== ""}<i class="pt {est}"></i>{:else}<i class="pt"></i>{/if}
-                <b>{o.name || "Sem nome"}</b>
-                <span class="res">{resumoDaSaida(o, telas, o.stageOutput ? $stageShows[o.stageOutput]?.name || "" : "", $outputs, cabine(telas))}</span>
-            </button>
-        {/each}
-    </div>
+    <p class="cota">Vermelho é o monitor desta tela. Clique em outro para trocar</p>
 </aside>
 
 <style>
     .lado {
         flex: 1;
         min-width: 0;
-        padding-top: 22px;
-    }
-    .rot {
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        color: var(--luz-mudo);
-        margin-bottom: 8px;
-    }
-    .rot.todas {
-        margin-top: 26px;
+        width: 100%;
     }
     .mapa {
-        min-height: 150px;
-        border-radius: 10px;
-        background: var(--luz-trilho);
-        box-shadow: inset 0 0 0 1px var(--luz-linha);
+        min-height: 120px;
+        border-radius: var(--luz-raio-botao);
+        background: var(--luz-entrada);
+        box-shadow: var(--luz-entrada-sombra);
         display: flex;
+        /* muitos monitores (ou coluna estreita) quebram linha: um monitor nunca fica por cima da coluna do lado */
+        flex-wrap: wrap;
         align-items: center;
         justify-content: center;
         gap: 8px;
@@ -218,7 +196,7 @@
         justify-content: center;
         gap: 0;
         padding: 0;
-        border-radius: 5px;
+        border-radius: var(--luz-raio-selo);
         border: 1px solid var(--luz-borda-forte);
         background: transparent;
         color: var(--luz-mudo);
@@ -302,6 +280,12 @@
     .cancela:hover {
         background: var(--luz-hover);
     }
+    /* o global.css corta todo <p> em uma linha */
+    .recusa,
+    .cota {
+        white-space: normal;
+        overflow: visible;
+    }
     .recusa {
         margin: 10px 0 0;
         padding: 8px 10px;
@@ -316,56 +300,5 @@
         font-size: 12px;
         line-height: 1.4;
         color: var(--luz-mudo);
-    }
-    .lista {
-        border-radius: 10px;
-        box-shadow: inset 0 0 0 1px var(--luz-linha);
-        overflow: hidden;
-        font-size: 13px;
-    }
-    .linha {
-        width: 100%;
-        height: 40px;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 0 12px;
-        border: 0;
-        border-top: 1px solid var(--luz-linha);
-        background: transparent;
-        color: var(--luz-texto);
-        font: inherit;
-        text-align: left;
-        cursor: pointer;
-    }
-    .linha:first-child {
-        border-top: 0;
-    }
-    .linha.a {
-        background: var(--luz-hover);
-    }
-    .linha b {
-        font-weight: 600;
-    }
-    .res {
-        margin-left: auto;
-        color: var(--luz-mudo);
-        font-size: 12px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .pt {
-        width: 7px;
-        height: 7px;
-        border-radius: 4px;
-        background: var(--luz-fraco);
-        flex-shrink: 0;
-    }
-    .pt.ar {
-        background: var(--luz-vermelho);
-    }
-    .pt.ligada {
-        background: var(--luz-verde);
     }
 </style>

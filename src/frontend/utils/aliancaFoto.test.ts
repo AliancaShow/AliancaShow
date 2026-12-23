@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { indiceDaFoto, mesmoSlideDaFoto, ocorrenciaNoLayout, outSemFoto, podeTerFoto } from "./aliancaFotoLogica"
+import { indiceDaFoto, reapontarFoto, mesmoSlideDaFoto, ocorrenciaNoLayout, outSemFoto, podeTerFoto } from "./aliancaFotoLogica"
 
 const ref = (...ids: string[]) => ids.map((id) => ({ id })) as any[]
 
@@ -74,5 +74,23 @@ describe("aliancaFoto", () => {
         expect(out.slide.foto).toBeTruthy() // nao muta
         const limpo = { slide: { id: "s" } }
         expect(outSemFoto(limpo)).toBe(limpo)
+    })
+})
+
+describe("juntar o slide do ar e desfazer (leva 44)", () => {
+    const r = (...ids: string[]) => ids.map((id) => ({ id })) as any
+    it("a foto segue o que ficou, e o Ctrl+Z devolve o slide dela", () => {
+        const foto: any = { slideId: "b", ocorrencia: 0, index: 1, slide: {}, slideData: {} }
+        reapontarFoto(foto, "a")
+        expect(indiceDaFoto(foto, 1, r("a", "c"))).toBe(0)
+        expect(indiceDaFoto(foto, 1, r("a", "b", "c"))).toBe(1)
+    })
+    it("dois juntar: cada Ctrl+Z devolve um passo", () => {
+        const foto: any = { slideId: "c", ocorrencia: 0, index: 2, slide: {}, slideData: {} }
+        reapontarFoto(foto, "b")
+        reapontarFoto(foto, "a")
+        expect(indiceDaFoto(foto, 2, r("a"))).toBe(0)
+        expect(indiceDaFoto(foto, 2, r("a", "b"))).toBe(1)
+        expect(indiceDaFoto(foto, 2, r("a", "b", "c"))).toBe(2)
     })
 })

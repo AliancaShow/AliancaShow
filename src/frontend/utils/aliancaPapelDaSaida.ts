@@ -24,6 +24,8 @@ export function mudarPapel(id: string, papel: Papel): boolean {
     outputs.update((a: any) => {
         if (papel === "retorno") a[id].stageOutput = modelo
         else delete a[id].stageOutput
+        // o que estava no ar era do papel antigo: guardado, prendia o modelo novo do palco em "Vale no próximo slide" para sempre
+        a[id].out = {}
         return a
     })
     aceitarCaminhosNaFoto([["outputs", id, "stageOutput"]])

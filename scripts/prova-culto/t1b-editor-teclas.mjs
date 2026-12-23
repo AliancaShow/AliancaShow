@@ -154,7 +154,14 @@ await j.ev(`S.special.update(s=>({...s, numberKeys:false})); S.outputs.update(a=
 // ---------------------------------------------------------------- T-1b-6: Culto alcancavel (cada aba, settings e draw, e a volta)
 await irParaModo(j, "Culto")
 const TOPO = (titulo) => `[...document.querySelectorAll(".top.panel button")].find(b=>(b.dataset.title||b.title||"")===${JSON.stringify(titulo)})`
-for (const [titulo, pag] of [["Editando", "edit"], ["Visão do palco", "stage"], ["Bíblia", "scripture"], ["Configurações", "settings"], ["Desenhando", "draw"], ["Mostrando", "show"]]) {
+for (const [titulo, pag] of [
+    ["Editando", "edit"],
+    ["Visão do palco", "stage"],
+    ["Bíblia", "scripture"],
+    ["Configurações", "settings"],
+    ["Desenhando", "draw"],
+    ["Mostrando", "show"]
+]) {
     await clicar(TOPO(titulo), "botao " + titulo)
     r.ok(`T-1b-6 no Culto o botao ${titulo} chega em ${pag}`, (await pagina()) === pag, await pagina())
 }

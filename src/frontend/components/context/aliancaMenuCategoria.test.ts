@@ -57,7 +57,7 @@ describe("leva 33: menu da categoria (botao direito)", () => {
         const itens = criarItensDaCategoria(() => el("cat_x"))
         expect(itens.alianca_cat_voltar.label).toBe("Nenhuma mídia com ajuste próprio")
         expect(itens.alianca_cat_voltar.style).toContain("opacity")
-        expect(itens.alianca_cat_info.label).toBe("repete · fundo — muda no Editar")
+        expect(itens.alianca_cat_info.label).toBe("repete · fundo · muda no Editar, em Biblioteca")
     })
     it("acaoDaCategoria devolve false para item que nao e da categoria", () => {
         expect(acaoDaCategoria({ id: "alianca_roteiro", menu: {}, contextElem: el("cat_x"), sel: null })).toBe(false)
@@ -79,7 +79,7 @@ describe("leva 33: menu da categoria (botao direito)", () => {
         const antes = JSON.stringify(get(mediaTags))
         expect(acaoDaCategoria({ id: "alianca_cat_fim_parar", menu: {}, contextElem: el("cat_x"), sel: null })).toBe(true)
         expect(JSON.stringify(get(mediaTags))).toBe(antes)
-        expect(chamadas.toasts).toContain("As propriedades da categoria mudam no Editar")
+        expect(chamadas.toasts).toContain("As propriedades da categoria mudam no Editar, em Biblioteca")
     })
     it("perfil so-leitura: tambem nao muda", () => {
         chamadas.acesso = { global: "read" }

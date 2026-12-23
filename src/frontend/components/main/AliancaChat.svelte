@@ -25,7 +25,7 @@
     import { dicaDoEsc } from "../../utils/aliancaToque"
     import { sirvo } from "../../utils/aliancaSirvo"
     import { descartarChat, enviarChat, marcarChatLido, sirvoChat, sirvoChatOperador, sirvoChatSaida, sirvoChatSom, tentarChatDeNovo } from "../../utils/aliancaSirvoChat"
-    import { nomeDoAutor, resumoDaUltima, textoDaMensagem, textoDoMotivo, trechoDaCitacao, type MensagemChat } from "../../utils/aliancaSirvoChatLogica"
+    import { nomeDoAutor, textoDaMensagem, textoDoMotivo, trechoDaCitacao, type MensagemChat } from "../../utils/aliancaSirvoChatLogica"
     import { bolhasDoCulto, dicaDeIdentidade, LIMITE_TEXTO, nomeDaChave, normalizarOperador, rotuloDoEstado } from "../../utils/aliancaSirvoChatSaida"
 
     const fmtHora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
@@ -115,7 +115,7 @@
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <div class="chat" class:congelado={e.congelado} class:vazio={!visivel} data-regiao-filho="chat" on:mousedown={aoApertar} on:click={tocar}>
     <div class="cabeca">
-        <span class="titulo">CHAT DO CULTO</span>
+        <span class="titulo">Chat do culto</span>
         {#if visivel && e.naoLidas > 0}<span class="selo">{e.naoLidas} {e.naoLidas === 1 ? "nova" : "novas"}</span>{/if}
     </div>
     {#if !visivel}
@@ -132,18 +132,23 @@
             {/if}
             {#each e.mensagens as m (m.id)}
                 <div class="msg" class:minha={m.minha}>
-                    <span class="quem"><b>{nomeDoAutor(m)}</b>{#if m.minha} · você{/if} · {hora(m.criada_em)}{#if pode}<button class="acao" tabindex="-1" on:click|stopPropagation={() => responderA(m)}>responder</button>{/if}</span>
+                    <span class="quem"
+                        ><b>{nomeDoAutor(m)}</b>{#if m.minha}
+                            · você{/if} · {hora(m.criada_em)}{#if pode}<button class="acao" tabindex="-1" on:click|stopPropagation={() => responderA(m)}>responder</button>{/if}</span
+                    >
                     {#if m.resposta}<span class="resposta">↪ {m.resposta.autor}: {m.resposta.trecho}</span>{/if}
                     <span class="balao" class:nova={!m.minha && e.naoLidas > 0 && e.mensagens.indexOf(m) >= e.mensagens.length - e.naoLidas} class:fraco={m.audio_ms !== null && !m.body}>{textoDaMensagem(m)}</span>
                 </div>
             {/each}
             {#each bolhas as b (b.clienteId)}
                 <div class="msg minha" class:falha={b.estado === "falhou" || b.estado === "recusada"}>
-                    <span class="quem"><b>{b.operador ? `${nomeChave} · ${b.operador}` : nomeChave}</b> · {rotuloDoEstado(b)}
+                    <span class="quem"
+                        ><b>{b.operador ? `${nomeChave} · ${b.operador}` : nomeChave}</b> · {rotuloDoEstado(b)}
                         {#if b.estado === "falhou" || b.estado === "recusada"}
                             <button class="acao" tabindex="-1" on:click|stopPropagation={() => tentarChatDeNovo(b.clienteId)}>tentar de novo</button>
                             <button class="acao" tabindex="-1" on:click|stopPropagation={() => descartarChat(b.clienteId)}>descartar</button>
-                        {/if}</span>
+                        {/if}</span
+                    >
                     {#if b.citacao}<span class="resposta">↪ {b.citacao.autor}: {b.citacao.trecho}</span>{/if}
                     <span class="balao">{b.texto}</span>
                 </div>
@@ -170,8 +175,12 @@
         min-height: 140px;
         display: flex;
         flex-direction: column;
-        border-top: 1px solid var(--luz-linha);
-        padding-top: 10px;
+        margin: 0;
+        padding: 12px;
+        box-sizing: border-box;
+        border-radius: var(--luz-raio-botao);
+        background: var(--luz-poco);
+        box-shadow: var(--luz-poco-sombra);
         user-select: none;
     }
     .chat.congelado {
@@ -185,13 +194,12 @@
         padding-bottom: 6px;
     }
     .titulo {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--luz-mudo);
-        letter-spacing: 0.04em;
+        font-size: 13px;
+        font-weight: 650;
+        color: var(--luz-medio);
     }
     .selo {
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 600;
         color: var(--luz-laranja);
     }
@@ -203,7 +211,7 @@
     }
     .faixa {
         margin: 0 0 6px;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-laranja);
     }
     .lista {
@@ -212,7 +220,7 @@
         overflow: auto;
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 12px;
     }
     .msg {
         display: flex;
@@ -220,26 +228,29 @@
         gap: 1px;
     }
     .quem {
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
     }
     .quem b {
         color: var(--luz-texto);
     }
     .resposta {
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
     }
     .balao {
-        font-size: 13px;
-        line-height: 1.35;
-        padding: 6px 8px;
-        border-radius: 8px;
-        background: var(--luz-campo);
+        font-size: 14px;
+        line-height: 1.4;
         color: var(--luz-texto);
         user-select: text;
     }
+    .minha .balao {
+        color: var(--luz-medio);
+    }
     .balao.nova {
+        margin: 0 -8px;
+        padding: 4px 8px;
+        border-radius: var(--luz-raio-selo);
         background: var(--luz-vermelho-lavagem);
     }
     .balao.fraco {
@@ -253,7 +264,7 @@
         border: 0;
         background: none;
         font: inherit;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
         cursor: pointer;
         text-decoration: underline;
@@ -267,27 +278,29 @@
     .citando {
         display: flex;
         justify-content: space-between;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
     }
     .campo {
         height: 40px;
         box-sizing: border-box;
         resize: none;
-        border: 1px solid var(--luz-borda);
-        border-radius: 8px;
-        background: transparent;
+        border: 0;
+        border-radius: var(--luz-raio-campo);
+        background: var(--luz-entrada);
+        box-shadow: var(--luz-entrada-sombra);
         color: var(--luz-texto);
-        padding: 10px;
+        padding: 10px 12px;
         font: inherit;
-        font-size: 12px;
+        font-size: 14px;
+        line-height: 20px;
     }
     .rodape {
         margin-top: 6px;
         display: flex;
         justify-content: space-between;
         gap: 8px;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
     }
     .dica {
@@ -301,7 +314,7 @@
         border: 0;
         background: none;
         font: inherit;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
         cursor: pointer;
     }

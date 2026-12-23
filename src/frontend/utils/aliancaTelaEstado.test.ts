@@ -12,16 +12,16 @@ describe("aliancaTela: ida e volta (salvar -> disco -> carregar)", () => {
         const gravado = JSON.parse(JSON.stringify({ aliancaTela: get(aliancaTela) }))
         expect(normalizarTelaSalva(gravado.aliancaTela)).toEqual({ esq: 320, dir: 400, bib: 180 })
     })
-    it("sem a chave, lixo ou parcial: o padrao 280/330/260 completa", () => {
+    it("sem a chave, lixo ou parcial: o padrao completa", () => {
         for (const ruim of [undefined, null, "x", 5, [], [1, 2, 3], {}, { esq: "300" }, { esq: NaN, dir: Infinity }]) expect(normalizarTelaSalva(ruim)).toEqual(TELA_PADRAO)
-        expect(normalizarTelaSalva({ dir: 400.4 })).toEqual({ esq: 280, dir: 400, bib: 260 })
+        expect(normalizarTelaSalva({ dir: 400.4 })).toEqual({ esq: 320, dir: 400, bib: 316 })
     })
 })
 
 describe("a chave aliancaTela esta em todos os lugares que o tsc exige", () => {
     it("SaveListSettings (types/Save.ts), defaults do electron e a lista de save/update", () => {
         expect(ler("types/Save.ts")).toMatch(/\| "aliancaTela"/)
-        expect(ler("electron/data/defaults.ts")).toMatch(/aliancaTela: \{ esq: 280, dir: 330, bib: 260 \}/)
+        expect(ler("electron/data/defaults.ts")).toMatch(/aliancaTela: \{ esq: 320, dir: 460, bib: 316 \}/)
         expect(ler("frontend/utils/save.ts")).toMatch(/aliancaTela: get\(aliancaTela\)/)
         expect(ler("frontend/utils/updateSettings.ts")).toMatch(/aliancaTela: \(v: any\) => aliancaTela\.set\(normalizarTelaSalva\(v\)\)/)
     })

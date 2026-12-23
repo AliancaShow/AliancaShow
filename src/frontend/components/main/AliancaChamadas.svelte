@@ -3,7 +3,7 @@
     // Escolhe a chamada (chips), preenche os [campos], escolhe o tempo e "Chamar no telão": uma sobreposição com o texto montado entra nas saídas
     // da chamada (utils/aliancaChamadas.ts). "NO AR" com contagem e Tirar. "editar" / "+ Chamada" abrem o editor aqui mesmo.
     // Teclado: os campos são `.edit` (o espaço não passa slide), F1-F5/Ctrl+L passam, o 1o Esc solta o cursor; Enter no último campo chama.
-    import { onDestroy } from "svelte"
+    import { createEventDispatcher, onDestroy } from "svelte"
     import { outputs, overlays } from "../../stores"
     import { abrirChamadaNoEditar, apagarChamada, chamadaEstaNoAr, chamadaNoAr, chamar, garantirChamadasPadrao, listaDeChamadas, salvarChamada, tirarChamada } from "../../utils/aliancaChamadas"
     import { CORES_DA_CAIXA, DURACAO_PADRAO, DURACOES, LIMITE_CAMPO, POSICOES, SEM_CAIXA, camposDoModelo, corDaCaixa, corDoTexto, montarTexto, nomeNovo, prontaParaChamar, restante, rotuloDoCampo, saidasDaChamada, type Posicao } from "../../utils/aliancaChamadasLogica"
@@ -54,6 +54,7 @@
         if (tAviso) clearTimeout(tAviso)
         tAviso = setTimeout(() => (aviso = ""), 5000)
     }
+    const dispatch = createEventDispatcher<{ foi: void }>()
     function chamarAgora() {
         if (!atual) return
         if (!pronta)
@@ -68,6 +69,8 @@
         const foi = chamar(atual, v, segundos)
         if (!foi.length) return mostrarAviso("A chamada não entrou: nenhuma saída ligada para ela (veja em editar).")
         aviso = ""
+        // foi ao ar: a janelinha fecha (o botao vira a contagem) e as teclas dos slides voltam a valer
+        dispatch("foi")
     }
     function soltarFoco() {
         const a = document.activeElement as HTMLElement | null
@@ -245,7 +248,7 @@
         flex-shrink: 0;
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 12px;
     }
     .cabeca {
         display: flex;
@@ -268,7 +271,7 @@
         background: none;
         padding: 0;
         font: inherit;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-texto);
         text-decoration: underline;
         cursor: pointer;
@@ -279,33 +282,32 @@
         gap: 4px;
     }
     .chip {
-        height: 24px;
-        padding: 0 10px;
-        border: 1px solid var(--luz-linha);
-        border-radius: 12px;
-        background: transparent;
+        height: 28px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: var(--luz-raio-botao);
+        background: var(--luz-hover);
         color: var(--luz-texto);
         font: inherit;
-        font-size: 11.5px;
+        font-size: 13px;
         cursor: pointer;
     }
     .chip.sel {
         background: var(--luz-texto);
-        border-color: var(--luz-texto);
         color: var(--luz-tinta);
         font-weight: 600;
     }
     .chip.noar:not(.sel) {
-        border-color: var(--luz-vermelho, #e63946);
+        box-shadow: inset 0 0 0 2px var(--luz-vermelho);
     }
     .chip.mais {
-        border-style: dashed;
+        background: transparent;
         color: var(--luz-mudo);
     }
     .campos {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 8px;
     }
     .campo {
         display: grid;
@@ -315,23 +317,24 @@
     }
     .campo span,
     .rot {
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
     }
     input.edit,
     textarea.edit {
         min-width: 0;
         box-sizing: border-box;
-        border: 1px solid var(--luz-borda);
-        border-radius: 6px;
-        background: transparent;
+        border: 0;
+        border-radius: var(--luz-raio-campo);
+        background: var(--luz-entrada);
+        box-shadow: var(--luz-entrada-sombra);
         color: var(--luz-texto);
         font: inherit;
-        font-size: 12px;
+        font-size: 13px;
     }
     input.edit {
-        height: 30px;
-        padding: 0 8px;
+        height: 32px;
+        padding: 0 12px;
     }
     textarea.edit {
         width: 100%;
@@ -341,7 +344,7 @@
     input.edit:focus,
     textarea.edit:focus {
         outline: none;
-        border-color: var(--luz-texto);
+        box-shadow: inset 0 0 0 1px var(--luz-anel);
     }
     .previa {
         position: relative;
@@ -396,21 +399,22 @@
     }
     .dur {
         height: 32px;
-        border: 1px solid var(--luz-borda);
-        border-radius: 6px;
-        background: var(--luz-fundo, transparent);
+        border: 0;
+        border-radius: var(--luz-raio-campo);
+        background: #2b2d31;
+        box-shadow: var(--luz-entrada-sombra);
         color: var(--luz-texto);
         font: inherit;
-        font-size: 12px;
-        padding: 0 4px;
+        font-size: 13px;
+        padding: 0 8px;
     }
     .chamar {
         flex: 1;
         height: 32px;
         border: 0;
-        border-radius: 7px;
-        background: #e63946;
-        color: #fff;
+        border-radius: var(--luz-raio-botao);
+        background: var(--luz-vermelho);
+        color: var(--luz-branco);
         font: inherit;
         font-size: 13px;
         font-weight: 700;
@@ -425,13 +429,13 @@
         align-items: center;
         gap: 8px;
         padding: 5px 8px;
-        border-radius: 7px;
-        background: color-mix(in srgb, #e63946 14%, transparent);
-        box-shadow: inset 0 0 0 1px #e63946;
-        font-size: 11.5px;
+        border-radius: var(--luz-raio-botao);
+        background: color-mix(in srgb, var(--luz-vermelho) 14%, transparent);
+        box-shadow: inset 0 0 0 1px var(--luz-vermelho);
+        font-size: 12px;
     }
     .noar-linha b {
-        color: #e63946;
+        color: var(--luz-vermelho);
         font-size: 10.5px;
     }
     .noar-linha .t {
@@ -480,7 +484,7 @@
         padding: 0 10px;
         border: 0;
         border-radius: 6px;
-        background: #e63946;
+        background: var(--luz-vermelho);
         color: #fff;
         font: inherit;
         font-size: 12px;
@@ -499,13 +503,13 @@
         border-radius: 4px;
         background: #2a9d8f;
         color: #fff;
-        font-size: 11px;
+        font-size: 12px;
     }
     .seg {
         display: flex;
         gap: 2px;
         padding: 2px;
-        border-radius: 7px;
+        border-radius: var(--luz-raio-botao);
         background: var(--luz-campo, rgba(127, 127, 127, 0.15));
     }
     .seg button {
@@ -516,7 +520,7 @@
         background: transparent;
         color: var(--luz-mudo);
         font: inherit;
-        font-size: 11px;
+        font-size: 12px;
         cursor: pointer;
     }
     .seg button.sel {
@@ -552,7 +556,7 @@
         display: flex;
         align-items: center;
         gap: 4px;
-        font-size: 11.5px;
+        font-size: 12px;
         padding: 3px 8px;
         border-radius: 12px;
         border: 1px solid var(--luz-linha);
@@ -562,7 +566,7 @@
     .nota,
     .aviso {
         margin: 0;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
     }
     .aviso {

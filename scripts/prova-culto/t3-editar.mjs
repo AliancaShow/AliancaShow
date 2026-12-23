@@ -40,9 +40,11 @@ try {
     await j.enviar("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
     // preparo: culto aberto, um show com slides, telao ligado (so o store: a janela de saida de verdade poe-se por cima e o CDP nao entrega o quadro)
     await j.ev(`S.activePopup.set(null); T.trocarTela("show","segmentado"); S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a})
-const p=get(S.projects); const alvo=Object.entries(p).find(([k,v])=>(v.shows||[]).some(s=>(s.type===undefined||s.type==="show")))
-S.activeProject.set(alvo[0]); const i=alvo[1].shows.findIndex(s=>(s.type===undefined||s.type==="show"))
-const {loadShows}=await import(U("components/helpers/setShow")); await loadShows([alvo[1].shows[i].id])
+const {loadShows}=await import(U("components/helpers/setShow")); const ehShow=s=>s.type===undefined||s.type==="show"
+// precisa de 3 slides com letra (selos, faixa e botao direito olham o 2o e o 3o)
+const serve=id=>{const s=get(S.showsCache)[id]; const l=s?.layouts?.[s.settings?.activeLayout]?.slides||[]; return l.length>2 && l.slice(0,3).every(x=>(s.slides[x.id]?.items?.[0]?.lines||[]).some(y=>(y.text||[]).some(t=>t.value?.trim())))}
+let alvo=null,i=-1; for(const e of Object.entries(get(S.projects))){await loadShows((e[1].shows||[]).filter(ehShow).map(s=>s.id)); i=(e[1].shows||[]).findIndex(s=>ehShow(s)&&serve(s.id)); if(i>-1){alvo=e;break}}
+S.activeProject.set(alvo[0])
 S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.outputDisplay.set(true); S.activeDrawerTab.set("shows"); await esp(1200); return 1`)
 
     // ---------- F: duplo clique em Mostrar nao abre o editor
@@ -56,7 +58,10 @@ S.activeShow.set({id:alvo[1].shows[i].id,index:i,type:"show"}); S.outputDisplay.
     await j.ev(`S.activeEdit.set({type:"show",slide:0,items:[],showId:get(S.activeShow).id}); await esp(600); return 1`)
     ok("A1 a tela e Editar", (await dom(`get(T.tela)`)) === "editar")
     ok("A2 coluna da esquerda tem EDITANDO, seletor e miniaturas", await dom(`!!document.querySelector('[data-acao=editando-seletor]') && document.querySelectorAll('[data-acao=editando-slides] .slide').length>1`))
-    ok("A3 a biblioteca segue por baixo, de ponta a ponta", await dom(`(()=>{const b=document.querySelector('[data-regiao=biblioteca]').getBoundingClientRect(),e=document.querySelector('[data-regiao=roteiro]').getBoundingClientRect(),d=document.querySelector('[data-regiao=no-ar]').getBoundingClientRect();return b.left<=e.left+1 && b.bottom>e.bottom && b.right<=d.left})()`))
+    ok("A3a a biblioteca comeca fechada em Editar", await dom(`!document.querySelector('[data-regiao=biblioteca]')`))
+    await clique(`document.querySelector('[data-acao=editar-biblioteca]')`)
+    await esperar(500)
+    ok("A3 a biblioteca aberta fica por baixo, de ponta a ponta", await dom(`(()=>{const b=document.querySelector('[data-regiao=biblioteca]').getBoundingClientRect(),e=document.querySelector('[data-regiao=roteiro]').getBoundingClientRect(),d=document.querySelector('[data-regiao=no-ar]').getBoundingClientRect();return b.left<=e.left+1 && b.bottom>e.bottom && b.right<=d.left})()`))
     ok("A4 cabecalho do centro: vistas e zoom; nenhum painel flutuante do zoom", await dom(`!!document.querySelector('[data-acao=editar-vistas]') && !!document.querySelector('[data-acao=editar-zoom]')`))
     ok("A5 sem faixa de pendencia num slide fora do ar", await dom(`!document.querySelector('[data-acao=editar-pendencia]')`))
     ok("A6 propriedades a direita", await dom(`!!document.querySelector('[data-acao=editar-ferramentas]')`))
@@ -128,7 +133,7 @@ O.setOutput("slide",{id,layout,index:1,line:0}); await esp(900); S.activeEdit.se
     await j.ev(`S.activeDrawerTab.set("shows"); await esp(1200); return 1`)
     const linhas = await dom(`[...document.querySelectorAll('[data-regiao=biblioteca] .context')].map(e=>e.className+"|"+e.innerText.trim().slice(0,30)).slice(0,8).join(" ;; ")`)
     console.log("   linhas:", linhas)
-    const alvoLinha = await j.ev(`const ids=get(S.projects)[get(S.activeProject)].shows.map(s=>s.id); const outro=Object.keys(get(S.shows)).find(id=>!ids.includes(id)); return outro||null`)
+    const alvoLinha = await j.ev(`const ids=get(S.projects)[get(S.activeProject)].shows.map(s=>s.id); const vistas=[...document.querySelectorAll('[data-regiao=biblioteca] .context.linha')].map(e=>(e.innerText||"").split(String.fromCharCode(10))[0].trim()); const outro=Object.keys(get(S.shows)).find(id=>!ids.includes(id)&&vistas.includes(get(S.shows)[id].name)); return outro||null`)
     ok("D0 ha um show fora do roteiro no perfil de teste", !!alvoLinha, String(alvoLinha))
     if (alvoLinha) {
         const nome = await dom(`get(S.shows)[${JSON.stringify(alvoLinha)}].name`)

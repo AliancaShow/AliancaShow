@@ -1,238 +1,281 @@
-// Configuracoes (C4, cabine 18/nov): foto das lojas de configuracao, contagem de alteracoes nao salvas e Descartar.
-// A logica pura mora em aliancaConfigRascunhoLogica.ts; aqui so ha o que fala com as lojas do app.
-//
-// O que o rascunho cobre: tudo que as paginas de Configuracoes escrevem em loja de CONFIGURACAO (lista em lojasDeConfiguracao) e, por saida, as chaves de
-// papel (CHAVES_DE_SAIDA). Fora, de proposito e dito na propria tela: criar/apagar saida, ligar/desligar saida/janela/NDI/RTMP/WebRTC/Blackmagic, mover de tela
-// (valem na hora); `dataPath` (mover a pasta de dados mexe em arquivos no disco: nao ha como "desmover"); login de nuvem/Drive/OBS/provedores (conexao viva).
-// A foto nasce UMA vez, ao abrir Configuracoes pela primeira vez, e so e renovada ao Salvar (o botao) ou ao Descartar: reabrir a pagina e o autosave nao a zeram.
-// Leva B (I3): so conta (e so o Descartar desfaz) o que a PAGINA mexeu: o caminho cuja loja mudou ate 400 ms depois de um gesto no painel
-// (marcarGestoNaPagina, AliancaCorpoPagina). O que muda sozinho, com a pagina aberta ou fechada, entra na foto.
+// Configuracoes (leva 44): "Voltar como estava". Cada ajuste vale na hora e vai ao disco sozinho (aliancaSalvarLogo); nao ha Salvar nem
+// Descartar. Ao ABRIR a pagina uma foto nova e tirada (copia); so conta o que a pagina mexeu: o caminho da LISTA (aliancaConfigRascunhoLogica)
+// cuja loja mudou ate 400 ms depois de um gesto na pagina ou numa janela que ela abriu. O que muda sozinho (Sirvo, migracoes, a pilula do
+// topo) entra na foto e nunca e desfeito.
+// O Visual volta pelo aplicador (quem chama passa a funcao: importar o aplicador daqui faria um ciclo). O som volta ligacao por ligacao.
 import { get, writable, type Writable } from "svelte/store"
-import { OUTPUT } from "../../types/Channels"
+import { NDI, OUTPUT } from "../../types/Channels"
 import { Main } from "../../types/IPC/Main"
-import { clone } from "../components/helpers/array"
-import { refreshOut } from "../components/helpers/output"
+import type { AudioRoutingConfig } from "../../types/AudioRouting"
 import { sendMain } from "../IPC/main"
-import { alertUpdates, audioChannelsData, audioEffects, autoOutput, autosave, disabledServers, eqPresets, formatNewShow, fullColors, groupNumbers, labelsDisabled, language, maxConnections, outputs, ports, remotePassword, serverData, slidesOptions, special, splitLines, theme, themes, timeFormat, transitionData } from "../stores"
+import { audioChannelsData, audioRouting, autoOutput, autosave, companion, disabledServers, fullColors, labelsDisabled, language, maxConnections, obsData, outputs, ports, profiles, remotePassword, serverData, special, timeFormat, transitionData } from "../stores"
 import { falhaAlta } from "./aliancaFalha"
-import { aceitarCaminho, caminhosMudados, coberto, contarTocados, eDaPagina, filtroDeSaidas, juntarCaminhos, lojaDescartada, renovarForaDosTocados, restaurarSaidas, tocadosDiferentes, vistaDasSaidas, type Caminho, type Foto } from "./aliancaConfigRascunhoLogica"
+import { aceitarCaminho, aindaDiferentes, caminhosMudados, CHAVES_DA_TRAVA, copiar, eDaPagina, juntarCaminhos, LISTA, naLista, porNoCaminho, restaurarSaidas, trocaDePapel, valorNoCaminho, vistaDasSaidas, visuaisDeVolta, type Caminho, type Foto } from "./aliancaConfigRascunhoLogica"
+import { desfazerDiferenca, semDiferenca, somarDiferenca, vaziaADiferenca, type DiferencaDoSom } from "./aliancaConfigSomLogica"
 import { setLanguage } from "./language"
 import { send } from "./request"
-import { getSyncedSettings } from "./save"
-import { updateThemeValues } from "./updateSettings"
 
-/** quantas alteracoes nao salvas ha (alimenta o cabecalho de Configuracoes) */
+/** quantos ajustes a pagina mudou desde que abriu (0 = o botao nao aparece) */
 export const alteracoesNaoSalvas: Writable<number> = writable(0)
 
-function lojasDeConfiguracao(): { [nome: string]: Writable<any> } {
-    return {
-        ...getSyncedSettings(),
-        language,
-        timeFormat,
-        labelsDisabled,
-        groupNumbers,
-        fullColors,
-        formatNewShow,
-        splitLines,
-        autosave,
-        autoOutput,
-        alertUpdates,
-        ports,
-        maxConnections,
-        disabledServers,
-        remotePassword,
-        serverData,
-        audioChannelsData,
-        audioEffects,
-        eqPresets,
-        transitionData,
-        slidesOptions,
-        special,
-        theme,
-        themes
-    }
+const LOJAS: { [nome: string]: Writable<any> } = {
+    language,
+    timeFormat,
+    labelsDisabled,
+    fullColors,
+    transitionData,
+    autosave,
+    autoOutput,
+    ports,
+    maxConnections,
+    disabledServers,
+    remotePassword,
+    serverData,
+    companion,
+    obsData,
+    audioChannelsData,
+    profiles,
+    special
 }
 
+/** copia do estado de agora: so o que esta na LISTA */
 function lerAgora(): Foto {
     const f: Foto = {}
-    for (const [nome, loja] of Object.entries(lojasDeConfiguracao())) f[nome] = clone(get(loja))
+    for (const [nome, loja] of Object.entries(LOJAS)) {
+        const v = get(loja)
+        const chaves = LISTA[nome]
+        f[nome] = chaves === true ? copiar(v) : Object.fromEntries((chaves as readonly string[]).filter((k) => v?.[k] !== undefined).map((k) => [k, copiar(v[k])]))
+    }
     f.outputs = vistaDasSaidas(get(outputs))
     return f
 }
 
 let foto: Foto = {}
-let temFoto = false
+let ultimaLeitura: Foto = {}
+let tocados: Caminho[] = []
+let aberta = false
+let ultimoGesto = -Infinity
+const notificadas = new Map<string, number>()
 let paradas: (() => void)[] = []
 let agenda: ReturnType<typeof setTimeout> | null = null
 let ultimaVistaDeSaidas = ""
-// leva B (I3)
-let tocados: Caminho[] = []
-let ultimaLeitura: Foto = {}
-const notificadas = new Map<string, number>()
-let ultimoGesto = -Infinity
+let ultimoSom: AudioRoutingConfig | null = null
+let som: DiferencaDoSom = semDiferenca()
+let idsDaAbertura = new Set<string>()
 
-/** um gesto dentro do painel de Configuracoes (input/change/click/keydown/pointerup): o que mudar ate 400 ms depois e da pagina */
+/** um gesto na pagina (ou numa janela que ela abriu): o que mudar ate 400 ms depois e dela */
 export function marcarGestoNaPagina() {
     ultimoGesto = Date.now()
 }
 
+/** decide de quem e cada mudanca: da pagina (conta e volta) ou de fora (entra na foto) */
+function separar(caminhos: Caminho[], agora: Foto, daPagina: (c: Caminho) => boolean) {
+    for (const c of caminhos) {
+        const minha = daPagina(c) && !trocaDePapel(c, foto, agora)
+        if (minha) tocados = juntarCaminhos(tocados, [c])
+        else if (!tocados.some((t) => t.join("\u0001") === c.join("\u0001")) || trocaDePapel(c, foto, agora)) aceitarCaminho(foto, agora, c)
+    }
+}
+function publicar(agora: Foto) {
+    const n = aindaDiferentes(foto, agora, tocados).length + (vaziaADiferenca(som) ? 0 : 1)
+    alteracoesNaoSalvas.set(n)
+    return n
+}
 function recontar() {
     if (agenda) clearTimeout(agenda)
     agenda = null
     const agora = lerAgora()
-    if (paradas.length) {
-        for (const c of caminhosMudados(ultimaLeitura, agora, Object.keys(foto))) {
-            if (eDaPagina(notificadas.get(c[0]), ultimoGesto) || coberto(c, tocados)) tocados = juntarCaminhos(tocados, [c])
-            else aceitarCaminho(foto, agora, c)
+    if (aberta) {
+        separar(caminhosMudados(ultimaLeitura, agora), agora, (c) => eDaPagina(notificadas.get(c[0]), ultimoGesto))
+        // saida criada com a pagina aberta: a partir de agora ela tem foto propria
+        for (const id of Object.keys(agora.outputs)) if (!foto.outputs[id]) foto.outputs[id] = copiar(agora.outputs[id])
+        if (notificadas.has("audioRouting")) {
+            const s = copiar(get(audioRouting))
+            if (eDaPagina(notificadas.get("audioRouting"), ultimoGesto)) som = somarDiferenca(som, ultimoSom, s)
+            ultimoSom = s
         }
         ultimaLeitura = agora
         notificadas.clear()
     }
-    const n = contarTocados(foto, agora, tocados)
-    alteracoesNaoSalvas.set(n)
-    return n
+    return publicar(agora)
 }
-function pedirRecontagem() {
-    if (agenda) return
-    agenda = setTimeout(recontar, 150)
+function mudouA(nome: string) {
+    // dentro da janela de um gesto a primeira notificacao vence (uma segunda, tardia, nao tira a mudanca da pagina)
+    const agora = Date.now()
+    const antes = notificadas.get(nome)
+    if (antes === undefined || !eDaPagina(antes, ultimoGesto)) notificadas.set(nome, agora)
+    if (!agenda) agenda = setTimeout(recontar, 150)
 }
 
-/**
- * cabine-5: uma loja mudada FORA de Configuracoes, por algo que se grava sozinho (a migracao da biblioteca de midia mexe em `mediaTags`),
- * entra na foto: nao e "alteracao nao salva" e o Descartar nao pode desfaze-la. So com Configuracoes fechada (quem chama confere).
- */
+/** uma loja mudada por algo que se grava sozinho. Com a pagina fechada nao ha foto; fora da LISTA nunca volta */
 export function aceitarNaFoto(nome: string) {
-    if (!temFoto) return
-    const loja = lojasDeConfiguracao()[nome]
-    if (!loja) return falhaAlta("config-rascunho", `aceitarNaFoto: loja desconhecida "${nome}"`)
-    foto[nome] = clone(get(loja))
+    if (!aberta || !LISTA[nome]) return
+    const agora = lerAgora()
+    foto[nome] = copiar(agora[nome])
+    ultimaLeitura[nome] = copiar(agora[nome])
 }
 
 /**
- * cabine 6 (Visual, V1): o Visual vale na hora, inclusive com Configuracoes aberta. Cada caminho escrito por ele ([loja, chave, ...], ex.
- * ["styles", id, "template"], ["outputs", id, "stageOutput"], ["special", "aliancaVisuais"]) entra na foto: nao conta como "nao salvo" e o
- * Descartar nao o desfaz. So o caminho: o resto da loja continua no rascunho.
+ * caminhos escritos por quem vale na hora (o Visual, a tela principal, Chamadas). Se veio de um gesto NESTA pagina, e dela e volta; se veio de
+ * fora (a pilula do topo, a migracao), entra na foto. O que nao esta na LISTA (ex.: `styles`, resultado do Visual) nao entra em lugar nenhum.
  */
 export function aceitarCaminhosNaFoto(caminhos: string[][]) {
-    if (!temFoto) return
-    const todas = lojasDeConfiguracao()
-    const agora: Foto = {}
-    for (const c of caminhos) {
-        const loja = c[0]
-        if (loja in agora) continue
-        if (loja === "outputs") agora.outputs = vistaDasSaidas(get(outputs))
-        else if (todas[loja]) agora[loja] = get(todas[loja])
-        else return falhaAlta("config-rascunho", `aceitarCaminhosNaFoto: loja desconhecida "${loja}"`)
-    }
-    for (const c of caminhos) aceitarCaminho(foto, agora, c)
-    // o Visual vale na hora: o caminho que ele escreveu nao e da pagina, mesmo que tenha vindo logo depois de um clique no painel
-    if (paradas.length) {
-        recontar()
-        tocados = tocadosDiferentes(foto, lerAgora(), tocados)
-        alteracoesNaoSalvas.set(contarTocados(foto, lerAgora(), tocados))
-    }
-}
-
-/** tira a foto do estado de agora (a primeira vez que Configuracoes abre, e depois de cada Salvar confirmado ou Descartar que desfez tudo) */
-export function tirarFoto(f: Foto = lerAgora()) {
-    foto = f
-    temFoto = true
-    // o que ficou igual a foto deixa de ser tocado (o Salvar guarda a foto do clique: o que mudou depois segue contando)
+    if (!aberta) return
+    const meus = caminhos.filter(naLista)
+    if (!meus.length) return
     const agora = lerAgora()
-    tocados = tocadosDiferentes(foto, agora, tocados)
-    alteracoesNaoSalvas.set(contarTocados(foto, agora, tocados))
+    separar(
+        meus.filter((c) => caminhosMudados(ultimaLeitura, agora).some((m) => m.join("\u0001") === c.join("\u0001"))),
+        agora,
+        () => eDaPagina(Date.now(), ultimoGesto)
+    )
+    for (const c of meus) aceitarCaminho(ultimaLeitura, agora, c)
+    publicar(agora)
 }
 
-/** o estado de agora, para ser a foto SE o Salvar confirmar (o que estava no disco e o do momento do clique, nao o da confirmacao) */
-export function fotoParaSalvar(): Foto {
-    return lerAgora()
-}
-
-/** comeca a contar (a pagina abriu). Reabrir NAO renova a foto: so a primeira abertura (ou depois de um Salvar/Descartar) a tira. */
+/** a pagina abriu: foto nova, nada mexido */
 export function iniciarRascunho() {
     pararRascunho()
-    // leva B (I3): reabrir nao renova a foto inteira, mas o que mudou FORA da pagina (nao tocado) entra nela
-    if (!temFoto) tirarFoto()
-    else renovarForaDosTocados(foto, lerAgora(), tocados)
+    foto = lerAgora()
     ultimaLeitura = lerAgora()
-    notificadas.clear()
-    ultimaVistaDeSaidas = JSON.stringify(vistaDasSaidas(get(outputs)))
-    paradas = Object.entries(lojasDeConfiguracao()).map(([nome, loja]) => {
+    tocados = []
+    som = semDiferenca()
+    ultimoSom = copiar(get(audioRouting))
+    ultimaVistaDeSaidas = JSON.stringify(foto.outputs)
+    idsDaAbertura = new Set(Object.keys(foto.outputs))
+    aberta = true
+    const ouvir = (loja: Writable<any>, aoMudar: (v: any) => void) => {
         let primeira = true
-        return loja.subscribe(() => {
-            if (primeira) return (primeira = false)
-            notificadas.set(nome, Date.now())
-            pedirRecontagem()
-        })
+        paradas.push(loja.subscribe((v) => (primeira ? void (primeira = false) : aoMudar(v))))
+    }
+    for (const [nome, loja] of Object.entries(LOJAS)) ouvir(loja, () => mudouA(nome))
+    ouvir(audioRouting, () => mudouA("audioRouting"))
+    // `outputs` muda a cada slide que vai ao ar: so contar quando a vista reduzida mudou
+    ouvir(outputs, (o) => {
+        const v = JSON.stringify(vistaDasSaidas(o))
+        if (v === ultimaVistaDeSaidas) return
+        ultimaVistaDeSaidas = v
+        mudouA("outputs")
     })
-    // `outputs` muda a cada slide que vai ao ar: so recontar quando a vista reduzida (as chaves de papel) mudou
-    let primeiraSaida = true
-    paradas.push(
-        outputs.subscribe((o) => {
-            if (primeiraSaida) return (primeiraSaida = false)
-            const v = JSON.stringify(vistaDasSaidas(o))
-            if (v === ultimaVistaDeSaidas) return
-            ultimaVistaDeSaidas = v
-            notificadas.set("outputs", Date.now())
-            pedirRecontagem()
-        })
-    )
-    recontar()
+    alteracoesNaoSalvas.set(0)
 }
 
 export function pararRascunho() {
-    // a recontagem pendente roda antes de soltar: o que a pagina mexeu nos ultimos 150 ms nao pode virar "de fora" ao reabrir
-    if (paradas.length && agenda) recontar()
     paradas.forEach((p) => p())
     paradas = []
     if (agenda) clearTimeout(agenda)
     agenda = null
     notificadas.clear()
     ultimoGesto = -Infinity
+    aberta = false
+    alteracoesNaoSalvas.set(0)
 }
 
-const mudou = (nomes: string[], ...lojas: string[]) => lojas.some((l) => nomes.includes(l))
+export type Voltar = {
+    /** repoe a lista de Visuais e o que vale, pelo aplicador (que escreve estilo e retorno) */
+    visual: (lista: any, ativo: string | undefined) => void
+    /** a tela esta no ar e travada? as chaves do bloco Saida dela ficam como estao */
+    travada: (saida: string) => boolean
+    /** refaz o relogio do salvar sozinho e o Remote Clicker (importa-los daqui puxaria o Firebase para dentro do aplicador do Visual) */
+    relogioDeSalvar: () => void
+    clicker: (ligado: boolean) => void
+}
 
 /**
- * devolve cada loja mudada ao que a foto guardou E refaz o efeito que a aba faria (idioma, tema, servidores, Companion, estilo e sempre-no-topo da saida).
- * Devolve quantas lojas voltaram e quantas alteracoes seguem pendentes (se alguma nao pode ser desfeita, a foto fica e o aviso diz isso).
+ * devolve o que a pagina mudou ao que era quando ela abriu E refaz o efeito que o controle faria. `presos` = quantos nao voltaram porque a
+ * tela esta no ar e travada.
  */
-export function descartarAlteracoes(): { desfeitas: number; restantes: number } {
-    // o que a pagina mexeu nos ultimos 150 ms entra antes (a recontagem e adiada)
-    if (paradas.length) recontar()
+export function voltarComoEstava({ visual, travada, relogioDeSalvar, clicker }: Voltar): { voltaram: number; presos: number } {
+    if (!aberta) return { voltaram: 0, presos: 0 }
+    recontar()
     const agora = lerAgora()
-    // leva B (I3): so as lojas com caminho TOCADO e diferente; dentro delas, so os caminhos tocados voltam
-    const validos = tocadosDiferentes(foto, agora, tocados)
-    const mudadas = [...new Set(validos.map((c) => c[0]))]
-    const todas = lojasDeConfiguracao()
-    let efeitosDeSaida = { estilo: false, sempreNoTopo: [] as { id: string; valor: boolean }[] }
-    for (const nome of mudadas) {
-        if (nome === "outputs") {
+    const todos = aindaDiferentes(foto, agora, tocados)
+    const presos = todos.filter((c) => c[0] === "outputs" && CHAVES_DA_TRAVA.includes(c[2]) && travada(c[1]))
+    const voltam = todos.filter((c) => !presos.includes(c))
+    const mexeu = (loja: string, chave?: string) => voltam.some((c) => c[0] === loja && (!chave || c[1] === chave))
+    const doVisual = (c: Caminho) => c[0] === "special" && (c[1] === "aliancaVisuais" || c[1] === "aliancaVisualAtivo")
+    const erros: unknown[] = []
+    const tentar = (f: () => void) => {
+        try {
+            f()
+        } catch (e) {
+            erros.push(e)
+        }
+    }
+
+    for (const [nome, loja] of Object.entries(LOJAS)) {
+        const meus = voltam.filter((c) => c[0] === nome && !doVisual(c))
+        if (!meus.length) continue
+        tentar(() => {
+            if (nome === "language") return void setLanguage(foto.language)
+            const alvo: Foto = { [nome]: copiar(get(loja)) }
+            for (const c of meus) porNoCaminho(alvo, c, valorNoCaminho(foto, c))
+            loja.set(alvo[nome])
+        })
+    }
+    const deSaida = voltam.filter((c) => c[0] === "outputs")
+    if (deSaida.length)
+        tentar(() => {
+            let efeitos: ReturnType<typeof restaurarSaidas> = {
+                porCima: [],
+                ndi: []
+            }
             outputs.update((a: any) => {
-                efeitosDeSaida = restaurarSaidas(a, foto.outputs || {}, filtroDeSaidas(validos))
+                efeitos = restaurarSaidas(a, foto.outputs, deSaida)
                 return a
             })
-        } else if (nome === "language") setLanguage(foto.language)
-        else if (todas[nome]) todas[nome].set(clone(lojaDescartada(foto, agora, nome, validos)))
-    }
-    // efeitos que as abas disparam ao mudar (a loja sozinha nao os refaz)
-    if (efeitosDeSaida.estilo) setTimeout(refreshOut)
-    for (const { id, valor } of efeitosDeSaida.sempreNoTopo) if (get(outputs)[id]?.enabled) send(OUTPUT, ["SET_VALUE"], { id, key: "alwaysOnTop", value: valor })
-    if (mudou(mudadas, "theme", "themes")) updateThemeValues((get(themes) as any)[get(theme)] || (get(themes) as any).default)
-    if (mudou(mudadas, "disabledServers", "ports", "maxConnections", "serverData")) sendMain(Main.START, { ports: get(ports), max: get(maxConnections), disabled: get(disabledServers), data: get(serverData) })
-    if (mudou(mudadas, "companion")) {
-        if (get(todas.companion)?.enabled) sendMain(Main.WEBSOCKET_START, get(ports).companion)
-        else sendMain(Main.WEBSOCKET_STOP)
-    }
-    // as escritas do proprio Descartar nao viram tocado novo
-    ultimaLeitura = lerAgora()
+            const o: any = get(outputs)
+            for (const { id, valor } of efeitos.porCima) if (o[id]?.enabled) send(OUTPUT, ["SET_VALUE"], { id, key: "alwaysOnTop", value: valor })
+            for (const id of efeitos.ndi) send(NDI, ["NDI_DATA"], { id, ...(o[id]?.ndiData || {}) })
+        })
+    // por ultimo o Visual: o aplicador compoe o estilo com a Tela ja devolvida. Sempre que algo de tela voltou, para o estilo acompanhar
+    if (voltam.some(doVisual) || deSaida.length)
+        tentar(() => {
+            const sp: any = get(special)
+            const v = visuaisDeVolta(foto.special.aliancaVisuais, sp?.aliancaVisuais, foto.special.aliancaVisualAtivo, sp?.aliancaVisualAtivo)
+            visual(v.lista, v.ativo)
+        })
+    const doSom = !vaziaADiferenca(som)
+    if (doSom)
+        tentar(() => {
+            const s = get(audioRouting)
+            if (s) audioRouting.set(desfazerDiferenca(s, som, (id) => !idsDaAbertura.has(id)))
+        })
+
+    // efeitos que os controles disparam ao mudar (a loja sozinha nao os refaz)
+    if (mexeu("autosave")) tentar(relogioDeSalvar)
+    if (mexeu("special", "rtmpEncoder"))
+        tentar(() =>
+            sendMain(Main.SET_RTMP_ENCODER, {
+                encoder: get(special).rtmpEncoder || "auto"
+            })
+        )
+    if (mexeu("special", "remoteController")) tentar(() => clicker(!!get(special).remoteController))
+    if (mexeu("disabledServers") || mexeu("ports") || mexeu("maxConnections") || mexeu("serverData"))
+        tentar(() =>
+            sendMain(Main.START, {
+                ports: get(ports),
+                max: get(maxConnections),
+                disabled: get(disabledServers),
+                data: get(serverData)
+            })
+        )
+    if (mexeu("companion") || (mexeu("ports", "companion") && get(companion)?.enabled)) tentar(() => (get(companion)?.enabled ? sendMain(Main.WEBSOCKET_START, get(ports).companion) : sendMain(Main.WEBSOCKET_STOP)))
+
+    // o que foi escrito agora nao e mudanca nova
     notificadas.clear()
     if (agenda) clearTimeout(agenda)
     agenda = null
-    const restantes = recontar()
-    if (!restantes) {
-        tocados = []
-        tirarFoto()
+    som = semDiferenca()
+    ultimoSom = copiar(get(audioRouting))
+    ultimaLeitura = lerAgora()
+    ultimaVistaDeSaidas = JSON.stringify(ultimaLeitura.outputs)
+    ultimoGesto = -Infinity
+    tocados = aindaDiferentes(foto, ultimaLeitura, tocados)
+    publicar(ultimaLeitura)
+    for (const e of erros) falhaAlta("config-voltar", e)
+    return {
+        voltaram: voltam.length + (doSom ? 1 : 0) - erros.length,
+        presos: presos.length
     }
-    return { desfeitas: mudadas.length, restantes }
 }

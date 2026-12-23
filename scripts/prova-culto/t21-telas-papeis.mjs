@@ -27,16 +27,20 @@ const guardado = await j.ev(`return JSON.stringify({o:get(S.outputs), p:get(S.sp
 try {
     // A
     await j.ev(`T.trocarTela("settings","menu-app"); S.settingsTab.set("display_settings"); await esp(1500); return 1`)
-    ok("A a pagina chama Telas", (await j.ev(`return document.querySelector('[data-acao="pagina-cabecalho"]')?.innerText||""`)).length > 0 && (await j.ev(`return !!document.querySelector('[data-acao="saida-principal"] select')`)))
-    const opcoes = await j.ev(`return [...document.querySelectorAll('[data-acao="saida-principal"] option')].map(o=>o.value)`)
-    const retornos = await j.ev(`return Object.entries(get(S.outputs)).filter(([,o])=>o.stageOutput).map(([id])=>id)`)
-    ok("A o seletor so lista telas de slides (retorno fora)", opcoes.length > 0 && !opcoes.some((id) => retornos.includes(id)), JSON.stringify({ opcoes, retornos }))
-    if (opcoes.length > 1) {
-        const alvo = opcoes[opcoes.length - 1]
-        await j.ev(`const s=document.querySelector('[data-acao="saida-principal"] select'); s.value=${JSON.stringify(alvo)}; s.dispatchEvent(new Event("change",{bubbles:true})); await esp(500); return 1`)
-        const r = await j.ev(`const A=await import(U("utils/aliancaTransporteLogica")); return {esc:get(S.special).aliancaSaidaPrincipal, princ:A.saidasDasAbas(get(S.outputs), get(S.special).aliancaSaidaPrincipal).principal}`)
-        ok("A escolher grava e a coluna No ar usa a escolhida", r.esc === alvo && r.princ === alvo, JSON.stringify(r))
-    } else ok("A (so uma tela de slides: a escolha e ela)", opcoes.length === 1)
+    ok("A a pagina chama Telas", (await j.ev(`return document.querySelector('[data-acao="pagina-cabecalho"] h1')?.innerText||""`)) === "Telas")
+    const lista = await j.ev(`return Object.entries(get(S.outputs)).map(([id,o])=>({id,retorno:!!o.stageOutput,ligada:o.enabled!==false}))`)
+    const retorno = lista.find((o) => o.retorno)
+    if (retorno) {
+        await j.ev(`S.currentOutputSettings.set(${JSON.stringify(retorno.id)}); await esp(500); return 1`)
+        ok("A o retorno nao oferece ser a tela principal", !(await j.ev(`return !!document.querySelector('[data-acao="saida-principal"]')`)))
+    }
+    const candidata = await j.ev(`const A=await import(U("utils/aliancaTransporteLogica")); const p=A.saidasDasAbas(get(S.outputs), get(S.special).aliancaSaidaPrincipal).principal; return Object.entries(get(S.outputs)).find(([id,o])=>!o.stageOutput&&o.enabled!==false&&id!==p)?.[0]||""`)
+    if (candidata) {
+        await j.ev(`S.currentOutputSettings.set(${JSON.stringify(candidata)}); await esp(500); return 1`)
+        await clicar("Tela principal", `document.querySelector('[data-acao="saida-principal"]')`)
+        const r = await j.ev(`await esp(400); const A=await import(U("utils/aliancaTransporteLogica")); return {esc:get(S.special).aliancaSaidaPrincipal, princ:A.saidasDasAbas(get(S.outputs), get(S.special).aliancaSaidaPrincipal).principal}`)
+        ok("A ligar grava e a coluna No ar usa a escolhida", r.esc === candidata && r.princ === candidata, JSON.stringify(r))
+    }
 
     // B: cria uma tela de teste e troca o papel com clique real
     const nova = await j.ev(`const O=await import(U("components/helpers/output")); const id=O.addOutput(false, "", false, "T21 tela"); await esp(600); S.currentOutputSettings.set(id); await esp(800); return id`)
@@ -50,7 +54,7 @@ try {
         ok("B retorno nunca e a principal", (await j.ev(`const A=await import(U("utils/aliancaTransporteLogica")); return A.saidasDasAbas(get(S.outputs), ${JSON.stringify(nova)}).principal`)) !== nova)
         await clicar("Esta tela mostra: Slides", `document.querySelector('[data-acao="saida-papel"] [data-papel="slides"]')`)
         ok("B voltou a Slides (sem stageOutput)", !(await j.ev(`return get(S.outputs)[${JSON.stringify(nova)}]?.stageOutput`)))
-    } else ok("B sem modelo de retorno: avisa e nao muda", (await j.ev(`return !!document.querySelector('[data-acao="saida-papel-aviso"]')`)) && !(await j.ev(`return get(S.outputs)[${JSON.stringify(nova)}]?.stageOutput`)))
+    } else ok("B sem modelo de retorno: avisa e nao muda", (await j.ev(`return /modelo do palco/.test(document.querySelector('[data-acao="saida-papel"] small')?.innerText||"")`)) && !(await j.ev(`return get(S.outputs)[${JSON.stringify(nova)}]?.stageOutput`)))
     await j.ev(`const O=await import(U("components/helpers/output")); S.outputs.update(a=>{delete a[${JSON.stringify(nova)}]; return a}); await esp(400); return 1`)
 
     // C

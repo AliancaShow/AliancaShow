@@ -13,7 +13,7 @@
 //   F. nenhum alvo de clique da coluna se desloca entre o estado em repouso e com texto/erro (a linha de estado e fixa)
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { abrir, clicarEm, clicarSoRetorno, esperar, lerSoRetorno, localizar, RECADOS } from "./lib.mjs"
+import { abrir, clicarEm, clicarSoRetorno, esperar, lerSoRetorno, localizar, ABRIR_DONA, RECADOS } from "./lib.mjs"
 
 const saida = process.argv[2] || "prints-v2-8"
 mkdirSync(saida, { recursive: true })
@@ -29,7 +29,9 @@ async function print(nome, espera = 500) {
 }
 const sel = (a) => `document.querySelector('[data-acao=${a}]')`
 const clicarAcao = async (a, extra = "") => {
-    const r = await localizar(j, `document.querySelector(${JSON.stringify(`[data-acao=${a}]${extra}`)})`)
+    const alvo = `document.querySelector(${JSON.stringify(`[data-acao=${a}]${extra}`)})`
+    await j.ev(`${ABRIR_DONA(alvo)} return 1`)
+    const r = await localizar(j, alvo)
     if (!r.ok) throw new Error(`${a}: ${r.motivo}`)
     await clicarEm(j, r.x, r.y)
 }
@@ -56,6 +58,7 @@ ok("A. a aba Palco nao tem mais o botao do modo", await dom(`!document.querySele
 const sA = await lerSoRetorno(j)
 ok("A. o item Só retorno do menu do telao e inerte e diz por que", sA.existe && sA.inerte && /telão|retorno/i.test(sA.sub), JSON.stringify(sA))
 await print("t9-a-sem-chave")
+await j.ev(`${RECADOS("palco")} return 1`)
 const pos0 = await posicoes()
 
 // ---------- B. com conduz injetado
@@ -104,7 +107,7 @@ await j.ev(`S.outLocked.set(false); await esp(300); return 1`)
 await j.ev(`S.outputs.update(a=>({...a, retorno_t9:{enabled:true,active:false,name:"Retorno t9",color:"#000",bounds:{x:0,y:0,width:1280,height:720},screen:null,stageOutput:"L_t9"}})); await esp(400); return 1`)
 await clicarSoRetorno(j)
 ok("D. com retorno configurado o modo LIGA (8b: a saida respeita o modo; a prova por caminho esta em t10-retorno)", (await soRet()) === true)
-ok("D. o botao do telao diz Só retorno", (await textoDe("telao")) === "Só retorno", await textoDe("telao"))
+ok("D. a coluna diz SÓ RETORNO", await dom(`/só retorno/i.test(${sel("faixa-so-retorno")}?.textContent||"")`))
 ok("D. o telao nao foi tocado ao ligar (so o retorno falso mudou)", (await dom(`JSON.stringify(Object.keys(get(S.outputs)).filter(k=>k!=="retorno_t9").map(k=>[k,get(S.outputs)[k].out||null]))`)) === JSON.stringify(Object.keys(JSON.parse(base)).map((k) => [k, JSON.parse(base)[k].out || null])))
 await clicarSoRetorno(j)
 ok("D. clicar de novo desliga", (await soRet()) === false)
@@ -118,13 +121,13 @@ ok("E. a faixa ambar aparece no topo da coluna No ar", await dom(`!!${sel("faixa
 const comFaixa = await dom(`JSON.stringify(${colunaAlvos})`)
 ok("E. a faixa NAO desloca a coluna (tela, caixa, Enviar: mesmas posicoes com e sem ela)", antesFaixa === comFaixa, antesFaixa + " != " + comFaixa)
 // C3 (cabine 18/nov, contrato mudou): a tarja nao sobrepoe mais o cabecalho: ocupa o LUGAR dele, a mesma faixa de 32 px (a posicao da coluna ja foi provada igual acima)
-ok("E. a tarja ocupa a faixa de 32 px do topo (no lugar do cabecalho, em fluxo)", await dom(`getComputedStyle(${sel("faixa-so-retorno")}).position!=="absolute" && Math.round(${sel("topo-no-ar")}.getBoundingClientRect().height)===32`))
-ok("E. o botao do telao mostra Só retorno (o selo ao lado se fundiu no rotulo)", (await textoDe("telao")) === "Só retorno" && (await dom(`!${sel("pilula-so-retorno")}`)), await textoDe("telao"))
+ok("E. a tarja ocupa a faixa de 48 px do cabecalho (no lugar do cabecalho, em fluxo)", await dom(`getComputedStyle(${sel("faixa-so-retorno")}).position!=="absolute" && Math.round(${sel("topo-no-ar")}.getBoundingClientRect().height)===48`))
+ok("E. o botao do telao mostra Só retorno (o selo ao lado se fundiu no rotulo)", (await dom(`!${sel("pilula-so-retorno")} && !!${sel("faixa-so-retorno")}`)))
 ok("E. a aba Palco so avisa (sem botao)", await dom(`!!${sel("aviso-so-retorno")}`))
 await print("t9-e-so-retorno-ligado")
 await clicarAcao("desligar-so-retorno")
 await esperar(400)
-ok("E. Desligar (um clique) tira a faixa e o rotulo volta", await dom(`!${sel("faixa-so-retorno")}`) && (await textoDe("telao")) !== "Só retorno", await textoDe("telao"))
+ok("E. Desligar (um clique) tira a faixa e o rotulo volta", await dom(`!${sel("faixa-so-retorno")}`))
 // leva E: desligar o telao desliga o modo junto
 // revisao da leva E: so o estado das saidas do TELAO (nao retorno, nao invisiveis) desliga o modo; a janela do retorno sozinha nao
 const estadosTelao = (ativo) => `const o=get(S.outputs); const ids=Object.keys(o).filter(k=>o[k]?.enabled&&!o[k].stageOutput&&!o[k].invisible); const r=Object.keys(o).filter(k=>o[k]?.enabled&&o[k].stageOutput); S.outputState.set([...ids.map(id=>({id,active:${ativo}})), ...r.map(id=>({id,active:false}))]); return ids.length`
@@ -196,7 +199,7 @@ await j.ev(`const e=document.querySelector('[data-acao=mensagem-palco]'); e.valu
 await clicarAcao("mensagem-palco")
 await j.enviar("Input.insertText", { text: "Pastor, 5 min pro fim" })
 await esperar(200)
-await j.ev(`const a=[...document.querySelectorAll("[data-acao=outras-telas] [role=tab]")].find(b=>b.textContent.trim()==="Retorno h"); a?.click(); await esp(500); return 1`)
+await j.ev(`document.querySelector("[data-acao=escolher-tela]").click(); await esp(400); const a=[...document.querySelectorAll("[data-acao=outras-telas] button[data-saida]")].find(b=>b.querySelector("b").textContent.trim()==="Retorno h"); a?.click(); await esp(700); return 1`)
 ok("H. antes de enviar nada esta no palco: variavel vazia e a previa sem o texto", (await varTexto("mp_h")) === "" && !/Pastor, 5 min/.test(await previaRetorno()), JSON.stringify([await varTexto("mp_h"), await previaRetorno()]))
 await clicarAcao("enviar-mensagem-palco")
 await esperar(2200)

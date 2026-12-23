@@ -4,6 +4,7 @@ import type { LayoutRef, OutSlide } from "../../types/Show"
 
 export type FotoDoSlide = {
     slideId: string // id do slide no momento do envio (a posicao no layout pode andar depois)
+    slideIdsAntes?: string[] // os ids que a foto ja teve, do mais antigo ao mais novo: juntar slides troca o id, e o Ctrl+Z traz o slide de volta
     ocorrencia?: number // a n-esima vez (de 0) que o slideId aparece no layout no momento do envio (refrao repetido)
     index: number // posicao no layout no momento do envio
     slide: any // o slide inteiro (items, settings, customDynamicValues...)
@@ -31,7 +32,7 @@ export function podeTerFoto(data: any): boolean {
  */
 export function mesmoSlideDaFoto(atual: OutSlide | null | undefined, novo: any, layoutRef: LayoutRef[]): boolean {
     if (!atual?.foto || atual.id !== novo?.id || atual.layout !== novo?.layout || atual.index !== novo?.index) return false
-    return layoutRef[novo.index]?.id === atual.foto.slideId
+    return layoutRef[novo.index]?.id === idDaFoto(atual.foto, layoutRef)
 }
 
 /**
@@ -39,25 +40,26 @@ export function mesmoSlideDaFoto(atual: OutSlide | null | undefined, novo: any, 
  * Senao, a ocorrencia mais proxima do index antigo (refrao repetido aparece varias vezes no layout achatado).
  * -1 = o slide sumiu do layout.
  */
-export function indiceDaFoto(foto: { slideId: string; ocorrencia?: number } | undefined | null, index: number | undefined, layoutRef: LayoutRef[]): number {
+export function indiceDaFoto(foto: { slideId: string; slideIdsAntes?: string[]; ocorrencia?: number } | undefined | null, index: number | undefined, layoutRef: LayoutRef[]): number {
     const idx = typeof index === "number" ? index : -1
     if (!foto) return idx
+    const slideId = idDaFoto(foto, layoutRef)
 
     // com a ocorrencia gravada no envio, a n-esima vez que o slide aparece e a certa (cortar/juntar nao a embaralha);
     // "a mais proxima" so vale quando a n-esima nao existe mais (ou foto antiga, sem ocorrencia)
     if (typeof foto.ocorrencia === "number") {
         let n = 0
         for (let i = 0; i < layoutRef.length; i++) {
-            if (layoutRef[i]?.id !== foto.slideId) continue
+            if (layoutRef[i]?.id !== slideId) continue
             if (n === foto.ocorrencia) return i
             n++
         }
-    } else if (layoutRef[idx]?.id === foto.slideId) return idx
+    } else if (layoutRef[idx]?.id === slideId) return idx
 
     let melhor = -1
     let distancia = Infinity
     layoutRef.forEach((ref, i) => {
-        if (ref?.id !== foto.slideId) return
+        if (ref?.id !== slideId) return
         const d = Math.abs(i - idx)
         if (d < distancia) {
             melhor = i
@@ -65,6 +67,17 @@ export function indiceDaFoto(foto: { slideId: string; ocorrencia?: number } | un
         }
     })
     return melhor
+}
+
+/** O id que vale agora: o mais antigo que ainda existe no layout (juntou = o slide que ficou; Ctrl+Z = o dele de novo). */
+export function idDaFoto(foto: { slideId: string; slideIdsAntes?: string[] }, layoutRef: LayoutRef[]): string {
+    return foto.slideIdsAntes?.find((id) => layoutRef.some((ref) => ref?.id === id)) ?? foto.slideId
+}
+
+/** O slide da foto foi juntado em outro: a foto passa a ser do que ficou, sem esquecer de quem era. */
+export function reapontarFoto(foto: FotoDoSlide, paraId: string) {
+    foto.slideIdsAntes = [...(foto.slideIdsAntes || []), foto.slideId]
+    foto.slideId = paraId
 }
 
 /** Copia do slide sem a foto (pra mandar pro Remote/Stage web e pro disco). */

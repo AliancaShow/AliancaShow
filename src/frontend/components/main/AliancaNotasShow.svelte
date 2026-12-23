@@ -4,9 +4,6 @@
     import { activeShow, showsCache } from "../../stores"
     import { _show } from "../helpers/shows"
     import AliancaJanelinha from "./AliancaJanelinha.svelte"
-    import { previewShortcuts } from "../../utils/shortcuts"
-    import { pararSpotifyNoEsc } from "../../utils/aliancaSpotifyCartao"
-    import { telaAtual } from "../../utils/aliancaTela"
 
     export let ancora: HTMLElement | null = null
     export let aberto = false
@@ -24,26 +21,17 @@
     }
     $: if (!aberto) deShow = ""
 
-    // revisao A3: no Mostrar o Esc sempre limpa o telao. Com o foco no campo das notas o Preview nao age (a tecla e do campo): a janelinha
-    // fecha (soltarEsc) e o Esc faz aqui o mesmo que o Preview faria
-    function teclaNoCampo(e: KeyboardEvent) {
-        if (e.key !== "Escape" || telaAtual() !== "mostrar") return
-        gravar()
-        pararSpotifyNoEsc()
-        previewShortcuts.Escape()
-    }
-
     function gravar() {
         if (!showId || texto === guardada) return
         _show(showId).layouts("active").set({ key: "notes", value: texto })
     }
 </script>
 
-<AliancaJanelinha {ancora} bind:aberto larguraMin={360} acao="notas-do-show" soltarEsc on:fechar={gravar}>
+<AliancaJanelinha cortina {ancora} bind:aberto larguraMin={360} acao="notas-do-show" on:fechar={gravar}>
     <div class="notas">
         <div class="tit">Notas do show</div>
         <!-- svelte-ignore a11y-autofocus -->
-        <textarea class="edit" data-acao="notas-campo" rows="8" placeholder="Notas para a cabine" bind:value={texto} on:blur={gravar} on:keydown={teclaNoCampo} autofocus></textarea>
+        <textarea class="edit" data-acao="notas-campo" rows="8" placeholder="Notas para a cabine" bind:value={texto} on:blur={gravar} autofocus></textarea>
     </div>
 </AliancaJanelinha>
 

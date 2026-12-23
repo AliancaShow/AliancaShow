@@ -34,7 +34,7 @@ const referencia = () => j.ev(`const r=get(S.activeScripture)?.reference; return
 const noAr = () => j.ev(`return Object.values(get(S.outputs)).filter(o=>!o.stageOutput).some(o=>!!o.out?.slide)`)
 const itensDoRoteiro = () => j.ev(`return get(S.projects)[get(S.activeProject)]?.shows?.length ?? -1`)
 const ultimoDoRoteiro = () =>
-    j.ev(`const p=get(S.projects)[get(S.activeProject)]; const u=p?.shows?.[p.shows.length-1]; const sh=u?get(S.showsCache)[u.id]:null; const d=sh?.reference?.data||{}
+    j.ev(`const p=get(S.projects)[get(S.activeProject)]; const u=p?.shows?.find(x=>!(window.__t38ids||[]).includes(x.id)) || p?.shows?.[p.shows.length-1]; const sh=u?get(S.showsCache)[u.id]:null; const d=sh?.reference?.data||{}
 return JSON.stringify({nome:u?.name||sh?.name||"", livro:d.book, cap:d.chapter ?? d.chapters, vers:d.verses})`)
 const topoDasColunas = () => j.ev(`return document.querySelector("[data-regiao=biblioteca] .main.scripture")?.getBoundingClientRect().top ?? -1`)
 const limparSaidas = () => j.ev(`S.outLocked.set(false); S.outputs.update(a=>{Object.values(a).forEach(o=>{o.out={}});return a}); await esp(400); return 1`)
@@ -235,6 +235,7 @@ try {
                     await tecla(j, antesDoEnter)
                     await esperar(200)
                 }
+                await j.ev(`window.__t38ids=(get(S.projects)[get(S.activeProject)]?.shows||[]).map(x=>x.id); return 1`)
                 const n0 = await itensDoRoteiro()
                 await tecla(j, "Enter", mods)
                 await esperar(1500)
@@ -274,6 +275,7 @@ try {
         await focarCampo()
         await digitar("jo 3 16")
         await esperar(1500)
+        await j.ev(`window.__t38ids=(get(S.projects)[get(S.activeProject)]?.shows||[]).map(x=>x.id); return 1`)
         const n0 = await itensDoRoteiro()
         await tecla(j, "Enter", teclaDoRoteiro)
         // o Enter do roteiro abre o seletor "Adicionar em qual bloco?"; sem nada marcado, ↓ marca o primeiro e Enter escolhe

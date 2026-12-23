@@ -153,7 +153,7 @@ describe("leva 33: o menu da categoria e os destrutivos no Mostrar", () => {
             expect(bloco, id).toContain('get(tela) === "mostrar" ? "display: none;" : ""')
         }
         const d = reg.slice(reg.indexOf("function destrutivo("), reg.indexOf("function mover("))
-        expect(d).toMatch(/get\(tela\) === "mostrar"[\s\S]{0,40}newToast\("No Mostrar a biblioteca não muda/)
+        expect(d).toMatch(/get\(tela\) === "mostrar"[\s\S]{0,40}newToast\("Em Mostrar a biblioteca não muda/)
         // o Apagar confirma na caixa unica do processo principal (sem a confirmacao da tela antes)
         expect(d).toContain('acao === "apagar" ? Promise.resolve(true)')
     })

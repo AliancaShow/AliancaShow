@@ -85,7 +85,7 @@
 
 <div class="raiz" bind:this={raiz}>
     <button class="marca" data-acao="menu-app" aria-label="Menu do AliançaShow" aria-haspopup="menu" aria-expanded={aberto} tabindex="-1" on:mousedown|preventDefault on:click={() => (aberto = !aberto)}>
-        <svg width="17" height="20" viewBox="0 0 32.296 38.868" aria-hidden="true"
+        <svg width="15" height="18" viewBox="0 0 32.296 38.868" aria-hidden="true"
             ><path
                 fill="#F21A27"
                 d="M16.982 0L16.982 2.802C25.57 3.588 32.296 10.808 32.296 19.606L32.296 23.041C29.245 16.618 22.796 12.124 15.295 11.911C16.222 15.138 15.769 18.803 13.397 20.807C10.225 23.489 8.164 27.017 8.151 31.178C8.142 33.996 8.943 36.656 10.528 38.867L2.208 38.867C0.988 38.867 0 37.879 0 36.661L0 16.782C0 7.515 7.512 0 16.78 0L16.982 0Z M28.732 38.868L18.318 38.868C17.64 37.953 17.238 36.824 17.208 35.634C17.163 33.865 17.958 32.463 19.242 31.327L20.722 30.014C21.964 28.913 23.25 27.94 22.991 26.223C25.891 27.69 26.954 31.065 25.567 34.003C26.806 33.405 27.683 32.32 28.315 30.943C29.105 31.701 29.438 32.72 29.603 33.804C29.87 35.562 29.538 37.328 28.732 38.868Z"
@@ -115,16 +115,16 @@
         position: relative;
     }
     .marca {
-        height: 40px;
+        height: 36px;
         display: flex;
         align-items: center;
-        gap: 9px;
+        gap: 8px;
         padding: 0 10px 0 6px;
         border: none;
-        border-radius: 10px;
+        border-radius: var(--luz-raio-botao);
         background: transparent;
         font: inherit;
-        font-size: 17px;
+        font-size: 15px;
         font-weight: 700;
         letter-spacing: -0.01em;
         font-variation-settings: "wdth" 118;
@@ -146,7 +146,7 @@
     .menu {
         position: absolute;
         z-index: 40;
-        top: 46px;
+        top: 40px;
         left: 0;
         width: 300px;
         display: flex;
@@ -154,11 +154,8 @@
         gap: 2px;
         padding: 6px;
         background: var(--luz-pop);
-        border: 1px solid var(--luz-borda);
-        border-radius: 10px;
-        box-shadow:
-            inset 0 0 0 1px var(--luz-borda),
-            var(--luz-sombra-pop);
+        border-radius: var(--luz-raio-menu);
+        box-shadow: var(--luz-janela-sombra);
         transform-origin: top left;
         animation: luz-surgir 120ms ease-out;
     }
@@ -169,12 +166,12 @@
         color: var(--luz-mudo);
     }
     .item {
-        min-height: 40px;
+        min-height: 32px;
         display: flex;
         align-items: center;
-        padding: 6px 10px;
+        padding: 0 12px;
         border: none;
-        border-radius: 8px;
+        border-radius: var(--luz-raio-selo);
         background: transparent;
         font: inherit;
         font-size: 13px;

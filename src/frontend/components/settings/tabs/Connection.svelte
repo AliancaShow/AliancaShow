@@ -1,25 +1,23 @@
 <script lang="ts">
+    // Configuracoes > Conexoes (leva 44): o que fala com o AliancaShow. Abrir a pagina nao grava nada (antes o endereco do OBS era regravado).
     import { onMount } from "svelte"
     import type { ContentProviderId } from "../../../../electron/contentProviders/base/types"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
     import { activePopup, activeShow, activeTriggerFunction, cloudSyncData, companion, connections, contentProviderData, disabledServers, maxConnections, notFound, obsData, outputs, popupData, ports, projectTemplates, providerConnections, serverData, special } from "../../../stores"
-    import { translateText } from "../../../utils/language"
     import { contentProviderSync } from "../../../utils/startup"
     import { keysToID, sortByName } from "../../helpers/array"
-    import Icon from "../../helpers/Icon.svelte"
     import { checkWindowCapture } from "../../helpers/output"
-    import T from "../../helpers/T.svelte"
-    import InputRow from "../../input/InputRow.svelte"
-    import Title from "../../input/Title.svelte"
-    import MaterialButton from "../../inputs/MaterialButton.svelte"
-    import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
-    import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
-    import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
-    import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
-    import Tip from "../../main/Tip.svelte"
     import { startRemoteController, stopRemoteController } from "../../../utils/remoteController"
     import { configSecao } from "../../../utils/aliancaConfigSecao"
+    import { sirvo } from "../../../utils/aliancaSirvo"
+    import { observarEstado, type EstadoRemote } from "../../../utils/aliancaRemote"
+    import AliancaCfgCampo from "../AliancaCfgCampo.svelte"
+    import AliancaCfgChave from "../AliancaCfgChave.svelte"
+    import AliancaCfgEscolha from "../AliancaCfgEscolha.svelte"
+    import AliancaCfgGrupo from "../AliancaCfgGrupo.svelte"
+    import AliancaCfgLinha from "../AliancaCfgLinha.svelte"
+    import AliancaCfgPagina from "../AliancaCfgPagina.svelte"
     import AliancaRemote from "../AliancaRemote.svelte"
     import AliancaSirvo from "../AliancaSirvo.svelte"
 
@@ -29,19 +27,7 @@
         ip = ((await requestMain(Main.IP)) || ["localhost"])[0]
     })
 
-    // WIP reset in popups
-    // function reset() {
-    //     remotePassword.set(randomNumber(1000, 9999).toString())
-    //     ports.set({ remote: 5510, stage: 5511 })
-    //     maxConnections.set(10)
-    //     disabledServers.set({})
-    //     serverData.set({})
-    // }
-    // const randomNumber = (from: number, to: number): number => Math.floor(Math.random() * (to - from)) + from
-
-    function toggleServer(e: any, id: string) {
-        let value = e.detail
-
+    function toggleServer(value: boolean, id: string) {
         disabledServers.update((a) => {
             a[id] = !value
             return a
@@ -64,9 +50,7 @@
         }
     }
 
-    function toggleCompanion(e: any) {
-        let value = e.detail
-
+    function toggleCompanion(value: boolean) {
         companion.update((a) => {
             a.enabled = value
             return a
@@ -96,18 +80,21 @@
         activeTriggerFunction.set("")
     }
 
+    // `original` = o nome que aparece no celular e nos manuais
     const servers = [
-        { id: "remote", name: "RemoteShow", icon: "connection", enabledByDefault: true },
-        { id: "stage", name: "StageShow", icon: "stage", enabledByDefault: true },
-        { id: "controller", name: "ControlShow", icon: "connection", enabledByDefault: false },
-        // ...(($special.optimizedMode && $disabledServers.output_stream !== false) ? [] : [{ id: "output_stream", name: "OutputShow", icon: "stage", enabledByDefault: false }]),
-        { id: "output_stream", name: "OutputShow", icon: "stage", enabledByDefault: false },
-        // Bitfocus Companion (WebSocket/REST)
-        { id: "companion", name: "API", icon: "companion", enabledByDefault: false, url: "https://freeshow.app/docs/companion" }
-        // { id: "rest", name: "REST Listener", icon: "companion", enabledByDefault: false, url: "https://freeshow.app/docs/api" },
+        { id: "remote", nome: "Controlar pelo celular", original: "RemoteShow", padrao: true },
+        { id: "stage", nome: "Retorno em tablet ou TV", original: "StageShow", padrao: true },
+        { id: "output_stream", nome: "Ver o telão no navegador", original: "OutputShow", padrao: false },
+        { id: "controller", nome: "Mesa de controle no navegador", original: "ControlShow", padrao: false }
     ]
-    // Camera
-    // Answer / Guess / Poll
+    const ligadoServidor = (s: { id: string; padrao: boolean }, d: any) => (s.padrao ? d[s.id] !== true : d[s.id] === false)
+    const quantos = (id: string, c: any) => Object.keys(c[id.toUpperCase()] || {}).length
+    const dicaDe = (s: { id: string; original: string }, c: any, dados: any) => [s.original, quantos(s.id, c) && `${quantos(s.id, c)} ligado${quantos(s.id, c) > 1 ? "s" : ""} agora`, s.id === "output_stream" && dados?.output_stream?.sendAudio && "com som"].filter(Boolean).join(" · ")
+    /** endereco, codigo QR, senha e porta de cada um */
+    function verComoLigar(id: string) {
+        popupData.set(id === "clicker" ? { remoteController: true } : { ip, id })
+        activePopup.set("connect")
+    }
 
     $: cloudOnly = { churchApps: !!$special.churchAppsCloudOnly }
     function contentProviderConnect(providerId: ContentProviderId) {
@@ -159,13 +146,19 @@
         })
     }
 
-    $: projectTemplateOptions = [{ value: "", label: translateText("main.none") }, ...sortByName(keysToID($projectTemplates)).map(({ id, name }) => ({ value: id, label: name }))]
+    $: projectTemplateOptions = [{ value: "", label: "Nenhum" }, ...sortByName(keysToID($projectTemplates)).map(({ id, name }) => ({ value: id, label: name }))]
 
-    $: providerOriginOptions = [
-        { value: "", label: "Ask when existing show is found" },
-        { value: "local", label: "Always use local instance" },
-        { value: "online", label: "Always use online instance" }
+    const ORIGEM = [
+        { value: "", label: "Perguntar" },
+        { value: "local", label: "Usar a deste computador" },
+        { value: "online", label: "Usar a da internet" }
     ]
+    const SERVICOS: { id: ContentProviderId; nome: string; site?: string }[] = [
+        { id: "planningcenter", nome: "Planning Center", site: "https://planningcenter.com" },
+        { id: "churchApps", nome: "ChurchApps", site: "https://b1.church" },
+        { id: "amazinglife", nome: "APlay" }
+    ]
+    $: servico = SERVICOS.find((s) => $providerConnections[s.id] && !cloudOnly[s.id]) || null
 
     // Remote Control
 
@@ -181,192 +174,109 @@
         }
     }
 
-    // OBS Controller
-
-    let obsWasDisabled = !$obsData.enabled
-
-    let obsIP = $obsData.ip || "localhost"
-    let obsPort = $obsData.port || 4455
-    $: if (obsIP || obsPort) obsData.update((d) => ({ ...d, ip: obsIP, port: obsPort }))
+    // Sirvo e celular da equipe: abrem dentro da linha (a pilula do topo pede por `configSecao`)
+    let aberta: "" | "sirvo" | "remote" | "obs" | "servicos" = ""
+    $: if ($configSecao === "sirvo" || $configSecao === "remote") {
+        aberta = $configSecao
+        configSecao.set("")
+    }
+    const abre = (l: typeof aberta) => (aberta = aberta === l ? "" : l)
+    let celular: EstadoRemote = { ligado: false, entrando: false, email: "", erro: "", ultimaSync: 0, baixando: 0 }
+    onMount(() => observarEstado((e) => (celular = e)))
+    const SIRVO: { [s: string]: string } = { sem_chave: "Desligado", conectando: "Conectando…", conectado: "Conectado", caido: "Sem conexão", chave_invalida: "Chave inválida" }
 </script>
 
-{#if $configSecao === "remote"}
-    <AliancaRemote />
-{:else if $configSecao === "sirvo"}
-    <AliancaSirvo />
-{:else}
+<AliancaCfgPagina titulo="Conexões">
+    <AliancaCfgGrupo titulo="Da igreja">
+        <AliancaCfgLinha nome="Sirvo" ajuste="sirvo" dica="Roteiro, músicas e chat do culto" acao="conexao-sirvo">
+            <span class="st" class:ok={$sirvo.status === "conectado"} class:ruim={$sirvo.status === "caido" || $sirvo.status === "chave_invalida"}>{SIRVO[$sirvo.status] || ""}</span>
+            <button type="button" class="luz-bt" class:on={aberta === "sirvo"} data-acao="sirvo-abrir" aria-expanded={aberta === "sirvo"} on:click={() => abre("sirvo")}>{aberta === "sirvo" ? "Fechar" : $sirvo.status === "sem_chave" ? "Conectar" : "Abrir"}</button>
+            <div slot="mais">
+                {#if aberta === "sirvo"}<div class="dentro"><AliancaSirvo /></div>{/if}
+            </div>
+        </AliancaCfgLinha>
+        <AliancaCfgLinha nome="Celular da equipe" ajuste="celular" dica="Recebe o que a equipe manda pelo AliançaShow Remote" acao="conexao-celular">
+            <span class="st" class:ok={celular.ligado}>{celular.ligado ? "Conectado" : "Desligado"}</span>
+            <button type="button" class="luz-bt" class:on={aberta === "remote"} data-acao="celular-abrir" aria-expanded={aberta === "remote"} on:click={() => abre("remote")}>{aberta === "remote" ? "Fechar" : celular.ligado ? "Abrir" : "Conectar"}</button>
+            <div slot="mais">
+                {#if aberta === "remote"}<div class="dentro"><AliancaRemote /></div>{/if}
+            </div>
+        </AliancaCfgLinha>
+    </AliancaCfgGrupo>
+    <AliancaCfgGrupo titulo="Outros aparelhos na rede">
+        {#each servers as s (s.id)}
+            {@const ligado = ligadoServidor(s, $disabledServers)}
+            <AliancaCfgLinha nome={s.nome} ajuste={s.id} dica={dicaDe(s, $connections, $serverData)}>
+                {#if ligado}<button type="button" class="luz-bt" data-acao="ver-{s.id}" on:click={() => verComoLigar(s.id)}>Como ligar</button>{/if}
+                <AliancaCfgChave rotulo={s.nome} acao="servidor-{s.id}" ligada={ligado} on:muda={(e) => toggleServer(e.detail, s.id)} />
+            </AliancaCfgLinha>
+        {/each}
+        <AliancaCfgLinha nome="Passar slides pelo celular" ajuste="clicker" dica="Remote Clicker">
+            {#if $special.remoteController}<button type="button" class="luz-bt" data-acao="ver-clicker" on:click={() => verComoLigar("clicker")}>Como ligar</button>{/if}
+            <AliancaCfgChave rotulo="Passar slides pelo celular" acao="servidor-clicker" ligada={!!$special.remoteController} on:muda={(e) => toggleRemoteController(e.detail)} />
+        </AliancaCfgLinha>
+        <AliancaCfgLinha nome="OBS Studio" ajuste="obs" dica={$obsData.enabled ? `Troca de cena pelo AliançaShow · ${$obsData.ip || "localhost"}:${$obsData.port || 4455}` : "Troca de cena pelo AliançaShow"}>
+            {#if $obsData.enabled}<button type="button" class="luz-bt" class:on={aberta === "obs"} data-acao="obs-mais" aria-expanded={aberta === "obs"} on:click={() => abre("obs")}>{aberta === "obs" ? "Fechar" : "Ajustar"}</button>{/if}
+            <AliancaCfgChave rotulo="OBS Studio" acao="servidor-obs" ligada={!!$obsData.enabled} on:muda={(e) => obsData.update((a) => ({ ...a, enabled: e.detail }))} />
+            <div slot="mais">
+                {#if aberta === "obs" && $obsData.enabled}<div class="dentro">
+                        <AliancaCfgLinha nome="Endereço"><AliancaCfgCampo rotulo="Endereço do OBS" acao="obs-ip" valor={$obsData.ip || "localhost"} on:muda={(e) => obsData.update((a) => ({ ...a, ip: e.detail }))} /></AliancaCfgLinha>
+                        <AliancaCfgLinha nome="Porta"><AliancaCfgCampo rotulo="Porta do OBS" acao="obs-porta" tipo="number" min={1} max={65535} largura={90} valor={$obsData.port || 4455} on:muda={(e) => obsData.update((a) => ({ ...a, port: e.detail }))} /></AliancaCfgLinha>
+                    </div>{/if}
+            </div>
+        </AliancaCfgLinha>
+        <!-- Bitfocus Companion (WebSocket/REST/OSC) -->
+        <AliancaCfgLinha nome="Stream Deck e programas" ajuste="companion" dica="Companion e API">
+            {#if $companion?.enabled}<button type="button" class="luz-bt" data-acao="ver-companion" on:click={() => verComoLigar("companion")}>Como ligar</button>{/if}
+            <AliancaCfgChave rotulo="Stream Deck e programas" acao="servidor-companion" ligada={$companion?.enabled === true} on:muda={(e) => toggleCompanion(e.detail)} />
+        </AliancaCfgLinha>
+    </AliancaCfgGrupo>
+    <AliancaCfgGrupo titulo="Outros serviços">
+        <AliancaCfgLinha nome="Planning Center, ChurchApps e APlay" ajuste="servicos" dica={servico ? `Conectado: ${servico.nome}` : ""}>
+            <button type="button" class="luz-bt" class:on={aberta === "servicos"} data-acao="servicos-abrir" aria-expanded={aberta === "servicos"} on:click={() => abre("servicos")}>{aberta === "servicos" ? "Fechar" : "Ver"}</button>
+            <div slot="mais">
+                {#if aberta === "servicos"}<div class="dentro">
+                        {#each servico ? [servico] : SERVICOS as p (p.id)}
+                            <AliancaCfgLinha nome={p.nome}>
+                                {#if servico}
+                                    {#if p.site}<button type="button" class="luz-bt" on:click={() => p.site && sendMain(Main.URL, p.site)}>Abrir o site</button>{/if}
+                                    {#if p.id !== "amazinglife"}<button type="button" class="luz-bt" data-acao="servico-sincronizar" on:click={syncContentProvider}>Atualizar</button>{/if}
+                                {/if}
+                                <button type="button" class="luz-bt" data-acao="servico-{p.id}" on:click={() => contentProviderConnect(p.id)}>{servico ? "Desconectar" : "Conectar"}</button>
+                            </AliancaCfgLinha>
+                        {/each}
+                        {#if servico?.id === "planningcenter"}
+                            <AliancaCfgLinha nome="Atualizar ao abrir o programa"><AliancaCfgChave rotulo="Atualizar ao abrir o programa" acao="pco-auto" ligada={$contentProviderData.planningcenter?.autoSync !== false} on:muda={(e) => updateProvider("planningcenter", "autoSync", e.detail)} /></AliancaCfgLinha>
+                            {#if $contentProviderData.planningcenter?.autoSync !== false}<AliancaCfgLinha nome="Pastas que entram"><button type="button" class="luz-bt" data-acao="pco-pastas" on:click={() => activePopup.set("sync_folders")}>Escolher</button></AliancaCfgLinha>{/if}
+                            {#if Object.keys($projectTemplates).length}<AliancaCfgLinha nome="Modelo do roteiro"><AliancaCfgEscolha rotulo="Modelo do roteiro" acao="pco-modelo" valor={$contentProviderData.planningcenter?.projectTemplate || ""} opcoes={projectTemplateOptions} on:muda={(e) => updateProvider("planningcenter", "projectTemplate", e.detail)} /></AliancaCfgLinha>{/if}
+                        {/if}
+                        {#if servico?.id === "churchApps"}
+                            <AliancaCfgLinha nome="Categorias que entram"><button type="button" class="luz-bt" data-acao="chums-categorias" on:click={() => activePopup.set("sync_categories")}>Escolher</button></AliancaCfgLinha>
+                        {/if}
+                        {#if servico && servico.id !== "amazinglife"}
+                            <AliancaCfgLinha nome="Música que já existe aqui"><AliancaCfgEscolha rotulo="Música que já existe aqui" acao="servico-origem" valor={$contentProviderData[servico.id]?.songOrigin || ""} opcoes={ORIGEM} on:muda={(e) => servico && updateProvider(servico.id, "songOrigin", e.detail)} /></AliancaCfgLinha>
+                        {/if}
+                    </div>{/if}
+            </div>
+        </AliancaCfgLinha>
+    </AliancaCfgGrupo>
+</AliancaCfgPagina>
 
-    {#each servers as server}
-        {@const disabled = server.id === "companion" ? $companion?.enabled !== true : server.enabledByDefault ? $disabledServers[server.id] === true : $disabledServers[server.id] !== false}
-        {@const connections = Object.keys($connections[server.id.toUpperCase()] || {})?.length || 0}
-
-        <InputRow>
-            <MaterialButton
-                style="flex: 1;justify-content: space-between;"
-                {disabled}
-                on:click={() => {
-                    popupData.set({ ip, id: server.id })
-                    activePopup.set("connect")
-                }}
-            >
-                <span style="display: flex;align-items: center;justify-content: center;gap: 15px;">
-                    <Icon id={server.icon} size={1.1} />
-
-                    {server.name}
-
-                    {#if server.id === "companion"}
-                        <span style="opacity: 0.5;font-size: 0.7em;margin-left: 5px;">WebSocket/REST/OSC/Companion</span>
-                    {/if}
-                    {#if connections}
-                        <span style="opacity: 0.5;font-size: 0.7em;margin-left: 5px;">{connections}</span>
-                    {/if}
-                </span>
-
-                {#if server.id === "output_stream" && $serverData.output_stream?.sendAudio}
-                    <span style="border: none;display: flex;align-items: center;justify-content: end;">
-                        <Icon id="volume" />
-                    </span>
-                {/if}
-            </MaterialButton>
-
-            {#if server.id === "companion"}
-                <MaterialToggleSwitch label="" checked={$companion?.enabled === true} on:change={toggleCompanion} />
-            {:else}
-                <MaterialToggleSwitch label="" checked={server.enabledByDefault ? $disabledServers[server.id] !== true : $disabledServers[server.id] === false} on:change={(e) => toggleServer(e, server.id)} />
-            {/if}
-        </InputRow>
-    {/each}
-
-    <InputRow>
-        <MaterialButton
-            style="flex: 1;justify-content: space-between;"
-            disabled={!$special.remoteController}
-            on:click={() => {
-                popupData.set({ remoteController: true })
-                activePopup.set("connect")
-            }}
-        >
-            <span style="display: flex;align-items: center;justify-content: center;gap: 15px;">
-                <Icon id="web" size={1.1} />
-
-                Remote Clicker
-            </span>
-        </MaterialButton>
-
-        <MaterialToggleSwitch label="" checked={$special.remoteController} on:change={(e) => toggleRemoteController(e.detail)} />
-    </InputRow>
-
-    {#if !$providerConnections.planningcenter && (!$providerConnections.churchApps || cloudOnly.churchApps) && !$providerConnections.amazinglife}
-        <!-- No provider connected - show connection options -->
-        <Title label="settings.content_provider" icon="list" />
-
-        <InputRow>
-            <MaterialButton on:click={() => contentProviderConnect("planningcenter")} style="flex: 1;" icon="login">
-                <T id="settings.connect_to" replace={["Planning Center"]} />
-            </MaterialButton>
-        </InputRow>
-
-        <InputRow>
-            <MaterialButton on:click={() => contentProviderConnect("churchApps")} style="flex: 1;" icon="login">
-                <T id="settings.connect_to" replace={["ChurchApps"]} />
-            </MaterialButton>
-        </InputRow>
-
-        <InputRow>
-            <MaterialButton on:click={() => contentProviderConnect("amazinglife")} style="flex: 1;" icon="login">
-                <T id="settings.connect_to" replace={["APlay"]} />
-            </MaterialButton>
-        </InputRow>
-    {:else if $providerConnections.planningcenter}
-        <!-- Planning Center connected -->
-        <Title label="Content Provider: Planning Center" icon="list" />
-
-        <InputRow>
-            <MaterialButton on:click={() => contentProviderConnect("planningcenter")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
-                <T id="settings.disconnect_from" replace={["Planning Center"]} />
-            </MaterialButton>
-            <MaterialButton icon="cloud_sync" on:click={syncContentProvider}>
-                <T id="cloud.sync" />
-            </MaterialButton>
-            <MaterialButton on:click={() => sendMain(Main.URL, "https://planningcenter.com")} title="Planning Center" white>
-                <Icon id="launch" white />
-            </MaterialButton>
-        </InputRow>
-
-        <MaterialToggleSwitch label="settings.auto_sync_startup" checked={$contentProviderData.planningcenter?.autoSync !== false} on:change={(e) => updateProvider("planningcenter", "autoSync", e.detail)} />
-
-        {#if $contentProviderData.planningcenter?.autoSync !== false}
-            <InputRow>
-                <!-- <MaterialPopupButton label="popup.sync_folders" value="" name="" icon="folder" popupId="sync_folders" on:click={() => activePopup.set("sync_folders")} style="flex: 1;" /> -->
-                <MaterialButton icon="folder" on:click={() => activePopup.set("sync_folders")} style="flex: 1;">
-                    <T id="popup.sync_folders" />
-                </MaterialButton>
-            </InputRow>
-        {/if}
-
-        <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.planningcenter?.songOrigin || ""} on:change={(e) => updateProvider("planningcenter", "songOrigin", e.detail)} />
-        {#if Object.keys($projectTemplates).length}
-            <MaterialDropdown label="actions.project_template" options={projectTemplateOptions} value={$contentProviderData.planningcenter?.projectTemplate || ""} on:change={(e) => updateProvider("planningcenter", "projectTemplate", e.detail)} />
-        {/if}
-    {:else if $providerConnections.churchApps && !cloudOnly.churchApps}
-        <!-- ChurchApps connected -->
-        <Title label="Content Provider: ChurchApps" icon="list" />
-
-        <InputRow>
-            <MaterialButton on:click={() => contentProviderConnect("churchApps")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
-                <T id="settings.disconnect_from" replace={["ChurchApps"]} />
-            </MaterialButton>
-            <MaterialButton icon="cloud_sync" on:click={syncContentProvider}>
-                <T id="cloud.sync" />
-            </MaterialButton>
-            <MaterialButton title="<b>popup.sync_categories:</b> settings.sync_categories_tip" icon="options" on:click={() => activePopup.set("sync_categories")} />
-            <MaterialButton on:click={() => sendMain(Main.URL, "https://b1.church")} title="B1.Church" white>
-                <Icon id="launch" white />
-            </MaterialButton>
-        </InputRow>
-
-        <MaterialDropdown label="Song origin" options={providerOriginOptions} value={$contentProviderData.churchApps?.songOrigin || ""} on:change={(e) => updateProvider("churchApps", "songOrigin", e.detail)} />
-
-        {#if $cloudSyncData.enabled}
-            <Tip type="warning" value="This is unrelated to the Cloud sync found in 'Files'. This is for the content manager / curriculum." top={20} />
-        {/if}
-    {:else if $providerConnections.amazinglife}
-        <!-- APlay connected -->
-        <Title label="Content Provider: APlay" icon="list" />
-
-        <InputRow>
-            <MaterialButton on:click={() => contentProviderConnect("amazinglife")} style="flex: 1;border-bottom: 2px solid var(--connected) !important;" icon="logout">
-                <T id="settings.disconnect_from" replace={["APlay"]} />
-            </MaterialButton>
-            <!-- Nothing to sync yet -->
-            <!-- <MaterialButton icon="cloud_sync" on:click={syncContentProvider}>
-                <T id="cloud.sync" />
-            </MaterialButton> -->
-        </InputRow>
-    {/if}
-
-    <!-- OBS Studio Controller -->
-    <Title label="OBS Studio" icon="record" />
-
-    <InputRow arrow={$obsData.enabled}>
-        <MaterialToggleSwitch
-            label="OBS Studio Controller"
-            style="width: 100%;"
-            checked={$obsData.enabled}
-            defaultValue={false}
-            on:change={(e) => {
-                if (!e.detail) obsWasDisabled = true
-                obsData.update((a) => ({ ...a, enabled: e.detail }))
-            }}
-        />
-
-        <div slot="menu">
-            <MaterialTextInput label="IP" value={obsIP} defaultValue="localhost" placeholder="localhost" on:change={(e) => (obsIP = e.detail)} />
-            <MaterialNumberInput label="settings.port" value={obsPort} defaultValue={4455} placeholder="4455" on:change={(e) => (obsPort = e.detail)} />
-        </div>
-    </InputRow>
-
-    {#if $obsData.enabled && obsWasDisabled}
-        <Tip value="edit.position: guide_title.drawer > tabs.functions > OBS Studio" top={15} />
-    {/if}
-{/if}
+<style>
+    .st {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--luz-mudo);
+        white-space: nowrap;
+    }
+    .st.ok {
+        color: var(--luz-verde);
+    }
+    .st.ruim {
+        color: var(--luz-ambar);
+    }
+    .dentro {
+        border-top: 1px solid var(--luz-linha);
+        padding: 4px 0 4px 12px;
+    }
+</style>

@@ -151,9 +151,8 @@
     $: total = videos.length + (temAudio ? 1 : 0) + lista.length + (temSpotify ? 1 : 0)
 </script>
 
-<div class="faixa" data-acao="transporte" data-estado={total ? "ativo" : "vazio"} data-sem-trava>
+<div class="faixa" class:parada={!total} data-acao="transporte" data-estado={total ? "ativo" : "vazio"} data-sem-trava>
     <div class="pilha" data-acao="transporte-pilha" style="max-height: {pilhaAlturaMaxima()}px">
-        {#if !total}<div class="vazio">nada tocando</div>{/if}
         {#each videos as v (v.caminho)}
             <AliancaTransporteVideo fundo={v.fundo} idSaida={v.id} etiqueta={etiquetar ? nomeDaEtiqueta($outputs[v.id]?.name) : ""} noTelao={v.id === principal} />
         {/each}
@@ -227,31 +226,21 @@
 </div>
 
 <style>
-    /* reservada: a pilha tem no minimo UM cartao de 60 px (tocando ou nao) e rola por dentro a partir do 4o; a margem de -4 px deixa 6 px entre a tela e a pilha (o gap da coluna e 10) */
+    /* leva 44: so existe com algo tocando. Fica ENTRE os botoes e o chat, e e o chat que cede: nada que se clica acima dela anda. A pilha rola por
+       dentro a partir do 4o cartao. O medidor de audio aparece junto. */
     .faixa {
         position: relative;
         flex-shrink: 0;
-        margin-top: -4px;
+    }
+    .faixa.parada {
+        display: none;
     }
     .pilha {
         display: flex;
         flex-direction: column;
         gap: 4px;
-        min-height: 60px;
         overflow-y: auto;
         overflow-x: hidden;
-    }
-    .vazio {
-        height: 60px;
-        flex-shrink: 0;
-        box-sizing: border-box;
-        display: flex;
-        align-items: center;
-        padding: 0 12px;
-        border-radius: 8px;
-        background: var(--luz-trilho);
-        font-size: 11px;
-        color: var(--luz-mudo);
     }
     .vu {
         position: absolute;

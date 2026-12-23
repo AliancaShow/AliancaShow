@@ -33,8 +33,11 @@ import { gancho } from "../../utils/aliancaGanchos"
 function getId(drag: Selected): string {
     const id = ""
     if (drag.id === "slide" || drag.id === "group") return "slide"
-    const extension: string = getExtension(drag.data[0]?.name)
-    if (drag.id === "files" && getMediaType(extension) === "audio") return "audio"
+    // AliancaShow (leva 44): com arquivos misturados o primeiro nao decide por todos: havendo foto ou video, eles e que entram
+    if (drag.id === "files") {
+        const extensions = drag.data.map((a) => getExtension(a?.name))
+        if (extensions.some((e) => audioExtensions.includes(e)) && !extensions.some((e) => mediaExtensions.includes(e))) return "audio"
+    }
     if (drag.id === "show" && drag.data[0]?.type === "audio") return "audio"
     if (drag.id === "effect") return "overlay"
     if ((drag.id === "show" && ["media", "image", "video"].includes(drag.data[0]?.type)) || drag.id === "media" || drag.id === "files" || drag.id === "camera" || drag.id === "screen" || drag.id === "ndi" || drag.id === "player" || (drag.id === "urls" && (drag.data?.[0]?.includes?.("youtube.com") || drag.data?.[0]?.includes?.("youtu.be") || drag.data?.[0]?.includes?.("vimeo.com")))) return "media"
@@ -606,7 +609,8 @@ const slideDrop = {
             data = []
             drag.data.forEach((a) => {
                 const extension: string = getExtension(a.name)
-                if (files[drop.id].includes(extension)) {
+                // AliancaShow (leva 44): musica no meio das fotos nao vira fundo de slide
+                if (files[drop.id].includes(extension) && !audioExtensions.includes(extension)) {
                     data.push({
                         path: window.api.showFilePath(a),
                         name: removeExtension(a.name),
@@ -614,6 +618,8 @@ const slideDrop = {
                     })
                 }
             })
+            // nada que sirva: sem isto nascia um slide em branco
+            if (!data.length) return
         } else if (drag.id === "camera") data[0].type = "camera"
         else if (drag.id === "screen") data[0].type = "screen"
         else if (drag.id === "ndi") data[0].type = "ndi"
@@ -730,7 +736,8 @@ const slideDrop = {
         }
 
         h.id = "SLIDES"
-        const slides = drag.data.map((a) => ({ id: (a.id?.length > 11 ? "" : a.id) || uid(), group: removeExtension(a.name || ""), color: null, settings: {}, notes: "", items: [] }))
+        // AliancaShow (leva 44): os slides saem da MESMA lista filtrada dos fundos (com um .txt no meio, as fotos trocavam de slide)
+        const slides = (drag.id === "files" ? data : drag.data).map((a) => ({ id: (a.id?.length > 11 ? "" : a.id) || uid(), group: drag.id === "files" ? a.name : removeExtension(a.name || ""), color: null, settings: {}, notes: "", items: [] }))
 
         h.newData = { index: drop.index, data: slides, layout: { backgrounds: data } }
 

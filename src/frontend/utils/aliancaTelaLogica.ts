@@ -1,14 +1,14 @@
 // Leiaute v2: as contas da tela (puras, testadas em aliancaTelaLogica.test.ts). Tudo em px de CONTEUDO (o `main` de App.svelte).
-import type { AliancaTelaValores } from "./aliancaTelaEstado"
+import { TELA_PADRAO, type AliancaTelaValores } from "./aliancaTelaEstado"
 
-export const LIMITES = { esq: [200, 460], dir: [260, 460], bib: [140, 560] } as const
+export const LIMITES = { esq: [200, 460], dir: [260, 560], bib: [140, 560] } as const
 export const CENTRO_MIN_LARGURA = 480
 export const FAIXA_MIN_ALTURA = 240
-export const ALTURA_TOPO = 56
-/** padding horizontal total do esqueleto (10 + 10) mais as duas divisorias de 8 px que ficam entre esquerda/centro e entre area/direita */
-export const FOLGA_LARGURA = 20 + 8 + 8
-/** topo + padding de baixo (10) + divisoria horizontal (8) */
-export const FOLGA_ALTURA = ALTURA_TOPO + 10 + 8
+export const ALTURA_TOPO = 44
+/** padding horizontal total do esqueleto (8 + 8) mais as duas divisorias de 8 px que ficam entre esquerda/centro e entre area/direita */
+export const FOLGA_LARGURA = 16 + 8 + 8
+/** topo + padding de baixo (8) + divisoria horizontal (8) */
+export const FOLGA_ALTURA = ALTURA_TOPO + 8 + 8
 
 const lim = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
@@ -18,9 +18,9 @@ export const alturaDaFaixa = (conteudoH: number, v: AliancaTelaValores) => conte
 /** Presos aos limites e ao minimo do centro e da faixa de cima. Quando a janela encolhe, cede primeiro a esquerda, depois a direita
  *  (largura) e a biblioteca (altura), cada uma ate o seu minimo. Nunca devolve valor fora dos limites individuais. */
 export function prender(v: AliancaTelaValores, conteudo: { w: number; h: number }): AliancaTelaValores {
-    let esq = lim(Number.isFinite(v.esq) ? v.esq : 280, ...LIMITES.esq)
-    let dir = lim(Number.isFinite(v.dir) ? v.dir : 330, ...LIMITES.dir)
-    let bib = lim(Number.isFinite(v.bib) ? v.bib : 260, ...LIMITES.bib)
+    let esq = lim(Number.isFinite(v.esq) ? v.esq : TELA_PADRAO.esq, ...LIMITES.esq)
+    let dir = lim(Number.isFinite(v.dir) ? v.dir : TELA_PADRAO.dir, ...LIMITES.dir)
+    let bib = lim(Number.isFinite(v.bib) ? v.bib : TELA_PADRAO.bib, ...LIMITES.bib)
     let falta = CENTRO_MIN_LARGURA - (conteudo.w - FOLGA_LARGURA - esq - dir)
     if (falta > 0) {
         const daEsq = Math.min(falta, esq - LIMITES.esq[0])

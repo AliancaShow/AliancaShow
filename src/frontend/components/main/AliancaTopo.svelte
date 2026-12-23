@@ -1,22 +1,19 @@
 <script lang="ts">
-    // Leiaute v2: o topo (56 px). Marca com menu do app, pilula Sirvo, segmentado Mostrar | Editar, relogio e o botao unico do telao (estado + Visual).
+    // Leva 44: o topo (44 px) so tem marca com menu do app, segmentado Mostrar | Editar e relogio. Sirvo foi para o roteiro, a segunda lingua para o
+    // cabecalho da musica e o telao para a coluna da direita (os servicos deles sobem em AliancaTela).
     // O segmentado e o unico gesto (com o "Editar" do botao direito) que troca Mostrar <-> Editar. Sem atalho de teclado, de proposito.
     // Mostrar e Editar passam pela porta `trocarTela` (chegar em Mostrar arma o anteparo antes de escrever).
     // Fatia 4: sem titulo nativo nem barra de menus. O topo e a area de arrastar a janela (o que e botao nao arrasta) e, no Windows, deixa
-    // livre o canto direito onde o Electron desenha minimizar, maximizar e fechar (titleBarOverlay, 56 px de altura, o mesmo do topo).
+    // livre o canto direito onde o Electron desenha minimizar, maximizar e fechar (titleBarOverlay, 44 px de altura, o mesmo do topo).
     import { onMount } from "svelte"
-    import { os } from "../../stores"
+    import { activePage, os } from "../../stores"
     import { iniciarEspelhoDaMensagem } from "../../utils/aliancaMensagemPalcoEspelho"
     import { tela, trocarTela } from "../../utils/aliancaTela"
     import { marcadoDoSegmentado } from "../../utils/aliancaSegmentadoLogica"
     import StatusIndicator from "./StatusIndicator.svelte"
     import Clock from "../system/Clock.svelte"
     import AliancaMenuApp from "./AliancaMenuApp.svelte"
-    import AliancaSirvoPilula from "./AliancaSirvoPilula.svelte"
     import AliancaTelaoPilula from "./AliancaTelaoPilula.svelte"
-    import AliancaLinguaPilula from "./AliancaLinguaPilula.svelte"
-
-    export let semTelaFisica = false
 
     // A2: a mensagem pro palco viva alimenta a variavel do layout de palco (sobe uma vez, com a janela principal)
     onMount(() => iniciarEspelhoDaMensagem())
@@ -34,28 +31,27 @@
 
 <div class="topo" class:comControles={$os.platform === "win32"} data-regiao="topo">
     <AliancaMenuApp />
-    <AliancaSirvoPilula />
-    <!-- indicador de salvando/salvo: largura zero, ao lado da pilula Sirvo (no vazio do centro), nunca sobre o logo -->
+    <!-- indicador de salvando/salvo: largura zero, ao lado da marca (no vazio do centro), nunca sobre o logo -->
     <div class="estado"><StatusIndicator /></div>
 
     <div class="centro">
-        <div class="seg" role="tablist" aria-label="O que o centro mostra" data-acao="segmentado">
+        <div class="luz-seg seg" role="tablist" aria-label="O que o centro mostra" data-acao="segmentado">
             <button role="tab" class="aba" class:on={marcado === "mostrar"} aria-selected={marcado === "mostrar"} data-aba="mostrar" tabindex="-1" on:mousedown|preventDefault on:click={irMostrar}>Mostrar</button>
             <button role="tab" class="aba" class:on={marcado === "editar"} aria-selected={marcado === "editar"} data-aba="editar" tabindex="-1" on:mousedown|preventDefault on:click={irEditar}>Editar</button>
         </div>
     </div>
 
+    <span class="vao" />
+    <!-- telao congelado, desligado, so retorno ou sem resposta: em Mostrar a coluna da direita diz; nas outras telas, aqui -->
+    {#if $activePage !== "show"}<AliancaTelaoPilula vista="excecao" />{/if}
     <div class="relogio"><Clock style={false} seconds={false} /></div>
-    <!-- leva K: a segunda lingua (EN/ES) no projetor, a esquerda do telao -->
-    <AliancaLinguaPilula />
-    <AliancaTelaoPilula {semTelaFisica} />
 </div>
 
 <style>
     .topo {
         position: relative;
         z-index: 3;
-        height: 56px;
+        height: 44px;
         flex-shrink: 0;
         display: flex;
         align-items: center;
@@ -80,43 +76,27 @@
         align-self: center;
     }
     .centro {
-        flex-grow: 1;
-        display: flex;
-        justify-content: center;
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
         -webkit-app-region: drag !important;
     }
     .seg {
         -webkit-app-region: no-drag;
     }
-    .seg {
-        display: flex;
-        gap: 2px;
-        padding: 3px;
-        background: var(--luz-trilho);
-        box-shadow: inset 0 0 0 1px var(--luz-linha);
-        border-radius: 10px;
+    .seg > .aba {
+        padding: 0 20px;
     }
-    .aba {
-        height: 36px;
-        padding: 0 22px;
-        border: none;
-        border-radius: 7px;
-        font: inherit;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        background: transparent;
-        color: var(--luz-mudo);
-    }
-    .aba.on {
-        background: var(--luz-texto);
-        color: var(--luz-tinta);
+    .vao {
+        flex: 1;
+        align-self: stretch;
+        -webkit-app-region: drag !important;
     }
     .relogio {
-        font-size: 15px;
+        font-size: 13px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
-        color: var(--luz-texto);
+        color: var(--luz-medio);
         display: flex;
     }
     .relogio :global(.clock),

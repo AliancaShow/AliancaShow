@@ -18,6 +18,7 @@
     import { _show } from "../helpers/shows"
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
+    import AliancaSoltarFotos from "../main/AliancaSoltarFotos.svelte"
     import Loader from "../main/Loader.svelte"
     import SkeletonSlide from "../slide/SkeletonSlide.svelte"
     import Slide from "../slide/Slide.svelte"
@@ -477,44 +478,67 @@
 
 <div class="main" class:padding={!$focusMode} style="display: contents;">
     {#if ehLista}<ListaFaixa {showId} />{/if}
-    <Autoscroll class={$focusMode || isLocked ? "" : "context #shows__close"} {offset} disabled={disableAutoScroll} {shouldSkipSmooth} bind:scrollElem style="display: flex;">
-        <DropArea id="all_slides" selectChildren>
-            <DropArea id="slides" hoverTimeout={0} selectChildren>
-                {#if $showsCache[showId] === undefined}
-                    <Center faded={!loading}>
-                        {#if loading}
-                            <Loader />
-                        {:else}
-                            <T id="error.no_show" />
-                        {/if}
-                    </Center>
-                {:else}
-                    <div class="grid" class:auto={colunas !== null} style={$focusMode ? "" : "padding-bottom: 60px;"}>
-                        {#if layoutSlides.length}
-                            {#each layoutSlides as slide, i}
-                                {@const currentSlide = currentShow?.slides?.[slide.id]}
-                                {#if hasMounted && (loaded || i < lazyLoader)}
-                                    {#if currentSlide && (mode === "grid" || mode === "groups" || !slide.disabled) && (mode !== "groups" || currentSlide.group !== null || activeSlides[i] !== undefined)}
-                                        <Slide {showId} slide={currentSlide} show={currentShow} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={activeSlides[i]} active={activeSlides[i] !== undefined} {endIndex} list={!gridMode} columns={colunasDaGrade} modoGrade={colunas !== null} selo={(selos[i] || []).join(" ")} canto={cantoDaLista(currentSlide, ehLista)} icons {altKeyPressed} disableThumbnails={isLessons && !loaded} centerPreview on:click={(e) => slideClick(e, i)} />
+    <AliancaSoltarFotos {showId} soVarias>
+        <Autoscroll class={$focusMode || isLocked ? "" : "context #shows__close"} {offset} disabled={disableAutoScroll} {shouldSkipSmooth} bind:scrollElem style="display: flex;">
+            <DropArea id="all_slides" selectChildren>
+                <DropArea id="slides" hoverTimeout={0} selectChildren>
+                    {#if $showsCache[showId] === undefined}
+                        <Center faded={!loading}>
+                            {#if loading}
+                                <Loader />
+                            {:else}
+                                <T id="error.no_show" />
+                            {/if}
+                        </Center>
+                    {:else}
+                        <div class="grid" class:auto={colunas !== null} style={$focusMode ? "" : "padding-bottom: 60px;"}>
+                            {#if layoutSlides.length}
+                                {#each layoutSlides as slide, i}
+                                    {@const currentSlide = currentShow?.slides?.[slide.id]}
+                                    {#if hasMounted && (loaded || i < lazyLoader)}
+                                        {#if currentSlide && (mode === "grid" || mode === "groups" || !slide.disabled) && (mode !== "groups" || currentSlide.group !== null || activeSlides[i] !== undefined)}
+                                            <Slide
+                                                {showId}
+                                                slide={currentSlide}
+                                                show={currentShow}
+                                                {layoutSlides}
+                                                layoutSlide={slide}
+                                                index={i}
+                                                color={slide.color}
+                                                output={activeSlides[i]}
+                                                active={activeSlides[i] !== undefined}
+                                                {endIndex}
+                                                list={!gridMode}
+                                                columns={colunasDaGrade}
+                                                modoGrade={colunas !== null}
+                                                selo={(selos[i] || []).join(" ")}
+                                                canto={cantoDaLista(currentSlide, ehLista)}
+                                                icons
+                                                {altKeyPressed}
+                                                disableThumbnails={isLessons && !loaded}
+                                                centerPreview
+                                                on:click={(e) => slideClick(e, i)}
+                                            />
+                                        {/if}
+                                    {:else}
+                                        <SkeletonSlide slide={currentSlide} index={i} color={slide.color} columns={colunasDaGrade} modoGrade={colunas !== null} active={activeSlides[i] !== undefined} on:click={(e) => slideClick(e, i)} />
                                     {/if}
-                                {:else}
-                                    <SkeletonSlide slide={currentSlide} index={i} color={slide.color} columns={colunasDaGrade} modoGrade={colunas !== null} active={activeSlides[i] !== undefined} on:click={(e) => slideClick(e, i)} />
-                                {/if}
-                            {/each}
-                        {:else}
-                            <Center absolute>
-                                <span style="opacity: 0.5;font-size: 2em;margin-bottom: 10px;"><T id="empty.slides" /></span>
+                                {/each}
+                            {:else}
+                                <Center absolute>
+                                    <span style="opacity: 0.5;font-size: 2em;margin-bottom: 10px;"><T id="empty.slides" /></span>
 
-                                <MaterialButton variant="outlined" disabled={isLocked} icon="add" title="tooltip.project" style="justify-content: start;padding: 8px 14px;" on:click={createSlide}>
-                                    <T id="new.slide" />
-                                </MaterialButton>
-                            </Center>
-                        {/if}
-                    </div>
-                {/if}
+                                    <MaterialButton variant="outlined" disabled={isLocked} icon="add" title="tooltip.project" style="justify-content: start;padding: 8px 14px;" on:click={createSlide}>
+                                        <T id="new.slide" />
+                                    </MaterialButton>
+                                </Center>
+                            {/if}
+                        </div>
+                    {/if}
+                </DropArea>
             </DropArea>
-        </DropArea>
-    </Autoscroll>
+        </Autoscroll>
+    </AliancaSoltarFotos>
 </div>
 
 <style>

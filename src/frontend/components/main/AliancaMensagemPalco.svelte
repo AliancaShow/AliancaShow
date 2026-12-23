@@ -149,7 +149,7 @@
     {#if !semTitulo}
         <div class="cabeca">
             <span class="titulo">MENSAGEM PRO PALCO</span>
-            {#if $soRetorno}<span class="modo ligado" data-acao="aviso-so-retorno" title="Só retorno ligado: desligue no botão do telão (topo).">● Só retorno</span>{/if}
+            {#if $soRetorno}<span class="modo ligado" data-acao="aviso-so-retorno" title="Só retorno ligado: desligue no ⋯ ao lado do nome da tela.">● Só retorno</span>{/if}
         </div>
     {/if}
     <div class="linha">
@@ -164,7 +164,7 @@
             <span class="un">min</span>
         </div>
         {#if semTitulo && $soRetorno}<!-- leva E (E5): so o aviso; o gesto mora no menu do botao do telao -->
-            <span class="modo ligado" data-acao="aviso-so-retorno" title="Só retorno ligado: desligue no botão do telão (topo).">● Só retorno</span>
+            <span class="modo ligado" data-acao="aviso-so-retorno" title="Só retorno ligado: desligue no ⋯ ao lado do nome da tela.">● Só retorno</span>
         {/if}
         <span class="conta" class:cheio={texto.length >= LIMITE_MENSAGEM} data-acao="contador-mensagem">{texto.length}/{LIMITE_MENSAGEM}</span>
     </div>
@@ -188,7 +188,7 @@
         flex-shrink: 0;
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 12px;
     }
     .cabeca {
         display: flex;
@@ -213,7 +213,7 @@
         background: transparent;
         color: var(--luz-mudo);
         font: inherit;
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 600;
     }
     .modo.ligado {
@@ -226,7 +226,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        height: 22px;
+        height: 28px;
     }
     .duracao {
         display: flex;
@@ -234,21 +234,21 @@
         gap: 4px;
     }
     .dur {
-        min-width: 28px;
-        height: 22px;
-        padding: 0 6px;
-        border: 1px solid var(--luz-linha);
-        border-radius: 11px;
-        background: transparent;
-        color: var(--luz-mudo);
+        min-width: 32px;
+        height: 28px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: var(--luz-raio-botao);
+        background: var(--luz-hover);
+        color: var(--luz-medio);
         font: inherit;
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 600;
         cursor: pointer;
     }
     .dur.sel {
-        border-color: var(--luz-texto);
-        color: var(--luz-texto);
+        background: var(--luz-texto);
+        color: var(--luz-tinta);
     }
     .un,
     .conta {
@@ -256,7 +256,7 @@
         min-width: 42px;
         text-align: right;
         font-variant-numeric: tabular-nums;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
     }
     .conta.cheio {
@@ -268,7 +268,7 @@
         justify-content: space-between;
         gap: 8px;
         min-height: 16px;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
     }
     .pal {
@@ -278,34 +278,35 @@
     }
     .linha {
         display: flex;
-        gap: 6px;
+        gap: 8px;
     }
     .campo {
         flex-grow: 1;
         min-width: 0;
-        height: 40px;
+        height: 32px;
         box-sizing: border-box;
-        border: 1px solid var(--luz-borda);
-        border-radius: 8px;
-        background: transparent;
+        border: 0;
+        border-radius: var(--luz-raio-campo);
+        background: var(--luz-entrada);
+        box-shadow: var(--luz-entrada-sombra);
         color: var(--luz-texto);
-        padding: 0 10px;
+        padding: 0 12px;
         font: inherit;
-        font-size: 12px;
+        font-size: 13px;
     }
     .campo.noar {
-        border-color: var(--luz-laranja);
+        box-shadow: inset 0 0 0 1px var(--luz-laranja);
         background: color-mix(in srgb, var(--luz-laranja) 14%, transparent);
     }
     .campo:focus {
         outline: none;
-        border-color: var(--luz-texto);
+        box-shadow: inset 0 0 0 1px var(--luz-anel);
     }
     .enviar {
-        height: 40px;
-        padding: 0 12px;
-        border: 1px solid var(--luz-texto);
-        border-radius: 8px;
+        height: 32px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: var(--luz-raio-botao);
         background: var(--luz-texto);
         color: var(--luz-tinta);
         font: inherit;
@@ -328,13 +329,13 @@
         border: 0;
         background: none;
         font: inherit;
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-texto);
         text-decoration: underline;
         cursor: pointer;
     }
     .aviso {
-        font-size: 11px;
+        font-size: 12px;
         color: var(--luz-mudo);
     }
     .aviso.erro {

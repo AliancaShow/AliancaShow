@@ -193,8 +193,8 @@ function createMain() {
         width: getWindowBounds("width"),
         height: getWindowBounds("height"),
         // leiaute v2, fatia 4: no Windows nao ha titulo nativo nem barra de menus. A barra de titulo e escondida e os tres botoes
-        // nativos (minimizar, maximizar, fechar) ficam por cima do canto direito do topo do app (56 px de altura); o resto do topo arrasta a janela
-        ...(isWindows ? { titleBarStyle: "hidden" as const, titleBarOverlay: { color: "#0d0d0f", symbolColor: "#f8f8f0", height: 56 }, autoHideMenuBar: true } : {})
+        // nativos (minimizar, maximizar, fechar) ficam por cima do canto direito do topo do app (44 px de altura); o resto do topo arrasta a janela
+        ...(isWindows ? { titleBarStyle: "hidden" as const, titleBarOverlay: { color: "#1c1d20", symbolColor: "#f8f8f0", height: 44 }, autoHideMenuBar: true } : {})
     }
 
     // should be centered to screen if x & y is not set (or bottom left on mac)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { mostrarMandarSo, saidasDoEnvio, saidasParaMandar } from "./aliancaEditarSaidas"
-import { edicaoDoItemMostrado, FAIXA_DEFASADO, avisoAoVivo, contagemDeSlides, faixaDefasada, empurrarAvulso, editDoItemDoRoteiro, tipoDeEdicaoDesconhecido, estaNoRoteiro, itemEmEdicao, opcoesDoSeletor, MAX_AVULSOS, notaDoCentro, saidasQueMostram, selosDoShow, situacaoDoSlide, tirarAvulso, type ItemEditavel } from "./aliancaEditarLogica"
+import { edicaoDoItemMostrado, FAIXA_DEFASADO, avisoAoVivo, contagemDeSlides, faixaDefasada, empurrarAvulso, editDoItemDoRoteiro, tipoDeEdicaoDesconhecido, estaNoRoteiro, itemEmEdicao, opcoesDoSeletor, MAX_AVULSOS, notaDoCentro, saidasQueMostram, selosDoShow, situacaoDoSlide, tirarAvulso, type ItemEditavel, slideParaAbrir } from "./aliancaEditarLogica"
 
 const ref = [{ id: "a" }, { id: "b" }, { id: "c" }]
 const slides = (itemsB: any[] = [1]) => ({ a: { items: [0] }, b: { items: itemsB }, c: { items: [2] } })
@@ -309,5 +309,31 @@ describe("cabine 18/nov, A9: o Editor so abre edicao de tipo editavel", () => {
     it("edicao em curso de OUTRO item ou tipo nao e pisada", () => {
         expect(edicaoDoItemMostrado({ id: "m", type: "media" }, { id: "o", type: "overlay" })).toBeNull()
         expect(edicaoDoItemMostrado({ id: "m", type: "media" }, { id: "o", type: "media" })).toEqual({ id: "m", type: "media", items: [] })
+    })
+})
+
+describe("leva 44: o slide que o Editar abre", () => {
+    const base = { indice: null, showId: "a", layout: "l", total: 5, noAr: [] }
+    it("sem slide escolhido abre o primeiro, ou o que esta no ar desta musica neste layout", () => {
+        expect(slideParaAbrir(base)).toBe(0)
+        expect(slideParaAbrir({ ...base, noAr: [null, { id: "a", layout: "l", index: 3 }] })).toBe(3)
+        expect(
+            slideParaAbrir({
+                ...base,
+                noAr: [
+                    { id: "b", layout: "l", index: 3 },
+                    { id: "a", layout: "x", index: 2 }
+                ]
+            })
+        ).toBe(0)
+    })
+    it("o indice de outra musica nao serve; o desta fica", () => {
+        expect(slideParaAbrir({ ...base, indice: 3, donoDoIndice: "b" })).toBe(0)
+        expect(slideParaAbrir({ ...base, indice: 3, donoDoIndice: "a" })).toBe(null)
+        expect(slideParaAbrir({ ...base, indice: 3 })).toBe(null)
+    })
+    it("o ultimo foi apagado: o ultimo que sobrou; musica sem slide: nada", () => {
+        expect(slideParaAbrir({ ...base, indice: 5, donoDoIndice: "a" })).toBe(4)
+        expect(slideParaAbrir({ ...base, total: 0 })).toBe(null)
     })
 })

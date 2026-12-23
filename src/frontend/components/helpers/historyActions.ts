@@ -86,8 +86,11 @@ function handleUpdate(obj, data, initializing) {
     }
 
     updater.store.update((a) => {
-        if (deleting) return revertOrDeleteElement(a)
-        return updateElement(a)
+        const novo = deleting ? revertOrDeleteElement(a) : updateElement(a)
+        // AliancaShow (leva 44): o salvar logo so ve a musica que mudou pela data. Sem isto, letra, notas, ficha, dividir e traduzir (e o Ctrl+Z
+        // deles, que devolve a data antiga) ficavam so na memoria ate o save completo
+        if (obj.location?.id === "show_key" && novo?.[id]?.timestamps) novo[id].timestamps = { ...novo[id].timestamps, modified: Date.now() }
+        return novo
     })
 
     if (!deleting && updater.select) updater.select(id, data, initializing)

@@ -34,7 +34,7 @@ const AGUARDA_MS = 15_000
  */
 export function seguirCultoEAbrir(idDaOpcao: string, abrir: (projetoId: string) => void): void {
     const eventId = idDaOpcao.slice(PREFIXO_SO_NO_SIRVO.length)
-    if (get(sirvo).roteiroNoAr) return void newToast("Há um culto no ar. Troque o culto seguido em Configurações > Sirvo depois que ele terminar.")
+    if (get(sirvo).roteiroNoAr) return void newToast("Há um culto no ar. Troque o culto seguido em Configurações › Conexões depois que ele terminar.")
     escolherCultoSirvo(eventId)
     newToast("Seguindo o culto no Sirvo: o projeto abre quando o roteiro chegar.")
     let feito = false
@@ -45,7 +45,7 @@ export function seguirCultoEAbrir(idDaOpcao: string, abrir: (projetoId: string) 
         clearTimeout(limite)
         parar?.()
         if (projetoId) abrir(projetoId)
-        else newToast("O roteiro desse culto não chegou. Veja Configurações > Sirvo.")
+        else newToast("O roteiro desse culto não chegou. Veja Configurações › Conexões.")
     }
     const limite = setTimeout(() => fim(null), AGUARDA_MS)
     parar = projects.subscribe((todos) => {

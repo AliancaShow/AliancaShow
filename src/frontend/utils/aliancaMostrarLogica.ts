@@ -267,7 +267,7 @@ export function folhaDeAtalhos(ocupadas: Set<string>): LinhaDeAtalho[] {
     const linhas: LinhaDeAtalho[] = [
         { teclas: "Clique", faz: "põe o slide no ar" },
         { teclas: "→  ←  Espaço  PgDn  PgUp", faz: "próximo / anterior" },
-        { teclas: "Esc", faz: "limpa o telão (sempre)" },
+        { teclas: "Esc", faz: "limpa o telão (com uma janelinha aberta, o primeiro só fecha ela)" },
         { teclas: "F1  F2  F3  F4", faz: "limpa fundo / letra / sobreposições / áudio" },
         { teclas: "F6", faz: "limpa para o logo" }
     ]

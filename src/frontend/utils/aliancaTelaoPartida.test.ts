@@ -13,14 +13,13 @@ vi.mock("./save", async () => {
 })
 
 import { autoOutput, special } from "../stores"
-import { alteracoesNaoSalvas, iniciarRascunho, pararRascunho, tirarFoto } from "./aliancaConfigRascunho"
+import { alteracoesNaoSalvas, iniciarRascunho, pararRascunho } from "./aliancaConfigRascunho"
 import { aplicarPadraoDaPartida, MARCA_PARTIDA, precisaPadraoDaPartida } from "./aliancaTelaoPartida"
 
 beforeEach(() => {
     pararRascunho()
     autoOutput.set(false)
     special.set({ outra: 1 })
-    tirarFoto()
 })
 
 describe("telao ligado na partida", () => {

@@ -212,3 +212,15 @@ export function saidasQueMostram(e: { showId: string; layout: string; ref: { id:
     }
     return achadas
 }
+
+/**
+ * Leva 44: que slide o Editar abre? null = o que esta aberto serve. Sem slide escolhido, ou com um indice que era de OUTRA musica: o que esta no ar
+ * (desta musica, neste layout), senao o primeiro. O slide aberto foi apagado e era o ultimo: o ultimo que sobrou.
+ */
+export function slideParaAbrir(e: { indice: number | null; donoDoIndice?: string; showId: string; layout: string; total: number; noAr: ({ id?: string; layout?: string; index?: number } | null | undefined)[] }): number | null {
+    if (!e.total) return null
+    const deOutra = !!e.donoDoIndice && e.donoDoIndice !== e.showId
+    if (e.indice !== null && !deOutra) return e.indice < e.total ? null : e.total - 1
+    const ar = e.noAr.find((s) => s?.id === e.showId && s.layout === e.layout && typeof s.index === "number" && s.index >= 0 && s.index < e.total)
+    return ar?.index ?? 0
+}

@@ -33,7 +33,8 @@ const IMPORTA_SPOTIFY = `const _t=await (await fetch(BASE+"components/output/pre
 const FAIXA = `document.querySelector('[data-acao=transporte]')`
 const faixa = () => dom(`(()=>{const f=${FAIXA}; const r=f.getBoundingClientRect(); return {estado:f.dataset.estado, h:r.height, top:r.top, bottom:r.bottom}})()`)
 // revisao da fatia 7, achado 3: o topo de TUDO o que vem depois da faixa no No ar (outras telas, mensagem pro palco, chat) e a altura da propria faixa
-const abaixo = () => dom(`(()=>{const f=${FAIXA}; const out=[Math.round(f.getBoundingClientRect().height*10)/10]; for(let e=f.nextElementSibling;e;e=e.nextElementSibling) out.push(Math.round(e.getBoundingClientRect().top*10)/10); return JSON.stringify(out)})()`)
+// leva 44: a faixa some quando nada toca e fica ENTRE os recados e o chat. O que nao pode andar e tudo o que esta ACIMA dela (telao, camadas, recados)
+const abaixo = () => dom(`(()=>{const f=${FAIXA}; const out=[]; for(let e=f.previousElementSibling;e;e=e.previousElementSibling) out.push(Math.round(e.getBoundingClientRect().top*10)/10); return JSON.stringify(out)})()`)
 const chatTop = () => dom(`(()=>{const e=document.querySelector('[data-regiao=no-ar] [data-acao=chat], [data-regiao=no-ar] .chat'); const r=(e||document.querySelector('[data-regiao=no-ar]').lastElementChild).getBoundingClientRect(); return Math.round(r.top*10)/10})()`)
 const videoState = () => dom(`Object.values(get(S.playingVideoState))[0]||null`)
 const audioState = () => dom(`(()=>{const a=Object.values(get(S.playingAudio))[0]; return a? {paused:a.paused, t:a.audio?.currentTime}:null})()`)
@@ -98,29 +99,29 @@ try {
     const f0 = await faixa()
     const chat0 = await chatTop()
     const lay0 = await abaixo()
-    ok("A: sem nada tocando a faixa esta presente, vazia, com a altura reservada de 60 px (1 cartao, C2)", f0.estado === "vazio" && f0.h === 60 && /nada tocando/.test(await dom(`${FAIXA}.innerText`)), JSON.stringify(f0))
+    ok("A: sem nada tocando a faixa esta presente, vazia, sem ocupar lugar (leva 44)", f0.estado === "vazio" && f0.h === 0, JSON.stringify(f0))
     ok("A: no estado vazio nao ha controle algum", (await dom(`!${FAIXA}.querySelector('button, [role=slider]')`)) === true)
     await print("nada-tocando")
 
     // ---- B. video no fundo
-    await j.ev(`const O=await import(U("components/helpers/output")); O.setOutput("background",{path:${JSON.stringify(VIDEO)},type:"video",name:"v1.mp4"}); await esp(1500); return 1`)
+    await j.ev(`const O=await import(U("components/helpers/output")); O.setOutput("background",{path:${JSON.stringify(VIDEO)},type:"video",name:"v1.mp4"}); await esp(700); return 1`)
     const f1 = await faixa()
     ok("B: com video no fundo a faixa ganha os controles, na MESMA altura (60 px)", f1.estado === "ativo" && f1.h === 60, JSON.stringify(f1))
-    ok("B: nada abaixo da faixa se mexeu quando o video entrou (outras telas, mensagem, chat)", (await abaixo()) === lay0, `${await abaixo()} vs ${lay0}`)
+    ok("B: nada acima da faixa se mexeu quando o video entrou", (await abaixo()) === lay0, `${await abaixo()} vs ${lay0}`)
     const geo = await dom(`(()=>{const q=(s)=>document.querySelector(s).getBoundingClientRect(); const t=q('[data-acao=tela-principal]'), c=q('[data-acao=camadas]'), f=q('[data-acao=transporte]'); const mid=document.elementFromPoint(t.x+t.width/2,t.y+t.height/2); return {telaBottom:t.bottom, camBottom:c.bottom, fTop:f.top, tocaTela:!!mid&&!!mid.closest('[data-acao=transporte]')}})()`)
     ok("B: a faixa fica abaixo da tela e da faixa de camadas (nao cobre nada)", geo.fTop >= geo.telaBottom - 0.5 && geo.fTop >= geo.camBottom - 0.5 && !geo.tocaTela, JSON.stringify(geo))
     const nome = await dom(`document.querySelector('[data-transporte=video] .nome')?.innerText`)
     ok("B: a linha diz o nome do video", nome === "v1", nome)
     ok("B: o medidor de audio aparece junto", (await dom(`!!document.querySelector('[data-acao=medidor] .meter')`)) === true)
-    await print("video-tocando")
 
-    // ---- C. repetir / pausar / tocar
-    await clicarSel('[data-transporte=video] [data-acao=transporte-repetir]', "repetir")
+    // ---- C. repetir / pausar / tocar. O video de prova dura 3 s: o repetir vem antes do print, senao ele acaba e o cartao sai
+    await clicarSel("[data-transporte=video] [data-acao=transporte-repetir]", "repetir")
+    await print("video-tocando")
     await esperar(500)
     ok("C: repetir liga (loop no player)", (await videoState())?.loop === true, JSON.stringify(await videoState()))
     // D25/D27: pausar desacelera numa curva fixa de 0,7 s (relogio e saidas juntos) e so entao pausa
     const RELOGIO = `get(S.playingVideos)[0]?.audio`
-    await clicarSel('[data-transporte=video] [data-acao=transporte-tocar]', "pausar")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-tocar]", "pausar")
     await esperar(200)
     const meio = await dom(`(()=>{const a=${RELOGIO}; const s=Object.values(get(S.playingVideoState))[0]||{}; return {paused:a?.paused, rate:a?.playbackRate, rampa:s.rampa}})()`)
     ok("C: no meio da pausa suave o video ainda anda, mais devagar, e a rampa vai as saidas", meio.paused === false && meio.rate < 1 && meio.rate >= 0.0625 && meio.rampa < 1, JSON.stringify(meio))
@@ -131,13 +132,13 @@ try {
     await esperar(700)
     ok("C: pausado, o tempo nao anda", Math.abs((await videoState()).currentTime - p1.currentTime) < 0.05)
     ok("C: nada volta a tocar sozinho (D4)", (await videoState())?.paused === true)
-    await clicarSel('[data-transporte=video] [data-acao=transporte-tocar]', "tocar")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-tocar]", "tocar")
     await esperar(500)
     ok("C: tocar volta a tocar", (await videoState())?.paused === false)
     // clicar no tocar DURANTE a curva cancela: o video segue tocando a 1x
-    await clicarSel('[data-transporte=video] [data-acao=transporte-tocar]', "pausar")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-tocar]", "pausar")
     await esperar(150)
-    await clicarSel('[data-transporte=video] [data-acao=transporte-tocar]', "cancelar a pausa")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-tocar]", "cancelar a pausa")
     await esperar(900)
     ok("C: tocar no meio da pausa suave cancela (segue tocando a 1x)", (await videoState())?.paused === false && (await dom(`${RELOGIO}?.playbackRate`)) === 1)
 
@@ -149,13 +150,13 @@ try {
     ok("D: depois de soltar, o video que tocava continua tocando", d1.paused === false)
     ok("D: o fundo no ar nao mudou", (await dom(`get(S.outputs).default.out.background.path`)) === antes)
     // pausado: arrastar nao liga o video
-    await clicarSel('[data-transporte=video] [data-acao=transporte-tocar]', "pausar")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-tocar]", "pausar")
     await esperar(400)
     await arrastar('[data-transporte=video] .barra[aria-label="Posição"]', 0.8, 0.3)
     const d2 = await videoState()
     ok("D: pausado, arrastar leva ao ponto e CONTINUA pausado", d2.paused === true && d2.currentTime < 1.6, `paused=${d2.paused} t=${d2.currentTime}`)
     // revisao da fatia 7, achado 1: arrastar ate (alem de) a ponta direita, SEM repetir, nao pode disparar o "acabou" que tira o video do telao
-    await clicarSel('[data-transporte=video] [data-acao=transporte-repetir]', "repetir desligado")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-repetir]", "repetir desligado")
     await esperar(300)
     ok("D2: repetir desligado", (await videoState())?.loop === false)
     await arrastar('[data-transporte=video] .barra[aria-label="Posição"]', 0.3, 1.4)
@@ -163,10 +164,10 @@ try {
     const d3 = await videoState()
     ok("D2: arrastar ate o fim nao limpa o video do telao", (await dom(`get(S.outputs).default.out.background?.path ?? null`)) === antes && d3 !== null, JSON.stringify(d3))
     ok("D2: a busca parou antes do fim (duration - 0,25) e o video segue pausado", d3 && d3.paused === true && d3.currentTime < d3.duration - 0.2 && d3.currentTime > d3.duration - 0.3, `t=${d3?.currentTime} dur=${d3?.duration}`)
-    await clicarSel('[data-transporte=video] [data-acao=transporte-repetir]', "repetir ligado")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-repetir]", "repetir ligado")
     await esperar(300)
     await arrastar('[data-transporte=video] .barra[aria-label="Posição"]', 1, 0.2)
-    await clicarSel('[data-transporte=video] [data-acao=transporte-tocar]', "tocar")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-tocar]", "tocar")
     await esperar(400)
 
     // revisao da fatia 7, achado 2: Esc no MEIO do arrasto (o fundo e limpo e a linha desmonta com o botao apertado) nao pode prender o tempo em 0:00
@@ -187,25 +188,25 @@ try {
         const t2 = await dom(`document.querySelector('[data-transporte=video] [data-transporte-decorrido]')?.innerText`)
         const sv = await videoState()
         ok("D3: o proximo video segue o tempo (nao fica preso em 0:00) e esta tocando", sv && sv.paused === false && (t1 !== "0:00" || t2 !== "0:00"), `${t1} -> ${t2} ${JSON.stringify(sv)}`)
-        await clicarSel('[data-transporte=video] [data-acao=transporte-repetir]', "repetir")
+        await clicarSel("[data-transporte=video] [data-acao=transporte-repetir]", "repetir")
         await esperar(300)
     }
 
     // ---- E. mudo e volume
-    await clicarSel('[data-transporte=video] [data-acao=transporte-mudo]', "mudo")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-mudo]", "mudo")
     await esperar(400)
     ok("E: mudo liga", (await videoState())?.muted === true)
-    await clicarSel('[data-transporte=video] [data-acao=transporte-mudo]', "mudo")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-mudo]", "mudo")
     await esperar(400)
     ok("E: mudo desliga", (await videoState())?.muted === false)
-    const fimVol = await arrastar('[data-transporte=video] .vol .barra', 0.99, 0.4)
+    const fimVol = await arrastar("[data-transporte=video] .vol .barra", 0.99, 0.4)
     const vol = await dom(`get(S.media)[${JSON.stringify(VIDEO)}]?.volume`)
     ok("E: arrastar o volume escreve o volume do arquivo (onde o ponteiro soltou, ate 125 %)", typeof vol === "number" && Math.abs(vol - Math.min(1.25, Math.max(0, fimVol.fracaoFinal * 1.25))) < 0.04 && vol > 0.3 && vol < 0.7, `${vol} esperado ${fimVol.fracaoFinal * 1.25}`)
     // revisao da fatia 7, achado 5: o IPC do `media` (manda o objeto inteiro a todas as saidas) e limitado a ~10/s e o final nunca se perde
     {
         await j.ev(`window.__w=0; window.__u=S.media.subscribe(()=>window.__w++); return 1`)
         const t0 = Date.now()
-        const fim2 = await arrastar('[data-transporte=video] .vol .barra', 0.99, 0.3, 40, 8)
+        const fim2 = await arrastar("[data-transporte=video] .vol .barra", 0.99, 0.3, 40, 8)
         const dt = (Date.now() - t0) / 1000
         const w = await dom(`(()=>{window.__u(); return window.__w})()`)
         const v2 = await dom(`get(S.media)[${JSON.stringify(VIDEO)}]?.volume`)
@@ -223,11 +224,11 @@ try {
     await print("video-tocando-2")
 
     // ---- F. limpar o fundo pelo icone de camadas fecha a faixa
-    await clicarSel('[data-acao=camadas] [data-camada=fundo]', "limpar fundo")
+    await clicarSel("[data-acao=camadas] [data-camada=fundo]", "limpar fundo")
     await esperar(700)
     const f2 = await faixa()
-    ok("F: sem fundo a faixa volta a vazia, com os mesmos 60 px", f2.estado === "vazio" && f2.h === 60, JSON.stringify(f2))
-    ok("F: nada abaixo se mexeu quando o video saiu", (await abaixo()) === lay0 && (await chatTop()) === chat0, `${await abaixo()} vs ${lay0}`)
+    ok("F: sem fundo a faixa volta a vazia e devolve o lugar ao chat", f2.estado === "vazio" && f2.h === 0, JSON.stringify(f2))
+    ok("F: nada acima se mexeu quando o video saiu", (await abaixo()) === lay0 && (await chatTop()) === chat0, `${await abaixo()} vs ${lay0}`)
 
     // ---- G. audio
     await j.ev(`const {AudioPlayer}=await import(U("audio/audioPlayer")); await AudioPlayer.start(${JSON.stringify(WAV)},{name:"tom"},{}); await esp(1500); return 1`)
@@ -237,7 +238,7 @@ try {
     ok("G: o medidor aparece", (await dom(`!!document.querySelector('[data-acao=medidor] .meter')`)) === true)
     ok("G: o audio nao tem repetir nem mudo (o player nao tem)", (await dom(`!document.querySelector('[data-transporte=audio] [data-acao=transporte-repetir], [data-transporte=audio] [data-acao=transporte-mudo]')`)) === true)
     await print("audio-tocando")
-    await clicarSel('[data-transporte=audio] [data-acao=transporte-tocar]', "pausar audio")
+    await clicarSel("[data-transporte=audio] [data-acao=transporte-tocar]", "pausar audio")
     await esperar(200)
     const gm = await dom(`(()=>{const a=Object.values(get(S.playingAudio))[0]; return {paused:a?.audio?.paused, vol:a?.audio?.volume}})()`)
     ok("G: no meio da pausa suave o audio ainda toca, mais baixo", gm.paused === false && gm.vol < 1, JSON.stringify(gm))
@@ -247,30 +248,30 @@ try {
     await arrastar('[data-transporte=audio] .barra[aria-label="Posição"]', 0.05, 0.5)
     const ga = await audioState()
     ok("G: arrastar leva o audio perto de 6 s e ele continua pausado", ga?.paused === true && ga.t > 4 && ga.t < 8, JSON.stringify(ga))
-    await clicarSel('[data-transporte=audio] [data-acao=transporte-tocar]', "tocar audio")
+    await clicarSel("[data-transporte=audio] [data-acao=transporte-tocar]", "tocar audio")
     await esperar(600)
     ok("G: tocar volta a tocar", (await audioState())?.paused === false)
-    await clicarSel('[data-acao=camadas] [data-camada=audio]', "parar audio")
+    await clicarSel("[data-acao=camadas] [data-camada=audio]", "parar audio")
     await esperar(3500)
     const fb = await faixa()
-    ok("G: parar o audio esvazia a faixa, sem mexer em nada abaixo", fb.estado === "vazio" && fb.h === 60 && (await abaixo()) === lay0, JSON.stringify(fb))
+    ok("G: parar o audio esvazia a faixa, sem mexer em nada acima", fb.estado === "vazio" && fb.h === 0 && (await abaixo()) === lay0, JSON.stringify(fb))
     ok("G: o chat voltou ao lugar de antes", (await chatTop()) === chat0)
 
     // ---- H. temporizador de contagem
     await j.ev(`S.timers.update(a=>{a.t8={name:"Pregacao",type:"counter",start:0,end:600}; return a}); const T2=await import(U("components/drawer/timers/timers")); T2.playPauseGlobal("t8", get(S.timers).t8, true); await esp(1500); return 1`)
     const fh = await faixa()
-    ok("H: um temporizador ativo entra na faixa sem mudar a altura", fh.estado === "ativo" && fh.h === 60 && (await abaixo()) === lay0, JSON.stringify(fh))
+    ok("H: um temporizador ativo entra na faixa sem mexer em nada acima (uma linha so, mais baixa)", fh.estado === "ativo" && fh.h > 0 && fh.h <= 60 && (await abaixo()) === lay0, JSON.stringify(fh))
     const th = await dom(`document.querySelector('[data-timer=t8]')?.innerText.replace(/\\s+/g,' ')`)
     ok("H: a linha mostra o nome e o tempo", /Pregacao/.test(th) && /\d:\d\d/.test(th), th)
     ok("H: sem video nem audio nao ha medidor", (await dom(`!document.querySelector('[data-acao=medidor]')`)) === true)
     await print("temporizador")
-    await clicarSel('[data-timer=t8] .q.p', "pausar timer")
+    await clicarSel("[data-timer=t8] .q.p", "pausar timer")
     await esperar(400)
     ok("H: o botao pausa o temporizador", (await dom(`get(S.activeTimers).find(a=>a.id==='t8')?.paused`)) === true)
     await clicarSel('[data-timer=t8] [aria-label="Parar temporizador"]', "parar timer")
     await esperar(800)
     const fh2 = await faixa()
-    ok("H: parar remove o temporizador e esvazia a faixa", fh2.estado === "vazio" && fh2.h === 60 && (await abaixo()) === lay0 && (await dom(`get(S.activeTimers).length`)) === 0, JSON.stringify(fh2))
+    ok("H: parar remove o temporizador e esvazia a faixa", fh2.estado === "vazio" && fh2.h === 0 && (await abaixo()) === lay0 && (await dom(`get(S.activeTimers).length`)) === 0, JSON.stringify(fh2))
 
     // ---- I. Spotify (so a linha: o estado e fingido, nao ha Spotify no aparelho de teste; o controlador escondido zera o estado a cada 1 s, por isso o estado e reposto)
     await j.ev(`${IMPORTA_SPOTIFY} for(let i=0;i<8;i++){M.spotifyState.set({title:"Cantico",artist:"Coral",isPlaying:false,positionSec:3,durationSec:200,volume:1}); await esp(30)} await esp(20); return 1`)
@@ -288,7 +289,9 @@ try {
     ok("I: sem Spotify a faixa esvazia", (await faixa()).estado === "vazio")
 
     // ---- K. varias coisas tocando (C2): um cartao por midia, SEM "+N"; do 4o em diante a pilha rola por dentro (altura maxima de 3 cartoes = 188 px)
-    await j.ev(`const O=await import(U("components/helpers/output")); O.setOutput("background",{path:${JSON.stringify(VIDEO)},type:"video",name:"v1.mp4"}); const {AudioPlayer}=await import(U("audio/audioPlayer")); await AudioPlayer.start(${JSON.stringify(WAV)},{name:"tom"},{}); S.timers.update(a=>{a.t8={name:"Pregacao",type:"counter",start:0,end:600}; return a}); const T2=await import(U("components/drawer/timers/timers")); T2.playPauseGlobal("t8", get(S.timers).t8, true); await esp(1800); return 1`)
+    await j.ev(
+        `const O=await import(U("components/helpers/output")); O.setOutput("background",{path:${JSON.stringify(VIDEO)},type:"video",name:"v1.mp4"}); const {AudioPlayer}=await import(U("audio/audioPlayer")); await AudioPlayer.start(${JSON.stringify(WAV)},{name:"tom"},{}); S.timers.update(a=>{a.t8={name:"Pregacao",type:"counter",start:0,end:600}; return a}); const T2=await import(U("components/drawer/timers/timers")); T2.playPauseGlobal("t8", get(S.timers).t8, true); await esp(1800); return 1`
+    )
     const k0 = await faixa()
     ok("K: video + audio + temporizador: 3 cartoes visiveis (60 + 60 + 36 + 2 respiros = 164 px), todos na tela, sem +N", k0.estado === "ativo" && Math.abs(k0.h - 164) <= 1 && (await dom(`[...${FAIXA}.querySelectorAll('[data-transporte=video],[data-transporte=audio],[data-timer]')].length`)) === 3 && (await dom(`!${FAIXA}.querySelector('[data-acao=transporte-mais]')`)) === true, JSON.stringify(k0))
     ok("K: cada cartao de midia tem 60 px", (await dom(`[...${FAIXA}.querySelectorAll('[data-transporte]')].every(e=>Math.round(e.getBoundingClientRect().height)===60)`)) === true)
@@ -297,11 +300,15 @@ try {
     const medirK = () => dom(`(()=>{const p=${FAIXA}.querySelector('[data-acao=transporte-pilha]'); return {h:Math.round(p.getBoundingClientRect().height), rola:p.scrollHeight>p.clientHeight+1, cartoes:p.querySelectorAll('[data-transporte],[data-timer],[data-acao=spotify]').length}})()`)
     // o 4o cartao nasce depois de um ciclo de render (sob carga passa de 20 ms): espera ate 4 s pela MESMA medida
     let k1 = await medirK()
-    for (let t = 0; t < 20 && k1.cartoes !== 4; t++) (await esperar(200), (k1 = await medirK()))
+    // o controlador escondido zera o Spotify fingido a cada 1 s: repoe o estado a cada volta (o mesmo cuidado do caso I)
+    for (let t = 0; t < 8 && k1.cartoes !== 4; t++) {
+        await j.ev(`${IMPORTA_SPOTIFY} for(let i=0;i<4;i++){M.spotifyState.set({title:"Cantico",artist:"Coral",isPlaying:true,positionSec:3,durationSec:200,volume:1}); await esp(30)} await esp(20); return 1`)
+        k1 = await medirK()
+    }
     ok("K: com o 4o cartao a pilha para em 188 px e rola por dentro", k1.cartoes === 4 && k1.h === 188 && k1.rola === true, JSON.stringify(k1))
     await print("transporte-pilha-rola", 200)
     await j.ev(`${IMPORTA_SPOTIFY} M.spotifyState.set(null); await esp(500); return 1`)
-    await clicarSel('[data-acao=camadas] [data-camada=audio]', "parar audio")
+    await clicarSel("[data-acao=camadas] [data-camada=audio]", "parar audio")
     await j.ev(`const C=await import(U("components/output/clear")); C.clearAll(true); const T2=await import(U("components/drawer/timers/timers")); T2.resetTimer("t8"); await esp(3500); return 1`)
     ok("K: ao esvaziar, tudo volta ao lugar", (await faixa()).estado === "vazio" && (await abaixo()) === lay0, `${JSON.stringify(await faixa())} ${await abaixo()} ${await dom(`${FAIXA}.innerText`)}`)
 
@@ -313,9 +320,9 @@ try {
     const lay2 = await abaixo()
     await j.ev(`S.outputs.update(o=>{o.default.out={background:{path:${JSON.stringify(VIDEO)},type:"video",name:"v1.mp4"}}; o.segunda.out={background:{path:${JSON.stringify(VIDEO2)},type:"video",name:"v2.mp4"}}; return o}); await esp(1200); return 1`)
     ok("L: duas saidas com videos diferentes = DOIS cartoes (um por arquivo), o da tela primeiro", (await dom(`[...document.querySelectorAll('[data-transporte=video] .nome')].map(e=>e.innerText).join(',')`)) === "v1,v2")
-    ok("L: so o cartao da tela tem o ponto vermelho \"no telao\"", (await dom(`[...document.querySelectorAll('[data-transporte=video]')].map(e=>!!e.querySelector('[data-transporte-ponto]')).join(',')`)) === "true,false")
-    ok("L: a etiqueta da saida aparece (ha duvida) e a de fabrica \"Primary\" vira TELAO, nunca \"Primaria\"", (await dom(`[...document.querySelectorAll('[data-transporte-saida]')].map(e=>e.innerText).join(',')`)) === "TELÃO,NDI LIVE")
-    ok("L: nenhum \"+1 saida\" na pilha", (await dom(`!/[+]\\d saída/.test(${FAIXA}.innerText)`)) === true)
+    ok('L: so o cartao da tela tem o ponto vermelho "no telao"', (await dom(`[...document.querySelectorAll('[data-transporte=video]')].map(e=>!!e.querySelector('[data-transporte-ponto]')).join(',')`)) === "true,false")
+    ok('L: a etiqueta da saida aparece (ha duvida) e a de fabrica "Primary" vira TELAO, nunca "Primaria"', (await dom(`[...document.querySelectorAll('[data-transporte-saida]')].map(e=>e.innerText).join(',')`)) === "TELÃO,NDI LIVE")
+    ok('L: nenhum "+1 saida" na pilha', (await dom(`!/[+]\\d saída/.test(${FAIXA}.innerText)`)) === true)
     await print("duas-saidas", 200)
     await j.ev(`S.outputs.update(o=>{o.segunda.out.background={path:${JSON.stringify(VIDEO)},type:"video",name:"v1.mp4"}; return o}); await esp(800); return 1`)
     ok("L: o MESMO arquivo nas duas saidas e UM cartao, sem etiqueta (nao ha duvida)", (await dom(`document.querySelectorAll('[data-transporte=video]').length`)) === 1 && (await dom(`!document.querySelector('[data-transporte-saida]')`)) === true)
@@ -329,11 +336,11 @@ try {
     // ---- M. Parar (D27): tira do ar, nada volta sozinho
     await j.ev(`const O=await import(U("components/helpers/output")); O.setOutput("background",{path:${JSON.stringify(VIDEO)},type:"video",name:"v1.mp4"}); await esp(1500); return 1`)
     ok("M: o cartao de video tem o botao Parar", (await dom(`!!document.querySelector('[data-transporte=video] [data-acao=transporte-parar]')`)) === true)
-    await clicarSel('[data-transporte=video] [data-acao=transporte-parar]', "parar video")
+    await clicarSel("[data-transporte=video] [data-acao=transporte-parar]", "parar video")
     await esperar(1500)
     ok("M: Parar tira o video do ar (fundo limpo) e a faixa esvazia", (await dom(`get(S.outputs).default.out?.background ?? null`)) === null && (await faixa()).estado === "vazio", JSON.stringify(await faixa()))
     await j.ev(`const {AudioPlayer}=await import(U("audio/audioPlayer")); await AudioPlayer.start(${JSON.stringify(WAV)},{name:"tom"},{}); await esp(1500); return 1`)
-    await clicarSel('[data-transporte=audio] [data-acao=transporte-parar]', "parar audio")
+    await clicarSel("[data-transporte=audio] [data-acao=transporte-parar]", "parar audio")
     await esperar(3500)
     ok("M: Parar tira o audio (limpo, como o F4)", (await dom(`Object.keys(get(S.playingAudio)).length`)) === 0 && (await faixa()).estado === "vazio")
 } catch (e) {

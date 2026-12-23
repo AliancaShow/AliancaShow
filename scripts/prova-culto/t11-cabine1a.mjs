@@ -38,14 +38,16 @@ try {
     await limparFalhas()
 
     // ---------- A1: saida de rede vira aba
-    const abas = () => dom(`[...document.querySelectorAll('[data-acao=outras-telas] [role=tab]')].map(t=>t.innerText.trim())`)
+    // leva 44: uma tela so; as outras estao na lista que abre no nome da tela
+    const abas = async () => { await clicarNoNome(); const r = await dom(`[...document.querySelectorAll('[data-acao=outras-telas] [data-saida] b')].map(t=>t.innerText.trim())`); await clicarNoNome(); return r }
+    const clicarNoNome = () => j.ev(`document.querySelector('[data-acao=escolher-tela]').click(); await esp(400); return 1`)
     const antes = await abas()
     await j.ev(`S.outputs.update(a=>{a.ndi_c1a={name:"NDI cabine",enabled:true,invisible:true,active:true,out:{},style:Object.keys(get(S.styles))[0]||""}; return a}); await esp(900); return 1`)
     const depois = await abas()
-    ok("A1 a saida NDI habilitada (invisible) vira aba abaixo do No ar", depois.includes("NDI cabine") && depois.length === antes.length + 1, JSON.stringify({ antes, depois }))
+    ok("A1 a saida NDI habilitada (invisible) entra na lista de telas", depois.includes("NDI cabine") && depois.length === Math.max(1, antes.length) + 1, JSON.stringify({ antes, depois }))
     await print("a1-aba-ndi")
     await j.ev(`S.outputs.update(a=>{a.ndi_c1a.enabled=false; return a}); await esp(600); return 1`)
-    ok("A1b desabilitada, a aba some", !(await abas()).includes("NDI cabine"))
+    ok("A1b desabilitada, ela sai da lista", !(await abas()).includes("NDI cabine"))
     await j.ev(`S.outputs.update(a=>{delete a.ndi_c1a; return a}); await esp(300); return 1`)
 
     // ---------- A6: Ctrl+K sem Biblia, aba velha, so o livro
@@ -70,7 +72,7 @@ try {
     await j.ev(`S.quickSearchActive.set(false); return 1`)
     // volta a Biblia do perfil, com a aba da pasta Biblia VELHA (uma Biblia que nao existe mais)
     await j.ev(`const g=${guardada}; S.scriptures.set(g.s); S.drawerTabsData.update(a=>{a.scripture={...(g.d||{}),activeSubTab:"biblia_que_saiu",enabled:true};return a}); return 1`)
-    r = await buscar("Jo 3:16")
+    r = await buscar("João 3:16")
     ok("A6c aba da Biblia velha: cai na primeira instalada e LISTA o versiculo (antes dizia \"Nenhuma Bíblia\" havendo uma)", r.length === 1 && !r[0].aviso && /Porque Deus tanto amou/.test(r[0].x), JSON.stringify(r))
     r = await buscar("João")
     ok("A6d com Biblia, so \"João\": avisa que falta o capitulo e o versiculo (nao fica calada)", r.some((l) => l.t === "versiculo" && l.aviso && /Falta o capítulo/.test(l.x)), JSON.stringify(r))

@@ -21,7 +21,7 @@ import { avisar } from "./aliancaAvisos"
 import { aceitarCaminhosNaFoto } from "./aliancaConfigRascunho"
 import { falhaAlta } from "./aliancaFalha"
 import { segundaLingua } from "./aliancaLinguaEstado"
-import { CAMPO_LINGUA, saidaEhNdi, CAMPOS_FISICOS, estavel, lerVisuais, migrar, migrarTela, nomeDoEstiloProprio, novoVisual as novoVisualPuro, Pendencias, planoDeEscrita, precisaDeEstiloProprio, saidasNormais, saidasParaSeparar, telaFisicaDe, VERSAO_TELA, visualAtivo, versoesDoModelo, type Aparencia, type QuantasVersoes, type Casa, type Coluna, type Escrita, type Problema, type Visual } from "./aliancaVisualLogica"
+import { CAMPO_LINGUA, saidaEhNdi, CAMPOS_DE_APARENCIA, CAMPOS_FISICOS, desejadoDaSaida, estavel, lerVisuais, migrar, migrarTela, nomeDoEstiloProprio, novoVisual as novoVisualPuro, Pendencias, planoDeEscrita, precisaDeEstiloProprio, saidasNormais, saidasParaSeparar, telaFisicaDe, VERSAO_TELA, visualAtivo, versoesDoModelo, type Aparencia, type QuantasVersoes, type Casa, type Coluna, type Escrita, type Problema, type Visual } from "./aliancaVisualLogica"
 
 /** o que espera o proximo slide (para a linha de origem nao acusar divergencia e Configuracoes > Visual dizer onde espera) */
 export const visualPendente: Writable<{
@@ -71,6 +71,38 @@ function escrever(escritas: Escrita[]) {
     if (caminhos.length) aceitarCaminhosNaFoto(caminhos)
 }
 
+type PedidoDasTelas = { [outputId: string]: { [campo: string]: any } }
+/** o que cada tela pede hoje ao estilo dela (Tela fisica + aparencia do Visual em uso) */
+export function pedidoDasTelas(): PedidoDasTelas {
+    const v = visualAtivo(get(special))
+    const o: any = get(outputs)
+    return Object.fromEntries(saidasNormais(o).map((s) => [s.id, desejadoDaSaida(v, s.id, o[s.id], get(templates))]))
+}
+/**
+ * leva 44: no plano, chave ausente = "nao mexer"; entao tirar um campo (Tirar a imagem, Linhas "Todas", Voltar como estava) deixava o valor
+ * velho no estilo. Aqui o campo que a tela pedia em `antes` e nao pede mais sai do estilo (ou volta ao valor de `estilosDe`), se nenhuma
+ * outra tela do mesmo estilo o pede.
+ */
+export function limparOQueSobrou(antes: PedidoDasTelas, estilosDe: { [id: string]: any } = {}): void {
+    const agora = pedidoDasTelas()
+    const o: any = get(outputs)
+    const est: any = get(styles)
+    const escritas: Escrita[] = []
+    for (const [id, pedia] of Object.entries(antes)) {
+        const estilo = o[id]?.style
+        if (!agora[id] || !est[estilo]) continue
+        const irmas = Object.keys(agora).filter((k) => o[k]?.style === estilo)
+        for (const campo of Object.keys(pedia)) {
+            // modelo segue o D15 (espera o proximo slide): nunca por aqui
+            if (!(CAMPOS_FISICOS as readonly string[]).includes(campo) && !(CAMPOS_DE_APARENCIA as readonly string[]).includes(campo)) continue
+            if (irmas.some((k) => campo in agora[k])) continue
+            const valor = clone(estilosDe[estilo]?.[campo])
+            if (JSON.stringify(est[estilo][campo]) !== JSON.stringify(valor)) escritas.push({ tipo: "estilo", estilo, campo: campo as any, valor, saidas: irmas })
+        }
+    }
+    if (escritas.length) escrever(escritas)
+}
+
 /** aplica o Visual ativo (e a Tela): camadas/fundo/transicao/Tela entram ja; modelo com slide no ar espera o proximo slide (D15) */
 export function aplicarVisualAtivo(): void {
     const v = visualAtivo(get(special))
@@ -105,6 +137,7 @@ export function mudarVersoesDaBiblia(modeloId: string, n: QuantasVersoes, valor:
 export function mudarTelaFisica(outputId: string, campos: Aparencia): void {
     const o: any = get(outputs)[outputId]
     if (!o) return falhaAlta("tela", `mudarTelaFisica: saída "${outputId}" não existe`)
+    const antes = pedidoDasTelas()
     outputs.update((a) => {
         if (!a[outputId]) return a
         const t = { ...(telaFisicaDe(a[outputId]) || {}) }
@@ -117,6 +150,7 @@ export function mudarTelaFisica(outputId: string, campos: Aparencia): void {
         return a
     })
     comporAgora()
+    limparOQueSobrou(antes)
 }
 
 /** escreve tudo que nao espera slide (Tela, camadas, fundo) e o que nao esta pendente; usado pela Tela e pela conferencia */
@@ -186,7 +220,9 @@ export function mudarLinha(visualId: string, saida: string, mudar: (linha: any) 
     const linha: any = clone(novo.saidas[saida] || {})
     mudar(linha)
     novo.saidas[saida] = linha
+    const antes = pedidoDasTelas()
     mudarVisual(novo)
+    limparOQueSobrou(antes)
 }
 
 /** Descartar em Configuracoes: o que esperava o proximo slide nao entra mais; a conferencia recompoe o estilo a partir da Tela devolvida */
@@ -257,11 +293,27 @@ function migrarSePreciso() {
 export function tirarLinguaDaNdi(): number {
     const o: any = get(outputs)
     const est: any = get(styles)
-    const alvo = [...new Set(saidasNormais(o).filter((s) => saidaEhNdi(o[s.id]) && o[s.id]?.style).map((s) => o[s.id].style as string))]
+    const alvo = [
+        ...new Set(
+            saidasNormais(o)
+                .filter((s) => saidaEhNdi(o[s.id]) && o[s.id]?.style)
+                .map((s) => o[s.id].style as string)
+        )
+    ]
     let tirou = false
     for (const id of alvo) tirou = pendencias.tirar(`estilo:${id}:${CAMPO_LINGUA}`) || tirou
     const sujos = alvo.filter((id) => est[id] && est[id][CAMPO_LINGUA] !== undefined)
-    escrever(sujos.map((id) => ({ tipo: "estilo", estilo: id, campo: CAMPO_LINGUA, valor: undefined, saidas: saidasNormais(o).filter((s) => o[s.id]?.style === id).map((s) => s.id) })))
+    escrever(
+        sujos.map((id) => ({
+            tipo: "estilo",
+            estilo: id,
+            campo: CAMPO_LINGUA,
+            valor: undefined,
+            saidas: saidasNormais(o)
+                .filter((s) => o[s.id]?.style === id)
+                .map((s) => s.id)
+        }))
+    )
     if (tirou) publicarPendencias()
     return sujos.length
 }
@@ -323,7 +375,11 @@ function assinaturaDaNdi(): string {
 
 function assinaturaDasVersoes(): string {
     const m: any = get(templates)
-    return estavel(Object.keys(m || {}).sort().map((id) => [id, versoesDoModelo(m[id])]))
+    return estavel(
+        Object.keys(m || {})
+            .sort()
+            .map((id) => [id, versoesDoModelo(m[id])])
+    )
 }
 
 let ultimaAssinatura = ""
@@ -360,7 +416,7 @@ function conferir() {
         const porSaida = new Set<string>()
         // a segunda lingua (ligar/desligar, NDI ligada depois) e do aplicador: nunca "mudado por fora"
         for (const e of escritas) if (e.tipo === "estilo" && e.campo !== CAMPO_LINGUA) for (const id of e.saidas) if (!sumiu.some((s) => s.id === id) && !dividia.includes(id)) porSaida.add(id)
-        for (const id of porSaida) avisar(`${o[id]?.name || id}: a aparência foi mudada por fora (estilo) e voltou ao que a Tela e o Visual dizem. Mude em Configurações › Saídas ou › Visual.`, "aviso", `tela-visual:${id}:por-fora`)
+        for (const id of porSaida) avisar(`${o[id]?.name || id}: a aparência foi mudada por fora (estilo) e voltou ao que a Tela e o Visual dizem. Mude em Configurações › Telas.`, "aviso", `tela-visual:${id}:por-fora`)
     } catch (e) {
         falhaAlta("tela-visual", e)
     } finally {

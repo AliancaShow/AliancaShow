@@ -11,7 +11,7 @@ perfilDaProva()
 const j = await abrir("principal", { buffer: true })
 
 const pastaShows = String(await j.ev(`return get(S.dataPath) || ""`)) + "/Shows"
-ok("pasta de shows do perfil de teste", existsSync(pastaShows) && /perfil-teste-igreja/i.test(pastaShows), pastaShows)
+ok("pasta de shows do perfil de teste", existsSync(pastaShows) && /perfil-teste|prova-perfil/i.test(pastaShows), pastaShows)
 const NOME = "T22 Gravacao Atomica"
 const arquivo = join(pastaShows, NOME + ".show")
 const idNoArquivo = () => (existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, "utf8"))[0] : null)
@@ -31,7 +31,7 @@ try {
     await gravar({ id: "t22-b", show: show(NOME.toLowerCase(), "de outra musica") })
     ok("NAO sobrescreve o arquivo de outra musica (mesmo nome, outra caixa)", idNoArquivo() === "t22-a" && readFileSync(arquivo, "utf8").includes("segunda"))
     await esperar(500)
-    const aviso = await j.ev(`const A=await import(U("utils/aliancaAvisos")); const h=get(A.historicoDeAvisos); return h.slice(${antes}).map(a=>a.nivel+": "+a.texto).join(" | ")`)
+    const aviso = await j.ev(`const A=await import(U("utils/aliancaAvisos")); const h=get(A.historicoDeAvisos); return h.slice(0,h.length-${antes}).map(a=>a.nivel+": "+a.texto).join(" | ")`)
     ok("a recusa vira ERRO na linha de avisos", /erro: .*Não salvei.*outra música/.test(aviso), aviso)
 } finally {
     await gravar({ id: "t22-a", apagarNome: NOME })

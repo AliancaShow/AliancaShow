@@ -3,6 +3,7 @@
     import { activeEdit, activeShow, cachedShowsData, editColumns, outputs, showsCache } from "../../stores"
     import { selosDoShow } from "../../utils/aliancaEditarLogica"
     import T from "../helpers/T.svelte"
+    import AliancaSoltarFotos from "../main/AliancaSoltarFotos.svelte"
     import { saidasDoEnvio } from "../../utils/aliancaEditarSaidas"
     import { getShowCacheId } from "../helpers/show"
     import { _show } from "../helpers/shows"
@@ -140,32 +141,34 @@
 
 <svelte:window on:keydown={keydown} on:keyup={keyup} on:mousedown={keyup} />
 
-<Autoscroll {offset} bind:scrollElem style="display: flex;background-color: var(--primary-darker);">
-    <DropArea id="all_slides" selectChildren>
-        <DropArea id="slides" hoverTimeout={0} selectChildren>
-            {#if layoutSlides.length}
-                <div class="grid" on:wheel={wheel}>
-                    {#each layoutSlides as slide, i}
-                        {@const currentSlide = currentShow?.slides?.[slide.id]}
-                        {#if hasMounted && (loaded || i < lazyLoader)}
-                            {#if currentSlide}
-                                <Slide {showId} slide={currentSlide} show={currentShow} layoutSlide={slide} {layoutSlides} index={i} color={slide.color} active={!!selos[i]} noAr={!!selos[i]} editado={!!selos[i]?.editado} focused={$activeEdit.slide === i} noQuickEdit {altKeyPressed} columns={$editColumns} on:click={(e) => slideClick(e, i)} />
+<AliancaSoltarFotos {showId}>
+    <Autoscroll {offset} bind:scrollElem style="display: flex;background-color: var(--primary-darker);">
+        <DropArea id="all_slides" selectChildren>
+            <DropArea id="slides" hoverTimeout={0} selectChildren>
+                {#if layoutSlides.length}
+                    <div class="grid" on:wheel={wheel}>
+                        {#each layoutSlides as slide, i}
+                            {@const currentSlide = currentShow?.slides?.[slide.id]}
+                            {#if hasMounted && (loaded || i < lazyLoader)}
+                                {#if currentSlide}
+                                    <Slide {showId} slide={currentSlide} show={currentShow} layoutSlide={slide} {layoutSlides} index={i} color={slide.color} active={!!selos[i]} noAr={!!selos[i]} editado={!!selos[i]?.editado} focused={$activeEdit.slide === i} noQuickEdit {altKeyPressed} columns={$editColumns} on:click={(e) => slideClick(e, i)} />
+                                {/if}
+                            {:else}
+                                <SkeletonSlide slide={currentSlide} index={i} color={slide.color} columns={$editColumns} active={$activeEdit.slide === i} on:click={(e) => slideClick(e, i)} />
                             {/if}
-                        {:else}
-                            <SkeletonSlide slide={currentSlide} index={i} color={slide.color} columns={$editColumns} active={$activeEdit.slide === i} on:click={(e) => slideClick(e, i)} />
-                        {/if}
-                    {/each}
+                        {/each}
 
-                    <div class="padding" style="height: 60px;width: 1px;"></div>
-                </div>
-            {:else}
-                <Center faded>
-                    <T id="empty.slides" />
-                </Center>
-            {/if}
+                        <div class="padding" style="height: 60px;width: 1px;"></div>
+                    </div>
+                {:else}
+                    <Center faded>
+                        <T id="empty.slides" />
+                    </Center>
+                {/if}
+            </DropArea>
         </DropArea>
-    </DropArea>
-</Autoscroll>
+    </Autoscroll>
+</AliancaSoltarFotos>
 
 <style>
     .grid {

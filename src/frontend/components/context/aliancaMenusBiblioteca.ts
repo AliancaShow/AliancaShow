@@ -282,7 +282,7 @@ function mostrarAgoraDoItem(contextElem: HTMLElement | null, sel: Sel) {
  * Windows, no processo principal, para o lote inteiro (sem a confirmacao da tela antes). No Mostrar nenhum dos dois roda.
  */
 function destrutivo(acao: "tirar" | "apagar", sel: Sel) {
-    if (get(tela) === "mostrar") return void newToast("No Mostrar a biblioteca não muda. Faça isso no Editar.")
+    if (get(tela) === "mostrar") return void newToast("Em Mostrar a biblioteca não muda. No Editar, abra Biblioteca, embaixo.")
     const caminhos = caminhosDaSelecao(sel?.data)
     if (!caminhos.length) return void newToast("A seleção mudou. Abra o menu de novo.")
     const pedir = acao === "apagar" ? Promise.resolve(true) : confirmCustom(textoDaConfirmacao(acao, caminhos))
@@ -290,7 +290,7 @@ function destrutivo(acao: "tirar" | "apagar", sel: Sel) {
         .then(async (sim) => {
             if (!sim) return
             // revisao M6: a tela pode ter ido para o Mostrar com a confirmacao aberta; um aviso so, o mesmo da entrada
-            if (get(tela) === "mostrar") return void newToast("No Mostrar a biblioteca não muda. Faça isso no Editar.")
+            if (get(tela) === "mostrar") return void newToast("Em Mostrar a biblioteca não muda. No Editar, abra Biblioteca, embaixo.")
             if (acao === "tirar") {
                 if (!tirarDaBiblioteca(caminhos)) newToast("Nada foi tirado: esses arquivos já não estavam na biblioteca")
             } else await apagarDoComputador(caminhos)
