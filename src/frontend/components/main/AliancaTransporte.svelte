@@ -38,7 +38,6 @@
     // a etiqueta da saida so quando ha duvida (mais de uma saida e elas nao mostram a mesma coisa); "Primaria" nunca aparece
     $: etiquetar = etiquetaDeSaidaNecessaria(fundos as FundoDeSaida[])
     $: principal = habilitadas[0] || ""
-    $: temVideo = videos.length > 0
 
     // ---------------- audio: o primeiro que nao e microfone (o Audio.svelte antigo) ----------------
     $: idsAudio = Object.entries($playingAudio)
@@ -147,14 +146,16 @@
     const mmss = (s: number) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0")
 
     // ---------------- a pilha ----------------
-    $: comMedidor = temVideo || temAudio
+    // o medidor so aparece com som para medir: video no mudo nao mostra um trilho preto vazio (André 23/dez)
+    let mudos: { [caminho: string]: boolean } = {}
+    $: comMedidor = temAudio || videos.some((v) => mudos[v.caminho] === false)
     $: total = videos.length + (temAudio ? 1 : 0) + lista.length + (temSpotify ? 1 : 0)
 </script>
 
 <div class="faixa" class:parada={!total} data-acao="transporte" data-estado={total ? "ativo" : "vazio"} data-sem-trava>
     <div class="pilha" data-acao="transporte-pilha" style="max-height: {pilhaAlturaMaxima()}px">
         {#each videos as v (v.caminho)}
-            <AliancaTransporteVideo fundo={v.fundo} idSaida={v.id} etiqueta={etiquetar ? nomeDaEtiqueta($outputs[v.id]?.name) : ""} noTelao={v.id === principal} />
+            <AliancaTransporteVideo fundo={v.fundo} idSaida={v.id} etiqueta={etiquetar ? nomeDaEtiqueta($outputs[v.id]?.name) : ""} noTelao={v.id === principal} on:somdovideo={(e) => mudos[v.caminho] !== e.detail && (mudos = { ...mudos, [v.caminho]: e.detail })} />
         {/each}
         {#if temAudio}
             <AliancaTransporteLinha tipo="audio" cor={COR_AUDIO} nome={nomeAudio} pausado={pausadoAudio || pausandoAudio} pausando={pausandoAudio} atual={tempoAudio} duracao={duracaoAudio} volume={volumeAudio} travada={$outLocked} on:alternar={alternarAudio} on:parar={pararEsteAudio} on:comecar={comecarAudio} on:mover={moverAudio} on:soltar={soltarAudio} on:volume={volumeDoAudio} on:volumefim={volumeFimDoAudio} />
@@ -242,12 +243,10 @@
         overflow-y: auto;
         overflow-x: hidden;
     }
+    /* linha propria embaixo do cartao: dois canais de 3 px. Antes ficava por cima, num lugar de 3 px, e vazava sobre o chat */
     .vu {
-        position: absolute;
-        left: 8px;
-        right: 8px;
-        bottom: 1px;
-        height: 3px;
+        height: 7px;
+        margin: 6px 8px 0;
         pointer-events: none;
     }
     .vu :global(.background) {
@@ -257,6 +256,9 @@
     }
     .vu :global(span.meter) {
         height: 3px !important;
+    }
+    .vu :global(span.meter div) {
+        background-color: var(--luz-poco-opaco);
     }
     /* cartao do Spotify e do temporizador: o mesmo desenho dos cartoes de midia (AliancaTransporteLinha) */
     .tk,

@@ -31,7 +31,7 @@ async function print(nome, espera = 500) {
 // (codigo da pagina) o modulo do SpotifyManager que o app usa tem "?t=" na URL (invalidacao da Vite): ler a URL de quem o importa, senao o import cria outra instancia do store
 const IMPORTA_SPOTIFY = `const _t=await (await fetch(BASE+"components/output/preview/SpotifyController.svelte")).text(); const M=await import(_t.match(/from "([^"]*SpotifyManager\.ts[^"]*)"/)[1]);`
 const FAIXA = `document.querySelector('[data-acao=transporte]')`
-const faixa = () => dom(`(()=>{const f=${FAIXA}; const r=f.getBoundingClientRect(); return {estado:f.dataset.estado, h:r.height, top:r.top, bottom:r.bottom}})()`)
+const faixa = () => dom(`(()=>{const f=${FAIXA}; const r=f.getBoundingClientRect(); const m=f.querySelector('[data-acao=medidor]'); const mm=m?[...m.querySelectorAll('.background, .channel-row')].map(e=>e.getBoundingClientRect().bottom):[]; return {estado:f.dataset.estado, h:r.height, cartoes:f.querySelector('[data-acao=transporte-pilha]').getBoundingClientRect().height, medidor:m?Math.round(m.getBoundingClientRect().height):0, vaza:mm.some(b=>b>r.bottom+0.5), top:r.top, bottom:r.bottom}})()`)
 // revisao da fatia 7, achado 3: o topo de TUDO o que vem depois da faixa no No ar (outras telas, mensagem pro palco, chat) e a altura da propria faixa
 // leva 44: a faixa some quando nada toca e fica ENTRE os recados e o chat. O que nao pode andar e tudo o que esta ACIMA dela (telao, camadas, recados)
 const abaixo = () => dom(`(()=>{const f=${FAIXA}; const out=[]; for(let e=f.previousElementSibling;e;e=e.previousElementSibling) out.push(Math.round(e.getBoundingClientRect().top*10)/10); return JSON.stringify(out)})()`)
@@ -106,7 +106,7 @@ try {
     // ---- B. video no fundo
     await j.ev(`const O=await import(U("components/helpers/output")); O.setOutput("background",{path:${JSON.stringify(VIDEO)},type:"video",name:"v1.mp4"}); await esp(700); return 1`)
     const f1 = await faixa()
-    ok("B: com video no fundo a faixa ganha os controles, na MESMA altura (60 px)", f1.estado === "ativo" && f1.h === 60, JSON.stringify(f1))
+    ok("B: com video no fundo a faixa ganha os controles, na MESMA altura (60 px), e o medidor de som tem lugar proprio sem vazar sobre o chat", f1.estado === "ativo" && f1.cartoes === 60 && f1.medidor === 7 && !f1.vaza, JSON.stringify(f1))
     ok("B: nada acima da faixa se mexeu quando o video entrou", (await abaixo()) === lay0, `${await abaixo()} vs ${lay0}`)
     const geo = await dom(`(()=>{const q=(s)=>document.querySelector(s).getBoundingClientRect(); const t=q('[data-acao=tela-principal]'), c=q('[data-acao=camadas]'), f=q('[data-acao=transporte]'); const mid=document.elementFromPoint(t.x+t.width/2,t.y+t.height/2); return {telaBottom:t.bottom, camBottom:c.bottom, fTop:f.top, tocaTela:!!mid&&!!mid.closest('[data-acao=transporte]')}})()`)
     ok("B: a faixa fica abaixo da tela e da faixa de camadas (nao cobre nada)", geo.fTop >= geo.telaBottom - 0.5 && geo.fTop >= geo.camBottom - 0.5 && !geo.tocaTela, JSON.stringify(geo))
@@ -194,6 +194,9 @@ try {
 
     // ---- E. mudo e volume
     await clicarSel("[data-transporte=video] [data-acao=transporte-mudo]", "mudo")
+    await esperar(900)
+    const fMudo = await faixa()
+    ok("E: video no mudo nao mostra medidor vazio (23/dez)", fMudo.medidor === 0 && fMudo.h === 60, JSON.stringify(fMudo))
     await esperar(400)
     ok("E: mudo liga", (await videoState())?.muted === true)
     await clicarSel("[data-transporte=video] [data-acao=transporte-mudo]", "mudo")
@@ -233,7 +236,7 @@ try {
     // ---- G. audio
     await j.ev(`const {AudioPlayer}=await import(U("audio/audioPlayer")); await AudioPlayer.start(${JSON.stringify(WAV)},{name:"tom"},{}); await esp(1500); return 1`)
     const fa = await faixa()
-    ok("G: com audio tocando a faixa ganha a linha de audio, na mesma altura", fa.estado === "ativo" && fa.h === 60 && (await abaixo()) === lay0, JSON.stringify(fa))
+    ok("G: com audio tocando a faixa ganha a linha de audio, na mesma altura", fa.estado === "ativo" && fa.cartoes === 60 && !fa.vaza && (await abaixo()) === lay0, JSON.stringify(fa))
     ok("G: ha uma linha de audio com o nome", (await dom(`document.querySelector('[data-transporte=audio] .nome')?.innerText`)) === "tom")
     ok("G: o medidor aparece", (await dom(`!!document.querySelector('[data-acao=medidor] .meter')`)) === true)
     ok("G: o audio nao tem repetir nem mudo (o player nao tem)", (await dom(`!document.querySelector('[data-transporte=audio] [data-acao=transporte-repetir], [data-transporte=audio] [data-acao=transporte-mudo]')`)) === true)
@@ -293,7 +296,7 @@ try {
         `const O=await import(U("components/helpers/output")); O.setOutput("background",{path:${JSON.stringify(VIDEO)},type:"video",name:"v1.mp4"}); const {AudioPlayer}=await import(U("audio/audioPlayer")); await AudioPlayer.start(${JSON.stringify(WAV)},{name:"tom"},{}); S.timers.update(a=>{a.t8={name:"Pregacao",type:"counter",start:0,end:600}; return a}); const T2=await import(U("components/drawer/timers/timers")); T2.playPauseGlobal("t8", get(S.timers).t8, true); await esp(1800); return 1`
     )
     const k0 = await faixa()
-    ok("K: video + audio + temporizador: 3 cartoes visiveis (60 + 60 + 36 + 2 respiros = 164 px), todos na tela, sem +N", k0.estado === "ativo" && Math.abs(k0.h - 164) <= 1 && (await dom(`[...${FAIXA}.querySelectorAll('[data-transporte=video],[data-transporte=audio],[data-timer]')].length`)) === 3 && (await dom(`!${FAIXA}.querySelector('[data-acao=transporte-mais]')`)) === true, JSON.stringify(k0))
+    ok("K: video + audio + temporizador: 3 cartoes visiveis (60 + 60 + 36 + 2 respiros = 164 px), todos na tela, sem +N", k0.estado === "ativo" && Math.abs(k0.cartoes - 164) <= 1 && !k0.vaza && (await dom(`[...${FAIXA}.querySelectorAll('[data-transporte=video],[data-transporte=audio],[data-timer]')].length`)) === 3 && (await dom(`!${FAIXA}.querySelector('[data-acao=transporte-mais]')`)) === true, JSON.stringify(k0))
     ok("K: cada cartao de midia tem 60 px", (await dom(`[...${FAIXA}.querySelectorAll('[data-transporte]')].every(e=>Math.round(e.getBoundingClientRect().height)===60)`)) === true)
     await print("transporte-pilha", 200)
     await j.ev(`${IMPORTA_SPOTIFY} for(let i=0;i<8;i++){M.spotifyState.set({title:"Cantico",artist:"Coral",isPlaying:true,positionSec:3,durationSec:200,volume:1}); await esp(30)} await esp(20); return 1`)

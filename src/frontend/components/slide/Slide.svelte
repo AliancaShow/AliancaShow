@@ -553,7 +553,10 @@
     }
     .slide :global(.zoomed) {
         border-radius: 4px;
-        box-shadow: 0 2px 5px rgb(0 0 0 / 0.55);
+        /* o fio claro mostra onde o slide acaba, mesmo preto sobre fundo escuro */
+        box-shadow:
+            0 0 0 1px rgb(248 248 240 / 0.16),
+            0 2px 5px rgb(0 0 0 / 0.55);
     }
     .slide :global(.selectElem#slide) {
         background-color: transparent !important; /* a cor do fundo vem escrita no elemento; ela e so da imagem, nao da linha do nome */

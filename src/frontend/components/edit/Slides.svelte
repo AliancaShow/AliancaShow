@@ -142,7 +142,7 @@
 <svelte:window on:keydown={keydown} on:keyup={keyup} on:mousedown={keyup} />
 
 <AliancaSoltarFotos {showId}>
-    <Autoscroll {offset} bind:scrollElem style="display: flex;background-color: var(--primary-darker);">
+    <Autoscroll {offset} bind:scrollElem style="display: flex;">
         <DropArea id="all_slides" selectChildren>
             <DropArea id="slides" hoverTimeout={0} selectChildren>
                 {#if layoutSlides.length}

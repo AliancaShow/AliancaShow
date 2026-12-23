@@ -34,6 +34,9 @@
     <!-- indicador de salvando/salvo: largura zero, ao lado da marca (no vazio do centro), nunca sobre o logo -->
     <div class="estado"><StatusIndicator /></div>
 
+    <!-- a area de arrastar a janela vem ANTES dos botoes: o Windows soma as areas na ordem da pagina, e a que vem depois cobria Mostrar e Editar
+         (o clique de verdade virava "arrastar a janela"; 23/dez) -->
+    <span class="vao" />
     <div class="centro">
         <div class="luz-seg seg" role="tablist" aria-label="O que o centro mostra" data-acao="segmentado">
             <button role="tab" class="aba" class:on={marcado === "mostrar"} aria-selected={marcado === "mostrar"} data-aba="mostrar" tabindex="-1" on:mousedown|preventDefault on:click={irMostrar}>Mostrar</button>
@@ -41,7 +44,6 @@
         </div>
     </div>
 
-    <span class="vao" />
     <!-- telao congelado, desligado, so retorno ou sem resposta: em Mostrar a coluna da direita diz; nas outras telas, aqui -->
     {#if $activePage !== "show"}<AliancaTelaoPilula vista="excecao" />{/if}
     <div class="relogio"><Clock style={false} seconds={false} /></div>

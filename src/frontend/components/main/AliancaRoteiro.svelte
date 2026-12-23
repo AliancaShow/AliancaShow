@@ -36,7 +36,7 @@
     import { CONTEXTOS_DO_CULTO_ANTERIOR } from "../context/aliancaMenusBibliotecaLayouts"
     import { desfazerTirado, tirados } from "../../utils/aliancaTirados"
     import { linhasPorPosicao, linhasTiradas } from "../../utils/aliancaTiradoPrazoLogica"
-    import { onDestroy } from "svelte"
+    import { afterUpdate, onDestroy } from "svelte"
     import { linguaDaCobertura } from "../../utils/aliancaLinguaEstado"
     import { abrirEditorDaLingua, coberturaDe } from "../../utils/aliancaLingua"
     import { resumoDoRoteiro, seloDaCobertura } from "../../utils/aliancaLinguaLogica"
@@ -333,6 +333,25 @@
         activeShow.set({ id, type: "show" } as any)
         abrirEditorDoShow(id)
     }
+    // 23/dez: em que borda da lista ainda ha itens escondidos (a borda esmaece em vez de cortar a linha ao meio)
+    let area: HTMLElement | undefined
+    let temAcima = false
+    let temAbaixo = false
+    function medirBordas() {
+        const lista = area?.querySelector(".droparea")
+        temAcima = !!lista && lista.scrollTop > 1
+        temAbaixo = !!lista && lista.scrollHeight - lista.clientHeight - lista.scrollTop > 1
+    }
+    afterUpdate(medirBordas)
+    const observador = new ResizeObserver(medirBordas)
+    let areaVista: HTMLElement | undefined
+    $: if (area !== areaVista) {
+        observador.disconnect()
+        areaVista = area
+        if (area) observador.observe(area)
+    }
+    onDestroy(() => observador.disconnect())
+
     function abrir(item: ProjectShowRef, index: number, e?: MouseEvent) {
         abrirItemDoRoteiro(item as any, index, { ctrl: !!(e?.ctrlKey || e?.metaKey), shift: !!e?.shiftKey })
     }
@@ -364,7 +383,7 @@
 {#if projetoId && projeto}
     <div class="lista" data-acao="lista-roteiro">
         <SirvoProjetoFaixa />
-        <div class="areaRoteiro {menuDoVazio}" class:arrastandoBloco={!!$arrastandoBloco} data-acao="area-roteiro" data-menu-titulo="Roteiro" on:dragenter|capture={sobreNoArrasto} on:dragover|capture={sobreNoArrasto} on:drop|capture={soltarNoArrasto}>
+        <div class="areaRoteiro {menuDoVazio}" class:arrastandoBloco={!!$arrastandoBloco} class:temAcima class:temAbaixo bind:this={area} on:scroll|capture={medirBordas} data-acao="area-roteiro" data-menu-titulo="Roteiro" on:dragenter|capture={sobreNoArrasto} on:dragover|capture={sobreNoArrasto} on:drop|capture={soltarNoArrasto}>
             <Autoscroll timeout={150}>
                 <DropArea id="project" selectChildren hoverTimeout={150} file let:fileOver>
                     <!-- o item que era o primeiro da lista volta na posicao 0: a linha dele fica no topo -->
@@ -522,6 +541,24 @@
     .lista :global(.autoscroll),
     .lista :global(.scroll) {
         min-height: 0;
+    }
+    /* a lista some aos poucos na borda em que ainda ha itens, em vez de cortar a linha ao meio (André 23/dez). Sem rolagem, nada esmaece.
+       A segunda camada da mascara deixa a barra de rolagem inteira. */
+    .areaRoteiro :global(.droparea) {
+        --cima: 0px;
+        --baixo: 0px;
+        -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(to bottom, transparent, #000 var(--cima), #000 calc(100% - var(--baixo)), transparent);
+        -webkit-mask-size:
+            8px 100%,
+            100% 100%;
+        -webkit-mask-position: right top;
+        -webkit-mask-repeat: no-repeat;
+    }
+    .areaRoteiro.temAcima :global(.droparea) {
+        --cima: 28px;
+    }
+    .areaRoteiro.temAbaixo :global(.droparea) {
+        --baixo: 28px;
     }
     /* leva 44: o nome do bloco e texto apagado, menor, com um fio ate o tempo e respiro em cima; o item e uma linha de 32 px; o item aberto salta */
     .bloco {

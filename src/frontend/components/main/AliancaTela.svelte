@@ -162,7 +162,8 @@
         </div>
     {:else if emPagina}
         <div class="corpo" data-regiao="corpo-pagina" data-pagina={pagina}>
-            <div class="painel" style="flex: 1; min-width: 0">
+            <!-- sem painel em volta: cada pagina tem os seus, direto no fundo, como em Mostrar e Editar -->
+            <div class="paginaCheia">
                 <AliancaCorpoPagina pagina={paginaCorpo} {origem} esq={valores.esq} dir={valores.dir} />
             </div>
         </div>
@@ -256,6 +257,13 @@
        dividiam a altura (Configuracoes na metade de baixo). O corpo que sai nunca e o ultimo div. */
     .tela > .corpo:not(:last-of-type) {
         display: none;
+    }
+    .paginaCheia {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
     }
     .area {
         flex: 1;

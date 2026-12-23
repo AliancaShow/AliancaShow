@@ -1,7 +1,7 @@
 <script lang="ts">
     // Cabine 18/nov, C2: o cartao de transporte de UM video no ar (o fundo de uma saida). Um cartao por ARQUIVO: a pilha (AliancaTransporte) cria um destes
     // por saida com video diferente. A logica e a que a faixa de 36 px tinha para a saida principal (videoSync, arrasto, volume); so mudou onde mora.
-    import { onDestroy } from "svelte"
+    import { createEventDispatcher, onDestroy } from "svelte"
     import type { Unsubscriber } from "svelte/store"
     import { fadeinAllPlayingAudio, fadeoutAllPlayingAudio } from "../../audio/audioFading"
     import { media, outLocked, playerVideos, special } from "../../stores"
@@ -25,6 +25,10 @@
     $: nomeVideo = fundo?.type === "player" ? $playerVideos[fundo?.id || ""]?.name || "" : caminho.includes(".") && !caminho.includes("base64") ? removeExtension(splitPath(caminho).name) : fundo?.name || ""
 
     let dadosVideo = { duracao: 0, pausado: true, repetir: false, mudo: false }
+    // a pilha so mostra o medidor de som quando algum video esta com o som ligado; antes de o player responder, nada se diz
+    const dizer = createEventDispatcher<{ somdovideo: boolean }>()
+    let ouviuPlayer = false
+    $: if (ouviuPlayer) dizer("somdovideo", dadosVideo.mudo)
     let tempoVideo = 0
     let arrastandoVideo = false
     let pausadoAntes = true
@@ -47,6 +51,7 @@
             dadosVideo.pausado = d.paused
             dadosVideo.repetir = !!d.loop
             dadosVideo.mudo = !!d.muted
+            ouviuPlayer = true
             dadosVideo = dadosVideo
         })
     }

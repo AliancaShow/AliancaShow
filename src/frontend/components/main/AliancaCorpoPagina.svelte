@@ -104,10 +104,7 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        padding: 8px;
         box-sizing: border-box;
-        border-radius: var(--luz-raio);
-        overflow: hidden;
     }
     .tiposModelo {
         display: flex;
@@ -136,11 +133,14 @@
     }
     .cab {
         flex-shrink: 0;
-        height: 40px;
+        height: 48px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0 4px 0 8px;
+        padding: 0 8px 0 16px;
+        border-radius: var(--luz-raio-cartao);
+        background: var(--luz-superficie);
+        box-shadow: var(--luz-superficie-sombra);
         color: var(--luz-texto);
         font-family: var(--luz-fonte);
     }
@@ -200,9 +200,9 @@
         flex-direction: column;
         min-height: 0;
         overflow: auto;
-        border-radius: 10px;
-        background: var(--primary, #131315);
-        box-shadow: inset 0 0 0 1px var(--luz-linha);
+        border-radius: var(--luz-raio-cartao);
+        background: var(--luz-superficie);
+        box-shadow: var(--luz-superficie-sombra);
     }
     .col {
         flex-shrink: 0;

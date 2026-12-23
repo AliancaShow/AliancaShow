@@ -419,7 +419,7 @@ export const EXCECOES = {
     },
     "src/frontend/components/main/AliancaTela.svelte": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a casca da janela principal (o App a monta em {:else if $loaded}); mudou nas fatias do leiaute v2 ja aprovadas. Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): casca do desenho 6: topo de 44 px, luz do fundo, galeria de modelos, biblioteca so quando pedida em Editar, servicos do topo subidos para ca",
-        sha: "95c7d54be5118753c2cf0b8ca18e6266d4b856c11afb1098b302481009424cc8"
+        sha: "064a284aae73322c1c4c2edca57f25a624715f506aab2b56c8d909ed3e3d8a76"
     },
     "src/frontend/components/main/Popup.svelte": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): os popups da janela principal (o App os monta em {:else if $loaded}); mudou nas fatias ja aprovadas (popups novos da Alianca). Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta) | corte C6 (aprovo corte, André 28/nov): alianca_varias e alianca_letra entram nas janelas NATIVAS; o registro do FreeShow e lido por id de texto",
@@ -638,7 +638,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "755101f050b7cb49cf8a1fe206987572e174100c1c89067be24c5ebf7958de24"
+export const SHA_EXCECOES = "79ef3c2fa84647d16c65feb650d43a9432a61c1347f985482e28f13d6028c895"
 export const SHA_NOVOS = "1ad3b81644d4c71ab844c6b6fc5963405c3bcf7ef50e1b4cdc851ed69b47ab05"
 export const SHA_TRAVADOS = "6c17c777f87f580d1968fc0be2e476ce892037de43cf5b57e1f21d797ebec68b"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"

@@ -17,6 +17,11 @@ describe("padrao da leva 44", () => {
         expect(ler("src/frontend/components/main/AliancaTopo.svelte")).toContain(`height: ${ALTURA_TOPO}px;`)
         expect(ler("src/electron/index.ts")).toContain(`height: ${ALTURA_TOPO} }`)
     })
+    it("a area de arrastar a janela vem antes de Mostrar | Editar: depois deles, o Windows cobre os botoes e engole o clique (23/dez)", () => {
+        const topo = readFileSync(join(__dirname, "..", "components", "main", "AliancaTopo.svelte"), "utf8")
+        expect(topo.indexOf('<span class="vao"')).toBeGreaterThan(0)
+        expect(topo.indexOf('<span class="vao"')).toBeLessThan(topo.indexOf('<div class="centro">'))
+    })
 })
 
 describe("prender", () => {

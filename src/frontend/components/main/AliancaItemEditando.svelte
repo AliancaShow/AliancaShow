@@ -249,7 +249,8 @@
         </AliancaJanelinha>
     </div>
 
-    <div class="slides luz-poco" data-acao="editando-slides">
+    <!-- os slides ficam direto no painel: num fundo escuro, o slide preto sumia (André 23/dez) -->
+    <div class="slides" data-acao="editando-slides">
         {#if atual?.tipo === "show"}
             {#key showId}
                 <Slides />

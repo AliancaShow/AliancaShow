@@ -141,7 +141,6 @@
         justify-content: space-between;
         flex-direction: column;
         overflow: auto;
-        background-color: var(--primary-darker);
     }
 
     /* .main :global(.scroll) {
