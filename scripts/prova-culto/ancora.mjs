@@ -89,8 +89,8 @@ export const FORA_POR_DECISAO = {
  */
 export const TOPO_FORA_DO_FECHO = {
     "src/frontend/components/context/aliancaMenusBiblioteca.ts": {
-        motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens do botao direito da biblioteca e do roteiro nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida | leva D (aprovo antecipado André 1/dez): registra tambem os itens da categoria de midia (criarItensDaCategoria, modulo livre sem efeito de topo, com o mesmo Object.assign) e sai alianca_cat_props; Tirar da biblioteca e Apagar do computador somem no Mostrar (getter style) e destrutivo recusa no Mostrar; o Apagar confirma so na caixa unica do processo principal. O efeito de topo nao muda de natureza (o mesmo Object.assign e o mesmo listener) | leva D, revisao (aprovo antecipado André 1/dez): o Tirar confere a tela de novo depois da confirmacao (um aviso so se foi para o Mostrar) | leva E (aprovo André 7/dez): registra tambem os itens do culto anterior (criarItensDoCulto de aliancaMenuCulto.ts, modulo livre sem efeito de topo) no mesmo Object.assign: Mostrar na biblioteca e Adicionar no culto atual (E4). O efeito de topo nao muda de natureza | leva K, menus (aprovo André 15/dez, leva-k-menus-fecho.diff): Mostrar agora sem o (sem pôr no roteiro) e sem vermelho; Apagar do computador em vermelho-claro (Ctrl+Z nao desfaz). So rotulo e cor; o efeito de topo nao muda",
-        sha: "c5ca2d3ea2ea4e2a5ddb035153bc6f37dc367faf237dc4ae0aa007ec797fe8fb"
+        motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens do botao direito da biblioteca e do roteiro nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida | leva D (aprovo antecipado André 1/dez): registra tambem os itens da categoria de midia (criarItensDaCategoria, modulo livre sem efeito de topo, com o mesmo Object.assign) e sai alianca_cat_props; Tirar da biblioteca e Apagar do computador somem no Mostrar (getter style) e destrutivo recusa no Mostrar; o Apagar confirma so na caixa unica do processo principal. O efeito de topo nao muda de natureza (o mesmo Object.assign e o mesmo listener) | leva D, revisao (aprovo antecipado André 1/dez): o Tirar confere a tela de novo depois da confirmacao (um aviso so se foi para o Mostrar) | leva E (aprovo André 7/dez): registra tambem os itens do culto anterior (criarItensDoCulto de aliancaMenuCulto.ts, modulo livre sem efeito de topo) no mesmo Object.assign: Mostrar na biblioteca e Adicionar no culto atual (E4). O efeito de topo nao muda de natureza | leva K, menus (aprovo André 15/dez, leva-k-menus-fecho.diff): Mostrar agora sem o (sem pôr no roteiro) e sem vermelho; Apagar do computador em vermelho-claro (Ctrl+Z nao desfaz). So rotulo e cor; o efeito de topo nao muda | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): so o texto de dois avisos (a biblioteca agora muda em Editar, pelo botao Biblioteca)",
+        sha: "bbe46151de283d57bf0b12ea4f1ea9bc08362b8a2a61ea5c704a610f4d5581c0"
     },
     "src/frontend/components/context/aliancaMenusEditar.ts": {
         motivo: "efeito de topo (desenho da Onda 3, achado 1): registra os itens de Editar nos mapas de contextMenus/menuClick; o bundle e um so, entao roda tambem na janela de saida",
@@ -137,6 +137,18 @@ export const DADOS_TRAVADOS = {
 }
 
 export const EXCECOES = {
+    "src/frontend/utils/aliancaFotoLogica.ts": {
+        motivo: "leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): idDaFoto/reapontarFoto: depois de juntar e desfazer, 'mandar de novo' punha a letra do slide vizinho no telao; sem juntar, identico",
+        sha: "d0a4c0e616018bc3aed3160286175c41a86f4aeb966d69d9fc9e2a4e25ad2387"
+    },
+    "src/frontend/utils/aliancaTesoura.ts": {
+        motivo: "leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): juntar slides: a foto do slide no ar guarda de quem era (reapontarFoto), para o Ctrl+Z achar o slide certo; nada vai ao ar",
+        sha: "359d4def14eedc1a479b9d2ba2af0071ce686ace94dce7524b022d7cf7142a9f"
+    },
+    "src/frontend/utils/aliancaTelaEstado.ts": {
+        motivo: "leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): larguras padrao novas da janela principal; quem mexeu nas divisorias fica com as suas",
+        sha: "122ae9003ace3c96c4bd0246664cde95fbdbb87e6ed226f396c11b9ff4e85de3"
+    },
     "src/frontend/components/helpers/historyHelpers.ts": {
         motivo: "leva K, Biblia e correcoes (aprovo André 15/dez, leva-k-biblia-fecho.diff): show.select so poe show no projeto direto quando e solto no roteiro (replacePlaceholder); o resto vai pelo gancho showNovoNoRoteiro (seletor de bloco, fila, sem pre-selecao). Desfazer/refazer como antes",
         sha: "c2067467954565a86acd786098da8e930af53d421c42432df492684f811439f2"
@@ -230,8 +242,8 @@ export const EXCECOES = {
         sha: "e3c862b4a6471054d29708ddfaec22154ac643304d80f8a7e6cc8adbd5c25f00"
     },
     "src/electron/index.ts": {
-        motivo: "fatia 4 (decisao 8 do Andre, aprovada 18/nov): so `createMain` (janela principal) troca `frame/autoHideMenuBar` por `titleBarStyle: hidden` + `titleBarOverlay`, e `setGlobalMenu` zera o menu no Windows tambem em dev. A criacao da janela de saida nao muda",
-        sha: "bf96cef8c00bec3e925bd74935e159bba906200eb46851c534480c123b640616"
+        motivo: "fatia 4 (decisao 8 do Andre, aprovada 18/nov): so `createMain` (janela principal) troca `frame/autoHideMenuBar` por `titleBarStyle: hidden` + `titleBarOverlay`, e `setGlobalMenu` zera o menu no Windows tambem em dev. A criacao da janela de saida nao muda | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): so a cor e a altura (44 px) dos botoes nativos da janela principal; a janela de saida nao muda",
+        sha: "203f0b4790957939739878e9ace641e9d9e2f5daf9ab7ff808f4bcebf824a34d"
     },
     "src/types/IPC/Main.ts": {
         motivo: "fatia 4 (aprovada 18/nov): tipo do canal novo `TOGGLE_DEVTOOLS`; so acrescenta | Biblias embutidas (aprovado pelo André 19/nov; revisao bancada/revisao-biblias-fecho.md): READ_BIBLES_FOLDER devolve embutida/legado por Biblia | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): tipo do canal novo ALIANCA_LIXEIRA; so acrescenta | (aprovo André 30/nov, leva B logo): canal ALIANCA_LOGO (ler/guardar/tirar a arte do logo em <dados>/Logo), so enum e tipos | leva D (aprovo antecipado André 1/dez): ALIANCA_LIXEIRA leva o lote ({ caminhos, usos }) e devolve { apagados, falhas, cancelado }; so tipos | leva D, revisao (aprovo antecipado André 1/dez): usos.noAr (a caixa diz quantos ficaram de fora) e ocupado na resposta (um lote por vez no processo principal); so tipos",
@@ -262,8 +274,8 @@ export const EXCECOES = {
         sha: "ce84e4812d43f4ff65f2c27cfb7d07581ccb9a77613176e3652db53321f47e76"
     },
     "src/frontend/components/helpers/showActions.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): updateOut/checkActionTrigger retornam cedo no modo; playPdf recusa antes de limpar o fundo. Modo desligado: identico | corte C3 (aprovo corte, André 28/nov): marcarConferidoSeFicar por gancho (reserva: nada)",
-        sha: "b43c83d1ecf25c923f530ab157e95669c9e84a96c5fa38cf1e1b081c238af0e0"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): updateOut/checkActionTrigger retornam cedo no modo; playPdf recusa antes de limpar o fundo. Modo desligado: identico | corte C3 (aprovo corte, André 28/nov): marcarConferidoSeFicar por gancho (reserva: nada) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): getSlideText na janela da saida le a foto do slide que foi ao ar, nao o show ao vivo (a letra da NDI trocava ao apagar, mover ou desfazer slide)",
+        sha: "240f14a9f1787a18eb9f20ee2d4ff978bb8a7fa5e7c9140d31c040dcce41a0e4"
     },
     "src/frontend/components/output/clear.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): limpezas parciais de sobreposicao/efeito fora do desvio. Modo desligado: identico | (aprovo André 30/nov, leva B logo): storeCache exportada para o Limpar para logo guardar o Voltar o que foi limpo",
@@ -278,8 +290,8 @@ export const EXCECOES = {
         sha: "18cd4abf85c79b2a2ccf53d4842693c6d8770e4d498c3f09ee6bd9dae2e0c310"
     },
     "src/frontend/utils/shortcuts.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): togglePlayingMedia recusa no modo (Espaco/seta nao mexem no video do telao); playFolder herda a janela de automacao. Modo desligado: identico | teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): a tecla fica com o campo pela regra unica ehCampoDeDigitar (input de texto, textarea, select, contenteditable, .edit), nao so pela classe edit no elemento em foco | corte C5 (aprovo corte, André 28/nov): vista Dividir, lista da gaveta e abas escondidas do editor por gancho (utils/aliancaAtalhos.ts); reservas: fechado/nada, como o FreeShow. aliancaDividir, aliancaGavetaEstado e aliancaAbasEditor saem do fecho",
-        sha: "d8fb259f6cb00af518e4a7149dea81a2e151fe4280ef4f857e3312d9a07f4c14"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): togglePlayingMedia recusa no modo (Espaco/seta nao mexem no video do telao); playFolder herda a janela de automacao. Modo desligado: identico | teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): a tecla fica com o campo pela regra unica ehCampoDeDigitar (input de texto, textarea, select, contenteditable, .edit), nao so pela classe edit no elemento em foco | corte C5 (aprovo corte, André 28/nov): vista Dividir, lista da gaveta e abas escondidas do editor por gancho (utils/aliancaAtalhos.ts); reservas: fechado/nada, como o FreeShow. aliancaDividir, aliancaGavetaEstado e aliancaAbasEditor saem do fecho | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): Ctrl+S grava o campo com o cursor antes de salvar (aliancaCampoAberto)",
+        sha: "a52e05c6849141c61c4e72ab129b43ce288e2e453c6807361fb7bf4c906857dd"
     },
     "src/frontend/components/media/video/videoPlayer.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): fim de video de pasta abre iniciarAutomacao() em try/finally; com o modo desligado devolve null e nada muda | cabine-5 (aprovado pelo André 19/nov, \"aprovo 1, 2B e 3\"): arquivo que nao existe (locateMediaFile null) mostra aviso (newToast) antes do return false que ja existia; o que toca nao muda | cabine-6 D25 (aprovado pelo André 22/nov, \"aprovo transporte\"): pausa suave: campo `rampa` no estado enviado as saidas (multiplica a velocidade durante a curva de 0,7 s), `sincronizarAgora()` empurra o estado a cada passo, e o volume nao e reposto enquanto a rampa corre. Sem pausa suave `rampa` e undefined e nada muda",
@@ -406,8 +418,8 @@ export const EXCECOES = {
         sha: "9d41ac70dd9cc8a893e31e7e77336e40c6d230510b1caa4638f14918a1daf3f7"
     },
     "src/frontend/components/main/AliancaTela.svelte": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a casca da janela principal (o App a monta em {:else if $loaded}); mudou nas fatias do leiaute v2 ja aprovadas. Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta)",
-        sha: "24d787fb8ad32d5357a1778adbd8aced380b32e3f4b66c4e6ab1f46decf94764"
+        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): a casca da janela principal (o App a monta em {:else if $loaded}); mudou nas fatias do leiaute v2 ja aprovadas. Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): casca do desenho 6: topo de 44 px, luz do fundo, galeria de modelos, biblioteca so quando pedida em Editar, servicos do topo subidos para ca",
+        sha: "95c7d54be5118753c2cf0b8ca18e6266d4b856c11afb1098b302481009424cc8"
     },
     "src/frontend/components/main/Popup.svelte": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): os popups da janela principal (o App os monta em {:else if $loaded}); mudou nas fatias ja aprovadas (popups novos da Alianca). Esta em PODAS: o arquivo e vigiado, os imports dele nao (a saida nunca o monta) | corte C6 (aprovo corte, André 28/nov): alianca_varias e alianca_letra entram nas janelas NATIVAS; o registro do FreeShow e lido por id de texto",
@@ -438,20 +450,20 @@ export const EXCECOES = {
         sha: "de16eac4369d02f758dd35bb87f62ac8d9891a681dfa2f1701f55520add3f64a"
     },
     "src/frontend/components/helpers/clipboard.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): naoSaiDoProjeto, registrarRemocaoDeMusicasSirvo, registrarTirados e copiaSemSirvo por gancho (aliancaGanchos), com a reserva do FreeShow; a janela principal registra as mesmas funcoes | leva J (aprovo André 14/dez): colar/duplicar show no roteiro passam pelo gancho colarNoRoteiro (bloco, ids novos, por id)",
-        sha: "0eb59001cf67ac241f7adda2152e1ebf9eeac2a9e0383ce67661239a27352a89"
+        motivo: "corte C3 (aprovo corte, André 28/nov): naoSaiDoProjeto, registrarRemocaoDeMusicasSirvo, registrarTirados e copiaSemSirvo por gancho (aliancaGanchos), com a reserva do FreeShow; a janela principal registra as mesmas funcoes | leva J (aprovo André 14/dez): colar/duplicar show no roteiro passam pelo gancho colarNoRoteiro (bloco, ids novos, por id) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): Delete numa tela em uso e recusado com aviso, e nas outras pede confirmacao (antes apagava na hora)",
+        sha: "0f49f530a3b879530832ea28e2869ec031e4229e0f8abff0716c314104de1dfe"
     },
     "src/frontend/components/main/popups/Color.svelte": {
         motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow)",
         sha: "5866cff9a55ec1ccca2fcbc8b043804af2aa60d8898ef7f586d353d70ad7f532"
     },
     "src/frontend/components/helpers/dropActions.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow) | corte C4 (aprovo corte, André 28/nov): marcadoDoArrasto, cargaDoDropNoCulto e moverArrastados por gancho (reserva: sem marcados, nao move) | aprovo 3 (aprovo André 30/nov, Aprovo 1 a 5): arrastar a Biblia para o projeto monta um versiculo por slide (getScriptureShow(biblesContent, true))",
-        sha: "2c68782283601a46fa5f245152da97838751d18dce7a8ffb5b6112b53fd45269"
+        motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow) | corte C4 (aprovo corte, André 28/nov): marcadoDoArrasto, cargaDoDropNoCulto e moverArrastados por gancho (reserva: sem marcados, nao move) | aprovo 3 (aprovo André 30/nov, Aprovo 1 a 5): arrastar a Biblia para o projeto monta um versiculo por slide (getScriptureShow(biblesContent, true)) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): soltar varias fotos: slides e fundos saem da mesma lista filtrada, audio no meio nao vira fundo, nada valido nao cria slide",
+        sha: "67b1ecdf1f6997a05400fb63408009180545f5933c63c559b3bbc73c91097b7b"
     },
     "src/frontend/components/helpers/historyActions.ts": {
-        motivo: "corte C4 (aprovo corte, André 28/nov): aplicarNosStores, apagarDoDiscoSeGravado e regravarSeGravado por gancho (reserva: nada, como o FreeShow)",
-        sha: "ef0854b04dbdc4f31a9927e4f5038264760e44b964892f2e2ff8d4fcac553c6d"
+        motivo: "corte C4 (aprovo corte, André 28/nov): aplicarNosStores, apagarDoDiscoSeGravado e regravarSeGravado por gancho (reserva: nada, como o FreeShow) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): editar uma musica pelo historico (show_key) atualiza a data de modificacao: sem ela o salvar logo nao gravava letra, notas, ficha e dividir",
+        sha: "8e761859ec05b0ab371fc6872a130335ce803b75256a61be9689216949e8bcad"
     },
     "src/frontend/utils/popup.ts": {
         motivo: "corte C6 (aprovo corte, André 28/nov): alianca_varias e alianca_letra saem do registro (viram nativas da moldura components/main/Popup.svelte, so a janela principal); o tipo do registro exclui as duas",
@@ -486,8 +498,8 @@ export const EXCECOES = {
         sha: "8eb4378bc0c96d8822dce552a08383b44da979e021405c78122e4eb38fc1aac4"
     },
     "src/frontend/utils/save.ts": {
-        motivo: "aprovo salvar-logo e correcao de 2 linhas (André 30/nov, leva B configuracoes): save pedido durante outro entra na fila; saved vale a partir do clone; falha de gravacao do main (aliancaFalhas no SAVE2) deixa nao salvo e nunca fecha calado; backup automatico nao marca salvo; fechar espera ate 10 s o save em voo; montarConfiguracoes extraida para a gravacao leve (aliancaSalvarLogo); aprovo André 1/dez (leva C, riscos do fechar): um fechar de cada vez com numero e fase, teto de 20 s esperando o save e depois a janela Sair com 'nao respondeu', resposta atrasada nao fecha, fechar pedido pelo sistema (desligar o Windows) grava sem nuvem e fecha sempre",
-        sha: "81b3eec6754df4e0fe134066b4c798cb439188b9b5236ba67957b75077fc2cc2"
+        motivo: "aprovo salvar-logo e correcao de 2 linhas (André 30/nov, leva B configuracoes): save pedido durante outro entra na fila; saved vale a partir do clone; falha de gravacao do main (aliancaFalhas no SAVE2) deixa nao salvo e nunca fecha calado; backup automatico nao marca salvo; fechar espera ate 10 s o save em voo; montarConfiguracoes extraida para a gravacao leve (aliancaSalvarLogo); aprovo André 1/dez (leva C, riscos do fechar): um fechar de cada vez com numero e fase, teto de 20 s esperando o save e depois a janela Sair com 'nao respondeu', resposta atrasada nao fecha, fechar pedido pelo sistema (desligar o Windows) grava sem nuvem e fecha sempre | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): fechar o app grava o campo com o cursor antes (aliancaCampoAberto); com o Windows desligando, sem esperar",
+        sha: "487c1e3ed53e4b7e7ef00b926c786b1933f9c030852512635431790e345b3643"
     },
     "src/frontend/components/output/layers/SlideContent.svelte": {
         motivo: "leva E (aprovo André 7/dez): E3 troca cruzada: waitToShow vem de esperaParaMostrar (aliancaCruzadoLogica): fadeInOffset nao gravado = 0 (antes 50), valor gravado respeitado. Roda na janela de saida | leva E (aprovo André 7/dez), revisao: passa um grupo proprio (grupoCruzado) ao SlideItemTransition: o sumir de vez so vale entre as caixas de texto deste slide | leva G (aprovo André 9/dez): G2 o fundo de tela cheia do modelo nao deixa vazar a camada Fundo no cruzado: planoDoFundo/fundoDoIndice por indice (segurar a imagem velha, entrar sem fade no clique rapido); Esc/slide vazio antes do novo solta as seguradas com fade | leva K, fade da Biblia (aprovo André 15/dez, leva-k-fade-fecho.diff): vaga por item (ancora + caixa isolada) e soma plus-lighter SO em slide de Biblia (somaCruzadaNoSlide, chave SOMA_CRUZADA_LIGADA); fora da Biblia vaga = null e o caminho e o de antes; troca de versiculo da gaveta conta como troca para o G2",
@@ -516,6 +528,14 @@ export const EXCECOES = {
  * Todo arquivo de fecho(HEAD) menos fecho(ancora) tem de estar aqui. `sha` = SHA-256 do conteudo no HEAD com CRLF trocado por LF.
  */
 export const NOVOS_NO_FECHO = {
+    "src/frontend/utils/aliancaCampoAberto.ts": {
+        motivo: "leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): arquivo novo, sem imports: solta o campo com o cursor antes de salvar ou fechar",
+        sha: "835ccd73cd3f0364b62031110cca8751cc16975025e5c1135daeebca1ddc37d9"
+    },
+    "src/frontend/utils/aliancaSaidasLogica.ts": {
+        motivo: "leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): contas puras do estado de cada saida; entrou no fecho porque clipboard.ts usa telaTrava para nao apagar tela em uso",
+        sha: "e7ccf220f21f22da2533ef822d9860dadb6eee2cc4f077d5527f63c5ee374fe9"
+    },
     "src/frontend/utils/aliancaLinguaSaida.ts": {
         motivo: "leva K, segunda lingua (aprovo André 15/dez, leva-k-lingua-fecho.diff): arquivo novo e puro (sem imports): intercala cada linha PT com a traducao, separa o modelo irmao e diz se a musica tem a lingua; sem a lingua devolve os mesmos itens. Entra no fecho por output.ts",
         sha: "d4d1d54559dfe0ad517aacd1b1abbb6f269b0a91458c6d80192582a9b029e99b"
@@ -541,8 +561,8 @@ export const NOVOS_NO_FECHO = {
         sha: "63db7ef3fe23133f6e4f21f83dd4fa34fc857399291413469ca970c5c7cff2d5"
     },
     "src/frontend/components/output/AliancaCaptura.svelte": {
-        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): captura ao vivo da janela de uma saida (getUserMedia desktop pelo id da janela), com selo de estado; na saida so e usada pelo Stagebox \"saida atual\" | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): na janela de saida a falha da captura tambem vai a janela principal",
-        sha: "03ade016d71488a3d26f966a438c5927dd3fcca37bbe33a00650c5a3fe7d6072"
+        motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): captura ao vivo da janela de uma saida (getUserMedia desktop pelo id da janela), com selo de estado; na saida so e usada pelo Stagebox \"saida atual\" | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): na janela de saida a falha da captura tambem vai a janela principal | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): previa desmontada durante o play() nao avisa falha (alerta falso captura-saida)",
+        sha: "fb8d6ae1efa00f448d5aee5b6de8295bd10cfce0f314c16a809aed83ca76460b"
     },
     "src/frontend/utils/aliancaCaptura.ts": {
         motivo: "cabine-6 fatia A (aprovado pelo André 22/nov, \"aprovo previas\"): pede a fonte de captura da janela por id de saida (canal ALIANCA_FONTE_SAIDA) e gerencia as trilhas | saida-falhas (aprovado pelo André 28/nov, Aprovo todos): avisarFalhaNaPrincipal (manda a falha da janela de saida pelo canal novo)",
@@ -618,9 +638,9 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "aead78cf9e1cec3d2254f99a44ab311218afa8a41fdbdbb3223e02219fb9edca"
-export const SHA_NOVOS = "64116640e1580c248ebd9bc51d197117b96c229616ec32dcf9ca7372873e6d17"
-export const SHA_TRAVADOS = "2ce241e019db0df06c4d7cf3a870a7088a33db864d5214f4430ca48d075823d7"
+export const SHA_EXCECOES = "755101f050b7cb49cf8a1fe206987572e174100c1c89067be24c5ebf7958de24"
+export const SHA_NOVOS = "1ad3b81644d4c71ab844c6b6fc5963405c3bcf7ef50e1b4cdc851ed69b47ab05"
+export const SHA_TRAVADOS = "6c17c777f87f580d1968fc0be2e476ce892037de43cf5b57e1f21d797ebec68b"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"
 const shaJson = (v) => createHash("sha256").update(JSON.stringify(v), "utf8").digest("hex")
 export const shaDasExcecoes = () => shaJson(EXCECOES)
