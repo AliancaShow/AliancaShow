@@ -250,20 +250,20 @@
     {#if menuAberto}
         <div class="pop menu" role="menu" data-acao="telao-menu-pop">
             <div class="tit">TELÃO</div>
-            <button role="menuitem" class="item" data-item="travar" class:gelo={$outLocked} tabindex="-1" on:mousedown|preventDefault on:click={congelar}
-                ><span class="it">{$outLocked ? "Descongelar" : "Congelar"}</span><span class="sub">{$outLocked ? "o telão volta a seguir o que você manda" : "nada muda no telão até descongelar"}</span></button
+            <button role="menuitem" class="item" data-item="travar" class:gelo={$outLocked} title={$outLocked ? "O telão volta a seguir o que você manda" : "Nada muda no telão até descongelar"} tabindex="-1" on:mousedown|preventDefault on:click={congelar}
+                ><span class="it">{$outLocked ? "Descongelar" : "Congelar"}</span></button
             >
-            <button role="menuitem" class="item" data-item={ligado ? "desligar" : "ligar"} aria-disabled={ligarDesabilitado} class:inerte={ligarDesabilitado} tabindex="-1" on:mousedown|preventDefault on:click={ligarOuDesligar}
-                ><span class="it">{rotuloLigar}</span><span class="sub" class:motivo={ligarDesabilitado}>{subLigar}</span></button
+            <button role="menuitem" class="item" data-item={ligado ? "desligar" : "ligar"} aria-disabled={ligarDesabilitado} class:inerte={ligarDesabilitado} title={subLigar} tabindex="-1" on:mousedown|preventDefault on:click={ligarOuDesligar}
+                ><span class="it">{rotuloLigar}</span>{#if ligarDesabilitado}<span class="sub motivo">{subLigar}</span>{/if}</button
             >
-            <button role="menuitem" class="item" data-item="so-retorno" data-acao="modo-so-retorno" class:retorno={$soRetorno} data-ligado={$soRetorno} aria-disabled={!!motivoSoRetorno} class:inerte={!!motivoSoRetorno} tabindex="-1" on:mousedown|preventDefault on:click={alternarSoRetorno}
-                ><span class="it">{$soRetorno ? "Desligar Só retorno" : "Só retorno"}</span><span class="sub" class:motivo={!!motivoSoRetorno}>{subSoRetorno}</span></button
+            <button role="menuitem" class="item" data-item="so-retorno" data-acao="modo-so-retorno" class:retorno={$soRetorno} data-ligado={$soRetorno} aria-disabled={!!motivoSoRetorno} class:inerte={!!motivoSoRetorno} title={subSoRetorno} tabindex="-1" on:mousedown|preventDefault on:click={alternarSoRetorno}
+                ><span class="it">{$soRetorno ? "Desligar Só retorno" : "Só retorno"}</span>{#if motivoSoRetorno}<span class="sub motivo">{subSoRetorno}</span>{/if}</button
             >
-            <button role="menuitem" class="item" data-item="limpar-tudo" aria-disabled={limparInerte} class:inerte={limparInerte} tabindex="-1" on:mousedown|preventDefault on:click={limparTudo}
-                ><span class="it">Limpar tudo (preto)</span><span class="sub" class:motivo={limparInerte}>{subLimpar}</span></button
+            <button role="menuitem" class="item" data-item="limpar-tudo" aria-disabled={limparInerte} class:inerte={limparInerte} title={subLimpar} tabindex="-1" on:mousedown|preventDefault on:click={limparTudo}
+                ><span class="it">Limpar tudo (preto)</span>{#if limparInerte}<span class="sub motivo">{subLimpar}</span>{/if}</button
             >
             <button role="menuitem" class="item" data-item="restaurar" aria-disabled={!podeRestaurar} class:inerte={!podeRestaurar} title={motivoRestaurar} tabindex="-1" on:mousedown|preventDefault on:click={restaurar}
-                ><span class="it">Voltar o que foi limpo</span><span class="sub" class:motivo={!podeRestaurar}>{podeRestaurar ? "traz de volta o último conteúdo limpo" : motivoRestaurar}</span></button
+                ><span class="it">Voltar o que foi limpo</span>{#if !podeRestaurar}<span class="sub motivo">{motivoRestaurar}</span>{/if}</button
             >
             {#if visuais.length}
                 <hr />
@@ -274,7 +274,7 @@
                     </button>
                 {/each}
                 {#if nProblemas}
-                    <div class="prob" data-acao="visual-problemas-menu">{nProblemas === 1 ? "1 problema" : `${nProblemas} problemas`} no Visual (detalhes em Editar visuais)</div>
+                    <div class="prob" data-acao="visual-problemas-menu">{nProblemas === 1 ? "1 problema" : `${nProblemas} problemas`} no Visual</div>
                     {#if fora.length}<button role="menuitem" class="mi" tabindex="-1" on:mousedown|preventDefault on:click={reaplicar}><span class="marca" />Reaplicar o Visual</button>{/if}
                 {/if}
                 <button role="menuitem" class="mi" data-acao="visual-editar" tabindex="-1" on:mousedown|preventDefault on:click={editarVisuais}><span class="marca" />Editar visuais…</button>

@@ -185,7 +185,7 @@
             </div>
         </div>
         <div class="pe">
-            <span>{aviso || "Clique: põe e fecha · Ctrl + clique: põe e continua · Enter: põe o primeiro da busca · Esc: fecha"}</span>
+            <span>{aviso || "Ctrl + clique: põe e continua"}</span>
             <button type="button" class="link" data-acao="valores-rss" on:click={abrirOpcoes}>Notícias (RSS)…</button>
         </div>
     </div>

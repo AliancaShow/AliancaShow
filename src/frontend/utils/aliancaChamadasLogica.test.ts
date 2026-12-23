@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { camposDoModelo, caixaDaPosicao, corDaCaixa, itensDaChamada, montarTexto, nomeNovo, prontaParaChamar, restante, saidasDaChamada } from "./aliancaChamadasLogica"
+import { camposDoModelo, caixaDaPosicao, comCor, comTexto, corDaCaixa, itensDaChamada, montarTexto, nomeNovo, prontaParaChamar, restante, saidasDaChamada } from "./aliancaChamadasLogica"
 
 describe("campos e texto", () => {
     it("acha os [campos] na ordem, sem repetir", () => {
@@ -32,6 +32,28 @@ describe("caixa da sobreposição", () => {
         expect(livre[0].style).toBe(ajustada[0].style)
         expect(livre[0].lines[0]).toEqual({ align: "text-align: left;", text: [{ value: "Novo", style: "font-size:20px;" }] })
         expect(ajustada[0].lines[0].text[0].value).toBe("x")
+    })
+})
+
+describe("leva 43: o que foi ajustado no Editar fica", () => {
+    const faixa = itensDaChamada(undefined, "faixa", "#e63946", "Oi")
+    it("caixa sem fundo continua sem fundo ao chamar, ao salvar e ao trocar a posição", () => {
+        const semFundo = [{ ...faixa[0], style: "top:900px;left:0px;width:1920px;height:120px;" }]
+        const chamada = comTexto(semFundo, "Pais da criança 23")!
+        expect(chamada[0].style).toBe(semFundo[0].style)
+        expect(chamada[0].lines[0].text[0].value).toBe("Pais da criança 23")
+        expect(corDaCaixa(semFundo)).toBe("transparent")
+        expect(itensDaChamada(semFundo, "centro", corDaCaixa(semFundo), "x")[0].style).toContain("background-color:transparent")
+        expect(semFundo[0].lines[0].text[0].value).toBe("Oi")
+    })
+    it("trocar a cor mexe só na cor", () => {
+        const n = comCor(faixa, "transparent")[0].style
+        expect(n).toBe("top:880px;left:0px;width:1920px;height:200px;background-color:transparent;")
+        expect(corDaCaixa(comCor(comCor(faixa, "transparent"), "#000000"))).toBe("#000000")
+    })
+    it("sem caixa de texto não há o que preservar", () => {
+        expect(comTexto([], "x")).toBeNull()
+        expect(corDaCaixa([])).toBe("#e63946")
     })
 })
 

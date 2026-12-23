@@ -186,7 +186,7 @@
             <button type="button" aria-label="Mais zoom" disabled={$zoomDoEditor >= 4} on:click={() => zoomDoEditor.update((v) => limitar(v + passo))}>＋</button>
         </div>
     {/if}
-    <span class="dica">{dividindo ? "clique na tesoura entre as linhas" : "clique no texto para editar"}</span>
+    {#if dividindo}<span class="dica">clique na tesoura entre as linhas</span>{/if}
 </div>
 
 <div class="corpo" class:noAr={situacao !== "livre"} data-acao="editar-slide">
@@ -206,7 +206,7 @@
 {:else if aoVivo}
     <div class="faixa aviso" role="status" data-acao="editar-aviso-ao-vivo"><span class="txt">{aoVivo}</span></div>
 {/if}
-{#if nota}<div class="nota">{nota}</div>{:else if $activeEdit.type === "template"}<div class="nota" data-acao="modelo-nota">Mudar este modelo não muda as músicas onde ele já foi colado. As saídas que usam ele no Visual mudam na hora.</div>{/if}
+{#if nota}<div class="nota">{nota}</div>{:else if $activeEdit.type === "template"}<div class="nota" data-acao="modelo-nota">Muda na hora as saídas que usam este modelo.</div>{/if}
 
 <style>
     .cab {

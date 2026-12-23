@@ -3,8 +3,11 @@
     import type { MediaStyle } from "../../../types/Main"
     import type { Item, Media, Show, Slide, SlideData } from "../../../types/Show"
     import { removeTagsAndContent } from "../../show/slides"
-    import { activePage, activeTimers, effects, focusMode, fullColors, groups, media, outputs, overlays, playerVideos, refreshListBoxes, refreshSlideThumbnails, slidesOptions, slideTimers, special, styles } from "../../stores"
+    import { activePage, activeTimers, effects, focusMode, fullColors, groups, media, outputs, overlays, playerVideos, refreshListBoxes, refreshSlideThumbnails, slidesOptions, slideTimers, special, styles, templates } from "../../stores"
+    import { segundaLingua } from "../../utils/aliancaLinguaEstado"
     import { tela } from "../../utils/aliancaTela"
+    import { linguaNaSaida, saidasNormais, visualAtivo } from "../../utils/aliancaVisualLogica"
+    import { musicaTemLingua } from "../../utils/aliancaLinguaSaida"
     import { wait } from "../../utils/common"
     import { translateText } from "../../utils/language"
     import { getAccess } from "../../utils/profile"
@@ -227,8 +230,19 @@
     $: itemsList = clone(slide.items) || []
 
     // style template preview
+    // leva 43 (André, 22/dez): com o EN ligado, a grade do Mostrar mostra a traducao antes do clique, pela MESMA conta do telao
+    // (na 1a saida que mostra a lingua). Conta separada: com a pilula desligada, ou fora da grade, nada muda e nada custa
+    $: lingua = modoGrade ? $segundaLingua : null
+    $: saidaDaLingua = lingua && musicaTemLingua(show?.slides as any, Object.keys(show?.slides || {}), lingua) ? saidasNormais($outputs as any).find((s) => ($outputs as any)[s.id]?.enabled !== false && linguaNaSaida(visualAtivo($special), s.id, ($outputs as any)[s.id])) : undefined
+    // texto, nao objeto: cada clique mexe em $outputs, e as miniaturas so se refazem se a saida ou o estilo forem outros
+    $: saidaId = saidaDaLingua?.id || ""
+    $: saidaEstilo = saidaDaLingua?.estilo || ""
+    $: itensComLingua = lingua && saidaId ? setTemplateStyle({ id: showId, layout: show?.settings?.activeLayout, index } as any, { ...($styles[saidaEstilo] || {}), aliancaLingua: lingua } as any, comModelos($templates), saidaId, slide?.customDynamicValues) : null
+    $: itensNaTela = itensComLingua || itemsList
     $: if ($special.styleTemplatePreview !== false) updateItemsList(slide)
     else itemsList = clone(slide.items) || []
+    /** os itens do slide; `_modelos` so faz a conta rodar de novo quando o modelo muda */
+    const comModelos = (_modelos: unknown) => clone(slide.items) || []
     function updateItemsList(_updater: any = null) {
         // WIP show scripture style preview as well
         if (!allOutputsHasStyleTemplate(show?.reference?.type === "scripture")) return
@@ -346,7 +360,7 @@
 
                     <!-- text content -->
                     {#if slide.items}
-                        {#each itemsList as item, i}
+                        {#each itensNaTela as item, i}
                             {#if item && shouldItemBeShown(item, [], { outputId, id: showId, slideIndex: index }, conditionsUpdater, true) && (viewMode !== "lyrics" || item.type === undefined || ["text", "events", "list"].includes(item.type))}
                                 <!-- && (!item.clickReveal || output?.clickRevealed) -->
                                 <!-- filter={layoutSlide.filterEnabled?.includes("foreground") ? layoutSlide.filter : ""} -->
@@ -467,7 +481,7 @@
         <div class="quickEdit" style="font-size: {(-1.1 * $slidesOptions.columns + 12) / 6}em;" data-index={index}>
             {#key $refreshListBoxes >= 0 && $refreshListBoxes !== index}
                 {#if slide.items}
-                    {#each itemsList as item, itemIndex}
+                    {#each itensNaTela as item, itemIndex}
                         {#if item?.lines}
                             <Editbox {item} ref={{ showId, id: layoutSlide.id }} editIndex={index} index={itemIndex} plain />
                         {/if}

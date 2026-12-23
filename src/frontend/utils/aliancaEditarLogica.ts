@@ -39,8 +39,8 @@ export function situacaoDoSlide(selos: { [posicao: number]: Selo }, posicao: num
     return s.editado ? "defasado" : "no-ar"
 }
 
-export const NOTA_LIVRE = "Clique no texto para editar. Salva sozinho."
-export const NOTA_NO_AR = "Este slide está no ar. Pode editar: o telão só muda quando você mandar pro ar de novo."
+export const NOTA_LIVRE = "Salva sozinho."
+export const NOTA_NO_AR = "Este slide está no ar: o telão só muda quando você mandar de novo."
 export const SAIDA_TRAVADA = "Telão congelado: descongele para mandar pro ar."
 export const FAIXA_DEFASADO = "O telão ainda mostra a versão anterior. Ela só troca quando você mandar pro ar de novo."
 

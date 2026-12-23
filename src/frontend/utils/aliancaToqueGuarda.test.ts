@@ -35,7 +35,8 @@ describe("aliancaToque usa a chave do clicavel mais interno com o ponto do ponte
 })
 
 describe("AO VIVO deriva de outputState por saida, nao de outputDisplay (achado 5)", () => {
-    for (const arq of ["components/main/AliancaRoteiro.svelte", "components/main/AliancaCentroCabecalho.svelte"]) {
+    // leva 43 (André, 22/dez): o selo AO VIVO saiu do cabecalho do centro; sobra a faixa do roteiro
+    for (const arq of ["components/main/AliancaRoteiro.svelte"]) {
         it(arq, () => {
             const t = ler(arq)
             expect(t).not.toMatch(/outputDisplay/)

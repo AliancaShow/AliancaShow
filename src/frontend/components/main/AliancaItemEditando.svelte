@@ -231,14 +231,13 @@
                 <Slides />
             {/key}
         {:else if atual}
-            <div class="semSlides">Este item não tem slides. As propriedades ficam à direita.</div>
+            <div class="semSlides">Sem slides.</div>
         {:else}
-            <div class="semSlides">Abra um item pelo roteiro ou pelo botão direito na biblioteca.</div>
+            <div class="semSlides">Abra um item do roteiro.</div>
         {/if}
     </div>
 
     {#if temShow}
-        <div class="dica">Botão direito num slide: mandar pro ar</div>
         {#if semLetra}
             <button type="button" class="mais letra" title="Colar a letra desta música (pode ter acordes em cima)" on:click={colarLetra}
                 >Colar letra{#if artista}&nbsp;· {artista}{/if}</button
@@ -414,11 +413,6 @@
         color: var(--luz-mudo);
         font-size: 12px;
         text-align: center;
-    }
-    .dica {
-        padding: 6px 12px 0;
-        font-size: 11px;
-        color: var(--luz-mudo);
     }
     .mais {
         margin: 8px;

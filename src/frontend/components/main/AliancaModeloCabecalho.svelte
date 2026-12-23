@@ -115,7 +115,7 @@
             <button type="button" class="bt" class:aberto={versoesAberto} data-acao="modelo-versoes" title="Qual modelo usar quando o versículo sai em 2, 3 ou 4 traduções ao mesmo tempo" on:click={() => (versoesAberto = !versoesAberto)}>2+ versões{resumoVersoes ? ` (${resumoVersoes})` : ""}…</button>
             {#if versoesAberto}
                 <div class="pop versoes" data-acao="modelo-versoes-lista">
-                    <p class="vazio">Quando o versículo sai em mais de uma tradução ao mesmo tempo (ex.: ARA e NVI), as saídas que usam este modelo de Bíblia usam:</p>
+                    <p class="vazio">Modelo quando sai mais de uma tradução:</p>
                     {#each VERSOES_DA_BIBLIA as n}
                         <AliancaEscolha rotulo="{n} versões" valor={versoes[n] || ""} opcoes={opcoesDeBiblia} neutra={{ id: "", nome: "Este mesmo modelo" }} acao="modelo-versoes-{n}" on:escolher={(e) => mudarVersoes(n, e.detail)} />
                     {/each}

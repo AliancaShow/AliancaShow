@@ -1,7 +1,7 @@
 <script lang="ts">
     import { createEventDispatcher } from "svelte"
     import type { SelectIds } from "../../../types/Main"
-    import { actions, activeActionTagFilter, activeDrawerTab, activePlaylist, activeVariableTagFilter, activeTimerTagFilter, audioPlaylists, drawerTabsData, outputs, templates } from "../../stores"
+    import { actions, activeActionTagFilter, activeDrawerTab, activePlaylist, activeVariableTagFilter, activeTimerTagFilter, audioPlaylists, dictionary, drawerTabsData, outputs, templates } from "../../stores"
     import { translateText } from "../../utils/language"
     import { getActionIcon } from "../actions/actions"
     import { clone } from "../helpers/array"
@@ -107,18 +107,18 @@
 <!-- leiaute v2: linha compacta da arvore (26 px; 28 nas pastas), sem icone de pasta e sem marcador vermelho. Contador a direita. -->
 <SelectElem style="width: 100%;" id={selectId} selectable={!noEdit} {draggable} borders="center" trigger="column" data={id}>
     <div class="envolve">
-    <button type="button" class="linha {className}" class:ativo={isActive} class:contorno={showOutline} class:sub={isSubmenu} tabindex="-1" on:click={(e) => (click({ detail: { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey } }), (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : null))} on:dblclick={dblclick} data-title={translateText(label)} data-aba={id} data-menu-titulo={ehCategoriaDeMidia ? "Categoria: " + label : undefined}>
+    <button type="button" class="linha {className}" class:ativo={isActive} class:contorno={showOutline} class:sub={isSubmenu} tabindex="-1" on:click={(e) => (click({ detail: { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey } }), (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : null))} on:dblclick={dblclick} data-title={translateText(label, $dictionary)} data-aba={id} data-menu-titulo={ehCategoriaDeMidia ? "Categoria: " + label : undefined}>
         <span class="rotulo">
             {#if ehCategoriaDeMidia}
                 <HiddenInput value={label} id={"alianca_pasta_" + idDaAba(id)} allowEdit={!soVer} allowEmpty={false} on:edit={(e) => renomearPasta(idDaAba(id) || "", e.detail.value)} />
             {:else if noEdit || isSubmenu}
                 {#if label}
-                    {translateText(label)}
+                    {translateText(label, $dictionary)}
                 {:else}
                     <span style="opacity: 0.5;font-style: italic;pointer-events: none;">{translateText("main.unnamed")}</span>
                 {/if}
             {:else}
-                <HiddenInput value={translateText(label)} id="category_{drawerId}_{id}" on:edit={rename} />
+                <HiddenInput value={translateText(label, $dictionary)} id="category_{drawerId}_{id}" on:edit={rename} />
             {/if}
         </span>
 

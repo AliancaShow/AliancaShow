@@ -1,21 +1,21 @@
 <script lang="ts">
-    // Leva K (segunda lingua, desenho v2 §6): o EDITOR DE ALINHAMENTO. A esquerda a letra original (buscada pela busca de letras que o app
-    // ja usa para o PT, ou colada), cortada em secoes; a direita os slides PT na ordem do arranjo, sem repeticao, com a sugestao automatica
-    // (secao com parte pelos blocos da leva H, depois linha com linha). Faixa de corte entre cartoes (arrastar ou ▲▼), Alt+↑/↓ move a linha,
-    // clicar numa secao aplica no cartao marcado, "tentar linha a linha" desfaz um bloco. Rascunho de maquina so nas linhas vazias ("máq").
-    // Nada e gravado ate "Gravar" (uma entrada de historico: Ctrl+Z desfaz, depois de fechar). A conta: utils/aliancaLinguaAlinhar.ts.
+    // Leva K / leva 43 (segunda lingua): o EDITOR. A esquerda a letra original; a direita os slides PT, os repetidos uma vez so. Uma linha do
+    // original entra na linha marcada (clique), ou onde a pessoa clicar/soltar/colar um trecho selecionado. So o lugar escolhido muda: nada
+    // empurra os outros slides. Ctrl+Z desfaz aqui dentro. Nada e gravado ate "Gravar". A conta: utils/aliancaLinguaEditar.ts.
     // Revisao: cada resposta da internet/maquina leva a `sessao` em que foi pedida (fechar/abrir outra musica no meio descarta o resultado);
     // Gravar so regrava os cartoes mexidos (o "rev" dos outros fica).
     import { tick } from "svelte"
     import { showsCache } from "../../stores"
     import { lotePartes } from "../../utils/aliancaPartesLote"
+    import Icon from "../helpers/Icon.svelte"
     import { loadShows } from "../helpers/setShow"
     import { avisar } from "../../utils/aliancaAvisos"
     import { escFechou } from "../../utils/aliancaToque"
     import { editorDaLingua, filaDaLingua } from "../../utils/aliancaLinguaEstado"
     import { FalhaDaMaquina, fecharEditorDaLingua, gravarLingua, internetDaLingua, irmaoDoProjetor, medirNaoCabe, tirarLingua } from "../../utils/aliancaLingua"
     import { CODIGOS_LINGUA, type CodigoLingua } from "../../utils/aliancaLinguaSaida"
-    import { aplicarSecao, cartoesDoShow, cartoesMudados, escreverBloco, escreverLinha, linhaALinha, linhasUsadas, moverCorte, moverLinha, porMaquina, rodape, secoesDoOriginal, selosDoCartao, vagas, vaziasParaMaquina, type Cartao, type SecaoOriginal } from "../../utils/aliancaLinguaAlinhar"
+    import { cartoesDoShow, linhasUsadas, porMaquina, rodape, secoesDoOriginal, secoesUnicas, selosDoCartao, vaziasParaMaquina, type Cartao, type SecaoOriginal } from "../../utils/aliancaLinguaAlinhar"
+    import { aGravar, agruparIguais, doGrupo, escreverNoLugar, igualarGrupos, porNoLugar, proximoLugar, semBloco, type Grupo, type Lugar } from "../../utils/aliancaLinguaEditar"
     import { slidesCheios, sugerir } from "../../utils/aliancaLinguaSequencia"
     import { escolherResultado, lerOriginal, pareceOutraLingua, primeiroArtista } from "../../utils/aliancaLinguaOriginal"
     import { andarNaFila, ehAVezNaFila, esperarVezDaFila, fecharFila, marcarPedidoDaFila, podeGravarNaFila } from "../../utils/aliancaLinguaFila"
@@ -35,8 +35,18 @@
     let codigo: CodigoLingua = "en"
     let cartoes: Cartao[] = []
     let secoes: SecaoOriginal[] = []
-    let sobrando = new Set<number>()
-    let marcado = 0
+    let grupos: Grupo[] = []
+    /** a linha que recebe o proximo clique na letra original */
+    let alvo: Lugar = { g: 0, j: 0 }
+    /** tudo cheio: nenhuma linha marcada, para o proximo clique nao trocar nada */
+    const NENHUM: Lugar = { g: -1, j: 0 }
+    /** o trecho selecionado a esquerda: o clique numa linha da direita poe ele ali */
+    let trecho: string[] | null = null
+    /** desfazer dentro do editor (o que ainda nao foi gravado); digitar na mesma linha conta uma vez */
+    let passos: { cartoes: Cartao[]; grupos: Grupo[]; alvo: Lugar }[] = []
+    /** o que Ctrl+Z tirou, para o Ctrl+Y (ou Ctrl+Shift+Z); escrever de novo esvazia */
+    let refazeres: typeof passos = []
+    let ultimaChave = ""
     let fonte = ""
     let origem: { titulo?: string; artista?: string; fonte?: string; url?: string } | null = null
     let painel: "" | "buscar" | "colar" = ""
@@ -54,6 +64,11 @@
     let sessao = 0
     /** os cartoes como abriram (ou como foram gravados): Gravar so regrava os que mudaram */
     let abertura: Cartao[] = []
+    /** os mesmos, com o bloco antigo arrumado linha a linha para a tela (arrumar nao e mexer: so grava onde a pessoa mudou) */
+    let arrumada: Cartao[] = []
+    let arrastandoDoCampo = false
+    let confirmaTirar = false
+    let confirmaLingua = ""
     const PAUSA_DA_MAQUINA = 350
     const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
     $: loteRodando = $lotePartes.fase === "rodando" || $lotePartes.fase === "aplicando"
@@ -72,6 +87,7 @@
         aberto = e
         codigo = e.codigo
         const minha = sessao
+        esvaziar()
         await loadShows([e.showId])
         // leva 42: abriu outra (ou fechou) enquanto esta carregava
         if (minha !== sessao) return
@@ -110,18 +126,39 @@
         andarNaFila()
     }
     $: show = aberto ? ($showsCache as any)[aberto.showId] : null
+    /** nada da musica anterior fica na tela enquanto a outra carrega (ou se ela nao carregar) */
+    function esvaziar() {
+        cartoes = []
+        abertura = []
+        arrumada = []
+        confirmaTirar = false
+        confirmaLingua = ""
+        grupos = []
+        secoes = []
+        passos = []
+        refazeres = []
+        ultimaChave = ""
+        trecho = null
+        alvo = { g: 0, j: 0 }
+        mexeu = false
+        resultados = []
+        naoCabem = new Set()
+        mensagem = ""
+        erro = ""
+    }
     function recarregar() {
+        esvaziar()
         const s: any = aberto ? ($showsCache as any)[aberto.showId] : null
         if (!s) {
             erro = "A música não carregou."
-            cartoes = []
             return
         }
-        cartoes = cartoesDoShow(s, codigo)
-        abertura = cartoes
-        secoes = []
-        sobrando = new Set()
-        marcado = 0
+        abertura = cartoesDoShow(s, codigo)
+        arrumada = abertura.map(semBloco)
+        grupos = agruparIguais(arrumada)
+        cartoes = igualarGrupos(arrumada, grupos)
+        mexeu = aGravar(abertura, arrumada, cartoes, grupos).length > 0
+        alvo = primeiroVazio() || NENHUM
         const meta = s.meta?.aliancaLinguas?.[codigo] || {}
         // leva 42: sem titulo guardado, o EN abre com o original da musica (meta.original = "Título (Artista)")
         const original = codigo === "en" && !meta.titulo ? lerOriginal(s.meta?.original) : null
@@ -130,28 +167,116 @@
         origem = meta.titulo || meta.fonte ? { ...meta } : null
         fonte = meta.fonte ? `${meta.fonte}${meta.titulo ? ` · “${meta.titulo}”` : ""}` : ""
         painel = ""
-        mensagem = ""
-        erro = ""
-        mexeu = false
-        resultados = []
-        naoCabem = new Set()
     }
     function trocarLingua(c: CodigoLingua) {
         if (c === codigo || !aberto) return
+        // o que nao foi gravado se perde ao trocar: pede um segundo clique
+        if (mexeu && confirmaLingua !== c) {
+            confirmaLingua = c
+            mensagem = `Há mudanças sem gravar. Clique em ${c.toUpperCase()} de novo para descartar.`
+            return
+        }
         sessao++
         ocupado = false
         codigo = c
         aberto = { ...aberto, codigo: c }
         recarregar()
     }
-    $: partes = new Set(cartoes.map((c) => c.pai)).size
+    /** a estrofe que o original repete aparece uma vez so */
+    $: unicas = secoesUnicas(secoes)
     $: usadas = linhasUsadas(secoes, cartoes)
     $: textoRodape = rodape(cartoes, codigo, naoCabem.size)
+    $: temTexto = slidesCheios(cartoes) > 0
 
-    function mudar(novos: Cartao[]) {
+    function primeiroVazio(): Lugar | null {
+        for (const [g, grupo] of grupos.entries()) {
+            const j = doGrupo(cartoes, grupo).trad.findIndex((t) => !t.trim())
+            if (j >= 0) return { g, j }
+        }
+        return null
+    }
+    function mudar(novos: Cartao[], chave = "", novosGrupos = grupos) {
+        if (novos === cartoes) return
+        if (!chave || chave !== ultimaChave) passos = [...passos.slice(-99), { cartoes, grupos, alvo }]
+        refazeres = []
+        confirmaLingua = ""
+        ultimaChave = chave
         cartoes = novos
-        mexeu = true
+        grupos = novosGrupos
+        mexeu = aGravar(abertura, arrumada, cartoes, grupos).length > 0
         naoCabem = new Set()
+    }
+    function desfazer() {
+        const p = passos[passos.length - 1]
+        if (!p) {
+            mensagem = "Nada a desfazer aqui. O que já foi gravado: feche o editor e use Ctrl+Z."
+            return
+        }
+        passos = passos.slice(0, -1)
+        refazeres = [...refazeres, { cartoes, grupos, alvo }]
+        irPara(p)
+    }
+    function refazer() {
+        const p = refazeres[refazeres.length - 1]
+        if (!p) return
+        refazeres = refazeres.slice(0, -1)
+        passos = [...passos, { cartoes, grupos, alvo }]
+        irPara(p)
+    }
+    function irPara(p: (typeof passos)[number]) {
+        ultimaChave = ""
+        cartoes = p.cartoes
+        grupos = p.grupos
+        alvo = p.alvo
+        mexeu = aGravar(abertura, arrumada, cartoes, grupos).length > 0
+        naoCabem = new Set()
+    }
+
+    // ---- por a letra no lugar: clique na linha, trecho selecionado, arrastar ou Ctrl+V
+    async function colocar(linhas: string[], onde: Lugar = alvo) {
+        if (!grupos[onde.g]) {
+            mensagem = "Marque uma linha à direita."
+            return
+        }
+        const r = porNoLugar(cartoes, grupos, onde, linhas)
+        erro = ""
+        mudar(r.cartoes)
+        alvo = r.depois || NENHUM
+        mensagem = r.sobrou ? `${r.sobrou} ${r.sobrou === 1 ? "linha ficou" : "linhas ficaram"} sem lugar no fim da música.` : ""
+        await tick()
+        campoDe(alvo)?.scrollIntoView({ block: "nearest" })
+    }
+    const emLinhas = (t: string) => t.split(/\r?\n/).filter((l) => l.trim())
+    const selecionado = () => window.getSelection()?.toString() || ""
+    function largouSelecao() {
+        const s = window.getSelection()
+        const dentro = !!s && !s.isCollapsed && !!s.anchorNode && !!document.querySelector('[data-acao="lingua-original"]')?.contains(s.anchorNode)
+        trecho = dentro ? emLinhas(selecionado()) : null
+        if (trecho && !trecho.length) trecho = null
+    }
+    /** com um trecho selecionado, o clique na linha da direita poe ele ali (em vez de so por o cursor) */
+    function apertouNaLinha(e: MouseEvent, l: Lugar) {
+        if (!trecho || e.button !== 0) return
+        e.preventDefault()
+        colocar(trecho, l)
+        trecho = null
+        window.getSelection()?.removeAllRanges()
+    }
+    function colouNaLinha(e: ClipboardEvent, l: Lugar) {
+        const linhas = emLinhas(e.clipboardData?.getData("text/plain") || "")
+        // uma linha so: o colar normal do campo (no ponto do cursor)
+        if (linhas.length < 2) return
+        e.preventDefault()
+        colocar(linhas, l)
+    }
+    function soltouNaLinha(e: DragEvent, l: Lugar) {
+        // arrastou de dentro de uma linha: vale o arrastar normal do campo
+        if (arrastandoDoCampo) return
+        const linhas = emLinhas(e.dataTransfer?.getData("text/plain") || "")
+        if (!linhas.length) return
+        e.preventDefault()
+        trecho = null
+        colocar(linhas, l)
     }
 
     // ---- original: colar e buscar
@@ -161,22 +286,36 @@
             erro = "Nada de letra no texto."
             return
         }
-        const r = sugerir(cartoes, s)
         secoes = s
-        sobrando = new Set(r.sobrando)
-        mudar(r.cartoes)
         if (de) {
             origem = { ...(origem || {}), ...de }
             fonte = `${de.fonte || "colada"}${de.titulo ? ` · “${de.titulo}”` : ""}`
         }
         painel = ""
         erro = ""
-        const pares = r.pares.filter((p) => p.secao !== null).length
-        // leva 42: sem partes no PT (tudo "Verso") o encaixe e pela ordem: um palpite, slide a slide
-        if (r.pelaOrdem) mensagem = `Encaixei pela ordem da letra: ${slidesCheios(r.cartoes)} de ${r.cartoes.length} slides. Confira slide por slide antes de gravar.`
-        else mensagem = `Sugestão aplicada: ${pares} de ${r.pares.length} partes encaixadas${r.sobrando.length ? ` · ${r.sobrando.length} seção(ões) sem parte no PT` : ""}. Confira e grave.`
+        mensagem = ""
+        // musica que ja tem texto: a letra entra so a esquerda; o que esta nos slides nao e trocado sem pedir
+        if (!temTexto) encaixarTudo()
         const outra = codigo === "en" ? pareceOutraLingua(texto) : null
         if (outra) erro = `Atenção: esta letra parece estar em ${outra}, não em inglês. Confira antes de gravar.`
+    }
+    /** a sugestao automatica em todos os slides (desfaz com Ctrl+Z) */
+    function encaixarTudo() {
+        const limpos = cartoes.map((c) => ({ ...c, trad: c.trad.map(() => ""), maquina: c.trad.map(() => false), bloco: false }))
+        const novosGrupos = agruparIguais(limpos)
+        const novos = igualarGrupos(sugerir(limpos, secoes).cartoes.map(semBloco), novosGrupos)
+        mudar(novos, "", novosGrupos)
+        alvo = primeiroVazio() || NENHUM
+        mensagem = `${slidesCheios(novos)} de ${novos.length} slides preenchidos. Confira e complete.`
+    }
+    function limparTudo() {
+        mudar(
+            cartoes.map((c) => ({ ...c, trad: c.trad.map(() => ""), maquina: c.trad.map(() => false) })),
+            "",
+            agruparIguais(cartoes.map((c) => ({ ...c, trad: [] })))
+        )
+        alvo = { g: 0, j: 0 }
+        mensagem = ""
     }
     function colar() {
         encaixar(colado, { fonte: "colada" })
@@ -242,7 +381,9 @@
 
     // ---- maquina (secundario): so linhas vazias. Uma linha por vez com pausa; o limite (429) para tudo; toda falha e dita
     async function rascunho() {
-        const vazias = vaziasParaMaquina(cartoes)
+        // um slide por grupo: o refrao repetido vale pelo texto que ja existe em qualquer um deles (a maquina nunca passa por cima)
+        const primeiros = new Set(grupos.map((g) => g.indices[0]))
+        const vazias = vaziasParaMaquina(igualarGrupos(cartoes, grupos)).filter((v) => primeiros.has(v.i))
         if (!vazias.length) {
             mensagem = "Nenhuma linha vazia (o rascunho só preenche o que falta)."
             return
@@ -273,7 +414,7 @@
         }
         const feitas = respostas.filter((r) => r.texto && r.texto.trim()).length
         const semResposta = vazias.length - feitas
-        if (feitas) mudar(porMaquina(cartoes, respostas))
+        if (feitas) mudar(igualarGrupos(porMaquina(igualarGrupos(cartoes, grupos), respostas), grupos))
         mensagem = feitas ? `Rascunho de máquina em ${feitas} ${feitas === 1 ? "linha" : "linhas"} (cinza, “máq”). Revise antes do culto.` : ""
         if (semResposta) erro = `${semResposta} ${semResposta === 1 ? "linha ficou" : "linhas ficaram"} sem rascunho${parou ? " (parou)" : ""}: ${motivo || "sem resposta"}.${feitas ? "" : " Nada mudou."}`
         ocupado = false
@@ -282,73 +423,63 @@
     // ---- gravar
     function gravar(): boolean {
         if (!aberto) return false
-        // na fila, a musica pode ter ido ao ar (ou sido bloqueada) enquanto se conferia: vale para os dois botoes de gravar
-        const motivo = naFila ? podeGravarNaFila(aberto.showId) : null
+        // musica no ar (ou bloqueada) nao e gravada: o tamanho do portugues poderia mudar no telao
+        const motivo = podeGravarNaFila(aberto.showId)
         if (motivo) {
             erro = motivo
+            mensagem = ""
             return false
         }
+        cartoes = igualarGrupos(cartoes, grupos)
         const medidos = medirNaoCabe(cartoes, irmaoDoProjetor(aberto.showId))
         naoCabem = medidos
-        const mexidos = cartoesMudados(abertura, cartoes)
+        const mexidos = aGravar(abertura, arrumada, cartoes, grupos)
         if (gravarLingua(aberto.showId, codigo, mexidos, origem, medidos.size)) {
             mexeu = false
             erro = ""
-            abertura = cartoes
-            mensagem = `Gravado (${mexidos.length} ${mexidos.length === 1 ? "slide" : "slides"}). ${medidos.size ? `${medidos.size} ${medidos.size === 1 ? "slide passa" : "slides passam"} da caixa (selo “não cabe”).` : ""} Feche e use Ctrl+Z para desfazer.`
+            const gravados = new Set(mexidos.map((c) => c.id))
+            // o que foi gravado leva o PT de agora: o aviso "PT mudou" some sem precisar reabrir
+            cartoes = cartoes.map((c) => (gravados.has(c.id) ? { ...c, base: c.trad.some((t) => t.trim()) ? [...c.pt] : null } : c))
+            abertura = abertura.map((c, i) => (gravados.has(c.id) ? cartoes[i] : c))
+            arrumada = abertura.map(semBloco)
+            passos = []
+            refazeres = []
+            ultimaChave = ""
+            mensagem = `Gravado${medidos.size ? ` · ${medidos.size} ${medidos.size === 1 ? "slide não cabe" : "slides não cabem"}` : ""}`
             return true
         }
         return false
     }
     function tirar() {
         if (!aberto) return
+        const motivo = podeGravarNaFila(aberto.showId)
+        if (motivo) {
+            erro = motivo
+            mensagem = ""
+            return
+        }
+        if (!confirmaTirar) {
+            confirmaTirar = true
+            return
+        }
+        confirmaTirar = false
         if (tirarLingua(aberto.showId, codigo)) setTimeout(recarregar, 80)
+        else mensagem = `Não há ${codigo.toUpperCase()} gravado nesta música.`
     }
     function fechar() {
         fecharFila()
         fecharEditorDaLingua()
     }
 
-    // ---- teclado nas linhas: Alt+↑/↓ move a linha; Enter/Tab vai para a proxima
-    async function teclaNaLinha(e: KeyboardEvent, i: number, j: number) {
-        if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+    // ---- teclado nas linhas: Enter vai para a proxima
+    const campoDe = (l: Lugar) => document.querySelector(`[data-linha-trad="${l.g}:${l.j}"]`) as HTMLInputElement | null
+    function teclaNaLinha(e: KeyboardEvent, l: Lugar) {
+        if (e.key === "Enter" && !e.isComposing) {
             e.preventDefault()
-            e.stopPropagation()
-            const r = moverLinha(cartoes, i, j, e.key === "ArrowUp" ? -1 : 1)
-            if (r.cartoes === cartoes) return
-            mudar(r.cartoes)
-            await tick()
-            focar(r.i, r.j)
-            return
-        }
-        if (e.key === "Enter") {
-            e.preventDefault()
-            e.stopPropagation()
-            const prox = cartoes[i].trad.length - 1 > j ? [i, j + 1] : [i + 1, 0]
-            focar(prox[0], prox[1])
+            const prox = proximoLugar(cartoes, grupos, l)
+            if (prox) campoDe(prox)?.focus()
         }
         e.stopPropagation()
-    }
-    function focar(i: number, j: number) {
-        const el = document.querySelector(`[data-linha-trad="${i}:${j}"]`) as HTMLInputElement | null
-        el?.focus()
-        marcado = i
-    }
-
-    // ---- faixa de corte: arrastar (24 px = uma linha) ou ▲▼
-    let arrasto: { i: number; y: number } | null = null
-    function comecarArrasto(e: MouseEvent, i: number) {
-        e.preventDefault()
-        arrasto = { i, y: e.clientY }
-    }
-    function moverArrasto(e: MouseEvent) {
-        if (!arrasto) return
-        const dy = e.clientY - arrasto.y
-        if (Math.abs(dy) < 24) return
-        const d = dy > 0 ? 1 : -1
-        const novos = moverCorte(cartoes, arrasto.i, d)
-        arrasto = { ...arrasto, y: arrasto.y + d * 24 }
-        if (novos !== cartoes) mudar(novos)
     }
 
     function teclaGlobal(e: KeyboardEvent) {
@@ -362,46 +493,44 @@
             return
         }
         // o editor e modal: as teclas do telao (setas, espaco, F1...) nao passam enquanto ele esta aberto
-        const alvo = e.target as HTMLElement
-        const campo = alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA")
-        // Ctrl+Z/Y do app (desfazer o historico) fica para depois de fechar: com o editor aberto os cartoes na tela nao seriam relidos.
-        // Dentro de um campo o desfazer do proprio campo continua (nao ha preventDefault la)
-        const desfazer = (e.ctrlKey || e.metaKey) && ["z", "y"].includes(e.key.toLowerCase())
-        if (desfazer && !campo) {
+        const el = e.target as HTMLElement
+        const campo = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")
+        // Ctrl+Z desfaz o ultimo passo DESTE editor (nos campos de busca/colar vale o desfazer do proprio campo); o historico do app nao anda
+        const teclaDesfazer = (e.ctrlKey || e.metaKey) && ["z", "y"].includes(e.key.toLowerCase())
+        if (teclaDesfazer && (!campo || el.dataset?.linhaTrad)) {
             e.preventDefault()
-            mensagem = "Ctrl+Z desfaz o que foi gravado depois de fechar o editor."
+            if (e.key.toLowerCase() === "y" || e.shiftKey) refazer()
+            else desfazer()
         }
-        if (!campo || desfazer) e.stopImmediatePropagation()
+        if (!campo || teclaDesfazer) e.stopImmediatePropagation()
     }
 </script>
 
-<svelte:window on:keydown|capture={teclaGlobal} on:mousemove={moverArrasto} on:mouseup={() => (arrasto = null)} />
+<svelte:window on:keydown|capture={teclaGlobal} on:mouseup={() => aberto && setTimeout(largouSelecao)} on:copy={() => (trecho = null)} />
 
 {#if aberto}
     <div class="fundo" use:portal data-acao="lingua-editor" role="presentation">
         <div class="editor" role="dialog" aria-label="Segunda língua">
             <div class="ecab">
                 <span class="tt">{show?.name || "Música"}</span>
-                <span class="sub">· {cartoes.length} slides · {partes} partes</span>
                 <div class="segL" role="tablist">
                     {#each CODIGOS_LINGUA as c}
                         <button type="button" role="tab" class:on={codigo === c} aria-selected={codigo === c} data-acao="lingua-aba-{c}" tabindex="-1" on:click={() => trocarLingua(c)}>{c.toUpperCase()}</button>
                     {/each}
                 </div>
                 <div class="esp" />
-                <button type="button" class="bt" class:on={painel === "buscar"} data-acao="lingua-buscar" disabled={ocupado} on:click={() => (painel = painel === "buscar" ? "" : "buscar")}>⌕ Buscar original na web</button>
-                <button type="button" class="bt" class:on={painel === "colar"} data-acao="lingua-colar" disabled={ocupado} on:click={() => (painel = painel === "colar" ? "" : "colar")}>Colar letra</button>
-                <button type="button" class="bt sec" data-acao="lingua-maquina" disabled={ocupado || !cartoes.length} title="Preenche só as linhas vazias com tradução automática (marcadas “máq”, cinza)" on:click={rascunho}>Rascunho automático</button>
-                <button type="button" class="bt pri" data-acao="lingua-gravar" disabled={ocupado || !cartoes.length} on:click={gravar}>Gravar</button>
-                <button type="button" class="bt sec x" data-acao="lingua-fechar" title={mexeu ? "Fechar sem gravar (o que não foi gravado se perde)" : "Fechar"} on:click={fechar}>✕</button>
+                <button type="button" class="bt" class:on={painel === "buscar"} data-acao="lingua-buscar" disabled={ocupado} on:click={() => (painel = painel === "buscar" ? "" : "buscar")}><Icon id="search" size={0.9} white />Buscar</button>
+                <button type="button" class="bt" class:on={painel === "colar"} data-acao="lingua-colar" disabled={ocupado} on:click={() => (painel = painel === "colar" ? "" : "colar")}><Icon id="paste" size={0.9} white />Colar</button>
+                <button type="button" class="bt sec" data-acao="lingua-maquina" disabled={ocupado || !cartoes.length} data-title="Traduz só as linhas vazias" on:click={rascunho}>Traduzir vazias</button>
+                <button type="button" class="bt pri" data-acao="lingua-gravar" disabled={ocupado || !mexeu} on:click={gravar}>Gravar</button>
+                <button type="button" class="bt sec x" data-acao="lingua-fechar" data-title={mexeu ? "Fechar sem gravar" : "Fechar"} aria-label="Fechar" on:click={fechar}><Icon id="close" size={0.9} white /></button>
             </div>
 
             {#if naFila && fila}
                 <div class="fila" data-acao="lingua-fila">
                     <b>{fila.i + 1} de {fila.itens.length}</b>
-                    <span class="mudo">Confira a letra. Só grava quando você clicar.</span>
                     <span class="esp" />
-                    <button type="button" class="bt sec" data-acao="lingua-fila-pular" title="Vai para a próxima sem gravar esta" on:click={andarNaFila}>Pular</button>
+                    <button type="button" class="bt sec" data-acao="lingua-fila-pular" on:click={andarNaFila}>Pular</button>
                     <button type="button" class="bt pri" data-acao="lingua-fila-gravar" disabled={ocupado || !mexeu} on:click={gravarEProxima}>Gravar e próxima</button>
                 </div>
             {/if}
@@ -410,7 +539,6 @@
                     <input class="edit campo" placeholder="Título original (ex.: I Surrender)" bind:value={titulo} data-acao="lingua-titulo" on:keydown={(e) => (e.stopPropagation(), e.key === "Enter" && buscar())} />
                     <input class="edit campo curto" placeholder="Artista (ex.: Hillsong)" bind:value={artista} data-acao="lingua-artista" on:keydown={(e) => (e.stopPropagation(), e.key === "Enter" && buscar())} />
                     <button type="button" class="bt pri" disabled={ocupado || loteRodando} title={loteRodando ? "O “Organizar partes” está buscando letras agora: espere terminar" : ""} data-acao="lingua-buscar-ir" on:click={buscar}>Buscar</button>
-                    <span class="mudo">a mesma busca de letras do app (Genius e Ultimate Guitar)</span>
                     {#if resultados.length}
                         <div class="resultados" data-acao="lingua-resultados">
                             {#each resultados as r}
@@ -421,71 +549,83 @@
                 </div>
             {:else if painel === "colar"}
                 <div class="painel col" data-acao="lingua-painel-colar">
-                    <textarea class="edit campo area" rows="8" placeholder="Cole a letra original inteira (com [Verse], [Chorus]… se tiver). Cifras saem sozinhas." bind:value={colado} data-acao="lingua-texto" on:keydown|stopPropagation />
+                    <textarea class="edit campo area" rows="8" placeholder="Letra original" bind:value={colado} data-acao="lingua-texto" on:keydown|stopPropagation />
                     <div class="linha">
-                        <button type="button" class="bt pri" disabled={!colado.trim()} data-acao="lingua-encaixar" on:click={colar}>Encaixar nos slides</button>
-                        <span class="mudo">substitui a sugestão atual; nada é gravado até “Gravar”</span>
+                        <button type="button" class="bt pri" disabled={!colado.trim()} data-acao="lingua-encaixar" on:click={colar}>Usar</button>
                     </div>
                 </div>
             {/if}
-            {#if erro}<div class="msg erro" data-acao="lingua-erro">{erro}</div>{:else if mensagem}<div class="msg" data-acao="lingua-msg">{mensagem}</div>{/if}
+            {#if erro}<div class="msg erro" data-acao="lingua-erro">{erro}</div>{/if}{#if mensagem}<div class="msg" data-acao="lingua-msg">{mensagem}</div>{/if}
 
             <div class="ecorpo">
                 <div class="orig" data-acao="lingua-original">
-                    <div class="fonte">{fonte || "Letra original: busque na web ou cole"}</div>
-                    {#each secoes as s, i}
-                        <button type="button" class="sec-o" class:sobra={sobrando.has(i)} style="--cor:{CORES[s.rotulo || ''] || '#888'}" title="Clique para usar esta seção no cartão marcado" data-secao={i} on:click={() => mudar(aplicarSecao(cartoes, marcado, s.linhas))}>
-                            <div class="r">[{s.cabecalho || "sem rótulo"}]{nomeDoRotulo(s) ? ` → ${nomeDoRotulo(s)}` : ""}{sobrando.has(i) ? " → sem parte no PT" : ""}</div>
-                            {#each s.linhas as l, j}<div class="lo" class:usada={usadas.has(`${i}:${j}`)}>{l}</div>{/each}
-                        </button>
-                    {/each}
-                    {#if !secoes.length}<p class="mudo">O título original fica guardado na música (vale para buscar de novo).</p>{/if}
-                </div>
-                <div class="slides" data-acao="lingua-cartoes">
-                    {#each cartoes as c, i (c.id)}
-                        {@const selos = selosDoCartao(c, naoCabem.has(c.id))}
-                        {#if i > 0 && cartoes[i - 1].pai === c.pai}
-                            <div class="corte" data-corte={i - 1}>
-                                <!-- svelte-ignore a11y-no-static-element-interactions -->
-                                <div class="alca" title="Arraste para mover linhas entre os slides" on:mousedown={(e) => comecarArrasto(e, i - 1)}>
-                                    <b>corte ⇕</b>
-                                    <button type="button" class="mini" title="Sobe o corte (a linha de cima desce)" data-acao="corte-sobe" on:click={() => mudar(moverCorte(cartoes, i - 1, -1))}>▲</button>
-                                    <button type="button" class="mini" title="Desce o corte (a linha de baixo sobe)" data-acao="corte-desce" on:click={() => mudar(moverCorte(cartoes, i - 1, 1))}>▼</button>
+                    {#if secoes.length}
+                        <div class="fonte">
+                            <span class="nomeF" data-title={fonte}>{fonte}</span>
+                            <button type="button" class="bt sec mini2" data-acao="lingua-encaixar-tudo" data-title="Preenche todos os slides com um palpite" on:click={encaixarTudo}>Encaixar tudo</button>
+                        </div>
+                        {#each unicas as i (i)}
+                            {@const s = secoes[i]}
+                            <div class="sec-o" style="--cor:{CORES[s.rotulo || ''] || '#888'}" data-secao={i}>
+                                <div class="r">
+                                    {nomeDoRotulo(s) || s.cabecalho || "—"}
+                                    <button type="button" class="todas" data-acao="lingua-estrofe" data-title="Pôr a estrofe a partir da linha marcada" aria-label="Pôr a estrofe" on:click={() => colocar(s.linhas)}>→</button>
                                 </div>
+                                <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+                                {#each s.linhas as l, j}<div class="lo" class:usada={usadas.has(`${i}:${j}`)} data-linha-original="{i}:{j}" on:click={() => !selecionado() && colocar([l])}>{l}</div>{/each}
                             </div>
-                        {/if}
-                        <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-                        <div class="card" class:marcado={marcado === i} style="--cor:{cor(c)}" data-cartao={c.id} on:click={() => (marcado = i)}>
+                        {/each}
+                    {:else}
+                        <p class="mudo">{fonte || "Sem letra original"}</p>
+                    {/if}
+                </div>
+                <div class="slides" class:colando={!!trecho} data-acao="lingua-cartoes">
+                    {#each grupos as g, gi (cartoes[g.indices[0]].id)}
+                        {@const c = doGrupo(cartoes, g)}
+                        {@const selos = selosDoCartao(
+                            c,
+                            g.indices.some((i) => naoCabem.has(cartoes[i].id))
+                        ).filter((s) => ["mudou", "maquina", "naoCabe"].includes(s.tipo))}
+                        <div class="card" style="--cor:{cor(c)}" data-cartao={c.id}>
                             <div class="ch">
-                                <span class="g" /><span class="nome">{nomeDaParte(c)} · slide {i + 1}</span><span class="esp" />
+                                <span class="g" /><span class="nome">{g.indices[0] + 1} · {nomeDaParte(c)}</span>
+                                {#if g.indices.length > 1}<span class="vezes" data-title="Repete nos slides {g.indices.map((i) => i + 1).join(', ')}">×{g.indices.length}</span>{/if}
+                                <span class="esp" />
                                 {#each selos as s}<span class="selo {s.tipo}" data-selo={s.tipo}>{s.texto}</span>{/each}
-                                {#if c.bloco}<button type="button" class="bt sec mini2" data-acao="linha-a-linha" on:click|stopPropagation={() => mudar(linhaALinha(cartoes, i))}>tentar linha a linha</button>{/if}
                             </div>
-                            {#if c.bloco}
-                                {#each c.pt as p}{#if p.trim()}<div class="par">
-                                            <div class="p">{p}</div>
-                                            <div class="e" />
-                                        </div>{/if}{/each}
-                                <textarea class="edit blocoE" rows={Math.max(2, c.trad.length)} value={c.trad.join("\n")} data-bloco={i} on:keydown|stopPropagation on:input={(e) => mudar(escreverBloco(cartoes, i, e.currentTarget.value))} />
-                            {:else}
-                                {#each c.pt.filter((p) => p.trim()) as p, j}
-                                    {@const mudouAqui = !!c.base && (c.base.filter((b) => b.trim())[j] || "").trim().toLowerCase() !== p.trim().toLowerCase()}
-                                    <div class="par">
-                                        <div class="p">{p}</div>
-                                        <input class="edit e" class:vazio={!c.trad[j]?.trim()} class:maq={c.maquina[j]} class:mudou={mudouAqui} placeholder="vazio: sai só PT" value={c.trad[j] || ""} data-linha-trad="{i}:{j}" on:focus={() => (marcado = i)} on:keydown={(e) => teclaNaLinha(e, i, j)} on:input={(e) => mudar(escreverLinha(cartoes, i, j, e.currentTarget.value))} />
-                                    </div>
-                                {/each}
-                                {#if vagas(c) === 0}<div class="mudo pad">sem letra</div>{/if}
-                            {/if}
+                            {#each c.pt.filter((p) => p.trim()) as p, j}
+                                {@const mudouAqui = !!c.base && (c.base.filter((b) => b.trim())[j] || "").trim().toLowerCase() !== p.trim().toLowerCase()}
+                                <div class="par" class:alvo={alvo.g === gi && alvo.j === j}>
+                                    <div class="p">{p}</div>
+                                    <input
+                                        class="edit e"
+                                        class:vazio={!c.trad[j]?.trim()}
+                                        class:maq={c.maquina[j]}
+                                        class:mudou={mudouAqui}
+                                        value={c.trad[j] || ""}
+                                        data-linha-trad="{gi}:{j}"
+                                        on:mousedown={(e) => apertouNaLinha(e, { g: gi, j })}
+                                        on:focus={() => (alvo = { g: gi, j })}
+                                        on:paste={(e) => colouNaLinha(e, { g: gi, j })}
+                                        on:dragstart={() => (arrastandoDoCampo = true)}
+                                        on:dragend={() => (arrastandoDoCampo = false)}
+                                        on:dragover={(e) => !arrastandoDoCampo && e.preventDefault()}
+                                        on:drop={(e) => soltouNaLinha(e, { g: gi, j })}
+                                        on:keydown={(e) => teclaNaLinha(e, { g: gi, j })}
+                                        on:input={(e) => mudar(escreverNoLugar(cartoes, grupos, { g: gi, j }, e.currentTarget.value), `${gi}:${j}`)}
+                                    />
+                                </div>
+                            {/each}
                         </div>
                     {/each}
                 </div>
             </div>
             <div class="erod">
                 <span data-acao="lingua-rodape">{textoRodape}</span>
-                <button type="button" class="bt sec mini2" data-acao="lingua-tirar" title="Apaga só esta língua desta música (Ctrl+Z desfaz)" on:click={tirar}>Tirar o {codigo.toUpperCase()} desta música</button>
                 <span class="esp" />
-                <span class="kbd">Enter: próxima linha · Alt+↑/↓: mover a linha para o slide vizinho · Ctrl+Z (depois de fechar) desfaz o que foi gravado</span>
+                <button type="button" class="bt sec mini2" data-acao="lingua-desfazer" data-title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled={!passos.length} on:click={desfazer}><Icon id="undo" size={0.8} white /></button>
+                <button type="button" class="bt sec mini2" data-acao="lingua-limpar" disabled={!temTexto} data-title="Esvazia as linhas (Ctrl+Z desfaz)" on:click={limparTudo}>Limpar</button>
+                <button type="button" class="bt sec mini2" data-acao="lingua-tirar" disabled={ocupado} data-title="Apaga o {codigo.toUpperCase()} gravado nesta música" aria-label="Tirar o {codigo.toUpperCase()}" on:click={tirar} on:mouseleave={() => (confirmaTirar = false)}><Icon id="delete" size={0.8} white />{#if confirmaTirar}Tirar mesmo?{/if}</button>
             </div>
         </div>
     </div>
@@ -532,7 +672,6 @@
         font-size: 15px;
         font-weight: 700;
     }
-    .sub,
     .mudo {
         color: var(--luz-mudo);
     }
@@ -671,45 +810,67 @@
         overflow: auto;
     }
     .fonte {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
         font-size: 12px;
         color: var(--luz-mudo);
         margin-bottom: 8px;
     }
+    .nomeF {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
     .sec-o {
-        display: block;
-        width: 100%;
-        text-align: left;
         margin-bottom: 10px;
-        padding: 6px 8px;
-        border: 0;
-        border-radius: 6px;
+        padding: 4px 0 4px 8px;
         border-left: 3px solid var(--cor);
-        background: rgba(255, 255, 255, 0.025);
-        color: inherit;
-        font: inherit;
-        cursor: pointer;
-    }
-    .sec-o:hover {
-        background: var(--luz-hover);
-    }
-    .sec-o.sobra {
-        opacity: 0.7;
     }
     .sec-o .r {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
         font-size: 11px;
         font-weight: 700;
         color: var(--cor);
         letter-spacing: 0.04em;
-        margin-bottom: 2px;
+        user-select: none;
+    }
+    .todas {
+        width: 24px;
+        height: 20px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--luz-mudo);
+        font: inherit;
+        cursor: pointer;
+    }
+    .todas:hover {
+        background: var(--luz-hover);
+        color: var(--luz-texto);
     }
     .lo {
+        padding: 2px 6px;
+        border-radius: 4px;
         font-size: 13px;
-        color: var(--luz-texto-80);
-        line-height: 1.55;
+        line-height: 1.5;
+        color: var(--luz-texto);
+        user-select: text;
+        cursor: pointer;
+    }
+    .lo:hover {
+        background: var(--luz-hover);
+    }
+    .lo::selection {
+        background: var(--luz-ambar);
+        color: var(--luz-tinta);
     }
     .lo.usada {
-        color: var(--luz-mudo);
-        text-decoration: line-through rgba(248, 248, 240, 0.25);
+        color: var(--luz-fraco);
     }
     .slides {
         padding: 12px 14px;
@@ -724,8 +885,18 @@
         overflow: hidden;
         flex-shrink: 0;
     }
-    .card.marcado {
-        border-color: var(--luz-ambar);
+    .vezes {
+        color: var(--luz-mudo);
+        font-weight: 600;
+    }
+    .par.alvo {
+        box-shadow: inset 0 0 0 2px var(--luz-ambar);
+    }
+    .colando input.e {
+        cursor: copy;
+    }
+    .colando input.e:hover {
+        background: rgba(241, 210, 120, 0.25);
     }
     .ch {
         display: flex;
@@ -753,17 +924,10 @@
         border-radius: var(--luz-raio-selo);
         white-space: nowrap;
     }
-    .selo.ok {
-        color: var(--luz-ambar);
-        background: rgba(241, 210, 120, 0.14);
-    }
-    .selo.falta,
-    .selo.sem,
     .selo.naoCabe {
         color: var(--luz-vermelho-claro);
         background: var(--luz-vermelho-lavagem);
     }
-    .selo.bloco,
     .selo.maquina {
         color: var(--luz-mudo);
         background: var(--luz-campo);
@@ -802,73 +966,11 @@
     input.e.vazio {
         background: var(--luz-vermelho-lavagem);
     }
-    input.e.vazio::placeholder {
-        color: var(--luz-vermelho-claro);
-        font-style: normal;
-    }
     input.e.maq {
         color: var(--luz-mudo);
     }
     input.e.mudou {
         box-shadow: inset 3px 0 0 var(--luz-ambar);
-    }
-    .blocoE {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 8px 10px;
-        border: 0;
-        font: inherit;
-        font-style: italic;
-        color: rgb(255 236 179 / 0.92);
-        background: rgba(241, 210, 120, 0.04);
-        line-height: 1.55;
-        resize: vertical;
-        outline: none;
-    }
-    .pad {
-        padding: 6px 10px;
-    }
-    .corte {
-        position: relative;
-        height: 0;
-    }
-    .alca {
-        position: absolute;
-        left: 50%;
-        right: 0;
-        top: -9px;
-        height: 18px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding-left: 10px;
-        cursor: ns-resize;
-        z-index: 2;
-    }
-    .alca::before {
-        content: "";
-        flex: 1;
-        border-top: 2px dashed var(--luz-ambar);
-        order: 1;
-    }
-    .alca b {
-        font-size: 10.5px;
-        font-weight: 700;
-        color: var(--luz-tinta);
-        background: var(--luz-ambar);
-        padding: 1px 6px;
-        border-radius: 4px;
-    }
-    .mini {
-        order: 2;
-        height: 16px;
-        padding: 0 4px;
-        border: 0;
-        border-radius: 3px;
-        font-size: 9px;
-        background: var(--luz-ambar);
-        color: var(--luz-tinta);
-        cursor: pointer;
     }
     .erod {
         display: flex;
@@ -878,9 +980,5 @@
         border-top: 1px solid var(--luz-linha);
         color: var(--luz-mudo);
         font-size: 12px;
-    }
-    .kbd {
-        font-size: 11px;
-        color: var(--luz-fraco);
     }
 </style>

@@ -7,7 +7,7 @@
     import type { Output } from "../../../../types/Output"
     import { AudioAnalyser } from "../../../audio/audioAnalyser"
     import { checkPrimaryOutputRouting, createOutputAudioChannel } from "../../../audio/routing/audioRoutingInit"
-    import { activeRename, activeTriggerFunction, currentOutputSettings, outputDisplay, outputs, popupData, special, stageShows, styles, toggleOutputEnabled } from "../../../stores"
+    import { activeRename, activeTriggerFunction, currentOutputSettings, dictionary, outputDisplay, outputs, popupData, special, stageShows, styles, toggleOutputEnabled } from "../../../stores"
     import { newToast } from "../../../utils/common"
     import { estadoDaSaida } from "../../../utils/aliancaSaidasLogica"
     import { escolherPrincipal } from "../../../utils/aliancaPapelDaSaida"
@@ -176,7 +176,6 @@
     // 25/nov ("aprovo papeis-saida"): a SAIDA PRINCIPAL (tela grande do No ar, a que a faixa de video comanda, o formato do editor)
     $: deSlides = outputsList.filter((o) => o.enabled && !o.stageOutput)
     $: principal = telaPrincipal($outputs, $special?.aliancaSaidaPrincipal)
-    $: escolhidaDeVerdade = !!$special?.aliancaSaidaPrincipal && $special.aliancaSaidaPrincipal === principal
 
     async function identificar() {
         const telas = (await requestMain(Main.GET_DISPLAYS)) || []
@@ -207,7 +206,7 @@
     </div>
     <button type="button" class="luz-bt" data-acao="saidas-nova" tabindex="-1" on:click={criar}>
         <Icon id="add" size={0.9} white />
-        {translateText("settings.new_output")}
+        {translateText("settings.new_output", $dictionary)}
     </button>
     <span class="espaco"></span>
     <button type="button" class="luz-bt fan" data-acao="saidas-identificar" tabindex="-1" on:click={identificar}>
@@ -221,9 +220,9 @@
         {#each deSlides as o (o.id)}<option value={o.id}>{o.name || "Sem nome"}</option>{/each}
         {#if !deSlides.length}<option value="">Nenhuma tela de slides ligada</option>{/if}
     </select>
-    <small>A tela grande do No ar, a que a faixa de vídeo comanda e o formato do editor.{escolhidaDeVerdade ? "" : " Sem escolha: a primeira tela de slides com janela."}</small>
+    <small>A tela grande do No ar.</small>
 </div>
-<p class="naHora" data-acao="saidas-na-hora">Criar e apagar saídas, ligar e desligar saída, janela ou NDI e mover de tela aplicam na hora: não entram em “alterações não salvas” nem no Descartar.</p>
+<p class="naHora" data-acao="saidas-na-hora">Criar, apagar, ligar e mover valem na hora, sem Descartar.</p>
 </div>
 
 <style>

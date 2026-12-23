@@ -43,7 +43,7 @@
     <div class="notas">
         <div class="tit">Notas do show</div>
         <!-- svelte-ignore a11y-autofocus -->
-        <textarea class="edit" data-acao="notas-campo" rows="8" placeholder="Instruções para quem opera esta música (só aparece aqui)" bind:value={texto} on:blur={gravar} on:keydown={teclaNoCampo} autofocus></textarea>
+        <textarea class="edit" data-acao="notas-campo" rows="8" placeholder="Notas para a cabine" bind:value={texto} on:blur={gravar} on:keydown={teclaNoCampo} autofocus></textarea>
     </div>
 </AliancaJanelinha>
 

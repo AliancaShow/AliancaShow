@@ -70,7 +70,7 @@
 
     {#if ligado}
         <p class="explicacao">
-            O timer <b>sirvo_live</b> e as variáveis <b>sirvo_bloco</b>, <b>sirvo_proximo</b>, <b>sirvo_mensagem</b> e <b>sirvo_fim</b> seguem o roteiro do culto no Sirvo. Coloque no layout de palco os que quiser.
+            O timer <b>sirvo_live</b> e as variáveis <b>sirvo_bloco</b>, <b>sirvo_proximo</b>, <b>sirvo_mensagem</b> e <b>sirvo_fim</b> seguem o culto. Use no retorno os que quiser.
         </p>
 
         {#if $sirvo.cultos.length}
@@ -95,7 +95,7 @@
                 sirvoChatOperador.set(operador)
             }}
         />
-        <p class="explicacao">As respostas do chat saem como <b>Sala de vídeo · {operador.trim() || "…"}</b>. Só para as pessoas saberem com quem falam; não dá permissão nenhuma.</p>
+        <p class="explicacao">As respostas do chat saem como <b>Sala de vídeo · {operador.trim() || "…"}</b>.</p>
 
         <MaterialButton variant="outlined" icon="logout" on:click={desconectarSirvo} white>Desconectar</MaterialButton>
         <MaterialButton variant="outlined" icon="delete" on:click={testarLixeira} disabled={testandoLixeira} white>Testar a Lixeira</MaterialButton>

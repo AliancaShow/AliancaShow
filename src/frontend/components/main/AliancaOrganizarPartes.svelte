@@ -108,9 +108,9 @@
             </div>
 
             {#if e.fase === "pronto"}
-                <p class="txt">Dá nome às partes dos slides (Verso, Refrão, Pré-refrão, Ponte…) pela repetição da própria letra e, se quiser, pela letra com as partes achada na internet (Genius e Ultimate Guitar). Com a internet, as linhas de uma mesma parte viram um bloco só (um “Refrão” com as linhas dentro). Nunca muda o texto nem a ordem. Só é aplicado sozinho o que a internet confirma com certeza; partes repetidas só saem se você marcar.</p>
-                <p class="txt mudo">Ficam de fora: os rascunhos do Sirvo, {umaSo ? "e música no ar" : "a música aberta, as do roteiro aberto, o que está no ar"} e as que já têm partes (a não ser que marque abaixo). Antes de gravar, o app faz um backup automático.</p>
-                <label class="op"><input type="checkbox" bind:checked={$lotePartes.internet} /> Consultar a internet ({RODADA_INTERNET} músicas por rodada; a próxima continua de onde parou)</label>
+                <p class="txt">Dá nome às partes (Verso, Refrão, Ponte…). Não muda o texto nem a ordem.</p>
+                <p class="txt mudo">Não mexe em rascunhos do Sirvo{umaSo ? "" : ", na música aberta, no roteiro aberto"} nem no que está no ar. Faz backup antes.</p>
+                <label class="op"><input type="checkbox" bind:checked={$lotePartes.internet} /> Consultar a internet ({RODADA_INTERNET} por vez)</label>
                 <label class="op"><input type="checkbox" bind:checked={$lotePartes.refazer} /> Refazer também as que já têm partes</label>
                 {#if e.aviso}<p class="aviso">{e.aviso}</p>{/if}
                 <div class="acoes">
@@ -155,11 +155,11 @@
                             {#if partesDe(i)}<div class="partes" data-acao="partes-item"><span class="mudo">Partes:</span> {partesDe(i)}</div>{/if}
                             {#if repetidosDe(i).length}
                                 <div class="reps" data-acao="repetidos-item">
-                                    <span class="mudo">Repetidos (os marcados saem da ordem; a letra original continua na música. No culto, volte à parte pela letra dela, Q a P, ou Z para o refrão):</span>
+                                    <span class="mudo">Repetidos (os marcados saem da ordem):</span>
                                     {#each repetidosDe(i) as r (chaveDoRepetido(r))}
                                         <label class="rep">
                                             <input type="checkbox" checked={(i.marcados ?? repetidosDe(i).map(chaveDoRepetido)).includes(chaveDoRepetido(r))} disabled={!!ocupadoItem || ocupado || i.mudou} on:change={(ev) => marcarRepetido(i.showId, chaveDoRepetido(r), ev.currentTarget.checked)} />
-                                            <span>{textoDoRepetido(r)} <i>{r.tipo === "referencia" ? "(mesmo refrão chamado de novo na ordem: sai só esta vez da ordem deste arranjo; a letra continua na música)" : "(cópia escrita de novo: sai da ordem de todos os arranjos e os slides repetidos são apagados; a letra original continua)"}</i></span>
+                                            <span>{textoDoRepetido(r)} <i>{r.tipo === "referencia" ? "(sai só esta vez da ordem)" : "(cópia: os slides repetidos são apagados)"}</i></span>
                                         </label>
                                     {/each}
                                 </div>

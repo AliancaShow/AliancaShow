@@ -47,7 +47,6 @@
 </script>
 
 <div class="tela" data-acao="saida-tela">
-    <div class="rot">Configura uma vez. O que muda de culto para culto fica no Visual.</div>
 
     <label class="campo">
         <span>Proporção</span>
@@ -88,7 +87,7 @@
         <select class="edit" value={preencher} data-acao="tela-preencher" on:change={(e) => mudarTelaFisica(outputId, { fit: e.currentTarget.value })}>
             {#each PREENCHER as p}<option value={p.id}>{p.rotulo}</option>{/each}
         </select>
-        <small>{PREENCHER.find((p) => p.id === preencher)?.dica || ""}. Vale para o que não tem ajuste na pasta nem no próprio arquivo.</small>
+        <small>{PREENCHER.find((p) => p.id === preencher)?.dica || ""}</small>
     </label>
 </div>
 
@@ -104,10 +103,6 @@
         box-shadow: inset 0 0 0 1px var(--luz-linha);
         color: var(--luz-texto);
         font-size: 13px;
-    }
-    .rot {
-        font-size: 11.5px;
-        color: var(--luz-mudo);
     }
     .campo {
         display: flex;

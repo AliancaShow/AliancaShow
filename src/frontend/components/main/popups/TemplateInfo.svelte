@@ -70,7 +70,7 @@
 {#if enableStylePreview}
     <!-- Output has a style template. -->
     <!-- AliancaShow ("aprovo estilo-menus"): quem escolhe o modelo da saida e o Visual -->
-    <p><b>Visual:</b> esta saída usa o modelo {isScripture ? "de Bíblia" : "de música"} escolhido no Visual (vale por cima do modelo do slide).</p>
+    <p><b>Visual:</b> o modelo {isScripture ? "de Bíblia" : "de música"} vale por cima do modelo do slide.</p>
 
     <div class="flex">
         <MaterialButton style="flex: 1;" variant="outlined" title="menu.edit: {$templates[outputStyleTemplate]?.name || ''}" on:click={() => editTemplate(outputStyleTemplate)}>

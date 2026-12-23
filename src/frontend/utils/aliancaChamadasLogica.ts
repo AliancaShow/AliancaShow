@@ -13,8 +13,17 @@ export interface DadosDaChamada {
 export const POSICOES: { id: Posicao; rotulo: string }[] = [
     { id: "faixa", rotulo: "Faixa embaixo" },
     { id: "canto", rotulo: "Canto" },
-    { id: "centro", rotulo: "Centro" },
-    { id: "livre", rotulo: "Livre…" }
+    { id: "centro", rotulo: "Centro" }
+]
+
+/** cores prontas da caixa ("" = sem caixa, so o texto) */
+export const SEM_CAIXA = "transparent"
+export const CORES_DA_CAIXA: { cor: string; nome: string }[] = [
+    { cor: SEM_CAIXA, nome: "Sem caixa" },
+    { cor: "#e63946", nome: "Vermelho" },
+    { cor: "#1d3557", nome: "Azul" },
+    { cor: "#2a9d8f", nome: "Verde" },
+    { cor: "#000000", nome: "Preto" }
 ]
 
 /** segundos (0 = ate tirar) */
@@ -78,6 +87,28 @@ export function caixaDaPosicao(posicao: Posicao, cor: string): { style: string; 
     return null
 }
 
+const iDoTexto = (itens: any[] | undefined) => (Array.isArray(itens) ? itens.findIndex((i: any) => Array.isArray(i?.lines)) : -1)
+
+/** leva 43: SO o texto muda; caixa, cor, fonte e lugar ajustados no Editar ficam como estao (antes, chamar remontava a caixa vermelha) */
+export function comTexto(atuais: any[] | undefined, texto: string): any[] | null {
+    const k = iDoTexto(atuais)
+    if (k < 0) return null
+    const itens = JSON.parse(JSON.stringify(atuais))
+    const linha = itens[k].lines[0]
+    itens[k].lines = [{ align: linha?.align ?? "text-align: center;", text: [{ value: texto, style: linha?.text?.[0]?.style || "font-size:70px;font-weight:bold;color:#FFFFFF;" }] }]
+    return itens
+}
+
+/** a mesma sobreposicao com outra cor de caixa (o resto do estilo fica) */
+export function comCor(itens: any[], cor: string): any[] {
+    const k = iDoTexto(itens)
+    if (k < 0) return itens
+    const novos = JSON.parse(JSON.stringify(itens))
+    const estilo = String(novos[k].style || "").replace(/(^|;)\s*background(-color)?\s*:[^;]*/gi, "$1")
+    novos[k].style = `${estilo.replace(/;*\s*$/, "")};background-color:${cor};`.replace(/^;+|;(?=;)/g, "")
+    return novos
+}
+
 /** a sobreposicao (itens) de uma chamada com o texto dado. Com "livre", reaproveita a caixa e os estilos que ja existem */
 export function itensDaChamada(atuais: any[] | undefined, posicao: Posicao, cor: string, texto: string): any[] {
     const caixa = caixaDaPosicao(posicao, cor)
@@ -94,11 +125,20 @@ export function itensDaChamada(atuais: any[] | undefined, posicao: Posicao, cor:
     return [{ type: "text", style: c.style, align: c.align, lines: [{ align: c.alinhamentoLinha, text: [{ value: texto, style: c.estiloTexto }] }] }]
 }
 
-/** a cor de fundo da caixa (para manter ao trocar a posicao) */
+/** a cor de fundo da caixa (para manter ao trocar a posicao). Caixa que existe e nao tem fundo = o operador tirou: continua sem */
 export function corDaCaixa(itens: any[] | undefined, padrao = "#e63946"): string {
-    const estilo = String((itens || []).find((i: any) => Array.isArray(i?.lines))?.style || "")
-    return estilo.match(/background-color:\s*([^;]+);?/)?.[1]?.trim() || padrao
+    const caixa = (itens || []).find((i: any) => Array.isArray(i?.lines))
+    if (!caixa) return padrao
+    return (
+        String(caixa.style || "")
+            .match(/(?:^|;)\s*background(?:-color)?:\s*([^;]+)/i)?.[1]
+            ?.trim() || SEM_CAIXA
+    )
 }
+export const corDoTexto = (itens: any[] | undefined): string =>
+    String((itens || []).find((i: any) => Array.isArray(i?.lines))?.lines?.[0]?.text?.[0]?.style || "")
+        .match(/(?:^|;)\s*color:\s*([^;]+)/i)?.[1]
+        ?.trim() || "#FFFFFF"
 
 /** saidas validas de uma chamada: so as normais (nao retorno) que existem; vazio = todas as normais */
 export function saidasDaChamada(saidas: string[] | undefined, todas: Record<string, any>): string[] {

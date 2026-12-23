@@ -15,10 +15,10 @@ import { categoriasDeMusica } from "./aliancaSemLetraLogica"
 /** por que esta musica nao pode ser gravada agora (null = pode) */
 export function podeGravarNaFila(id: string, show?: any): string | null {
     const s = situacaoDe(id, show)
-    if (s.noAr) return "Esta música está no ar: grave depois que ela sair do telão, ou pule."
-    if (s.travada) return "Esta música está bloqueada. Pule ou desbloqueie antes."
-    if (s.somenteLeitura) return "Seu perfil só lê esta categoria. Pule."
-    if (s.rascunho) return "Esta música ainda é um rascunho do Sirvo. Pule."
+    if (s.noAr) return "Esta música está no ar: mexa depois que ela sair do telão."
+    if (s.travada) return "Esta música está bloqueada."
+    if (s.somenteLeitura) return "Seu perfil só lê esta categoria."
+    if (s.rascunho) return "Esta música ainda é um rascunho do Sirvo."
     return null
 }
 

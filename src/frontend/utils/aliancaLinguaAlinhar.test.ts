@@ -130,6 +130,11 @@ describe("ajuste a mao", () => {
         const u = linhasUsadas(s, base())
         expect(u.has("0:0")).toBe(true)
         expect(u.has("4:0")).toBe(false)
+        const curta = secoesDoOriginal("[Verse]\nHoly\nHoly is the Lord\nWe sing")
+        const com = (t: string) => [...linhasUsadas(curta, [{ ...base()[0], trad: [t] }])]
+        expect(com("Holy is the Lord")).toEqual(["0:1"])
+        expect(com("holy, is the Lord! We sing").sort()).toEqual(["0:1", "0:2"])
+        expect(com("Holy")).toEqual(["0:0"])
     })
 })
 

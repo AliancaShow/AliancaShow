@@ -43,6 +43,7 @@
     let recusa = ""
     let campos = 0
     async function updateBounds(type: string | object, value?: number) {
+        if (!currentOutput) return
         const bounds = typeof type === "object" ? type : { [type]: value }
         recusa = ""
         if (currentOutput && !currentOutput.invisible) {

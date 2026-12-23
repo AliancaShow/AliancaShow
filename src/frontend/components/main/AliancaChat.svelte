@@ -119,7 +119,7 @@
         {#if visivel && e.naoLidas > 0}<span class="selo">{e.naoLidas} {e.naoLidas === 1 ? "nova" : "novas"}</span>{/if}
     </div>
     {#if !visivel}
-        <p class="semCulto">Sem chat: nenhum culto seguido.</p>
+        <p class="semCulto">Nenhum culto seguido.</p>
     {:else}
         {#if e.congelado}
             <p class="faixa">Chat desligado por um admin{e.desligadoEm ? ` às ${hora(e.desligadoEm)}` : ""}. Esta é a última conversa que chegou.</p>

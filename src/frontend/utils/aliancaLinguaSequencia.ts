@@ -16,13 +16,13 @@ const palavras = (t: string): string[] =>
 
 /** radicais PT = radicais EN, do vocabulario do louvor. Casa pelo comeco da palavra; "=" no fim pede a palavra inteira */
 const DICIONARIO = `deus=:god,gods,lord|senhor:lord|jesus,cristo:jesus,christ|espirito:spirit,ghost|pai=,aba=,abba:father,abba,dad|filho:son=,child,sons=|rei=,reis=,reina:king,reign
-santo,santa,santidade:holy,saint,holiness|aleluia:hallelujah,alleluia|gloria,glorio:glor|louv,adora,exalt:prais,worship,ador,exalt,magnif|digno:worthy|graca:grace|misericord:merc|amor,amo=,ama=,amou,amar,amad:love
+santo,santa,santidade:holy,saint,holiness|aleluia:hallelujah,alleluia|gloria,glorio:glor|louv,adora,exalt:prais,worship,ador,exalt,magnif|digno:worthy|graca:grac|misericord:merc|amor,amo=,ama=,amou,amar,amad:love
 fiel,fidelidade:faithful|bom=,boa=,bondade:good,kind|cruz:cross,calvary|sangue:blood|morte,morr,morto:death,die,dead,grave|vida,viv:life,live,living,alive|ressusc,ressurr,ressurg:risen,rise,resurrect,rose=|tumulo,sepult:grave,tomb
 ceu=,ceus=:heaven,sky,skies|terra:earth,land,ground|mar=,mares=,oceano:sea=,seas=,ocean|agua:water|rio=,rios=:river|fogo,cham:fire,flame|vento,sopr:wind,breath,breeze|luz,brilh:light,shin,bright|trevas,escur,sombra:dark,shadow|noite:night|dia=,dias=:day=,days=|manha:morning,dawn|sol=:sun=|estrela:star
 coracao,coracoes:heart|alma:soul|mao=,maos=:hand|olho,olhar,olhos:eye|voz=:voice|nome=,nomes=:name|rosto,face=:face|bracos,abrac:arm=,arms,embrace|pes=:feet|joelho:knee|mente:mind
 casa=,morada,lar=:home,house,dwell|mesa=:table|altar:altar|trono:throne|coroa:crown|porta:door,gate|caminho,estrada:way=,road,path|deserto:desert,wilderness|montanha,monte:mountain,hill|vale=,vales=:valley|rocha:rock|muralha,muro:wall|cadeia,corrente,grilh:chain|batalha,guerra,lut:battle,war=,fight|vitori,venc:victor,win=,won=,overc,triumph|inimig:enem|gigante:giant|campeao:champion|leao=:lion|cordeiro:lamb
 livre,libert,liberdade:free|salv:sav,salvation,rescue|perd:forg,lost,lose|pecad,culpa:sin=,sins=,sinner,guilt,shame|vergonha:shame|cur=,cura,curad:heal|medo,temer,temor:fear,afraid|paz=:peace|alegr:joy,glad,rejoic|esper:hope,wait|fe=:faith|cre=,creio,crer,cremos:believ|verdad:truth,true|promess:promis|milagre:miracle|poder,podero:power,might|forca,forte:strength,strong|prova:proof,test
-cant,cancao:sing,song,sang|grit,clam:shout,cry,call|danc:danc|ouv,escut:hear,listen|ver=,vejo,vi=,veja:see=,saw=,seen|fal,diz=,digo:speak,say,said,tell|corr:run=,runs=,running,chas|and=,andar,anda,caminhar:walk|segu:follow|vem=,vinde,venha,vir=,vindo:come,came|vai=,vou=,ir=,va=:go=,goes,going|volt:return,back,again|abr=,abre,abra,aberto,abert:open|enche,cheio,encher:fill,full|derram:pour|toc:touch|toma,receb,tom=:take,receive|dar=,da=,dou=,deu=,entreg,rend:give,gave,surrend,lay=|confi:trust|preciso,precis:need|quer:want,desire|sei=,conhec,saber:know,known|encontr,ach:find,found|busc,procur:seek,search,chas|quebr:break,broke|lev,ergu:lift,rais|car,desc:fall,fell,down|fica=,ficar,permanec:stay,remain,abide|sempre=,etern:forever,always,etern,ever=|nunca=,jamais=:never|nao=:not=,no=,dont,wont,cant|tudo=,todo=,todos=,toda=,todas=:all=,every,everything|nada=:nothing|novo=,nova=,novas=:new=|grande:great,big|lindo,lindi,bel:beautiful,lovely|maravilh,incrivel:wonder,amaz|presenca:presence|aqui=:here|agora=:now=|so=,somente,unico:only,one=,alone|mais=:more|mundo:world|nac:nation|povo:people|geracao:generation|familia:famil|filhos=:children|tempo:time,season|lugar:place|historia:story,histor|perto:near,close|profund:deep|sede=:thirst|pao=:bread|vinho:wine|oleo,uncao:oil,anoint|sonh:dream|tempestade:storm|chuv:rain|inverno:winter|flor:flower,bloom|eu=,meu=,minha=,mim=:i=,my=,me=,mine=,im=,ill=|tu=,teu=,tua=,ti=,te=,voce,seu=,sua=:you,your,thy=,thee=,thou=|nos=,nosso,nossa:we=,us=,our=|quem=:who=,whos`
+cant,cancao:sing,song,sang|grit,clam:shout,cry,call|danc:danc|ouv,escut:hear,listen|ver=,vejo,vi=,veja:see=,saw=,seen|fal,diz=,digo:speak,say,said,tell|corr:run=,runs=,running,chas|and=,andar,anda,caminhar:walk|segu:follow|vem=,vinde,venha,vir=,vindo:come,came|vai=,vou=,ir=,va=:go=,goes,going|volt:return,back,again|abr=,abre,abra,aberto,abert:open|enche,cheio,encher:fill,full|derram:pour|toc:touch|toma,receb,tom=:take,receive|dar=,da=,dou=,deu=,entreg,rend:give,gave,surrend,lay=|confi:trust|preciso,precis:need|quer:want,desire|sei=,conhec,saber:know,known|encontr,ach:find,found|busc,procur:seek,search,chas|quebr:break,broke|lev,ergu:lift,rais|car,desc:fall,fell,down|fica=,ficar,permanec:stay,remain,abide|sempre=,etern:forever,always,etern,ever=|nunca=,jamais=:never|nao=:not=,no=,dont,wont,cant|tudo=,todo=,todos=,toda=,todas=:all=,every,everything|nada=:nothing|novo=,nova=,novas=:new=|grande:great,big|lindo,lindi,bel:beautiful,lovely|maravilh,incrivel:wonder,amaz|presenca:presence|aqui=:here|agora=:now=|so=,somente,unico:only,one=,alone|mais=:more|mundo:world|nac:nation|povo:people|geracao:generation|familia:famil|filhos=:children|tempo:time,season|lugar:place|historia:story,histor|perto:near,close|profund:deep|sede=:thirst|pao=:bread|vinho:wine|oleo,uncao:oil,anoint|sonh:dream|tempestade:storm|chuv:rain|inverno:winter|flor:flower,bloom|amem=:amen=|benca,bencoa,abenc:bless|guard:keep|famil:famil|atras=,tras=:behind=|lado=:beside=|choro=,chor:weep,cry|manha=:morning|pecador:wretch,sinner|eu=,meu=,minha=,mim=:i=,my=,me=,mine=,im=,ill=|tu=,teu=,tua=,ti=,te=,voce,seu=,sua=:you,your,thy=,thee=,thou=|nos=,nosso,nossa:we=,us=,our=|quem=:who=,whos`
 const FRACOS = new Set<number>()
 type Regra = { inteira: boolean; radical: string; ideia: number }
 const [PT, EN] = (() => {
@@ -79,6 +79,9 @@ function pedacosDaLinha(t: string): string[] {
 const PULA_SLIDE = -1
 const PULA_LINHA = -0.45
 const ATRAVESSA = -1.2
+/** nota minima para o palpite aparecer: na ordem da musica e fora dela */
+const CERTO = -0.3
+const CERTO_FORA = 3
 
 /** a sugestao pela ordem. Nada rotulado: vale para a musica inteira em "Verso" */
 export function alinharPorSequencia(cartoesBase: Cartao[], secoes: SecaoOriginal[]): ResultadoDoAlinhamento {
@@ -133,24 +136,38 @@ export function alinharPorSequencia(cartoesBase: Cartao[], secoes: SecaoOriginal
             passo[i][j] = qual
         }
     }
-    const usadas = new Set<number>()
-    const secaoDo = new Map<string, number>()
-    const textoDo = new Map<string, string[]>()
+    // leva 43 (André, 22/dez): o que nao parece ser a mesma coisa fica VAZIO (preencher e mais facil que achar e tirar o errado)
+    const pos = new Map<number, [number, number]>()
     for (let i = n, j = m; i > 0; ) {
         const k = passo[i][j]
         if (k === -1) {
             j--
             continue
         }
-        if (k > 0) {
-            const c = chave(cartoes[fila[i - 1]])
-            const parte = linhas.slice(j - k, j)
-            textoDo.set(c, juntar(parte))
-            secaoDo.set(c, parte[0].secao)
-            parte.forEach((l) => usadas.add(l.secao))
-        }
+        if (k > 0 && parecenca(ladoPT[i - 1], trechos[j][k - 1].lado) >= CERTO) pos.set(i - 1, [j - k, j])
         i--
         j -= k
+    }
+    // o que ficou vazio procura a letra inteira (a versao em portugues as vezes volta a um trecho fora da ordem), so com muita certeza
+    fila.forEach((_c, i) => {
+        if (pos.has(i)) return
+        let melhor = CERTO_FORA
+        trechos.forEach((lista, j) =>
+            lista.forEach((t, x) => {
+                const p = parecenca(ladoPT[i], t.lado) + t.custo
+                if (p > melhor) ((melhor = p), pos.set(i, [j - x - 1, j]))
+            })
+        )
+    })
+    const usadas = new Set<number>()
+    const secaoDo = new Map<string, number>()
+    const textoDo = new Map<string, string[]>()
+    for (const [i, [de, ate]] of pos) {
+        const c = chave(cartoes[fila[i]])
+        const parte = linhas.slice(de, ate)
+        textoDo.set(c, juntar(parte))
+        secaoDo.set(c, parte[0].secao)
+        parte.forEach((l) => usadas.add(l.secao))
     }
     for (const c of cartoes) {
         const t = textoDo.get(chave(c))

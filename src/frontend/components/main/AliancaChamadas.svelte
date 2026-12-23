@@ -6,9 +6,10 @@
     import { onDestroy } from "svelte"
     import { outputs, overlays } from "../../stores"
     import { abrirChamadaNoEditar, apagarChamada, chamadaEstaNoAr, chamadaNoAr, chamar, garantirChamadasPadrao, listaDeChamadas, salvarChamada, tirarChamada } from "../../utils/aliancaChamadas"
-    import { DURACAO_PADRAO, DURACOES, LIMITE_CAMPO, POSICOES, camposDoModelo, montarTexto, nomeNovo, prontaParaChamar, restante, rotuloDoCampo, saidasDaChamada, type Posicao } from "../../utils/aliancaChamadasLogica"
+    import { CORES_DA_CAIXA, DURACAO_PADRAO, DURACOES, LIMITE_CAMPO, POSICOES, SEM_CAIXA, camposDoModelo, corDaCaixa, corDoTexto, montarTexto, nomeNovo, prontaParaChamar, restante, rotuloDoCampo, saidasDaChamada, type Posicao } from "../../utils/aliancaChamadasLogica"
     import { teclaNoCampo } from "../../utils/aliancaCampoTeclasLogica"
     import { dicaDoEsc } from "../../utils/aliancaToque"
+    import Icon from "../helpers/Icon.svelte"
 
     /** dentro de Recados (25/nov) o titulo e o da secao */
     export let semTitulo = false
@@ -23,6 +24,7 @@
     let valores: Record<string, Record<string, string>> = {}
     $: v = (atual && valores[atual.id]) || {}
     $: texto = atual ? montarTexto(atual.modelo, v) : ""
+    $: itens = atual ? ($overlays as any)[atual.id]?.items : []
     $: pronta = !!atual && prontaParaChamar(atual.modelo, v)
     let segundos = DURACAO_PADRAO
     let aviso = ""
@@ -96,21 +98,26 @@
     }
 
     // ---- editor (aqui mesmo, no lugar do painel)
-    let editando: null | { id: string | null; nome: string; modelo: string; posicao: Posicao; saidas: string[] } = null
+    let editando: null | { id: string | null; nome: string; modelo: string; posicao: Posicao; saidas: string[]; cor: string } = null
     let confirmarApagar = false
+    /** a cor com que a chamada abriu: fica na paleta mesmo depois de experimentar outra */
+    let corDeAntes = ""
     function abrirEditor(id: string | null) {
         confirmarApagar = false
         const c = id ? lista.find((x) => x.id === id) : null
-        editando = c ? { id: c.id, nome: c.nome, modelo: c.modelo, posicao: c.posicao, saidas: saidasDaChamada(c.saidas, $outputs as any) } : { id: null, nome: nomeNovo(lista.map((x) => x.nome)), modelo: "", posicao: "faixa", saidas: normais.map((o) => o.id) }
+        editando = c ? { id: c.id, nome: c.nome, modelo: c.modelo, posicao: c.posicao, saidas: saidasDaChamada(c.saidas, $outputs as any), cor: corDaCaixa(($overlays as any)[c.id]?.items) } : { id: null, nome: nomeNovo(lista.map((x) => x.nome)), modelo: "", posicao: "faixa", saidas: normais.map((o) => o.id), cor: CORES_DA_CAIXA[1].cor }
     }
+    $: if (!editando) corDeAntes = ""
+    else if (!corDeAntes) corDeAntes = editando.cor
     $: camposDoEditor = editando ? camposDoModelo(editando.modelo) : []
     $: podeSalvar = !!editando && !!editando.nome.trim() && !!editando.modelo.trim() && editando.saidas.length > 0
-    function salvar(depois?: "livre") {
+    $: cores = corDeAntes && !CORES_DA_CAIXA.some((c) => c.cor === corDeAntes) ? [...CORES_DA_CAIXA, { cor: corDeAntes, nome: "Atual" }] : CORES_DA_CAIXA
+    function salvar(depois?: "ajustar") {
         if (!editando || !podeSalvar) return
-        const id = salvarChamada(editando.id, editando.nome.trim(), { modelo: editando.modelo.trim(), posicao: editando.posicao, saidas: editando.saidas })
+        const id = salvarChamada(editando.id, editando.nome.trim(), { modelo: editando.modelo.trim(), posicao: editando.posicao, saidas: editando.saidas }, editando.cor)
         escolhida = id
         editando = null
-        if (depois === "livre") abrirChamadaNoEditar(id)
+        if (depois === "ajustar") abrirChamadaNoEditar(id)
     }
     function alternarSaida(id: string) {
         if (!editando) return
@@ -158,8 +165,8 @@
                     {/each}
                 </div>
             {/if}
-            <div class="previa pos-{atual.posicao}" title="Como entra no telão">
-                <span class="caixa">{texto}</span>
+            <div class="previa pos-{atual.posicao}">
+                <span class="caixa" style="background:{corDaCaixa(itens)};color:{corDoTexto(itens)}">{texto}</span>
             </div>
             <div class="linha">
                 <select class="dur edit" bind:value={segundos} tabindex="-1" aria-label="Quanto tempo fica" data-acao="duracao-chamada">
@@ -187,23 +194,30 @@
             <input class="edit" type="text" maxlength="30" bind:value={editando.nome} data-acao="nome-chamada" on:keydown={teclaDoEditor} />
         </label>
         <div class="bloco">
-            <span class="rot">Texto — campos entre colchetes viram caixinhas no painel</span>
+            <span class="rot">Texto</span>
             <textarea class="edit" rows="2" maxlength="160" bind:value={editando.modelo} placeholder="Pais da criança [número], favor comparecer ao Kids" data-acao="texto-chamada" on:keydown={teclaDoEditor}></textarea>
             <span class="rot">
-                {#if camposDoEditor.length}Campos: {#each camposDoEditor as c}<span class="camp">{c}</span>{/each}{:else}Sem campos: a chamada entra sempre igual.{/if}
+                {#if camposDoEditor.length}Campos: {#each camposDoEditor as c}<span class="camp">{c}</span>{/each}{:else}[entre colchetes] = campo{/if}
             </span>
         </div>
         <div class="bloco">
-            <span class="rot">Onde aparece no telão</span>
+            <span class="rot">Lugar</span>
             <div class="seg" role="group">
                 {#each POSICOES as p}
                     <button type="button" class:sel={editando.posicao === p.id} tabindex="-1" data-acao="posicao-chamada" on:mousedown|preventDefault on:click={() => editando && (editando.posicao = p.id)}>{p.rotulo}</button>
                 {/each}
             </div>
-            {#if editando.posicao === "livre"}<span class="rot">Cor, fonte, tamanho e lugar: “Salvar e ajustar” abre a chamada no Editar.</span>{/if}
         </div>
         <div class="bloco">
-            <span class="rot">Em quais saídas</span>
+            <span class="rot">Caixa</span>
+            <div class="cores" role="group" aria-label="Cor da caixa">
+                {#each cores as c (c.cor)}
+                    <button type="button" class="cor" class:sel={editando.cor === c.cor} class:nenhuma={c.cor === SEM_CAIXA} style={c.cor === SEM_CAIXA ? "" : `background:${c.cor}`} data-title={c.nome} aria-label={c.nome} tabindex="-1" data-acao="cor-chamada" on:mousedown|preventDefault on:click={() => editando && (editando.cor = c.cor)}></button>
+                {/each}
+            </div>
+        </div>
+        <div class="bloco">
+            <span class="rot">Saídas</span>
             <div class="saidas">
                 {#each normais as o (o.id)}
                     <label class="tg"><input type="checkbox" checked={editando.saidas.includes(o.id)} on:change={() => alternarSaida(o.id)} />{o.nome}</label>
@@ -220,9 +234,7 @@
                 {/if}
             {/if}
             <span class="esp"></span>
-            {#if editando.posicao === "livre"}
-                <button type="button" class="secundario" tabindex="-1" disabled={!podeSalvar} data-acao="salvar-ajustar-chamada" on:mousedown|preventDefault on:click={() => salvar("livre")}>Salvar e ajustar</button>
-            {/if}
+            <button type="button" class="secundario" tabindex="-1" disabled={!podeSalvar} data-acao="salvar-ajustar-chamada" data-title="Salvar e ajustar no Editar" aria-label="Salvar e ajustar no Editar" on:mousedown|preventDefault on:click={() => salvar("ajustar")}><Icon id="edit" size={0.8} white /></button>
             <button type="button" class="salvar" tabindex="-1" disabled={!podeSalvar} data-acao="salvar-chamada" on:mousedown|preventDefault on:click={() => salvar()}>Salvar</button>
         </div>
     {/if}
@@ -345,8 +357,6 @@
         align-items: center;
         justify-content: center;
         text-align: center;
-        background: #e63946;
-        color: #fff;
         font-weight: 700;
         font-size: 10.5px;
         line-height: 1.2;
@@ -513,6 +523,25 @@
         background: var(--luz-texto);
         color: var(--luz-tinta);
         font-weight: 600;
+    }
+    .cores {
+        display: flex;
+        gap: 6px;
+    }
+    .cor {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 1px solid var(--luz-borda);
+        border-radius: 6px;
+        cursor: pointer;
+    }
+    .cor.nenhuma {
+        background: linear-gradient(135deg, transparent 46%, var(--luz-vermelho-claro) 46% 54%, transparent 54%);
+    }
+    .cor.sel {
+        outline: 2px solid var(--luz-texto);
+        outline-offset: 1px;
     }
     .saidas {
         display: flex;

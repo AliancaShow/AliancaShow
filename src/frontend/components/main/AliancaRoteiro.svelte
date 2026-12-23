@@ -1,5 +1,5 @@
 <script lang="ts">
-    // Leiaute v2: a coluna do roteiro em Mostrar. Faixa AO VIVO, cabecalho (ROTEIRO, N itens), os dois botoes de local e dia (SeletorDeCulto),
+    // Leiaute v2: a coluna do roteiro em Mostrar. Cabecalho (ROTEIRO, N itens), os dois botoes de local e dia (SeletorDeCulto),
     // a linha reservada de 36 px para o aviso "o roteiro mudou" (D12), a lista em blocos com selo NO AR e o bloco ao vivo, e
     // "＋ Adicionar ao roteiro" (sem rotulo de atalho: Ctrl+K so existe na fatia 5; hoje abre a busca de Ctrl+G/F8). Marcacao nova; da lista de antes ficam a ordem, a selecao e o arrastar (SelectElem + DropArea), os
     // itens tirados (a linha "removido · N s" com Desfazer, que some sozinha) e a faixa do Sirvo do projeto (SirvoProjetoFaixa), sem mudar a regra de nenhum.
@@ -12,15 +12,14 @@
     //  - ProjectContentList: `mousedown` (limpar a selecao ao clicar fora) e `keydown|capture` (Esc/Delete na lista) tratam `selected`, que o
     //    SelectElem ja limpa sozinho; MORTOS aqui, sem perda de efeito (conferido: Delete so age com selecao e o clique fora limpa pelo SelectElem).
     import type { ProjectShowRef, Tree } from "../../../types/Projects"
-    import { activeDrawerTab, activeProject, activeShow, categories, drawSettings, drawTool, drawerTabsData, editingProjectTemplate, folders, outputState, outputs, paintCache, playingAudio, projects, quickSearchActive, selected, shows, sorted } from "../../stores"
+    import { activeDrawerTab, activeProject, activeShow, categories, drawerTabsData, editingProjectTemplate, folders, outputState, outputs, projects, quickSearchActive, selected, shows, sorted } from "../../stores"
     import { avisoDoRoteiro, contarAvisos, ehAvisoDeMusica, showDoRascunho } from "../../utils/aliancaRoteiroAvisos"
     import { abrirEditorDoShow } from "../../utils/aliancaBiblioteca"
     import { loadShows } from "../helpers/setShow"
     import { CATEGORIA_NOVAS } from "../../utils/aliancaSirvoMusicas"
     import { soSemLetraNaBiblioteca, tipoDaBiblioteca } from "../../utils/aliancaBibliotecaEstado"
     import SirvoSelo from "../show/SirvoSelo.svelte"
-    import { algoNoArEm, faixaAoVivo, telaoLigadoEm } from "../../utils/aliancaAoVivoLogica"
-    import { desenhoAtivo } from "../../utils/aliancaPilulaLogica"
+    import { telaoLigadoEm } from "../../utils/aliancaAoVivoLogica"
     import { noAr } from "../../utils/aliancaModo"
     import { abrirItemDoRoteiro } from "../../utils/aliancaRoteiroClique"
     import { ABAS, CHAVE_ABA, montarArvoreDeCultos } from "../../utils/aliancaRoteiroLogica"
@@ -172,9 +171,7 @@
     // ----- NO AR -----
     const lerNoAr = (_saidas: unknown) => noAr().ids
     $: noArIds = lerNoAr($outputs)
-    $: extrasNoAr = { desenho: desenhoAtivo($drawTool, $drawSettings, $paintCache), audio: Object.keys($playingAudio).length > 0 }
     $: telaoLigado = telaoLigadoEm($outputs, $outputState)
-    $: ao = faixaAoVivo({ telaoLigado, algoNoAr: algoNoArEm($outputs, $outputState, extrasNoAr) })
     $: musicas = categoriasDeMusica($categories as Parameters<typeof categoriasDeMusica>[0])
     // `_deps` existe so para o Svelte reavaliar o texto quando os stores chegam depois da montagem
     function tipoDe(item: ProjectShowRef, _deps?: unknown): string {
@@ -341,10 +338,6 @@
     }
 </script>
 
-{#if ao.aceso}
-    <div class="aoVivo"><span class="b" />AO VIVO <span class="m">· {ao.motivo}</span></div>
-{/if}
-
 <div class="cab">
     <span class="rot">ROTEIRO</span>
     <span class="selos">
@@ -489,31 +482,6 @@
 <button class="trazer" data-acao="adicionar-ao-roteiro" tabindex="-1" on:mousedown|preventDefault on:click={() => quickSearchActive.set(true)}>＋ Adicionar ao roteiro <span class="atalhoK">· Ctrl+K</span></button>
 
 <style>
-    .aoVivo {
-        height: 30px;
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 0 12px;
-        border-radius: 14px 14px 0 0;
-        background: var(--luz-vermelho);
-        color: #fff;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-    }
-    .aoVivo .b {
-        width: 8px;
-        height: 8px;
-        border-radius: 4px;
-        background: var(--luz-campo);
-    }
-    .aoVivo .m {
-        font-weight: 400;
-        letter-spacing: 0;
-        opacity: 0.9;
-    }
     .cab {
         display: flex;
         align-items: center;

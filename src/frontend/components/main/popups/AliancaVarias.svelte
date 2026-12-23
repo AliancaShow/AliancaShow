@@ -129,7 +129,7 @@
     <div class="lado">
         <label for="alianca-varias-texto">Cole a lista (uma música por linha)</label>
         <textarea id="alianca-varias-texto" class="edit" bind:this={campo} bind:value={texto} rows="14" spellcheck="false" placeholder={"1. Ousado Amor - Isaias Saad\n2. Bondade de Deus\n3. Oceanos (Tom: D)"}></textarea>
-        <p class="dica">Com número ou sem. Cantor depois de " - ". O que está antes da primeira música numerada (o cabeçalho) é ignorado. Esc ou clique fora fecham sem perder o texto.</p>
+        <p class="dica">Cantor depois de " - ". O cabeçalho antes da música 1 é ignorado.</p>
         <div class="acoes">
             <MaterialButton variant="outlined" on:click={limpar} disabled={!texto}>Limpar</MaterialButton>
         </div>
@@ -138,7 +138,7 @@
     <div class="lado">
         <div class="titulo">O que o Show achou</div>
         {#if !itens.length}
-            <p class="dica">Nada ainda. Cole a lista ao lado.</p>
+            <p class="dica">Cole a lista ao lado.</p>
         {:else}
             <ul class="achados">
                 {#each itens as it (it.chave)}
@@ -176,11 +176,11 @@
 
         {#if projeto}
             <div class="onde" data-acao="varias-blocos">
-                <span class="titulo">Em qual bloco? (entram no fim dele)</span>
+                <span class="titulo">Em qual bloco?</span>
                 <AliancaListaDeBlocos opcoes={blocos} marcada={blocoMarcado} teclado="foco" aviso={avisoDoBloco} on:marcar={(e) => marcarBloco(e.detail)} on:escolher={() => podeConfirmar && confirmar()} />
             </div>
         {:else}
-            <p class="dica">Não há culto aberto (ou é um modelo): as músicas novas só entram na biblioteca.</p>
+            <p class="dica">Sem culto aberto: as novas só entram na biblioteca.</p>
         {/if}
 
         <div class="rodape">

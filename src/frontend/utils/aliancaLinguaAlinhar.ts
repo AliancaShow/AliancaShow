@@ -38,7 +38,9 @@ export function secoesDoOriginal(texto: string): SecaoOriginal[] {
     const fechar = () => {
         if (atual.linhas.length) secoes.push(atual)
     }
-    for (const crua of String(texto || "").replace(/\r\n?/g, "\n").split("\n")) {
+    for (const crua of String(texto || "")
+        .replace(/\r\n?/g, "\n")
+        .split("\n")) {
         const bruta = crua.replace(TOPO_DO_SITE, "").replace(RESTO_DO_SITE, "")
         if (crua.trim() && !bruta.trim()) continue
         const col = COLCHETE.exec(bruta)
@@ -117,6 +119,7 @@ export function cartoesDoShow(show: ShowDaMusica, codigo: CodigoLingua): Cartao[
         const c: Cartao = { id: s.id, pai: s.pai, rotulo: (pai.globalGroup as GrupoGlobal) || null, parte: pai.group || "", cor: pai.color || null, pt: s.linhas, trad: [], maquina: [], bloco: false, base: Array.isArray(l?.base) ? l!.base! : null }
         if (l && Array.isArray(l.bloco) && l.bloco.some(cheio)) {
             c.trad = l.bloco.filter(cheio)
+            c.maquina = c.trad.map(() => l.origem === "maquina")
             c.bloco = true
         } else if (l && Array.isArray(l.linhas)) {
             if (l.linhas.length === s.linhas.length) {
@@ -128,6 +131,7 @@ export function cartoesDoShow(show: ShowDaMusica, codigo: CodigoLingua): Cartao[
             } else {
                 // D8: o PT mudou de numero de linhas: o que estava gravado vira bloco (como a saida mostra)
                 c.trad = l.linhas.filter(cheio)
+                c.maquina = c.trad.map(() => l.origem === "maquina")
                 c.bloco = c.trad.length > 0
             }
         }
@@ -426,11 +430,23 @@ export function rodape(cartoes: Cartao[], codigo: CodigoLingua, naoCabem = 0): s
     return partes.join(" · ")
 }
 
-/** as linhas do original ja usadas em algum cartao (riscadas a esquerda): "secao:linha" */
+/**
+ * as linhas do original ja usadas em algum cartao (apagadas a esquerda): "secao:linha". Vale a linha inteira, ou ela dentro de um lugar que so
+ * junta linhas vizinhas do original; um pedaco de outra linha ("Santo" em "Santo é o Senhor") nao conta
+ */
 export function linhasUsadas(secoes: SecaoOriginal[], cartoes: Cartao[]): Set<string> {
     const usadas = new Set(cartoes.flatMap((c) => c.trad.filter(cheio).map(normal)))
     const r = new Set<string>()
-    secoes.forEach((s, i) => s.linhas.forEach((l, j) => usadas.has(normal(l)) && r.add(`${i}:${j}`)))
+    secoes.forEach((s, i) => {
+        const linhas = s.linhas.map(normal)
+        for (let j = 0; j < linhas.length; j++) {
+            let junto = ""
+            for (let k = j; k < linhas.length; k++) {
+                junto = [junto, linhas[k]].filter(Boolean).join(" ")
+                if (junto && usadas.has(junto)) for (let x = j; x <= k; x++) if (linhas[x]) r.add(`${i}:${x}`)
+            }
+        }
+    })
     return r
 }
 

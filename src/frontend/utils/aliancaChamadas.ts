@@ -9,7 +9,7 @@ import { setOutput } from "../components/helpers/output"
 import { aceitarCaminhosNaFoto } from "./aliancaConfigRascunho"
 import { falhaAlta } from "./aliancaFalha"
 import { trocarTela } from "./aliancaTela"
-import { CHAMADAS_PADRAO, corDaCaixa, itensDaChamada, montarTexto, saidasDaChamada, type DadosDaChamada, type Posicao } from "./aliancaChamadasLogica"
+import { CHAMADAS_PADRAO, comCor, comTexto, corDaCaixa, itensDaChamada, montarTexto, saidasDaChamada, type DadosDaChamada, type Posicao } from "./aliancaChamadasLogica"
 
 export interface Chamada extends DadosDaChamada {
     id: string
@@ -60,17 +60,23 @@ function novaSobreposicao(nome: string, dados: DadosDaChamada, ordem: number, co
     return { name: nome, color: cor, category: null, items: itensDaChamada(undefined, dados.posicao, cor, dados.modelo), aliancaChamada: dados, aliancaOrdem: ordem }
 }
 
-/** cria (id null) ou atualiza uma chamada. Devolve o id */
-export function salvarChamada(id: string | null, nome: string, dados: DadosDaChamada): string {
+/** cria (id null) ou atualiza uma chamada. A caixa so e remontada quando a POSICAO muda; senao, o que foi ajustado no Editar fica. Devolve o id */
+export function salvarChamada(id: string | null, nome: string, dados: DadosDaChamada, cor?: string): string {
     const novoId = id || uid()
     overlays.update((a: any) => {
         const velho = id ? a[id] : null
         if (!velho) {
-            a[novoId] = novaSobreposicao(nome, dados, Object.keys(a).length)
+            a[novoId] = novaSobreposicao(nome, dados, Object.keys(a).length, cor)
             return a
         }
-        const cor = corDaCaixa(velho.items)
-        a[novoId] = { ...velho, name: nome, aliancaChamada: dados, items: itensDaChamada(velho.items, dados.posicao, cor, dados.modelo) }
+        const atual = corDaCaixa(velho.items)
+        // no ar, o texto ja preenchido fica (senao o telao poderia mostrar "[número]")
+        const noAr = get(chamadaNoAr)
+        const texto = noAr?.id === id ? noAr.texto : dados.modelo
+        const mesma = velho.aliancaChamada?.posicao === dados.posicao ? comTexto(velho.items, texto) : null
+        let items = mesma || itensDaChamada(velho.items, dados.posicao, atual, texto)
+        if (cor && cor !== atual) items = comCor(items, cor)
+        a[novoId] = { ...velho, name: nome, aliancaChamada: dados, items }
         return a
     })
     return novoId
@@ -89,7 +95,7 @@ export function apagarChamada(id: string): void {
     }
 }
 
-/** "Livre…": abre a sobreposicao no Editar (cor, fonte, tamanho e lugar como qualquer sobreposicao) */
+/** "Ajustar": abre a sobreposicao no Editar (cor, fonte, tamanho e lugar como qualquer sobreposicao) */
 export function abrirChamadaNoEditar(id: string): void {
     activeEdit.set({ type: "overlay", id, items: [] } as any)
     trocarTela("edit", "biblioteca-editar")
@@ -104,7 +110,7 @@ export function chamar(c: Chamada, valores: Record<string, string>, segundos: nu
         overlays.update((a: any) => {
             const o = a[c.id]
             if (!o) return a
-            o.items = itensDaChamada(o.items, c.posicao as Posicao, corDaCaixa(o.items), texto)
+            o.items = comTexto(o.items, texto) || itensDaChamada(o.items, c.posicao as Posicao, corDaCaixa(o.items), texto)
             o.displayDuration = segundos > 0 ? segundos : 0
             return a
         })

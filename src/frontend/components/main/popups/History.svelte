@@ -2,7 +2,7 @@
     import { redoHistory, undoHistory } from "../../../stores"
     import { redo, undo } from "../../helpers/history"
     import T from "../../helpers/T.svelte"
-    import { getDateAndTimeString, timeAgo } from "../../helpers/time"
+    import { getDateAndTimeString } from "../../helpers/time"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import Center from "../../system/Center.svelte"
 
@@ -13,65 +13,76 @@
 
     const historyIdToString = {
         // SAVE: "Saved",
-        initial: "Initial state",
+        initial: "Estado inicial",
         // NEW
         // STAGE
-        STAGE_SHOW: "Updated stage show",
-        SHOWS: "Updated shows",
-        SLIDES: "Updated slides",
-        TEMPLATE: "Changed template",
-        SHOW_LAYOUT: "Updated show layout",
-        SHOW_ITEMS: "Updated show items",
+        STAGE_SHOW: "Mudou o retorno",
+        SHOWS: "Mudou shows",
+        SLIDES: "Mudou slides",
+        TEMPLATE: "Trocou o modelo",
+        SHOW_LAYOUT: "Mudou a ordem do show",
+        SHOW_ITEMS: "Mudou caixas do show",
         // UPDATE
-        UPDATE_stage: "Updated stage show",
-        UPDATE_project: "Updated project",
-        UPDATE_project_folder: "Updated project folder",
-        UPDATE_project_key: "Changed project",
-        UPDATE_project_folder_key: "Changed project folder",
-        UPDATE_project_ref: "Updated items in project",
-        UPDATE_section: "Updated section in project",
-        UPDATE_category_shows: "Updated shows category",
-        UPDATE_category_overlays: "Updated overlays category",
-        UPDATE_category_templates: "Updated templates category",
-        UPDATE_category_media: "Updated media folder",
-        UPDATE_category_audio: "Updated audio folder",
-        UPDATE_overlay: "Updated overlay",
-        UPDATE_overlay_items: "Updated overlay items",
-        UPDATE_overlay_name: "Updated overlay name",
-        UPDATE_overlay_color: "Updated overlay color",
-        UPDATE_overlay_category: "Updated overlay category",
-        UPDATE_template: "Updated template",
-        UPDATE_template_items: "Updated template items",
-        UPDATE_template_name: "Updated template name",
-        UPDATE_template_color: "Updated template color",
-        UPDATE_template_category: "Updated template category",
-        UPDATE_template_settings: "Updated template settings",
-        UPDATE_player_video: "Updated player video",
-        UPDATE_event: "Updated event",
-        UPDATE_stage_item_style: "Updated stage item style",
-        UPDATE_stage_item_position: "Updated stage item position",
-        UPDATE_stage_item_content: "Updated stage item content",
-        UPDATE_show: "Updated show",
-        UPDATE_show_layout: "Updated show layout",
-        UPDATE_show_key: "Changed show",
-        UPDATE_global_group: "Updated global group",
-        UPDATE_tag: "Updated tag",
-        UPDATE_settings_theme: "Updated settings: theme",
-        UPDATE_settings_style: "Updated settings: style",
-        UPDATE_settings_output: "Updated settings: output",
+        UPDATE_stage: "Mudou o retorno",
+        UPDATE_project: "Mudou o projeto",
+        UPDATE_project_folder: "Mudou a pasta do projeto",
+        UPDATE_project_key: "Mudou o projeto",
+        UPDATE_project_folder_key: "Mudou a pasta do projeto",
+        UPDATE_project_ref: "Mudou itens do roteiro",
+        UPDATE_section: "Mudou um bloco do roteiro",
+        UPDATE_category_shows: "Mudou uma categoria de shows",
+        UPDATE_category_overlays: "Mudou uma categoria de sobreposições",
+        UPDATE_category_templates: "Mudou uma categoria de modelos",
+        UPDATE_category_media: "Mudou uma pasta de mídia",
+        UPDATE_category_audio: "Mudou uma pasta de áudio",
+        UPDATE_overlay: "Mudou uma sobreposição",
+        UPDATE_overlay_items: "Mudou caixas da sobreposição",
+        UPDATE_overlay_name: "Renomeou uma sobreposição",
+        UPDATE_overlay_color: "Mudou a cor da sobreposição",
+        UPDATE_overlay_category: "Mudou a categoria da sobreposição",
+        UPDATE_template: "Mudou um modelo",
+        UPDATE_template_items: "Mudou caixas do modelo",
+        UPDATE_template_name: "Renomeou um modelo",
+        UPDATE_template_color: "Mudou a cor do modelo",
+        UPDATE_template_category: "Mudou a categoria do modelo",
+        UPDATE_template_settings: "Mudou ajustes do modelo",
+        UPDATE_player_video: "Mudou um vídeo da web",
+        UPDATE_event: "Mudou um evento",
+        UPDATE_stage_item_style: "Mudou o estilo no retorno",
+        UPDATE_stage_item_position: "Moveu uma caixa do retorno",
+        UPDATE_stage_item_content: "Mudou o conteúdo do retorno",
+        UPDATE_show: "Mudou um show",
+        UPDATE_show_layout: "Mudou a ordem do show",
+        UPDATE_show_key: "Mudou um show",
+        UPDATE_global_group: "Mudou um grupo",
+        UPDATE_tag: "Mudou uma etiqueta",
+        UPDATE_settings_theme: "Mudou o tema",
+        UPDATE_settings_style: "Mudou um estilo",
+        UPDATE_settings_output: "Mudou uma saída",
         // UPDATE_ ... (historyHelpers)
 
         // edit
-        textStyle: "Updated text style",
-        textAlign: "Updated text align",
-        deleteItem: "Deleted item",
-        setItems: "Changed item",
-        setStyle: "Changed item style",
-        slideStyle: "Changed slide style",
+        textStyle: "Mudou o estilo do texto",
+        textAlign: "Mudou o alinhamento",
+        deleteItem: "Apagou uma caixa",
+        setItems: "Mudou uma caixa",
+        setStyle: "Mudou o estilo da caixa",
+        slideStyle: "Mudou o estilo do slide",
 
-        slide: "Added slide",
-        showMedia: "Added media to show",
-        showAudio: "Added audio to show"
+        slide: "Adicionou slide",
+        showMedia: "Pôs mídia no show",
+        showAudio: "Pôs áudio no show",
+        MEDIA_PASTA: "Mudou mídia de pasta"
+    }
+
+    function haQuanto(quando: number): string {
+        if (!quando) return ""
+        const min = Math.floor((Date.now() - quando) / 60000)
+        if (min < 1) return "agora"
+        if (min < 60) return `há ${min} min`
+        if (min < 1440) return `há ${Math.floor(min / 60)} h`
+        const dias = Math.floor(min / 1440)
+        return `há ${dias} ${dias === 1 ? "dia" : "dias"}`
     }
 
     function callUndo(index) {
@@ -103,9 +114,9 @@
     }
 
     const getName = {
-        store_create: (value: any) => `Created new ${value.id}`,
-        store_update: (value: any) => `Updated key ${value.key} in ${value.id}`,
-        store_delete: (value: any) => `Deleted key ${value.key} in ${value.id}`
+        store_create: (value: any) => `Criou ${value.id}`,
+        store_update: (value: any) => `Mudou ${value.key} em ${value.id}`,
+        store_delete: (value: any) => `Apagou ${value.key} em ${value.id}`
     }
 </script>
 
@@ -121,7 +132,7 @@
                         <span style={historyIdToString[itemId] ? "" : "opacity: 0.3;font-style: italic;"}>
                             {historyIdToString[itemId] || itemId}
                         </span>
-                        <span class="time" data-title={getDateAndTimeString(item.time || 0)}>{timeAgo(item.time || 0)}</span>
+                        <span class="time" data-title={getDateAndTimeString(item.time || 0)}>{haQuanto(item.time || 0)}</span>
                     </p>
                 </MaterialButton>
             {/each}
@@ -132,7 +143,7 @@
                         <span style={item.version || historyIdToString[itemId] ? "" : "opacity: 0.3;font-style: italic;"}>
                             {historyIdToString[itemId] || itemId}
                         </span>
-                        <span class="time" data-title={getDateAndTimeString(item.time || 0)}>{timeAgo(item.time || 0)}</span>
+                        <span class="time" data-title={getDateAndTimeString(item.time || 0)}>{haQuanto(item.time || 0)}</span>
                     </p>
                 </MaterialButton>
             {/each}

@@ -9,6 +9,8 @@
     import { actions, outLocked, outputs, outputSlideCache, showsCache } from "../../stores"
     import { faixasDoArranjo, rolagemPara, type ItemDoArranjo, type SlideDaVista } from "../../utils/aliancaMostrarLogica"
     import { selosDoShow } from "../../utils/aliancaTeclasMostrar"
+    import { segundaLingua } from "../../utils/aliancaLinguaEstado"
+    import { linhasComLingua } from "../../utils/aliancaLinguaTexto"
     import { linhasDoSlide } from "../../utils/aliancaTextoDoSlide"
     import { indicesNoAr, tocarSlide } from "../../utils/aliancaTocarSlide"
     import { _show } from "../helpers/shows"
@@ -42,7 +44,7 @@
 <div class="texto" bind:this={caixa} data-acao="modo-texto">
     {#each faixas as f (f.indice)}
         {#each f.linhas as l, k (l.indice)}
-            {@const linhas = linhasDoSlide(show?.slides?.[l.slideId])}
+            {@const linhas = linhasComLingua(linhasDoSlide(show?.slides?.[l.slideId]), show?.slides?.[l.slideId], $segundaLingua)}
             <button type="button" class="par" class:noar={noAr.has(l.indice)} class:desativado={l.desativado} style="--cor-parte: {f.cor || 'var(--luz-borda-forte)'}" data-indice={l.indice} tabindex="-1" on:mousedown|preventDefault on:click={(e) => clicar(e, l.indice)}>
                 <span class="lado">
                     <span class="num">{l.numero}</span>
@@ -51,7 +53,9 @@
                         {#each selos[f.indice] || [] as s}<span class="seloTecla">{s}</span>{/each}
                     {/if}
                 </span>
-                <span class="letra">{linhas.join("\n") || "—"}</span>
+                <span class="letra"
+                    >{#each linhas as x}<span class="lin">{x.pt}</span>{#each x.trad as t}<span class="lin trad">{t}</span>{/each}{:else}—{/each}</span
+                >
             </button>
         {/each}
     {/each}
@@ -134,5 +138,13 @@
         line-height: 1.4;
         white-space: pre-line;
         overflow-wrap: anywhere;
+    }
+    .lin {
+        display: block;
+    }
+    .trad {
+        font-size: 0.62em;
+        font-style: italic;
+        color: var(--luz-ambar);
     }
 </style>

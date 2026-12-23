@@ -5,10 +5,8 @@
     import { activeDrawerTab, drawerTabsData } from "../../stores"
     import { FILHOS_FERRAMENTAS, RAIZES, raizDaAba, type Raiz } from "../../utils/aliancaArvoreLogica"
     import { getAccess } from "../../utils/profile"
-    import Icon from "../helpers/Icon.svelte"
     import type { DrawerTabIds } from "../../../types/Tabs"
 
-    const ICONE: { [id: string]: string } = { shows: "music", media: "image", scripture: "scripture", ferramentas: "settings" }
 
     $: aberta = raizDaAba($activeDrawerTab)
     $: filhosFerramentas = FILHOS_FERRAMENTAS.filter((f) => getAccess(f.id).global !== "none")
@@ -29,7 +27,6 @@
 <div class="abas" role="tablist" aria-label="Biblioteca" data-acao="biblioteca-abas">
     {#each raizes as r (r.id)}
         <button type="button" role="tab" class="aba" class:on={aberta === r.id} aria-selected={aberta === r.id} data-aba={r.id} tabindex="-1" on:mousedown|preventDefault on:click={() => abrir(r)}>
-            <Icon id={ICONE[r.id]} size={0.85} white={aberta !== r.id} />
             <span>{r.nome}</span>
         </button>
     {/each}

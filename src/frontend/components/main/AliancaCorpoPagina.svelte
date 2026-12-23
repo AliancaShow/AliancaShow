@@ -119,7 +119,7 @@
             <span class="aviso" data-acao="pagina-aviso" role="status" aria-live="polite">{aviso}</span>
             {#if pagina === "settings"}
                 {#if !aviso && $alteracoesNaoSalvas}<span class="pendentes" data-acao="pagina-pendentes">{textoDeAlteracoes($alteracoesNaoSalvas)}</span>{/if}
-                <button class="descartar" data-acao="pagina-descartar" data-title="Desfaz o que você mudou nesta página desde o último Salvar ou Descartar. Não desfaz o que vale na hora (criar saída, ligar e desligar, mover de tela)" tabindex="-1" disabled={!$alteracoesNaoSalvas} on:mousedown|preventDefault on:click={descartar}>Descartar</button>
+                <button class="descartar" data-acao="pagina-descartar" data-title="Volta ao último Salvar. Criar, ligar e mover saída não voltam" tabindex="-1" disabled={!$alteracoesNaoSalvas} on:mousedown|preventDefault on:click={descartar}>Descartar</button>
             {/if}
             <button class="salvar" data-acao="pagina-salvar" data-title="Salvar (Ctrl+S)" tabindex="-1" on:mousedown|preventDefault on:click={salvar}>Salvar</button>
             <button class="fechar" data-acao="pagina-fechar" data-title={origem === "edit" ? "Voltar a Editar" : "Voltar a Mostrar"} tabindex="-1" on:mousedown|preventDefault on:click={pedirFechar}>Fechar</button>

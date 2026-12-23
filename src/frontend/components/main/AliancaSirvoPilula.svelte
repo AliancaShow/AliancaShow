@@ -108,7 +108,7 @@
             <AliancaCortina on:fechar={() => (aberto = false)} />
             <div class="pop" role="dialog" aria-label="Sirvo sem chave" data-acao="sirvo-pop">
                 <div class="titulo">Sirvo desconectado</div>
-                <div class="txt">Sem a chave do Sirvo, o AliançaShow não lê o roteiro do culto, não recebe os avisos nem mostra o chat. Cole a chave nas Configurações do Sirvo.</div>
+                <div class="txt">Falta a chave. Sem ela não há roteiro, avisos nem chat.</div>
                 <button class="ir" tabindex="-1" on:mousedown|preventDefault on:click={irParaConfig}>Abrir Configurações do Sirvo</button>
             </div>
         {/if}

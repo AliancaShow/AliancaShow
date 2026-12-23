@@ -1,11 +1,9 @@
 <script lang="ts">
-    // Leiaute v2, centro de Mostrar: o cabecalho de 48 px (item aberto, "depois: ...", "AO VIVO · a igreja ve este item").
+    // Leiaute v2, centro de Mostrar: o cabecalho de 48 px (item aberto, "depois: ..."). Leva 43: o selo "AO VIVO" saiu (a borda vermelha do slide e a coluna NO AR ja dizem).
     // Leva F (F1): a dica fixa saiu; no lugar, o "?" com a folha dos atalhos (montada da mesma tabela que o teclado usa). O selo "rascunho"
     // (categoria "Novas do Sirvo"), o sinal das notas e o ponto laranja quando a origem das saidas tem problema (abre o ⋮, que tem "Saídas e
     // modelos"). F2: tamanho dos slides e modo de ver. F4: "Organizar partes desta música" vem do ⋮.
-    import { activeProject, activeShow, outputState, outputs, projects, shows, showsCache, special, stageShows, styles, templates } from "../../stores"
-    import { noAr } from "../../utils/aliancaModo"
-    import { telaoLigadoEm } from "../../utils/aliancaAoVivoLogica"
+    import { activeProject, activeShow, outputs, projects, shows, showsCache, special, stageShows, styles, templates } from "../../stores"
     import { folhaDeAtalhos } from "../../utils/aliancaMostrarLogica"
     import { abrirOrganizarPartes } from "../../utils/aliancaPartesLote"
     import { CATEGORIA_NOVAS } from "../../utils/aliancaSirvoMusicas"
@@ -32,10 +30,7 @@
     $: lista = ($activeProject ? $projects[$activeProject]?.shows || [] : []).filter((a) => typeof a === "object")
     $: indice = typeof $activeShow?.index === "number" ? $activeShow.index : lista.findIndex((a) => a.id === $activeShow?.id)
     $: proximo = nomeDe(lista.slice(indice + 1).find((a) => a.type !== "section") as any, $shows)
-    const lerNoAr = (_saidas: unknown) => noAr().ids
-    $: noArIds = lerNoAr($outputs)
     $: showId = $activeShow?.id && ($activeShow.type || "show") === "show" ? $activeShow.id : ""
-    $: aoVivo = telaoLigadoEm($outputs, $outputState) && !!showId && noArIds.has(showId)
     $: rascunho = !!showId && ($shows as any)[showId]?.category === CATEGORIA_NOVAS
     $: aberto = showId ? $showsCache[showId] : undefined
     $: temNota = !!(((aberto?.layouts?.[aberto?.settings?.activeLayout || ""] as any)?.notes as string) || "").trim()
@@ -43,8 +38,7 @@
     // o aviso laranja que a linha de pilulas dava (modelo apagado, divergencia, nenhum Visual valendo)
     $: visual = visualAtivo($special)
     $: coluna = ((aberto as any)?.reference?.type === "scripture" ? "biblia" : "musica") as "biblia" | "musica"
-    $: problemaNaOrigem =
-        !!showId && ((!visual && Array.isArray(($special as any)?.aliancaVisuais)) || (!!visual && linhaDeOrigem(visual, coluna, { outputs: $outputs, estilos: $styles, templates: $templates, leiautes: $stageShows, pendentes: $visualPendente.chaves }).some((e) => !!e.problema)))
+    $: problemaNaOrigem = !!showId && ((!visual && Array.isArray(($special as any)?.aliancaVisuais)) || (!!visual && linhaDeOrigem(visual, coluna, { outputs: $outputs, estilos: $styles, templates: $templates, leiautes: $stageShows, pendentes: $visualPendente.chaves }).some((e) => !!e.problema)))
 
     let maisAberto = false
     let notasAbertas = false
@@ -63,7 +57,6 @@
     {#if rascunho}<span class="selo" data-acao="selo-rascunho" data-title="Rascunho vindo do Sirvo (categoria Novas do Sirvo)">rascunho</span>{/if}
     {#if temNota}<button type="button" class="selo nota" data-acao="selo-nota" data-title="Esta música tem notas: abrir" tabindex="-1" on:mousedown|preventDefault on:click={() => (notasAbertas = true)}>nota</button>{/if}
     {#if atual}<span class="depois">depois: {proximo || "—"}</span>{/if}
-    {#if aoVivo}<span class="vivo">AO VIVO · a igreja vê este item</span>{/if}
     <span class="vao"></span>
     {#if showId}<AliancaCentroVista {automatico} {largura} />{/if}
     <button type="button" class="ajuda" class:aberto={atalhosAbertos} data-acao="centro-atalhos" data-title="Atalhos desta tela" aria-label="Atalhos desta tela" tabindex="-1" bind:this={botaoAtalhos} on:mousedown|preventDefault on:click={abrirAtalhos}>?</button>
@@ -103,15 +96,6 @@
     .depois {
         color: var(--luz-mudo);
         font-size: 13px;
-        white-space: nowrap;
-    }
-    .vivo {
-        font-size: 11px;
-        font-weight: 700;
-        color: var(--luz-vermelho);
-        border: 1px solid var(--luz-vermelho);
-        border-radius: var(--luz-raio-selo);
-        padding: 2px 6px;
         white-space: nowrap;
     }
     .selo {

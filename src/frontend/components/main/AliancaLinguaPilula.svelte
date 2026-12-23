@@ -80,14 +80,14 @@
                     {#each $estadoDaPilula.linhas as l (l.id)}
                         <div class="m" class:agora={l.noAr}><span>{l.nome}</span><span>{l.motivo}</span></div>
                     {/each}
-                    <div class="pe">{$estadoDaPilula.linhas.some((l) => l.noAr) ? "● = no ar. " : ""}Esses slides saem só em português. Clique na música no roteiro e use “Segunda língua…” para completar.</div>
+                    <div class="pe">{$estadoDaPilula.linhas.some((l) => l.noAr) ? "● = no ar. " : ""}Saem só em português.</div>
                 </div>
             {/if}
         </span>
     {/if}
     {#if menuAberto}
         <div class="menuL" role="menu" data-acao="lingua-menu">
-            <div class="tit">SEGUNDA LÍNGUA NO PROJETOR</div>
+            <div class="tit">SEGUNDA LÍNGUA</div>
             <button role="menuitemradio" aria-checked={!codigo} class="mi" class:h={!codigo} data-item="lingua-desligada" tabindex="-1" on:mousedown|preventDefault on:click={() => escolher(null)}><span class="marca">{!codigo ? "✓" : ""}</span>Desligada</button>
             {#each CODIGOS_LINGUA as c}
                 <button role="menuitemradio" aria-checked={codigo === c} class="mi" class:h={codigo === c} data-item="lingua-{c}" tabindex="-1" on:mousedown|preventDefault on:click={() => escolher(c)}
@@ -96,17 +96,17 @@
             {/each}
             <hr />
             <button role="menuitemcheckbox" aria-checked={$verCobertura || !!codigo} class="mi" data-item="lingua-cobertura" aria-disabled={!!codigo} class:inerte={!!codigo} tabindex="-1" on:mousedown|preventDefault on:click={() => !codigo && cobertura()}
-                ><span class="marca">{$verCobertura || codigo ? "✓" : ""}</span>Ver cobertura no roteiro<small>{codigo ? "ligada: já aparece" : "sem ligar"}</small></button
+                ><span class="marca">{$verCobertura || codigo ? "✓" : ""}</span>Ver cobertura no roteiro</button
             >
             {#if showAberto}
                 <button role="menuitem" class="mi" data-item="lingua-editar" tabindex="-1" on:mousedown|preventDefault on:click={editarEsta}><span class="marca" />Segunda língua desta música…</button>
             {/if}
-            <button role="menuitem" class="mi" data-item="lingua-fila" tabindex="-1" on:mousedown|preventDefault on:click={buscarQueFaltam}><span class="marca" />Buscar as letras que faltam…<small>uma a uma</small></button>
+            <button role="menuitem" class="mi" data-item="lingua-fila" tabindex="-1" on:mousedown|preventDefault on:click={buscarQueFaltam}><span class="marca" />Buscar as letras que faltam…</button>
             {#if codigo && $estadoDaPilula.problema}
                 <div class="prob" data-acao="lingua-problema">{$estadoDaPilula.problema}</div>
                 <button role="menuitem" class="mi" data-item="lingua-criar-modelo" tabindex="-1" on:mousedown|preventDefault on:click={criarModelos}><span class="marca" />Criar o modelo da 2ª língua</button>
             {/if}
-            {#if esperando}<div class="espera" data-acao="lingua-espera">Ligou com slide no ar: entra no próximo slide</div>{/if}
+            {#if esperando}<div class="espera" data-acao="lingua-espera">Entra no próximo slide</div>{/if}
         </div>
     {/if}
 </div>

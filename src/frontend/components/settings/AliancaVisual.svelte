@@ -188,7 +188,7 @@
         $logoDaIgreja.fase === "carregando"
             ? "Carregando…"
             : $logoDaIgreja.fase === "sem"
-              ? "Nenhum logo escolhido. Sem ele, o botão Logo (F6) avisa e o telão não muda."
+              ? "Nenhum logo: o F6 não muda o telão."
               : $logoDaIgreja.fase === "sumido"
                 ? "O arquivo do logo não foi encontrado" + ($logoDaIgreja.motivo ? " (" + $logoDaIgreja.motivo + ")" : "") + ": " + $logoDaIgreja.logo.caminho
                 : $logoDaIgreja.fase === "ilegivel"
@@ -199,7 +199,7 @@
 </script>
 
 <div class="visual" data-acao="visual-pagina">
-    <p class="cota">Um Visual diz, para cada saída, que camadas aparecem e que modelo veste cada tipo de conteúdo (como os Looks do ProPresenter). Só um vale por vez; troca-se aqui ou no botão do telão, na barra de cima.</p>
+    <p class="cota">O que cada saída mostra e com que modelo.</p>
 
     <section class="logo" data-acao="visual-logo" data-fase={$logoDaIgreja.fase}>
         <div class="logoTitulo">Logo (F6)</div>
@@ -209,7 +209,6 @@
         <div class="logoInfo">
             {#if logoAtual && $logoDaIgreja.fase === "pronto"}<b data-acao="visual-logo-nome">{logoAtual.nome}</b>{/if}
             {#if logoAviso}<span class="logoAviso" class:logoProblema={["sumido", "ilegivel", "invalido"].includes($logoDaIgreja.fase)} data-acao="visual-logo-aviso">{logoAviso}</span>{/if}
-            <span class="cota">A arte é copiada para a pasta de dados da igreja. Aparece nas saídas com a camada Fundo ligada.</span>
         </div>
         <button type="button" class="bt" data-acao="visual-logo-escolher" tabindex="-1" disabled={logoOcupado} on:click={escolherImagemDoLogo}>Escolher imagem…</button>
         <button type="button" class="bt" data-acao="visual-logo-tirar" tabindex="-1" disabled={logoOcupado || $logoDaIgreja.fase === "sem" || $logoDaIgreja.fase === "carregando"} on:click={tirarOLogo}>Tirar</button>
@@ -238,8 +237,7 @@
             <div class="detalhe">
                 <div class="cab">
                     <input class="nome edit" value={sel.nome} aria-label="Nome do Visual" data-acao="visual-nome" on:change={renomear} on:keydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-                    {#if ehAtivo}<span class="tag valendo">VALENDO</span>{/if}
-                    <span class="cota dir" data-acao="visual-proximo">Modelos valem a partir do próximo slide; camadas e fundo, na hora.</span>
+                    <span class="cota dir" data-acao="visual-proximo">Modelo: no próximo slide. Camadas e fundo: na hora.</span>
                     {#if !ehAtivo}
                         {#if apagando}
                             <button type="button" class="bt perigo" data-acao="visual-apagar-mesmo" tabindex="-1" on:click={apagar}>Apagar mesmo</button>
@@ -252,7 +250,7 @@
 
                 {#if fora.length}
                     <div class="faixa" data-acao="visual-divergencia">
-                        <span>{fora.length === 1 ? "1 campo das saídas não está" : `${fora.length} campos das saídas não estão`} como o Visual diz (algo mudou a aparência por fora; o app refaz sozinho em instantes).</span>
+                        <span>{fora.length === 1 ? "1 campo das saídas não está" : `${fora.length} campos das saídas não estão`} como o Visual diz. Refazendo…</span>
                         <button type="button" class="bt" tabindex="-1" on:click={aplicarVisualAtivo}>Reaplicar o Visual</button>
                         <button type="button" class="bt" tabindex="-1" on:click={guardarDoQueEsta}>Guardar o que está na saída</button>
                     </div>
@@ -502,9 +500,6 @@
         background: var(--luz-texto);
         color: var(--luz-tinta);
         box-shadow: none;
-    }
-    .cab .tag.valendo {
-        margin-left: 0;
     }
     .bt {
         height: 30px;

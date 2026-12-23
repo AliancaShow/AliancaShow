@@ -231,6 +231,9 @@
         "bundle_media_files_tip": "Copia os arquivos de mídia de todos os Shows e projetos para uma única pasta"
     },
     "audio": {
+        "inputs": "Entradas",
+        "outputs": "Saídas",
+        "channels": "Canais",
         "settings": "Configurações de áudio",
         "playlists": "Playlists",
         "playlist_settings": "Configurações de listas de reprodução",
@@ -472,6 +475,9 @@
         "outro": "Outro"
     },
     "popup": {
+        "audio_effect": "Efeito de áudio",
+        "add_audio_effect": "Adicionar efeito de áudio",
+        "import_calendar": "Importar calendário",
         "show": "Novo Show",
         "select_show": "Selecione um show",
         "select_template": "Selecionar modelo",
@@ -571,6 +577,7 @@
         "save_quit": "Salvar e sair"
     },
     "confirm": {
+        "statement_slide_exists_arrangement": "Este slide está em outro arranjo!",
         "statement_slide_exists_layout": "Este slide existe em um layout diferente!",
         "question_delete": "Você gostaria de apagar?"
     },
@@ -609,6 +616,7 @@
         "midi_no_velocity": "Sinal MIDI recebido, mas sem velocidade, primeiro índice será usado como padrão."
     },
     "new": {
+        "calendar": "Novo calendário",
         "create": "Criar novo",
         "show": "Novo Show",
         "empty_show": "Novo Show em branco",
@@ -639,6 +647,7 @@
         "interaction": "Nova interação"
     },
     "show": {
+        "new_arrangement": "Novo arranjo",
         "name": "Nome",
         "category": "Categoria",
         "new_layout": "Novo layout",
@@ -663,6 +672,12 @@
         "custom_action_tip": "Escolha uma ação para ativar neste Show quando este botão for clicado."
     },
     "actions": {
+        "toggle_specific": "Alternar $1",
+        "id_select_show": "Abrir show",
+        "disable_slide": "Desativar slide",
+        "active_show": "Show ativo",
+        "start_microphone": "Ligar microfone",
+        "stop_microphone": "Desligar microfone",
         "rename": "Renomear",
         "recolor": "Alterar cor",
         "remove": "Remover",
@@ -798,7 +813,7 @@
         "custom_key": "Definir valor personalizado",
         "select_chord": "Selecione esse acorde",
         "play_with_shortcut": "Ativar com atalho",
-        "press_to_assign": "Aperte qualquer letra para assinalar",
+        "press_to_assign": "Aperte uma letra",
         "shortcut_existing": "Esse atalho já foi atribuído",
         "play_on_midi": "Ativar ao sinal MIDI",
         "play_on_midi_tip": "Ativar este específico slide quando receber sinal MIDI específico",
@@ -1318,6 +1333,10 @@
         "create_stage_output": "Criar saída de palco"
     },
     "settings": {
+        "audio_hint": "Liga as entradas de áudio às saídas, passando pelos canais.",
+        "bitrate": "Taxa de bits",
+        "video_encoder": "Codificador de vídeo",
+        "add_destination": "Adicionar destino",
         "general": "Geral",
         "files": "Arquivos",
         "theme": "Tema",
@@ -1344,7 +1363,7 @@
         "output_locked": "A posição da tela de saída está bloqueada!",
         "select_display": "Clique na tela que você gostaria de exibir a janela de saída.",
         "manual_input_hint": "Não consegue encontrar a janela de saída? Clique aqui para ajustar manualmente a posição.",
-        "manual_drag_hint": "Você pode segurar ctrl/cmd sobre uma janela de saída ativa para movê-la.",
+        "manual_drag_hint": "Para mover a janela da saída, segure Ctrl e arraste.",
         "edge_blending": "Edge blending",
         "identify_screens": "Identificar telas",
         "local_output": "Saída local",
@@ -1494,6 +1513,9 @@
         "custom": "Customizado"
     },
     "calendar": {
+        "calendar": "Calendário",
+        "calendars": "Calendários",
+        "delete_confirmation": "Apagar todos os eventos deste calendário?",
         "type": "Tipo",
         "event": "Evento",
         "first_day": "Primeiro dia da semana",
@@ -1671,6 +1693,11 @@
         "mothly": "Mensalmente"
     },
     "effect": {
+        "mesh_gradient": "Degradê em malha",
+        "motion": "Movimento",
+        "spread": "Espalhamento",
+        "density": "Densidade",
+        "grain": "Granulado",
         "stars": "Estrelas",
         "galaxy": "Galáxia",
         "rain": "Chuva",

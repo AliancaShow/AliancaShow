@@ -415,7 +415,7 @@
      ninguem achava; agora e uma secao propria, logo abaixo do nome. -->
 <SecaoLuz titulo="Tela · proporção, fonte, vídeos" id="tela">
 {#if stageId}
-    <p class="notaTela" data-acao="saida-tela-retorno">Esta tela é um retorno: mostra o modelo do retorno escolhido acima (o Visual pode trocar por culto). Os modelos de retorno ficam em Editar → Modelos → Retorno.</p>
+    <p class="notaTela" data-acao="saida-tela-retorno">Os modelos de retorno ficam em Editar → Modelos → Retorno.</p>
 {:else}
     {#if currentOutput?.id}<AliancaTelaDaSaida outputId={currentOutput.id} />{/if}
     {#if visualDaSaida && currentOutput?.id}

@@ -167,7 +167,7 @@
             <button type="button" class="cancela" data-acao="saidas-mapa-desfazer" tabindex="-1" on:click={desfazerMover}>Desfazer</button>
         </div>
     {/if}
-    <p class="cota">A tela em vermelho é a que esta saída ocupa agora. Clique em outra para pedir a troca: nada se move sem a sua confirmação. Abaixo do número, o nome do monitor (o Windows numera diferente).</p>
+    <p class="cota">Vermelho: tela desta saída. Clique em outra para trocar.</p>
 
     <div class="rot todas">TODAS AS SAÍDAS</div>
     <div class="lista" data-acao="saidas-todas">
