@@ -35,6 +35,7 @@ export const DO_CULTO_ANTERIOR = Object.keys(layoutsDoCultoAnterior({}))
 export const DO_ROTEIRO = ["project_section_sirvo", "project_section_rodape", "project_roteiro", "project_leitura_section", "project_leitura"]
 export const CRIADOS = ["show_drawer", "project_effect", "stream_card", "alianca_categoria", "alianca_categoria_mostrar", ...DO_CULTO_ANTERIOR, ...DO_ROTEIRO]
 export const SO_O_LUGAR = "SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
+const PERGUNTA_ANTES = "Apagar… (alianca_apagar_item): a mesma acao, com pergunta antes (leva 47)"
 const SEM_MARCA = "a lista nova nao mostra essa marca"
 const BIBLIA_NO_ROTEIRO = "＋ Adicionar ao roteiro: o show da passagem entra no FIM do roteiro (antes do rodape do Sirvo), sem abrir; o Criar show o punha logo depois do item aberto (no Louvor) e o abria"
 
@@ -45,11 +46,11 @@ export const NOVOS: Layout = {
     media_card: ["edit", "alianca_roteiro", "SEPARATOR", "play_no_audio", "play_no_filters", "createSlideshow", "SEPARATOR", "favourite", "SEPARATOR", "alianca_mover", "alianca_fim", "alianca_camada", "alianca_ajuste", "SEPARATOR", "media_tag_set", "media_tag_filter", "sort_media_by", "SEPARATOR", "system_open", "SEPARATOR", "alianca_tirar_bib", "alianca_apagar_pc"],
     audio_button: ["edit", "alianca_roteiro", "alianca_agora", "SEPARATOR", "effects_library_add", "favourite", "SEPARATOR", "alianca_mover", "SEPARATOR", "system_open"],
     audio_button_playlist: ["edit", "alianca_agora", "SEPARATOR", "remove"],
-    overlay_card: ["edit", "alianca_roteiro", "alianca_agora", "SEPARATOR", "overlay_actions", "display_duration", "SEPARATOR", "lock_to_output", "place_under_slide", "SEPARATOR", "rename", "recolor", "duplicate", "delete"],
-    overlay_card_default: ["edit", "alianca_roteiro", "alianca_agora", "SEPARATOR", "duplicate", "delete"],
+    overlay_card: ["edit", "alianca_roteiro", "alianca_agora", "SEPARATOR", "overlay_actions", "display_duration", "SEPARATOR", "lock_to_output", "place_under_slide", "SEPARATOR", "rename", "recolor", "duplicate", "alianca_apagar_item"],
+    overlay_card_default: ["edit", "alianca_roteiro", "alianca_agora", "SEPARATOR", "duplicate", "alianca_apagar_item"],
     overlay_card_readonly: ["alianca_agora"],
-    effect_card: ["edit", "alianca_agora", "SEPARATOR", "display_duration", "SEPARATOR", "place_under_slide", "SEPARATOR", "rename", "recolor", "duplicate", "delete"],
-    effect_card_default: ["edit", "alianca_agora", "SEPARATOR", "duplicate", "delete"],
+    effect_card: ["edit", "alianca_agora", "SEPARATOR", "display_duration", "SEPARATOR", "place_under_slide", "SEPARATOR", "rename", "recolor", "duplicate", "alianca_apagar_item"],
+    effect_card_default: ["edit", "alianca_agora", "SEPARATOR", "duplicate", "alianca_apagar_item"],
     // cabine 30/nov: o "Criar show" (que punha o show logo depois do item aberto, no Louvor, e o abria) deu lugar ao "＋ Adicionar ao roteiro"
     scripture_verse: ["alianca_agora", "alianca_roteiro", "SEPARATOR", "selectAll", "SEPARATOR", "route_bible"],
     scripture_chapter: ["alianca_roteiro"],
@@ -58,13 +59,13 @@ export const NOVOS: Layout = {
     // leva J (revisão B6): efeito, câmera e vídeo online também entram no roteiro pelo botão direito → Adicionar ao roteiro → bloco.
     // Tela (screen_card) e NDI (stream_card) não: o cartão não é selecionável (sem dado para o roteiro); entram arrastando
     camera_card: ["alianca_agora", "alianca_roteiro", "SEPARATOR", "GROUP_edit", "startup_activate", "SEPARATOR", "recording"],
-    effect_card: ["alianca_roteiro", "SEPARATOR", "GROUP_open", "display_duration", "SEPARATOR", "place_under_slide", "SEPARATOR", "rename", "recolor", "duplicate", "delete"],
-    effect_card_default: ["alianca_roteiro", "SEPARATOR", "GROUP_open", "duplicate", "delete"],
+    effect_card: ["alianca_roteiro", "SEPARATOR", "GROUP_open", "display_duration", "SEPARATOR", "place_under_slide", "SEPARATOR", "rename", "recolor", "duplicate", "alianca_apagar_item"],
+    effect_card_default: ["alianca_roteiro", "SEPARATOR", "GROUP_open", "duplicate", "alianca_apagar_item"],
     screen_card: ["alianca_agora", "SEPARATOR", "recording"],
     // NDI e BlackMagic: entradas de video que vao ao fundo da saida; o FreeShow nao tinha menu para elas (revisao da fatia 6, achado 4)
     stream_card: ["alianca_agora"],
     // video online (YouTube/Vimeo), efeito sonoro e stream de audio: o menu antigo ganha o "Mostrar agora" no topo (o clique so seleciona)
-    player_button: ["alianca_agora", "alianca_roteiro", "SEPARATOR", "GROUP_open", "player_tag_set", "player_tag_filter", "SEPARATOR", "rename", "delete"],
+    player_button: ["alianca_agora", "alianca_roteiro", "SEPARATOR", "GROUP_open", "player_tag_set", "player_tag_filter", "SEPARATOR", "rename", "alianca_apagar_item"],
     audio_effect_button: ["alianca_agora", "SEPARATOR", "GROUP_rename_only", "remove", "SEPARATOR", "system_open"],
     audio_stream: ["alianca_agora", "SEPARATOR", "GROUP_edit", "delete"],
     // cabine-5: os 3 tipos da pasta de midia saem do submenu "Tipo" para a raiz (o menu e curto)
@@ -72,6 +73,11 @@ export const NOVOS: Layout = {
     // leva 33: o painel ⚙ saiu; tudo da categoria fica aqui (aliancaMenuCategoria.ts). Leva 46: tambem no Mostrar (o que muda muitas midias pergunta antes); no perfil so-leitura, uma linha so
     alianca_categoria: ["alianca_cat_renomear", "SEPARATOR", "alianca_cat_fim", "alianca_cat_camada", "alianca_cat_ajuste", "alianca_cat_audio", "SEPARATOR", "alianca_cat_voltar", "SEPARATOR", "alianca_cat_apagar"],
     alianca_categoria_mostrar: ["alianca_cat_info"],
+    // leva 47: apagar categoria e playlist pergunta antes (aliancaMenuApagar)
+    category_shows_button: ["GROUP_rename_icon", "category_action", "category_template", "metadata_display", "SEPARATOR", "alianca_apagar_item", "SEPARATOR", "use_as_archive"],
+    category_overlays_button: ["GROUP_rename_icon", "alianca_apagar_item", "SEPARATOR", "use_as_archive"],
+    category_templates_button: ["GROUP_rename_icon", "alianca_apagar_item", "SEPARATOR", "use_as_archive"],
+    playlist: ["GROUP_rename_only", "alianca_apagar_item"],
     category_media_button: ["GROUP_rename_only", "delete_remove", "SEPARATOR", "type_default", "type_background", "type_foreground", "SEPARATOR", "system_open"],
     // cabine-5: a arvore da Biblia nao tem mais Colecoes (decisao do Andre, 19/nov)
     category_scripture: ["newScripture"],
@@ -115,16 +121,20 @@ export const REMOVIDOS: { [layout: string]: { [item: string]: string } } = {
         GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
     },
     overlay_card: {
+        delete: PERGUNTA_ANTES,
         GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
     },
     overlay_card_default: {
+        delete: PERGUNTA_ANTES,
         GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
     },
     overlay_card_readonly: { preview: SO_O_LUGAR },
     effect_card: {
+        delete: PERGUNTA_ANTES,
         GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
     },
     effect_card_default: {
+        delete: PERGUNTA_ANTES,
         GROUP_open: "Editar ficou (item `edit`); SEM SUBSTITUTO da previa: o clique simples so seleciona e nao abre no centro (decisao do Andre: restaurar `preview` ou aceitar)"
     },
     scripture_verse: { create_show: BIBLIA_NO_ROTEIRO },
@@ -134,7 +144,11 @@ export const REMOVIDOS: { [layout: string]: { [item: string]: string } } = {
     camera_card: {},
     screen_card: {},
     stream_card: {},
-    player_button: {},
+    player_button: { delete: PERGUNTA_ANTES },
+    category_shows_button: { delete: PERGUNTA_ANTES },
+    category_overlays_button: { delete: PERGUNTA_ANTES },
+    category_templates_button: { delete: PERGUNTA_ANTES },
+    playlist: { delete: PERGUNTA_ANTES },
     audio_effect_button: {},
     audio_stream: {},
     category_media_button: {

@@ -9,6 +9,7 @@ import { falhaAlta } from "../../utils/aliancaFalha"
 import { adicionarNoCultoAtual, cultoAtualDe, mostrarNaBiblioteca } from "../../utils/aliancaCultoAtual"
 import { tipoNaBiblioteca } from "../../utils/aliancaCultoAtualLogica"
 import type { ContextMenuItem } from "./contextMenus"
+import { itemDeApagar } from "./aliancaMenuApagar"
 import { criarItensDaMidia } from "./aliancaMenuMidia"
 import { criarItensDoRoteiro } from "./aliancaMenuRoteiro"
 
@@ -36,6 +37,7 @@ export function criarItensDoCulto(alvo: () => Element | null): { [id: string]: C
     return {
         ...criarItensDoRoteiro(alvo),
         ...criarItensDaMidia(),
+        ...itemDeApagar(),
         [ITEM_BIBLIOTECA]: {
             label: "Mostrar na biblioteca",
             icon: "search",

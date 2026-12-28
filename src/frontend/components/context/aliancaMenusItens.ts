@@ -13,6 +13,7 @@ import { acaoDaBiblioteca } from "./aliancaMenusBiblioteca"
 import { acaoDaCategoria } from "./aliancaMenuCategoria"
 import { acaoDoCulto } from "./aliancaMenuCulto"
 import { acaoDaMidia } from "./aliancaMenuMidia"
+import { acaoDeApagar } from "./aliancaMenuApagar"
 import { acaoDoRoteiro } from "./aliancaMenuRoteiro"
 import { acaoDeEditar } from "./aliancaMenusEditar"
 import type { ContextMenuItem } from "./contextMenus"
@@ -84,5 +85,5 @@ export function mostrarMandarSoNoMenu(): boolean {
  * Leva 45: Tirar/Apagar mídia vêm de aliancaMenuMidia (livre) e valem também em Mostrar.
  */
 export function acaoDoMenuAlianca(chamada: Parameters<typeof acaoDeEditar>[0]): boolean {
-    return acaoDeEditar(chamada) || bibliaNoMenu(chamada) || acaoDaCategoria(chamada) || acaoDoCulto(chamada) || acaoDoRoteiro(chamada) || acaoDaMidia(chamada) || acaoDaBiblioteca(chamada)
+    return acaoDeEditar(chamada) || bibliaNoMenu(chamada) || acaoDaCategoria(chamada) || acaoDoCulto(chamada) || acaoDoRoteiro(chamada) || acaoDaMidia(chamada) || acaoDeApagar(chamada) || acaoDaBiblioteca(chamada)
 }

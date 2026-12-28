@@ -175,6 +175,9 @@ export function cut(clip: Clipboard | null = null) {
     console.info("CUTTED:", copyData)
 }
 
+// AliançaShow leva 47 (André 28/dez): a tecla Delete ("remove", só o atalho manda) nestes itens abre a mesma pergunta do botão direito
+const PERGUNTA_NA_TECLA = ["category_shows", "category_overlays", "category_templates", "category_audio", "overlay", "effect", "player"]
+
 export function deleteAction(clip: Clipboard | { id: null; data: Clipboard; index: any }, type = "delete") {
     // selected timeline actions
     if (document.querySelector(".timeline-track .action-marker.selected")) return
@@ -182,6 +185,9 @@ export function deleteAction(clip: Clipboard | { id: null; data: Clipboard; inde
     console.info("DELETE", clip.id, clip.data)
     if (!clip?.id) return false
     if (!deleteActions[clip.id]) return false
+
+    // no Sim, a pergunta volta aqui com "delete"
+    if (type === "remove" && PERGUNTA_NA_TECLA.includes(clip.id) && gancho("acaoDoMenuAlianca", () => false)({ id: "alianca_apagar_item", menu: null, contextElem: null, sel: clip as any })) return true
 
     const deleted = deleteActions[clip.id](clip.data, type)
 

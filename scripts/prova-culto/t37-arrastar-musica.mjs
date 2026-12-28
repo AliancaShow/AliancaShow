@@ -298,7 +298,8 @@ S.projects.update(a=>{a.f3.shows=[{id:"t37a",type:"section",name:"Louvor"},sh[0]
 const dt=new DataTransfer(); const b=alvo.querySelector("button")||alvo; b.dispatchEvent(new DragEvent("dragover",{bubbles:true,cancelable:true,dataTransfer:dt})); b.dispatchEvent(new DragEvent("drop",{bubbles:true,cancelable:true,dataTransfer:dt})); await esp(900); return get(S.shows)[${JSON.stringify(showId)}].category`)
         await j.ev(`T.trocarTela("show","segmentado"); await esp(900); return 1`)
         const noMostrar = await soltarNaCat()
-        ok("H no Mostrar a música não muda de categoria e avisa", noMostrar !== "t37sc" && (await avisos()).some((t) => /Em Mostrar a música não muda de categoria/.test(t)), String(noMostrar))
+        ok("H (leva 47) no Mostrar a música também muda de categoria e avisa", noMostrar === "t37sc" && (await avisos()).some((t) => /Música movida para a categoria "T37 Cat" · Ctrl\+Z desfaz/.test(t)), String(noMostrar))
+        await j.ev(`const H=await import(U("components/helpers/history")); H.undo(); await esp(1200); const A=await import(U("utils/aliancaAvisos")); A.historicoDeAvisos.set([]); return 1`)
         // cada tela guarda a sua aba da biblioteca: no Editar a aba volta a que era dele (Midia no perfil de prova). Reabre Shows ali
         await j.ev(`MODO("preparar"); await esp(900); S.activeDrawerTab.set("shows"); await esp(900); return 1`)
         const noEditar = await soltarNaCat()

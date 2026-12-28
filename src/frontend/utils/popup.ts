@@ -179,7 +179,12 @@ export const popups: { [key in Exclude<Popups, "alianca_varias" | "alianca_letra
     node_options: NodeOptions
 }
 
+// AliançaShow leva 47 (André 28/dez): uma pergunta por janela. A nova cancela a que ainda esperava: um "Sim" só respondia às duas
+const emEspera: { [popupId: string]: () => void } = {}
+
 export function waitForPopupData(popupId: Popups): Promise<any> {
+    emEspera[popupId]?.()
+
     const promise = new Promise((resolve) => {
         let unsubscribe = () => {}
 
@@ -187,6 +192,9 @@ export function waitForPopupData(popupId: Popups): Promise<any> {
         const interval = setInterval(() => {
             if (get(activePopup) !== popupId) finish(undefined)
         }, 300)
+
+        const cancelar = () => finish(undefined)
+        emEspera[popupId] = cancelar
 
         unsubscribe = popupData.subscribe((a) => {
             if (!a || a.id !== popupId) return
@@ -197,6 +205,7 @@ export function waitForPopupData(popupId: Popups): Promise<any> {
         function finish(value) {
             if (unsubscribe) unsubscribe()
             clearInterval(interval)
+            if (emEspera[popupId] === cancelar) delete emEspera[popupId]
             setTimeout(() => {
                 resolve(value)
             }, 50)

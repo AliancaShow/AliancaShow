@@ -1,8 +1,7 @@
 <script lang="ts">
     import type { TrimmedShow } from "../../../../types/Show"
     import { activeProfile, categories, drawerTabsData, selected, shows } from "../../../stores"
-    import { naoEMostrar } from "../../../utils/aliancaTela"
-    import { avisoDaCategoria, CATEGORIA_NO_MOSTRAR, categoriaDoAlvo } from "../../../utils/aliancaSoltarArquivoLogica"
+    import { avisoDaCategoria, CATEGORIA_SO_LEITURA, categoriaDoAlvo } from "../../../utils/aliancaSoltarArquivoLogica"
     import { newToast } from "../../../utils/common"
     import { hasNewerUpdate } from "../../../utils/common"
     import { getAccess } from "../../../utils/profile"
@@ -62,7 +61,7 @@
     }
 
     // leva J (4, M4): soltar uma música (da biblioteca ou do roteiro) numa categoria TROCA a categoria dela (FreeShow, dropActions `navigation`).
-    // Fica, mas nunca calada: aviso com o nome da categoria e o Ctrl+Z. No Mostrar recusa (a biblioteca nao muda no Mostrar). Corre antes do
+    // Fica, mas nunca calada: aviso com o nome da categoria e o Ctrl+Z. No perfil so-leitura recusa. Corre antes do
     // DropArea da arvore (que esta por fora): este embrulho e o primeiro a ver o drop.
     function soltarNaCategoria(e: DragEvent) {
         const arrasto = $selected
@@ -74,10 +73,11 @@
         if (!todas.length) return
         // revisão B2: a que já estava nesta categoria não "foi movida"
         const musicas = todas.filter((a: any) => ($shows[a.id].category ?? null) !== alvo.id).length
-        if (!naoEMostrar()) {
+        // leva 47: vale tambem no Mostrar; o perfil so-leitura (geral, ou da categoria de destino) nao muda
+        if (readOnly || (alvo.id && profile[alvo.id] === "read")) {
             e.preventDefault()
             e.stopPropagation()
-            newToast(CATEGORIA_NO_MOSTRAR)
+            newToast(CATEGORIA_SO_LEITURA)
             return
         }
         // o DropArea grava logo depois (mesmo evento): o aviso sai em seguida

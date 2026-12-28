@@ -33,10 +33,23 @@ describe("menus da biblioteca e do roteiro (fatia 6)", () => {
         const doRoteiro = readFileSync(join(__dirname, "aliancaMenuRoteiro.ts"), "utf8")
         expect(doCulto).toContain("...criarItensDoRoteiro(alvo)")
         expect(registrados).toContain("criarItensDoCulto(() => ultimoAlvo)")
+        // leva 47: o "Apagar…" com pergunta mora em aliancaMenuApagar.ts (espalhado por criarItensDoCulto)
+        const doApagar = readFileSync(join(__dirname, "aliancaMenuApagar.ts"), "utf8")
+        expect(doCulto).toContain("...itemDeApagar()")
         for (const [layout, itens] of Object.entries(NOVOS))
             for (const i of itens) {
                 if (i === "SEPARATOR" || i.startsWith("GROUP_")) continue
-                const existe = !!contextMenuItems[i] || (itensDaFatia.includes(i) && registrados.includes(`${i}:`)) || (i.startsWith("alianca_cat_") && daCategoria.includes(`${i}:`)) || (i.startsWith("alianca_culto_") && doCulto.includes(`"${i}"`)) || ((i.startsWith("alianca_sirvo_") || i.startsWith("alianca_copiar") || i.startsWith("alianca_colar_")) && doRoteiro.includes(`"${i}"`)) || i === "alianca_editar" || i === "alianca_mover" || i === "alianca_fim" || i === "alianca_camada"
+                const existe =
+                    (i === "alianca_apagar_item" && doApagar.includes(`"${i}"`)) ||
+                    !!contextMenuItems[i] ||
+                    (itensDaFatia.includes(i) && registrados.includes(`${i}:`)) ||
+                    (i.startsWith("alianca_cat_") && daCategoria.includes(`${i}:`)) ||
+                    (i.startsWith("alianca_culto_") && doCulto.includes(`"${i}"`)) ||
+                    ((i.startsWith("alianca_sirvo_") || i.startsWith("alianca_copiar") || i.startsWith("alianca_colar_")) && doRoteiro.includes(`"${i}"`)) ||
+                    i === "alianca_editar" ||
+                    i === "alianca_mover" ||
+                    i === "alianca_fim" ||
+                    i === "alianca_camada"
                 expect(existe, `${layout}: ${i}`).toBe(true)
             }
     })
@@ -182,7 +195,7 @@ describe("leva K (menus): Mostrar agora sem vermelho; vermelho-claro so no que o
     it('o rotulo de alianca_agora e "Mostrar agora", sem cor', () => {
         expect(reg).toContain('alianca_agora: { label: "Mostrar agora", icon: "play", translate: false }')
         expect(reg).toContain('alianca_agora_item: { label: "Mostrar agora", icon: "play", translate: false }')
-        expect(reg).not.toContain("(sem pôr no roteiro)\", icon")
+        expect(reg).not.toContain('(sem pôr no roteiro)", icon')
     })
     it("nenhum item alianca_* tem o vermelho do no ar (#f21a27 ou --luz-vermelho)", () => {
         expect(reg).not.toMatch(/#f21a27/i)

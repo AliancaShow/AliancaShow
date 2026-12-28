@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { ehAudioDaBiblioteca, ehDaBiblioteca, ehVideoOuImagem, tipoNaBiblioteca } from "./aliancaBibliotecaMidiaLogica"
-import { audioAceitaSoltar, avisoDaCategoria, avisoDaPlaylist, avisoSemCaminho, avisoDaPastaVazia, avisoDoAudio, avisoDoImportar, CATEGORIA_NO_MOSTRAR, categoriaDoAlvo, separarSoltos } from "./aliancaSoltarArquivoLogica"
+import { audioAceitaSoltar, avisoDaCategoria, avisoDaPlaylist, avisoSemCaminho, avisoDaPastaVazia, avisoDoAudio, avisoDoImportar, CATEGORIA_SO_LEITURA, categoriaDoAlvo, separarSoltos } from "./aliancaSoltarArquivoLogica"
 
 describe("leva J (4): o que a biblioteca aceita", () => {
     it("música entra (qualquer caixa); MIDI e pdf não", () => {
@@ -99,7 +99,7 @@ describe("leva J (4, M4): música solta numa categoria da árvore de Shows", () 
     it("o aviso diz para onde foi e que Ctrl+Z desfaz", () => {
         expect(avisoDaCategoria(1, "Louvor")).toBe('Música movida para a categoria "Louvor" · Ctrl+Z desfaz')
         expect(avisoDaCategoria(3, null)).toBe('3 músicas movidas para "Sem categoria" · Ctrl+Z desfaz')
-        expect(CATEGORIA_NO_MOSTRAR).toMatch(/Mostrar/)
+        expect(CATEGORIA_SO_LEITURA).toMatch(/só pode ver/)
     })
 })
 

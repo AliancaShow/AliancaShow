@@ -12,6 +12,7 @@
     import { alturaDaLista, arrastarLista, principal } from "../../utils/aliancaAvisosLogica"
     import { falhaAlta } from "../../utils/aliancaFalha"
     import { ligarAcervo } from "../../utils/aliancaAcervo"
+    import { ligarMidiaEstragada } from "../../utils/aliancaMidiaEstragada"
     import { ligarFontesAoVivo } from "../../utils/aliancaFontesAoVivo"
     import { ligarRegistroDeQuedaNaTela } from "../../utils/aliancaRegistroQuedaTela"
     import { onMount } from "svelte"
@@ -21,6 +22,8 @@
     onMount(ligarFontesAoVivo)
     // leva 46: midia do Sirvo ou dos Downloads que entra em categoria ganha copia no acervo
     onMount(ligarAcervo)
+    // leva 47: video ou foto que foi ao ar mas nao abre
+    onMount(ligarMidiaEstragada)
     // leva K: o aviso "fechou sozinho" da execucao anterior e as migalhas da tela (registro de queda)
     onMount(ligarRegistroDeQuedaNaTela)
 

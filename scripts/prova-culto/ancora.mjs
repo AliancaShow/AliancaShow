@@ -454,8 +454,8 @@ export const EXCECOES = {
         sha: "de16eac4369d02f758dd35bb87f62ac8d9891a681dfa2f1701f55520add3f64a"
     },
     "src/frontend/components/helpers/clipboard.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): naoSaiDoProjeto, registrarRemocaoDeMusicasSirvo, registrarTirados e copiaSemSirvo por gancho (aliancaGanchos), com a reserva do FreeShow; a janela principal registra as mesmas funcoes | leva J (aprovo André 14/dez): colar/duplicar show no roteiro passam pelo gancho colarNoRoteiro (bloco, ids novos, por id) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): Delete numa tela em uso e recusado com aviso, e nas outras pede confirmacao (antes apagava na hora)",
-        sha: "0f49f530a3b879530832ea28e2869ec031e4229e0f8abff0716c314104de1dfe"
+        motivo: "corte C3 (aprovo corte, André 28/nov): naoSaiDoProjeto, registrarRemocaoDeMusicasSirvo, registrarTirados e copiaSemSirvo por gancho (aliancaGanchos), com a reserva do FreeShow; a janela principal registra as mesmas funcoes | leva J (aprovo André 14/dez): colar/duplicar show no roteiro passam pelo gancho colarNoRoteiro (bloco, ids novos, por id) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): Delete numa tela em uso e recusado com aviso, e nas outras pede confirmacao (antes apagava na hora) | leva 47 (aprovo André 28/dez: \"Aprovo, pode corrigir\"): a tecla Delete em categoria, playlist, efeito e video online abre a pergunta do botao direito, pelo gancho acaoDoMenuAlianca que ja existe (reserva: apaga como antes)",
+        sha: "f68bf79086f6a3e7f7e97363c79adb80fe40bce210ef857161855285d0f85c43"
     },
     "src/frontend/components/main/popups/Color.svelte": {
         motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow)",
@@ -470,8 +470,8 @@ export const EXCECOES = {
         sha: "8e761859ec05b0ab371fc6872a130335ce803b75256a61be9689216949e8bcad"
     },
     "src/frontend/utils/popup.ts": {
-        motivo: "corte C6 (aprovo corte, André 28/nov): alianca_varias e alianca_letra saem do registro (viram nativas da moldura components/main/Popup.svelte, so a janela principal); o tipo do registro exclui as duas",
-        sha: "addf113e51415eec985e1c2537ff90ddd51b3fcb72da4ed9eb5f1e904a6e122b"
+        motivo: "corte C6 (aprovo corte, André 28/nov): alianca_varias e alianca_letra saem do registro (viram nativas da moldura components/main/Popup.svelte, so a janela principal); o tipo do registro exclui as duas | leva 47 (aprovo André 28/dez: \"Aprovo, pode corrigir\"): uma pergunta nova cancela a que ainda esperava na mesma janela (um Sim confirmava as duas)",
+        sha: "868c2db4a26cc25ed48418db8ec0bc68a6cc8a7c32dd8fd5b2c621d2d6e7f0d3"
     },
     "src/frontend/components/main/popups/createShow/CreateShow.svelte": {
         motivo: "corte C6 (aprovo corte, André 28/nov): chaveDeMusica por gancho (reserva: sem chave, sem aviso de nome repetido, como o FreeShow)",
@@ -642,7 +642,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "bbdae61ed9f3b88665bda2462ea031eba6ca14c4ea0b05e23847a8e748a9d6bf"
+export const SHA_EXCECOES = "44d5af437efeb1d99ea981f82ade336e48b18f88d39b181ef04e35b19d350b20"
 export const SHA_NOVOS = "1ad3b81644d4c71ab844c6b6fc5963405c3bcf7ef50e1b4cdc851ed69b47ab05"
 export const SHA_TRAVADOS = "6c17c777f87f580d1968fc0be2e476ce892037de43cf5b57e1f21d797ebec68b"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"

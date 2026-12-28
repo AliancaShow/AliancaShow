@@ -17,6 +17,8 @@ vi.mock("./aliancaMenuCulto", () => ({ acaoDoCulto: () => false }))
 // leva J: os blocos do roteiro entram na cadeia antes da biblioteca; aqui nunca sao donos do clique
 vi.mock("./aliancaMenuRoteiro", () => ({ acaoDoRoteiro: () => false }))
 vi.mock("./aliancaMenuMidia", () => ({ acaoDaMidia: () => false }))
+// leva 47: apagar com pergunta entra na cadeia antes da biblioteca; aqui nunca e dono do clique
+vi.mock("./aliancaMenuApagar", () => ({ acaoDeApagar: () => false }))
 vi.mock("./aliancaMenusEditar", () => ({ acaoDeEditar: m.editar }))
 
 import { acaoDoMenuAlianca } from "./aliancaMenusItens"

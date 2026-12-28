@@ -10,6 +10,7 @@
     import { musicaTemLingua } from "../../utils/aliancaLinguaSaida"
     import { wait } from "../../utils/common"
     import { translateText } from "../../utils/language"
+    import { telaPrincipal } from "../../utils/aliancaSaidaDoEditorLogica"
     import { getAccess } from "../../utils/profile"
     import { slideHasAction } from "../actions/actions"
     import MediaLoader from "../drawer/media/MediaLoader.svelte"
@@ -178,7 +179,10 @@
     // slide?.settings?.resolution
     $: resolution = getResolution(null, { $outputs, $styles })
 
-    $: currentOutput = getFirstActiveOutput($outputs)
+    // André (27/dez): a previa segue a TELA PRINCIPAL (a mesma regra da coluna No ar e do editor). A "primeira ativa" do FreeShow e a primeira em
+    // ordem alfabetica: a Biblia aparecia na grade com o visual da NDI-Alpha
+    $: principalId = telaPrincipal($outputs as any, ($special as any).aliancaSaidaPrincipal)
+    $: currentOutput = (principalId && $outputs[principalId]) || getFirstActiveOutput($outputs)
     $: transparentOutput = !!currentOutput?.transparent
     $: currentStyle = $styles[currentOutput?.style || ""] || {}
     $: layers = Array.isArray(currentStyle.layers) ? currentStyle.layers : ["background"]
@@ -239,14 +243,14 @@
     $: saidaEstilo = saidaDaLingua?.estilo || ""
     $: itensComLingua = lingua && saidaId ? setTemplateStyle({ id: showId, layout: show?.settings?.activeLayout, index } as any, { ...($styles[saidaEstilo] || {}), aliancaLingua: lingua } as any, comModelos($templates), saidaId, slide?.customDynamicValues) : null
     $: itensNaTela = itensComLingua || itemsList
-    $: if ($special.styleTemplatePreview !== false) updateItemsList(slide)
+    $: if ($special.styleTemplatePreview !== false) updateItemsList([slide, currentStyle])
     else itemsList = clone(slide.items) || []
     /** os itens do slide; `_modelos` so faz a conta rodar de novo quando o modelo muda */
     const comModelos = (_modelos: unknown) => clone(slide.items) || []
     function updateItemsList(_updater: any = null) {
         // WIP show scripture style preview as well
         if (!allOutputsHasStyleTemplate(show?.reference?.type === "scripture")) return
-        itemsList = setTemplateStyle({ id: showId, index }, currentStyle, itemsList, outputId, slide?.customDynamicValues)
+        itemsList = setTemplateStyle({ id: showId, index }, currentStyle, itemsList, principalId || outputId, slide?.customDynamicValues)
     }
 
     // $: styleTemplate = getStyleTemplate(null, currentStyle)

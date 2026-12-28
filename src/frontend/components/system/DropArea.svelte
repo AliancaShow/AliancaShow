@@ -1,9 +1,9 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
     import { selected } from "../../stores"
-    import { naoEMostrar } from "../../utils/aliancaTela"
+    import { getAccess } from "../../utils/profile"
     import { emPastaTemporaria } from "../../utils/aliancaFotosLogica"
-    import { CATEGORIA_NO_MOSTRAR } from "../../utils/aliancaSoltarArquivoLogica"
+    import { CATEGORIA_SO_LEITURA } from "../../utils/aliancaSoltarArquivoLogica"
     import { newToast } from "../../utils/common"
     import { mediaExtensions } from "../../values/extensions"
     import { type DropAreas, ondrop, validateDrop } from "../helpers/drop"
@@ -259,11 +259,11 @@
     }
 
     function onTouchEnd(e: TouchEvent) {
-        // leva J (revisão B3): o soltar por toque não passa pelo `drop` do ShowsTabs; a mesma regra do Mostrar vale aqui (mudar a categoria de
-        // uma música é recusado no Mostrar)
-        if (hover && active && id === "navigation" && ($selected.id === "show" || $selected.id === "show_drawer") && !naoEMostrar()) {
+        // leva J (revisão B3): o soltar por toque não passa pelo `drop` do ShowsTabs; a mesma regra vale aqui (leva 47: só o perfil
+        // só-leitura não muda a categoria de uma música)
+        if (hover && active && id === "navigation" && ($selected.id === "show" || $selected.id === "show_drawer") && getAccess("shows").global === "read") {
             hover = false
-            newToast(CATEGORIA_NO_MOSTRAR)
+            newToast(CATEGORIA_SO_LEITURA)
             return
         }
         if (hover && active) {
