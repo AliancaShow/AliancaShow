@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ProjectShowRef } from "../../types/Projects"
-import { andarNaLista, blocosDoMenu, ehBloco, ehSecao, foraDoRoteiro, ordemDoSirvoNoProjeto, posicaoDoNovoBloco, preSelecao, SEM_BLOCOS } from "./aliancaRoteiroBlocosLogica"
+import { destinoDoBloco, porBlocoEm, andarNaLista, blocosDoMenu, ehBloco, ehSecao, foraDoRoteiro, ordemDoSirvoNoProjeto, posicaoDoNovoBloco, preSelecao, SEM_BLOCOS } from "./aliancaRoteiroBlocosLogica"
 
 const sec = (id: string): ProjectShowRef => ({ id, type: "section", name: id }) as any
 const cab = (b: string) => sec("sirvo_" + b)
@@ -112,5 +112,35 @@ describe("blocosDoMenu e preSelecao (leva J, fatia 2)", () => {
         expect(andarNaLista(1, "End", 3)).toBe(2)
         expect(andarNaLista(1, "Enter", 3)).toBeNull()
         expect(andarNaLista(null, "ArrowDown", 0)).toBeNull()
+    })
+})
+
+describe("leva 45: arrastar o bloco criado a mao", () => {
+    const S = (id: string, data?: any): any => ({ id, type: "section", name: id, data })
+    const I = (id: string): any => ({ id, type: "show" })
+    const RODAPE = S("sirvo_fim")
+    // 0 louvor · 1 m1 · 2 aviso de musica · 3 palavra · 4 minha · 5 x1 · 6 rodape · 7 solto
+    const l = [S("sirvo_louvor"), I("m1"), S("aviso", { sirvoFalta: true }), S("sirvo_palavra"), S("minha"), I("x1"), RODAPE, I("solto")]
+    const ids = (r: any[]) => r.map((i) => i.id).join(" ")
+    it("solto em cima do Louvor (o primeiro): vai para antes, inteiro, e o conteudo do Louvor continua no Louvor", () => {
+        for (const metade of [false, true]) {
+            const pos = destinoDoBloco(l, 4, 0, metade)
+            expect(pos).toBe(0)
+            expect(ids(porBlocoEm(l, 4, pos!))).toBe("minha x1 sirvo_louvor m1 aviso sirvo_palavra sirvo_fim solto")
+        }
+    })
+    it("solto num item do Louvor: vai para depois do Louvor, nunca para dentro", () => {
+        for (const sobre of [1, 2]) expect(destinoDoBloco(l, 4, sobre)).toBe(3)
+    })
+    it("descendo: em cima da metade de baixo passa o bloco; nunca passa do rodape", () => {
+        const topo = porBlocoEm(l, 4, 0) // minha x1 louvor m1 aviso palavra fim solto
+        expect(destinoDoBloco(topo, 0, 2, false)).toBeNull()
+        expect(ids(porBlocoEm(topo, 0, destinoDoBloco(topo, 0, 2, true)!))).toBe("sirvo_louvor m1 aviso minha x1 sirvo_palavra sirvo_fim solto")
+        for (const sobre of [6, 7, null]) expect(ids(porBlocoEm(topo, 0, destinoDoBloco(topo, 0, sobre)!))).toBe("sirvo_louvor m1 aviso sirvo_palavra minha x1 sirvo_fim solto")
+    })
+    it("em cima dele mesmo nao muda; bloco do Sirvo e rodape nao andam aqui", () => {
+        for (const sobre of [4, 5]) expect(destinoDoBloco(l, 4, sobre)).toBeNull()
+        expect(destinoDoBloco(l, 0, 5)).toBeNull()
+        expect(destinoDoBloco(l, 6, 0)).toBeNull()
     })
 })

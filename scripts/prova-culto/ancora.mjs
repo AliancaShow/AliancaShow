@@ -170,8 +170,12 @@ export const EXCECOES = {
         sha: "a65f0a62239ea4aae192fbad5208420d736d035e8c9fc5f33f85c862ce89d037"
     },
     "src/frontend/utils/aliancaSirvoMaterialConta.ts": {
-        motivo: "leva J (aprovo André 14/dez): foto da Lista do Sirvo (lista_item_id, 0106/0107) fica fora do mapa do material: nao entra no roteiro como midia solta; a que ja tinha entrado sai como material apagado",
-        sha: "8b8c34c9950cb657eee958fa94b0eabde26c2d023647bc483e64963ccab92487"
+        motivo: "leva J (aprovo André 14/dez): foto da Lista do Sirvo (lista_item_id, 0106/0107) fica fora do mapa do material: nao entra no roteiro como midia solta; a que ja tinha entrado sai como material apagado | leva 45 (\"eu aprovo\", André 27/dez): o material que chega do Sirvo para num bloco feito à mão, nunca entra dentro dele",
+        sha: "bd3a26274a2158b33f192ed81c5db7a0a6a6ec2790632281612183bbc72291b8"
+    },
+    "src/frontend/utils/aliancaSirvoProjeto.ts": {
+        motivo: "leva 45 (\"eu aprovo\", André 27/dez): bloco feito à mão no app é um trecho próprio do roteiro: quando o Sirvo atualiza, não viaja nem some com o bloco de cima e fica, dentro do possível, na mesma posição",
+        sha: "eba6152a42c05ed5f0f38ac9af55ecdde09aa11d89267a19530290be017daec8"
     },
     "src/frontend/components/main/popups/History.svelte": {
         motivo: "leva 43 (aprovo os 4 arquivos protegidos, André 22/dez): so textos da janela Historico em portugues, e a data no formato do app",
@@ -638,7 +642,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "79ef3c2fa84647d16c65feb650d43a9432a61c1347f985482e28f13d6028c895"
+export const SHA_EXCECOES = "656662909f6452f28fea095c558c3c86b1f46d653112d85c59cb2f4b629715ee"
 export const SHA_NOVOS = "1ad3b81644d4c71ab844c6b6fc5963405c3bcf7ef50e1b4cdc851ed69b47ab05"
 export const SHA_TRAVADOS = "6c17c777f87f580d1968fc0be2e476ce892037de43cf5b57e1f21d797ebec68b"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"

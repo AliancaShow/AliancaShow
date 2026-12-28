@@ -25,8 +25,14 @@ const AVISO_CHAVE = /^(empty\.|output\.state_locked\b|show\.locked\b|profile\.lo
 /** textos (pt, ja prontos) que sao AVISO: recusa, travado, "abra de novo" */
 const AVISO_TEXTO = /^(não |nao |o telão está congelado|telão congelado|há um culto|o roteiro desse culto|a seleção mudou|a lista mudou|o roteiro mudou|timed out|device already|invalid |a pasta do sirvo|esse show não tem|o sirvo não|a bíblia .* ainda não|máximo |marque pelo menos|escolha |é o primeiro|só dá|ponha o cursor|dê um nome|clique com o botão direito|did you mean|note:|nenhum |mídia offline|a pasta ".*" não tem|versículo não encontrado|o telão não)/i
 
+/** leva 45: a busca de letra (janela Novo show, a unica que avisa com esta chave) que nao achou a musica. Era so "Sem correspondência", laranja e
+ *  parado na linha, e parecia defeito do app: diz o que foi e some sozinho */
+const LETRA_NAO_ACHADA = "empty.search"
+const TEXTO_LETRA_NAO_ACHADA = "Nenhuma letra encontrada na internet. Confira o nome ou tente de novo"
+
 export function nivelDaMensagem(msg: string): Nivel {
     const m = String(msg ?? "").trim()
+    if (m === LETRA_NAO_ACHADA) return "info"
     if (ERRO_CHAVE.test(m) || ERRO_TEXTO.test(m)) return "erro"
     if (AVISO_CHAVE.test(m) || AVISO_TEXTO.test(m)) return "aviso"
     return "info"
@@ -44,6 +50,7 @@ export function chaveSemTexto(msg: string, tem: (grupo: string, chave: string) =
 
 /** o texto que a linha mostra: a traducao, ou a CHAVE com o defeito dito (falha alta, nunca vazio) */
 export function textoDaMensagem(msg: string, traduzir: (s: string) => string, tem: (grupo: string, chave: string) => boolean): { texto: string; nivel: Nivel } {
+    if (String(msg ?? "").trim() === LETRA_NAO_ACHADA) return { texto: TEXTO_LETRA_NAO_ACHADA, nivel: "info" }
     const falta = chaveSemTexto(msg, tem)
     if (falta) return { texto: `${msg} (mensagem sem texto: ${falta})`, nivel: "aviso" }
     const texto = traduzir(msg)

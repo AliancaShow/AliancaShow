@@ -7,7 +7,6 @@ import { history } from "../components/helpers/history"
 import { requestMain } from "../IPC/main"
 import { activePage, activeProject, loadedState, media, mediaFolders, mediaTags, outputs, projects, showsCache, special } from "../stores"
 import { findMatchingOut } from "../components/helpers/output"
-import { tela } from "./aliancaTela"
 import { apagarPasta } from "./aliancaPastasMidia"
 import { newToast } from "./common"
 import { falhaAlta } from "./aliancaFalha"
@@ -47,12 +46,8 @@ export function importarContando(caminhos: string[], categoria: string | null): 
     return { audios, midias: unicos.length - audios }
 }
 
-const NO_MOSTRAR = "Em Mostrar a biblioteca não muda. No Editar, abra Biblioteca, embaixo."
-
 /** "Tirar da biblioteca": some do programa, o arquivo fica no disco. Shows e roteiros que usam a mídia não mudam */
 export function tirarDaBiblioteca(caminhos: string[]): number {
-    // leva 33 (B2, segunda camada): no Mostrar a biblioteca nao muda, mesmo que a acao chegue (menu aberto antes de trocar de tela)
-    if (get(tela) === "mostrar") return (newToast(NO_MOSTRAR), 0)
     return tirarSemGuarda(caminhos, true)
 }
 
@@ -70,12 +65,11 @@ function tirarSemGuarda(caminhos: string[], avisar: boolean): number {
 
 /**
  * "Apagar do computador" (aprovado pelo André 19/nov; leva 33): UMA caixa de confirmacao NATIVA para o lote inteiro (quem decide e o processo
- * principal). Nunca no Mostrar; o que esta no ar sai do lote antes da caixa; um segundo "Apagar" espera o primeiro. O que foi apagado sai da
+ * principal). Leva 45: vale tambem no Mostrar; o que esta no ar sai do lote antes da caixa; um segundo "Apagar" espera o primeiro. O que foi apagado sai da
  * biblioteca (pelos caminhos ORIGINAIS, que sao as chaves do `media`); falha fala alto.
  */
 let apagando = false
 export async function apagarDoComputador(caminhos: string[]): Promise<number> {
-    if (get(tela) === "mostrar") return (newToast(NO_MOSTRAR), 0)
     if (apagando) return (newToast("Ainda mandando arquivos para a Lixeira. Espere terminar."), 0)
     const unicos = Array.from(new Set(caminhos.filter(Boolean)))
     // revisao M1: compara normalizado (a saida pode tocar o arquivo com outra barra ou maiusculas)

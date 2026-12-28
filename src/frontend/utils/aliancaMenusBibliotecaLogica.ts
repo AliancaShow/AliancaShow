@@ -17,7 +17,8 @@ export function blocosDe(lista: Ref[]): { lead: Ref[]; blocos: Ref[][] } {
     const lead: Ref[] = []
     const blocos: Ref[][] = []
     for (const item of lista) {
-        if (item.type === "section") blocos.push([item])
+        // a linha de aviso de musica do Sirvo e gravada como section, mas e uma linha do bloco (leva 45)
+        if (item.type === "section" && !(item.data as any)?.sirvoFalta) blocos.push([item])
         else if (blocos.length) blocos[blocos.length - 1].push(item)
         else lead.push(item)
     }
@@ -34,6 +35,8 @@ export function moverBloco(lista: Ref[], indice: number, delta: -1 | 1): Ref[] |
     const pos = blocos.findIndex((b) => b[0] === lista[indice])
     const alvo = pos + delta
     if (pos < 0 || alvo < 0 || alvo >= blocos.length) return null
+    // leva 45: descer nao passa do rodape "Fora do roteiro"
+    if (delta > 0 && papelDoItem(blocos[alvo][0] as any) === "rodape") return null
     const ordem = [...blocos]
     ;[ordem[pos], ordem[alvo]] = [ordem[alvo], ordem[pos]]
     return [...lead, ...ordem.flat()]
@@ -117,6 +120,6 @@ export function motivoDaTrava(projeto: { sectionsLocked?: boolean; sirvo?: { eve
     if (acao === "novo") return ""
     const papel = papelDoItem(item as any)
     if (projeto?.sirvo?.eventId && papel === "cabecalho") return "esse bloco vem do Sirvo e esta trancado"
-    if (projeto?.sirvo?.eventId && papel === "rodape") return "o \"Fora do roteiro\" fica no projeto"
+    if (projeto?.sirvo?.eventId && papel === "rodape") return 'o "Fora do roteiro" fica no projeto'
     return ""
 }

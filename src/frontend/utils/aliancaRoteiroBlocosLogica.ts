@@ -84,6 +84,42 @@ export function posicaoDoNovoBloco(lista: Item[], indice?: number | null): numbe
     return fimDaSecao(lista, s)
 }
 
+// ----- leva 45 (André 27/dez): o bloco criado à mão anda INTEIRO (o cabeçalho e o que está nele) -----
+
+/** pode ser arrastado aqui no Show: bloco do operador ou lápide. O do Sirvo pede ao Sirvo; o rodapé não anda */
+export function andaNoShow(item: Item): boolean {
+    if (!ehSecao(item)) return false
+    const papel = papelDoItem(item as ProjectShowRef)
+    return !papel || papel === "lapide"
+}
+
+/**
+ * Onde o bloco `de` entra, com o ponteiro sobre a posição `sobre` da lista (`null` = no fim). Devolve a posição de entrada na lista de AGORA, ou
+ * null quando ele já está ali. Sobre um cabeçalho: subindo, antes dele; descendo, pela metade. Sobre um item: depois do bloco do item, nunca
+ * dentro. Nunca passa do rodapé "Fora do roteiro".
+ */
+export function destinoDoBloco(lista: Item[], de: number, sobre: number | null, metadeDeBaixo = false): number | null {
+    if (!andaNoShow(lista[de])) return null
+    const rodape = indiceDoRodape(lista)
+    const limite = rodape >= 0 ? rodape : lista.length
+    let pos = limite
+    if (sobre !== null && sobre < limite) {
+        const s = secaoDe(lista, sobre)
+        if (s < 0) pos = lista.findIndex(ehSecao)
+        else if (s === sobre && (s < de || !metadeDeBaixo)) pos = s
+        else pos = fimDaSecao(lista, s)
+    }
+    return pos >= de && pos <= fimDaSecao(lista, de) ? null : pos
+}
+
+/** a lista com o bloco `de` inteiro posto na posição `pos` (de `destinoDoBloco`) */
+export function porBlocoEm<T extends Item>(lista: T[], de: number, pos: number): T[] {
+    const fim = fimDaSecao(lista, de)
+    const bloco = lista.slice(de, fim)
+    if (pos >= fim) return [...lista.slice(0, de), ...lista.slice(fim, pos), ...bloco, ...lista.slice(pos)]
+    return [...lista.slice(0, pos), ...bloco, ...lista.slice(pos, de), ...lista.slice(fim)]
+}
+
 /** a ordem dos blocos do Sirvo como está NO PROJETO (os cabeçalhos; lápide e rodapé não contam): o id do bloco no Sirvo */
 export const ordemDoSirvoNoProjeto = (lista: Item[]): string[] => lista.filter((i) => papelDoItem(i as ProjectShowRef) === "cabecalho").map((i) => i!.id.slice(PREFIXO_SIRVO.length))
 

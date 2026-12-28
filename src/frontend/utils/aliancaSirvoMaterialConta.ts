@@ -1,6 +1,6 @@
 import type { ProjectShowRef } from "../../types/Projects"
 import { marcaDe as marcaDeMusica } from "./aliancaSirvoMusicas"
-import { ID_RODAPE, ordemMudaAteOPonteiro, papelDoItem, PREFIXO_LAPIDE, PREFIXO_SIRVO } from "./aliancaSirvoProjeto"
+import { ehBlocoDoOperador, ID_RODAPE, ordemMudaAteOPonteiro, papelDoItem, PREFIXO_LAPIDE, PREFIXO_SIRVO } from "./aliancaSirvoProjeto"
 
 // ----- AliançaShow · o material do Sirvo dentro do projeto do culto (F5, S3) -----
 //
@@ -356,13 +356,13 @@ function blocosVivos(itens: ProjectShowRef[]): Set<string> {
 
 /**
  * Onde entra o próximo material do bloco: logo depois da última música ou material dele
- * (a família é o cabeçalho e o que vem embaixo, até o próximo item do Sirvo); sem nenhum,
+ * (a família é o cabeçalho e o que vem embaixo, até o próximo bloco); sem nenhum,
  * logo depois do cabeçalho. Item do operador nunca é tocado.
  */
 function depoisDoUltimoDoBloco(itens: ProjectShowRef[], blocoId: string): number {
     const cab = itens.findIndex((i) => i.id === PREFIXO_SIRVO + blocoId && papelDoItem(i) === "cabecalho")
     let ultimo = cab
-    for (let j = cab + 1; j < itens.length && !papelDoItem(itens[j]); j++) if (marcaDeMusica(itens[j]) || marcaDoMaterial(itens[j])) ultimo = j
+    for (let j = cab + 1; j < itens.length && !papelDoItem(itens[j]) && !ehBlocoDoOperador(itens[j]); j++) if (marcaDeMusica(itens[j]) || marcaDoMaterial(itens[j])) ultimo = j
     return ultimo + 1
 }
 

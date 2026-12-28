@@ -45,7 +45,7 @@ const LIBERADOS: { [arquivo: string]: Liberado[] } = {
     "components/drawer/pages/interactionSlides.ts": [L("remember: { project: get(activeProject), index: selectedIndex }", PEDE_BLOCO)],
     "components/drawer/pages/Shows.svelte": [L("remember: { project: $activeProject, index: selectedIndex }", PEDE_BLOCO + " (aba Shows antiga do FreeShow: Ctrl+clique no + Novo)"), L("if (!state.shows) state.shows = {}", ABA)],
     "components/main/AliancaBibliotecaPainel.svelte": [L('a.shows = { ...a.shows, activeSubTab: filtro.ativo ? "all" : "unlabeled"', ABA)],
-    "components/main/AliancaRoteiro.svelte": [L("a.shows = { ...a.shows, activeSubTab: CATEGORIA_NOVAS", ABA)],
+    "components/main/AliancaRoteiro.svelte": [L("a.shows = { ...a.shows, activeSubTab: CATEGORIA_NOVAS", ABA), L("data: porBlocoEm(itens, de, pos)", "leva 45: muda a ordem dos blocos que já estão no roteiro (porBlocoEm); nada novo entra")],
     "components/main/AliancaShowsControles.svelte": [L('a.shows = { ...(a.shows || { enabled: true, activeSubTab: "all" }), aliancaExibicao: m }', ABA)],
     "components/main/AliancaShowsLista.svelte": [L('a.shows = { ...(a.shows || { enabled: true, activeSubTab: "all" }), aliancaOrdem: nova }', ABA)],
     "components/main/popups/SlideMidi.svelte": [L("action.shows = shows", "a lista de shows de uma ação MIDI, não um roteiro")],

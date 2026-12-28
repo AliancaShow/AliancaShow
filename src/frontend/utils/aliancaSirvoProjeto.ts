@@ -130,6 +130,12 @@ export function papelDoItem(item: ProjectShowRef | null | undefined): "cabecalho
 }
 
 /**
+ * Leva 45 (André 27/dez): o bloco criado à mão no Show. Não é conteúdo do bloco do Sirvo que está acima dele: abre o próprio trecho da lista.
+ * A linha de aviso de música também é gravada como `section`, mas não abre bloco.
+ */
+export const ehBlocoDoOperador = (item: ProjectShowRef | null | undefined): boolean => !!item && item.type === "section" && !papelDoItem(item) && !item.data?.sirvoFalta
+
+/**
  * A trava POR ITEM (§2.6): o cabeçalho de um bloco, num projeto ligado a um
  * culto, não se arrasta, renomeia, recolore nem apaga à mão. Lápide e rodapé
  * ficam livres, e o resto do projeto também. Sem internet a trava continua (não
@@ -253,12 +259,34 @@ function virarLapide(item: ProjectShowRef, blocoId: string) {
 // ---------------------------------------------------------------- a reconciliação
 
 type Segmento = {
-    papel: "cabeca" | "familia" | "lapide" | "rodape"
+    papel: "cabeca" | "familia" | "operador" | "lapide" | "rodape"
     itens: ProjectShowRef[]
     blocoId?: string
     /** estava depois do rodapé: é cauda, e a cauda não se reorganiza */
     depoisDoRodape: boolean
     removido?: boolean
+}
+
+/**
+ * Leva 45: onde fica um bloco do operador quando o Sirvo muda a ordem dos dele. `antes` = a ordem dos blocos do Sirvo no projeto, `posicao` =
+ * quantos deles vinham acima, `depois` = a ordem nova. Devolve quantos blocos da ordem nova ficam acima. Vale o vizinho: continua entre os
+ * mesmos dois blocos (mesmo trocados entre si), senão junto de um deles, senão na mesma altura. O começo e o fim da lista contam como vizinhos.
+ */
+export function lugarDoBlocoDoOperador(antes: string[], posicao: number, depois: string[]): number {
+    const acima = antes[posicao - 1]
+    const abaixo = antes[posicao]
+    let melhor = 0
+    let nota = -1
+    for (let i = 0; i <= depois.length; i++) {
+        const [a, b] = [depois[i - 1], depois[i]]
+        let n = (a === acima ? 2 : 0) + (b === abaixo ? 2 : 0)
+        if (!n) n = (a && a === abaixo ? 1.5 : 0) + (b && b === acima ? 1.5 : 0)
+        if (n > nota || (n === nota && Math.abs(i - posicao) < Math.abs(melhor - posicao))) {
+            melhor = i
+            nota = n
+        }
+    }
+    return melhor
 }
 
 /**
@@ -268,6 +296,8 @@ type Segmento = {
  *   1. Recorta em cabeça (antes do primeiro item do Sirvo), famílias (um
  *      cabeçalho e o que vem embaixo), lápides e cauda (o rodapé e o que vem
  *      depois).
+ *      O bloco do operador é um trecho à parte: não anda, não some nem vira
+ *      lápide com o bloco de cima (leva 45).
  *   2. Atualiza os campos no próprio objeto, só o que difere.
  *   3. Família sem bloco: sai se for só o cabeçalho (e não estiver ativo);
  *      senão vira lápide no mesmo lugar.
@@ -344,6 +374,7 @@ export function reconciliar(itens: ProjectShowRef[], blocos: BlocoParaProjeto[],
         if (papel === "rodape") vistoRodape = true
         if (papel === "cabecalho") segmentos.push({ papel: "familia", itens: [item], blocoId: item.id.slice(PREFIXO_SIRVO.length), depoisDoRodape: vistoRodape })
         else if (papel) segmentos.push({ papel, itens: [item], depoisDoRodape: vistoRodape })
+        else if (ehBlocoDoOperador(item)) segmentos.push({ papel: "operador", itens: [item], depoisDoRodape: vistoRodape })
         else segmentos[segmentos.length - 1].itens.push(item)
     }
     const familias = segmentos.filter((s) => s.papel === "familia")
@@ -447,7 +478,18 @@ export function reconciliar(itens: ProjectShowRef[], blocos: BlocoParaProjeto[],
     if (reorganizar) {
         const rodape = segmentos.find((s) => s.papel === "rodape")
         novos = [...segmentos[0].itens]
-        for (const b of roteiro) novos.push(...(porBloco.get(b.id)?.itens || familiaNova(b)))
+        // os blocos do operador guardam o lugar entre os do Sirvo (lugarDoBlocoDoOperador); os de depois do rodapé são cauda
+        const ordemNova = roteiro.map((b) => b.id)
+        const doOperador = new Map<number, ProjectShowRef[]>()
+        let acima = 0
+        for (const s of segmentos) {
+            if (s.papel === "familia" && !s.removido) acima++
+            if (s.papel !== "operador" || s.depoisDoRodape) continue
+            const lugar = lugarDoBlocoDoOperador(ordemAtual as string[], acima, ordemNova)
+            doOperador.set(lugar, [...(doOperador.get(lugar) || []), ...s.itens])
+        }
+        novos.push(...(doOperador.get(0) || []))
+        roteiro.forEach((b, i) => novos.push(...(porBloco.get(b.id)?.itens || familiaNova(b)), ...(doOperador.get(i + 1) || [])))
         novos.push(rodape ? rodape.itens[0] : novoRodape())
         // as lápides de cima descem agora, com o conteúdo delas
         for (const s of segmentos) if (s.papel === "lapide" && !s.depoisDoRodape) novos.push(...s.itens)
@@ -469,7 +511,10 @@ export function reconciliar(itens: ProjectShowRef[], blocos: BlocoParaProjeto[],
             for (let j = i - 1; j >= 0; j--) {
                 const anterior = posicaoDoBloco.get(roteiro[j].id)
                 if (!anterior) continue
-                lista.splice(lista.indexOf(anterior) + 1, 0, seg)
+                // e depois dos blocos do operador que vêm em seguida
+                let pos = lista.indexOf(anterior) + 1
+                while (lista[pos]?.papel === "operador") pos++
+                lista.splice(pos, 0, seg)
                 return
             }
             // é o primeiro: antes da primeira família; sem família, antes do rodapé; sem rodapé, no fim
@@ -531,7 +576,8 @@ function blocosComMusicaMudada(itens: ProjectShowRef[], blocos: BlocoParaProjeto
             const bloco = papel === "cabecalho" ? porId.get(item.id.slice(PREFIXO_SIRVO.length)) : undefined
             atual = bloco ? { bloco, itens: [] } : null
             if (atual) familias.push(atual)
-        } else if (atual) atual.itens.push(item)
+        } else if (ehBlocoDoOperador(item)) atual = null
+        else if (atual) atual.itens.push(item)
     }
     // onde está cada marca: na família do bloco que lista a linha, ou fora dela
     const naFamiliaCerta = new Set<string>()

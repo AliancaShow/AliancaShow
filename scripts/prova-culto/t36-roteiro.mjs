@@ -344,6 +344,19 @@ try {
     ok('D4 arrasto no espaço vazio: recusa com "Solte em cima de um bloco ou de um item."', foiD4 && (await lista()) === depoisD3 && tD4 === "Solte em cima de um bloco ou de um item.", `arrastou=${foiD4} aviso=${tD4}`)
     ok("D5 nenhum .cobre/.TriggerBlock preso depois dos arrastos", !(await dom(`!!document.querySelector('[data-acao=lista-roteiro] .TriggerBlock.cobre')`)))
 
+    // ---------- K (leva 45): o bloco criado à mão se arrasta inteiro; o conteúdo dos outros blocos não troca de dono; nada vai ao Sirvo
+    const antesK = await lista()
+    const escritasK = await noMain(`globalThis.__t36r.escritas.length`)
+    const doBloco = antesK.slice(antesK.indexOf("[d]") + 3, antesK.indexOf("[fim]")).trim()
+    const foiK1 = await arrastar(cab("sec:" + SEC), cab("a"))
+    ok("K1 solto em cima do primeiro bloco: vai para o começo, com os itens dele, e o resto fica como estava", foiK1 && (await lista()) === `${doBloco} ${antesK.replace(" " + doBloco, "")}`, `arrastou=${foiK1} ${await lista()}`)
+    const linhaNoRoteiro = (id) => `[...document.querySelectorAll('[data-acao=lista-roteiro] button.item[data-id="${id}"]')].pop()`
+    const foiK2 = await arrastar(cab("sec:" + SEC), linhaNoRoteiro(X3))
+    ok("K2 solto em cima de uma música do Louvor: vai para depois do Louvor, nunca para dentro", foiK2 && (await lista()).includes(`${X3} ${doBloco} [c]`), `arrastou=${foiK2} ${await lista()}`)
+    const foiK3 = await arrastar(cab("sec:" + SEC), cab("fim"))
+    ok("K3 solto em Fora do roteiro: fica logo antes dele (de volta ao lugar)", foiK3 && (await lista()) === antesK, `arrastou=${foiK3} ${await lista()}`)
+    ok("K4 o Sirvo não recebeu escrita nenhuma", (await noMain(`globalThis.__t36r.escritas.length`)) === escritasK)
+
     // ---------- E: Subir/Descer do Sirvo com o Sirvo simulado
     const LE = await lista()
     await menuEm(cab("c"), "Subir no roteiro")

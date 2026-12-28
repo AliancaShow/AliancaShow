@@ -25,7 +25,7 @@ import { CATEGORIA_MODELOS, MODELO_PADRAO, NOME_CATEGORIA_MODELOS, anterioresDoS
 import { marcaDe as marcaDeMusica } from "./aliancaSirvoMusicas"
 import { sirvoMaterialEstado } from "./aliancaSirvoMaterial"
 import { marcaDoMaterial } from "./aliancaSirvoMaterialConta"
-import { ordemMudaAteOPonteiro, papelDoItem, PREFIXO_SIRVO } from "./aliancaSirvoProjeto"
+import { ehBlocoDoOperador, ordemMudaAteOPonteiro, papelDoItem, PREFIXO_SIRVO } from "./aliancaSirvoProjeto"
 import { getAccess } from "./profile"
 
 // ---------------------------------------------------------------- estado para a interface
@@ -277,7 +277,7 @@ function ondeNoBloco(itens: ItemDoRoteiro[], blocoId: string): number {
     const cab = itens.findIndex((i) => i.id === PREFIXO_SIRVO + blocoId && papelDoItem(i as ProjectShowRef) === "cabecalho")
     if (cab < 0) return -1
     let ultimo = cab
-    for (let j = cab + 1; j < itens.length && !papelDoItem(itens[j] as ProjectShowRef); j++) {
+    for (let j = cab + 1; j < itens.length && !papelDoItem(itens[j] as ProjectShowRef) && !ehBlocoDoOperador(itens[j] as ProjectShowRef); j++) {
         const it = itens[j] as ProjectShowRef
         if (marcaDeMusica(it) || marcaDoMaterial(it) || marcaDaLista(it)) ultimo = j
     }

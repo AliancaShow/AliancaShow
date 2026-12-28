@@ -26,10 +26,11 @@
     import { sirvo, sirvoAvisos, sirvoRoteiro } from "../../utils/aliancaSirvo"
     import { cabecalhoTrancado, papelDoItem } from "../../utils/aliancaSirvoProjeto"
     import { alvoDoBloco } from "../../utils/aliancaSolteNoBlocoLogica"
-    import { foraDoRoteiro, indiceDoRodape, ordemDoSirvoNoProjeto, type Fora } from "../../utils/aliancaRoteiroBlocosLogica"
+    import { andaNoShow, destinoDoBloco, foraDoRoteiro, indiceDoRodape, ordemDoSirvoNoProjeto, porBlocoEm, type Fora } from "../../utils/aliancaRoteiroBlocosLogica"
     import { arrastandoBloco, arrastarBlocoNoSirvo, conferirPedidoMover, pedidoMover } from "../../utils/aliancaSirvoConduzir"
     import { newToast } from "../../utils/common"
     import { validateDrop } from "../helpers/drop"
+    import { history } from "../helpers/history"
     import { novoBloco } from "../context/aliancaMenuRoteiro"
     import { cultoAtualDe } from "../../utils/aliancaCultoAtual"
     import { sufixoDoMenu } from "../../utils/aliancaCultoAtualLogica"
@@ -231,9 +232,50 @@
         selected.set({ id: "bloco_sirvo" as any, data: [] })
         arrastandoBloco.set(idSirvo)
     }
+    // ----- leva 45: o bloco criado à mão se arrasta do mesmo jeito, mas quem muda a ordem é o Show (nada vai ao Sirvo) -----
+    // Anda inteiro, com os itens dele. A linha aparece onde ele vai entrar; em cima de um item ele vai para depois daquele bloco, nunca para dentro.
+    $: moveNoShow = (item: ProjectShowRef) => !projetoSoLeitura && !$editingProjectTemplate && !projeto?.sectionsLocked && andaNoShow(item)
+    let blocoLocal: { id: string; indice: number } | null = null
+    let entradaLocal: number | null = null
+    function iniciarArrastoLocal(e: DragEvent, item: ProjectShowRef, indice: number) {
+        e.stopPropagation()
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move"
+        selected.set({ id: "bloco_sirvo" as any, data: [] })
+        blocoLocal = { id: item.id, indice }
+    }
+    /** a posição do bloco arrastado, se o arrasto ainda é o dele e o roteiro não mudou embaixo da mão */
+    function indiceDoArrastado(): number | null {
+        if (!blocoLocal || ($selected as any)?.id !== "bloco_sirvo") return null
+        return itens[blocoLocal.indice]?.id === blocoLocal.id ? blocoLocal.indice : null
+    }
+    function entradaDoArrasto(e: DragEvent): number | null {
+        const de = indiceDoArrastado()
+        if (de === null) return null
+        const t = e.target as Element | null
+        if (t?.closest?.("[data-acao=novo-bloco]")) return destinoDoBloco(itens, de, null)
+        // o cabeçalho ou a linha sob o ponteiro (a área de soltar fica ao lado do botão, dentro do mesmo envoltório)
+        const el = t?.closest?.("[data-indice]") || t?.closest?.(".selectElem")?.querySelector("[data-indice]")
+        const sobre = Number(el?.getAttribute("data-indice") ?? NaN)
+        if (!el || !Number.isInteger(sobre)) return null
+        const caixa = el.getBoundingClientRect()
+        return destinoDoBloco(itens, de, sobre, e.clientY >= caixa.top + caixa.height / 2)
+    }
+    function soltarLocal(e: DragEvent) {
+        e.preventDefault()
+        e.stopPropagation()
+        const de = indiceDoArrastado()
+        const pos = entradaDoArrasto(e)
+        fimDoArrasto()
+        if (de === null) newToast("O roteiro mudou. Arraste o bloco de novo.")
+        else if (pos !== null && projetoId) history({ id: "UPDATE", newData: { key: "shows", data: porBlocoEm(itens, de, pos) }, oldData: { id: projetoId }, location: { page: "show", id: "project_key" } })
+    }
+    const marcaLocal = (b: Bloco, entrada: number | null) => (entrada === null ? "" : entrada === b.cabecalho?.index ? "antes" : entrada === itens.length && fimDoBloco(b) === entrada ? "depois" : "")
+
     function fimDoArrasto() {
         arrastandoBloco.set(null)
         alvoDoArrasto = null
+        blocoLocal = null
+        entradaLocal = null
     }
     /**
      * Revisão G2: o bloco arrastado, SÓ se o arrasto ainda é o do cabeçalho (o `selected` "bloco_sirvo" que o iniciarArrasto pôs). Um arrasto
@@ -253,6 +295,20 @@
     }
     onDestroy(fimDoArrasto)
     /** em captura, no envoltório da lista: enquanto um bloco é arrastado, nada embaixo recebe o arrasto */
+    function sobreNaLista(e: DragEvent) {
+        if (!blocoLocal) {
+            sobreNoArrasto(e)
+            return
+        }
+        e.preventDefault()
+        e.stopPropagation()
+        entradaLocal = entradaDoArrasto(e)
+        if (e.dataTransfer) e.dataTransfer.dropEffect = entradaLocal === null ? "none" : "move"
+    }
+    function soltarNaLista(e: DragEvent) {
+        if (blocoLocal) soltarLocal(e)
+        else soltarNoArrasto(e)
+    }
     function sobreNoArrasto(e: DragEvent) {
         if (!blocoArrastado()) return
         e.preventDefault()
@@ -383,7 +439,7 @@
 {#if projetoId && projeto}
     <div class="lista" data-acao="lista-roteiro">
         <SirvoProjetoFaixa />
-        <div class="areaRoteiro {menuDoVazio}" class:arrastandoBloco={!!$arrastandoBloco} class:temAcima class:temAbaixo bind:this={area} on:scroll|capture={medirBordas} data-acao="area-roteiro" data-menu-titulo="Roteiro" on:dragenter|capture={sobreNoArrasto} on:dragover|capture={sobreNoArrasto} on:drop|capture={soltarNoArrasto}>
+        <div class="areaRoteiro {menuDoVazio}" class:arrastandoBloco={!!$arrastandoBloco || !!blocoLocal} class:temAcima class:temAbaixo bind:this={area} on:scroll|capture={medirBordas} data-acao="area-roteiro" data-menu-titulo="Roteiro" on:dragenter|capture={sobreNaLista} on:dragover|capture={sobreNaLista} on:drop|capture={soltarNaLista}>
             <Autoscroll timeout={150}>
                 <DropArea id="project" selectChildren hoverTimeout={150} file let:fileOver>
                     <!-- o item que era o primeiro da lista volta na posicao 0: a linha dele fica no topo -->
@@ -402,7 +458,7 @@
                             {#if idSirvo && idSirvo === roteiroVivo}
                                 <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver}>
                                     <!-- leva J (B6): o bloco no ar tem o menu do cabeçalho do Sirvo (nunca o do espaço vazio) -->
-                                    <div class="vivoAlvo {projetoSoLeitura ? 'context #project_leitura_section' : 'context #project_section_sirvo'} {ladoDoAlvo(idSirvo, alvoDoArrasto)}" data-indice={cab.index} data-id={cab.item.id} data-bloco-sirvo={idSirvo} data-menu-titulo={nomeBloco(b) || "Bloco"}>
+                                    <div class="vivoAlvo {projetoSoLeitura ? 'context #project_leitura_section' : 'context #project_section_sirvo'} {ladoDoAlvo(idSirvo, alvoDoArrasto)} {marcaLocal(b, entradaLocal)}" data-indice={cab.index} data-id={cab.item.id} data-bloco-sirvo={idSirvo} data-menu-titulo={nomeBloco(b) || "Bloco"}>
                                         <AliancaBlocoVivo blocoId={idSirvo} nome={nomeBloco(b)} />
                                     </div>
                                 </AliancaSolteNoBloco>
@@ -410,7 +466,7 @@
                                 <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver}>
                                     <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={false} selectable={false}>
                                         <button
-                                            class="bloco {menuDoCabecalho(cab.item, !!projetoSoLeitura)} {ladoDoAlvo(idSirvo, alvoDoArrasto)}"
+                                            class="bloco {menuDoCabecalho(cab.item, !!projetoSoLeitura)} {ladoDoAlvo(idSirvo, alvoDoArrasto)} {marcaLocal(b, entradaLocal)}"
                                             class:pedindo={!!idSirvo && $pedidoMover?.blocoId === idSirvo}
                                             data-indice={cab.index}
                                             data-id={cab.item.id}
@@ -431,8 +487,8 @@
                                 {@const papel = papelDoItem(cab.item)}
                                 <!-- revisão B2: lápide e rodapé não recebem (sem alvo; o soltar ali é recusado em soltouNoVazio) -->
                                 <AliancaSolteNoBloco item={cab.item} cabecalho={cab.index} {fileOver} noFim={fimDoBloco(b)} semAlvo={papel === "lapide" || papel === "rodape"}>
-                                    <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={true} selectable={true}>
-                                        <button class="bloco {menuDoCabecalho(cab.item, !!projetoSoLeitura)}" data-papel={papel || undefined} data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
+                                    <SelectElem id="show" data={{ ...cab.item, index: cab.index }} {fileOver} borders="edges" trigger="column" draggable={!!$editingProjectTemplate} selectable={true}>
+                                        <button class="bloco {menuDoCabecalho(cab.item, !!projetoSoLeitura)} {marcaLocal(b, entradaLocal)}" draggable={moveNoShow(cab.item)} on:dragstart={(e) => moveNoShow(cab.item) && iniciarArrastoLocal(e, cab.item, cab.index)} on:dragend={fimDoArrasto} data-papel={papel || undefined} data-indice={cab.index} data-id={cab.item.id} data-menu-titulo={nomeBloco(b) || "Bloco"} tabindex="-1" on:click={(e) => abrir(cab.item, cab.index, e)}>
                                             <span>{nomeBloco(b) || "(sem nome)"}</span>{#if soNoShow(cab.item, ligado)}<span class="soShow" data-acao="so-no-show" data-title="Bloco só deste computador: não vai para o Sirvo.">só no Show</span>{/if}<span class="tempo">{duracaoDoBloco(b)}</span>
                                         </button>
                                     </SelectElem>

@@ -99,11 +99,11 @@ describe("reconciliar: mover", () => {
         expect(r.itens[2]).toBe(fim)
     })
 
-    it("secao do operador entre dois blocos anda com o bloco de cima", () => {
+    it("leva 45: bloco do operador entre dois blocos do Sirvo continua entre eles quando os dois trocam", () => {
         const itens = montado("a", "b")
         itens.splice(1, 0, secao("minha"), musica("m1"))
         const r = reconciliar(itens, roteiro("b", "a"))
-        expect(desenho(r.itens)).toEqual(["[b]", "[a]", "{minha}", "m1", "[fim]"])
+        expect(desenho(r.itens)).toEqual(["[b]", "{minha}", "m1", "[a]", "[fim]"])
     })
 })
 
@@ -469,5 +469,59 @@ describe("resumirPendencia (a faixa diz o que mudou)", () => {
 
     it("nada mudou: texto vazio", () => {
         expect(textoDaPendencia(resumirPendencia(montado("a", "b"), roteiro("a", "b")))).toBe("")
+    })
+})
+
+describe("leva 45: o bloco criado a mao guarda o lugar", () => {
+    const com = (ids: string[], pos: number, ...extra: ProjectShowRef[]) => {
+        const itens = montado(...ids)
+        itens.splice(pos, 0, ...extra)
+        return itens
+    }
+    const minha = () => [secao("minha"), musica("m1")]
+    it("antes do primeiro: fica no comeco, com qualquer mudanca do Sirvo", () => {
+        expect(desenho(reconciliar(com(["a", "b", "c"], 0, ...minha()), roteiro("c", "a", "b")).itens)).toEqual(["{minha}", "m1", "[c]", "[a]", "[b]", "[fim]"])
+        expect(desenho(reconciliar(com(["b"], 0, ...minha()), roteiro("a", "b")).itens)).toEqual(["{minha}", "m1", "[a]", "[b]", "[fim]"])
+    })
+    it("o ultimo continua o ultimo", () => {
+        expect(desenho(reconciliar(com(["a", "b", "c"], 3, ...minha()), roteiro("c", "a", "b")).itens)).toEqual(["[c]", "[a]", "[b]", "{minha}", "m1", "[fim]"])
+    })
+    it("o bloco de cima foi para longe: fica junto do de baixo", () => {
+        expect(desenho(reconciliar(com(["a", "b", "c"], 1, ...minha()), roteiro("b", "c", "a")).itens)).toEqual(["{minha}", "m1", "[b]", "[c]", "[a]", "[fim]"])
+    })
+    it("o bloco de cima, vazio, foi apagado no Sirvo: ele some e o do operador fica (nao vira lapide)", () => {
+        expect(desenho(reconciliar(com(["a", "b", "c"], 2, ...minha()), roteiro("a", "c")).itens)).toEqual(["[a]", "{minha}", "m1", "[c]", "[fim]"])
+    })
+    it("a lapide desce na reorganizacao e o bloco do operador nao vai com ela", () => {
+        const itens = com(["a", "b", "c", "d"], 2, musica("m0"), ...minha())
+        expect(desenho(reconciliar(itens, roteiro("a", "d", "c")).itens)).toEqual(["[a]", "{minha}", "m1", "[d]", "[c]", "[fim]", "[x:b]", "m0"])
+    })
+    it("musica nova do Sirvo entra no bloco dela, nao no do operador", () => {
+        const itens = com(["a", "b"], 1, ...minha())
+        const blocos = [bloco("a", 0, { musicas: [{ id: "rm1", titulo: "Nova", show_id: "s1" } as any] }), bloco("b", 1)]
+        const r = reconciliar(itens, blocos, { musicas: { ligacoes: {}, existe: () => true, rascunho: () => false, nomeDe: () => "Nova", shows: { s1: { name: "Nova" } } } as any })
+        const d = desenho(r.itens)
+        expect(d.indexOf("{minha}")).toBe(2)
+        expect(d.slice(2)).toEqual(["{minha}", "m1", "[b]", "[fim]"])
+    })
+    it("musica do Sirvo que o operador pos no bloco dele fica la e nao entra de novo", () => {
+        const daRm = { ...musica("s1"), data: { sirvoMusica: "rm1" } } as ProjectShowRef
+        const itens = com(["a", "b"], 1, secao("minha"), daRm)
+        const blocos = [bloco("a", 0, { musicas: [{ id: "rm1", titulo: "Nova", show_id: "s1" } as any] }), bloco("b", 1)]
+        const r = reconciliar(itens, blocos, { musicas: { ligacoes: {}, existe: () => true, rascunho: () => false, nomeDe: () => "Nova", shows: { s1: { name: "Nova" } } } as any })
+        expect(desenho(r.itens).filter((x) => !x.startsWith("[")).length).toBe(2)
+        expect(resumirPendencia(r.itens, blocos).musicas).toBeUndefined()
+    })
+    it("rodar de novo nao muda nada, em toda ordem de 4 blocos e toda posicao", () => {
+        const perm = (l: string[]): string[][] => (l.length < 2 ? [l] : l.flatMap((x, i) => perm([...l.slice(0, i), ...l.slice(i + 1)]).map((r) => [x, ...r])))
+        for (const ordem of perm(["a", "b", "c", "d"]))
+            for (let p = 0; p <= 4; p++) {
+                const r = reconciliar(com(["a", "b", "c", "d"], p, ...minha()), roteiro(...ordem))
+                const d = desenho(r.itens)
+                expect(d[d.indexOf("{minha}") + 1]).toBe("m1")
+                expect(d.length).toBe(7)
+                expect(d[6]).toBe("[fim]")
+                expect(reconciliar(r.itens, roteiro(...ordem)).mudouEstrutura).toBe(false)
+            }
     })
 })

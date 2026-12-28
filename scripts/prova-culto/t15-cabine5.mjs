@@ -129,7 +129,7 @@ const c14 = await j.ev(`
   return {r, existe}`)
 ok("C14 com Configuracoes aberta apagarCategoria recusa", c14.r === false && c14.existe, JSON.stringify(c14))
 
-// ---------------------------------------------------------------- C15-C16 (leva 33): nada destrutivo no Mostrar; o que esta no ar sai do lote
+// ---------------------------------------------------------------- C15-C16: Tirar/Apagar tambem no Mostrar (leva 45), com pergunta; o que esta no ar sai do lote
 const v1 = await j.ev(`return Object.keys(get(S.media)).find(k=>/v1\.mp4$/i.test(k)) || (Object.values(get(S.mediaFolders))[0].path+"/v1.mp4")`)
 const f1c = mig?.f1 || (await j.ev(`return Object.keys(get(S.media)).find(k=>/f1\.png$/i.test(k)) || ""`))
 const c15menu = await j.ev(`
@@ -152,12 +152,16 @@ const c15 = await j.ev(`
   const I=await import(U("components/context/aliancaMenusItens")); const f1=${JSON.stringify(f1c)}
   const antes=JSON.stringify(get(S.media)[f1]?.tags||[])
   I.acaoDoMenuAlianca({ id:"alianca_tirar_bib", menu:{}, contextElem:null, sel:{ id:"media", data:[{ path:f1 }] } }); await esp(400)
+  const perguntou=get(S.activePopup)
   const depois=JSON.stringify(get(S.media)[f1]?.tags||[])
-  const B=await import(U("utils/aliancaBibliotecaMidia")); const t0=performance.now(); const n=await B.apagarDoComputador([f1]); const ms=performance.now()-t0
-  return {vis, antes, depois, n, ms:Math.round(ms), toasts:await (async()=>{ const A=await import(U("utils/aliancaAvisos")); await esp(200); return get(A.historicoDeAvisos).slice(0, 6).map(a=>a.texto) })()}`)
-ok("C15 no Mostrar o menu do cartao nao mostra Tirar/Apagar", !!c15.vis && c15.vis.length > 0 && !c15.vis.some((t) => /Tirar da biblioteca|Apagar do computador/.test(t)), JSON.stringify(c15.vis))
-ok("C15 no Mostrar a acao Tirar da biblioteca nao muda as tags", c15.antes === c15.depois, c15.antes + " -> " + c15.depois)
-ok("C15 no Mostrar apagarDoComputador devolve 0 sem IPC (sem caixa)", c15.n === 0 && c15.ms < 1000 && c15.toasts.some((t) => /Em Mostrar a biblioteca não muda/.test(t)), JSON.stringify(c15))
+  S.activePopup.set(null); await esp(300)
+  return {vis, antes, depois, perguntou}`)
+ok(
+    "C15 (leva 45) no Mostrar o menu do cartao tem Tirar, Apagar e Mostrar local do arquivo",
+    ["Tirar da biblioteca", "Apagar do computador", "Mostrar local do arquivo"].every((n) => (c15.vis || []).some((t) => t.includes(n))),
+    JSON.stringify(c15.vis)
+)
+ok("C15 (leva 45) no Mostrar o Tirar pergunta antes e, sem resposta, nada muda", !!c15.perguntou && c15.antes === c15.depois, JSON.stringify(c15))
 const c16 = await j.ev(`
   MODO("preparar"); await esp(400)
   const out=Object.keys(get(S.outputs)).find(id=>!get(S.outputs)[id].stageOutput) || Object.keys(get(S.outputs))[0]

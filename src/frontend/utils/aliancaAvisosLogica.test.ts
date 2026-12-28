@@ -169,3 +169,15 @@ describe("acao na linha (G1)", () => {
         expect(l[0].acao).toBeUndefined()
     })
 })
+
+it("leva 45: letra nao achada na internet: diz o que foi, neutro (some sozinho)", () => {
+    expect(
+        textoDaMensagem(
+            "empty.search",
+            () => "Sem correspondência",
+            () => true
+        )
+    ).toEqual({ texto: "Nenhuma letra encontrada na internet. Confira o nome ou tente de novo", nivel: "info" })
+    expect(nivelDaMensagem("empty.search")).toBe("info")
+    expect(nivelDaMensagem("empty.shows")).toBe("aviso")
+})
