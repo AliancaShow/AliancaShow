@@ -62,10 +62,32 @@ function vistaDeEditarParaFechar(): "dividir" | "lista" | null {
     return null
 }
 
+/** dentro da janela, uma lista aberta, o seletor de cor ou um <select> aberto: o Esc fecha so isso, a janela fica */
+const CAMADA_NA_JANELA = '.popup [aria-expanded="true"], .popup .picker:not(.alwaysVisible) > .pickerContent, .popup select:open'
+
+/**
+ * Leva 48 (Andre, 28/dez): janela aberta com o cursor num campo pedia 3 Esc (um soltava o cursor, o seguinte caia na espera de 700 ms, o terceiro
+ * fechava). Agora o cursor sai aqui, antes do atalho (shortcuts.ts), e o mesmo Esc fecha a janela. Soltar o cursor grava o campo, como antes.
+ * A espera existe para proteger o telao, e com janela aberta o Esc nao chega a ele: por isso so vale DEPOIS que a janela fechou, e sempre inteira.
+ */
+function escNaJanela(agora: number): void {
+    esc.fechou(agora, true)
+    dicaDoEsc()
+    const foco = document.activeElement as HTMLElement | null
+    if (get(quickSearchActive) || get(contextActive) || get(topContextActive)) return
+    if (document.querySelector(CAMADA_NA_JANELA)) {
+        // o seletor de cor some da tela ao fechar e levava o foco junto: o atalho achava que nao havia campo e fechava a janela no mesmo Esc
+        foco?.closest?.<HTMLElement>('[id^="picker_"]')?.focus()
+        return
+    }
+    if (foco && foco !== document.body) foco.blur?.()
+}
+
 function aoEsc(e: KeyboardEvent) {
     try {
         if (e.key !== "Escape") return
         const agora = performance.now()
+        if (get(activePopup) && !escEngolidoPorRepeticao(e)) return escNaJanela(agora)
         if (escEngolidoPorRepeticao(e) || esc.segura(agora)) {
             // dentro da espera (ou tecla segurada): o Esc nao faz NADA (nem limpa o telao, nem fecha outra coisa)
             e.preventDefault()

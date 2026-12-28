@@ -110,3 +110,46 @@ describe("Esc que desseleciona caixa arma os 700 ms (achado 5)", () => {
         expect(esc()).toBe(true)
     })
 })
+
+describe("Esc com janela aberta: um toque fecha, mesmo com o cursor num campo (leva 48)", () => {
+    const doc = (globalThis as any).document
+    const focar = () => {
+        const campo = { tagName: "INPUT", blur: vi.fn(() => (doc.activeElement = doc.body)) }
+        doc.activeElement = campo
+        return campo
+    }
+    beforeEach(() => activePopup.set("rename" as any))
+    afterEach(() => {
+        doc.activeElement = doc.body
+        doc.querySelector = consulta
+    })
+    const consulta = doc.querySelector
+
+    it("solta o cursor e deixa o MESMO Esc seguir para o atalho que fecha a janela", () => {
+        const campo = focar()
+        expect(esc()).toBe(true)
+        expect(campo.blur).toHaveBeenCalledOnce()
+    })
+    it("com uma lista aberta na janela, o Esc e da lista; o seguinte ja fecha, sem espera", () => {
+        const campo = focar()
+        doc.querySelector = (sel: string) => (sel.includes("aria-expanded") ? {} : null)
+        expect(esc()).toBe(true)
+        expect(campo.blur).not.toHaveBeenCalled()
+        doc.querySelector = consulta
+        passar(100)
+        expect(esc()).toBe(true)
+        expect(campo.blur).toHaveBeenCalledOnce()
+    })
+    it("fechada a janela, o Esc seguinte espera os 700 ms inteiros (nao limpa o telao)", () => {
+        doc.querySelector = (sel: string) => (sel.includes("aria-expanded") ? {} : null)
+        esc()
+        doc.querySelector = consulta
+        passar(750)
+        esc()
+        activePopup.set(null)
+        passar(600)
+        expect(esc()).toBe(false)
+        passar(200)
+        expect(esc()).toBe(true)
+    })
+})
