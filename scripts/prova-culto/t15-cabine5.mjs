@@ -71,6 +71,8 @@ ok("C2 f1 entrou na biblioteca, na categoria", !!mig?.tagsF1?.includes("alianca:
 ok("C3 nenhuma pasta do disco na arvore", (await j.ev(`return document.querySelectorAll('[class*="#category_media_button"]').length`)) === 0)
 ok("C4 (26/nov) 'importar mídia' saiu da arvore: mora no ＋ do cabecalho", (await j.ev(`return ![...document.querySelectorAll('[data-acao="arvore-add"]')].some(b=>/importar m/.test(b.textContent))`)) === true)
 // tirar da biblioteca e Ctrl+Z
+// 28/dez: a migracao confere 3 s depois se gravou; tirar f1 NESSE instante parece "gravacao perdida" e a categoria perde a marca do disco (C11/C12 falhavam)
+await esperar(3500)
 const tirar = await j.ev(`
   MODO("preparar"); await esp(500)
   const B=await import(U("utils/aliancaBibliotecaMidia")); const H=await import(U("components/helpers/history"))
