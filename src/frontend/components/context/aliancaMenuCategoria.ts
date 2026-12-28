@@ -8,16 +8,26 @@ import { activeRename, mediaTags, outputs } from "../../stores"
 import { newToast } from "../../utils/common"
 import { confirmCustom } from "../../utils/popup"
 import { getAccess } from "../../utils/profile"
-import { tela } from "../../utils/aliancaTela"
 import { falhaAlta } from "../../utils/aliancaFalha"
 import { apagarCategoria } from "../../utils/aliancaBibliotecaMidia"
 import { membros, mudarComportamento, quantasComAjuste, voltarTodasPraPasta } from "../../utils/aliancaPastasMidia"
 import { idDaAba } from "../../utils/aliancaPastasMidiaLogica"
-import { resumoDaPasta, rotuloDosAjustes, textoDaCamadaComMidias, textoDeApagarCategoria, textoDeCategoriaApagada, textoDoToastDeComportamento, textoDosAjustesTirados, type CampoDaCategoria } from "../../utils/aliancaMenuCategoriaLogica"
+import { resumoDaPasta, rotuloDosAjustes, textoDaCamadaComMidias, textoDeApagarCategoria, textoDeCategoriaApagada, textoDeMudarCategoria, textoDeTirarAjustes, textoDoToastDeComportamento, textoDosAjustesTirados, type CampoDaCategoria } from "../../utils/aliancaMenuCategoriaLogica"
 import { findMatchingOut } from "../helpers/output"
 import type { ContextMenuItem } from "./contextMenus"
 
 const PREFIXO = "alianca_cat_"
+const SO_VER = "Este perfil só pode ver a biblioteca"
+
+// o popup de confirmar desenha o texto como HTML: o nome digitado pelo operador vai escapado
+const semHtml = (nome: string) => nome.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+
+/** leva 46 (André, 27/dez: "um botao de confirmacao [...] ao inves de simplesmente impedir"): o que muda muitas midias de uma vez pergunta antes */
+function perguntar(texto: string, fazer: () => void) {
+    confirmCustom(texto)
+        .then((sim) => sim && fazer())
+        .catch((erro) => falhaAlta("menu-categoria", erro))
+}
 
 /** a categoria (id da etiqueta) do elemento: o cabeçalho da pasta aberta (`data-categoria`) ou a linha da árvore (`data-aba`); só se ela existe */
 export function categoriaDoElemento(el: Element | null): string | null {
@@ -32,8 +42,8 @@ const pastaDe = (alvo: () => Element | null): AliancaPasta | null => {
     return id ? (get(mediaTags)[id]?.aliancaPasta as AliancaPasta) : null
 }
 
-/** no Mostrar e no perfil só-leitura a categoria não muda */
-const soVer = () => get(tela) === "mostrar" || getAccess("media").global === "read"
+/** no perfil só-leitura a categoria não muda (leva 46, André 27/dez: no Mostrar muda, com pergunta antes) */
+const soVer = () => getAccess("media").global === "read"
 
 /** os itens do menu (os de submenu usam `items` com ids fixos). Os getters leem a categoria do último botão direito (`alvo`) */
 export function criarItensDaCategoria(alvo: () => Element | null): { [id: string]: ContextMenuItem } {
@@ -63,7 +73,7 @@ export function criarItensDaCategoria(alvo: () => Element | null): { [id: string
         icon: "info",
         translate: false,
         get label() {
-            return (resumoDaPasta(pastaDe(alvo)) || "categoria") + " · muda no Editar, em Biblioteca"
+            return (resumoDaPasta(pastaDe(alvo)) || "categoria") + " · só para ver"
         }
     }
 
@@ -95,7 +105,14 @@ function temNoAr(id: string): boolean {
 }
 
 function mudar(id: string, campo: CampoDaCategoria, parcial: Partial<AliancaPasta>, valor: string | boolean | undefined) {
+    const quantas = (get(membros)[id] || []).length
+    if (!quantas) return aplicar(id, campo, parcial, valor)
+    perguntar(textoDeMudarCategoria(semHtml(get(mediaTags)[id]?.name || ""), campo, valor, quantas, temNoAr(id)), () => aplicar(id, campo, parcial, valor))
+}
+
+function aplicar(id: string, campo: CampoDaCategoria, parcial: Partial<AliancaPasta>, valor: string | boolean | undefined) {
     const tag = get(mediaTags)[id]
+    if (!tag?.aliancaPasta) return void newToast("A categoria não existe mais. Abra o menu de novo.")
     mudarComportamento(id, parcial)
     const noAr = temNoAr(id)
     const total = (get(membros)[id] || []).length
@@ -114,7 +131,7 @@ export function acaoDaCategoria(chamada: Chamada): boolean {
     try {
         const id = categoriaDoElemento(chamada.contextElem)
         if (!id) return (newToast("A categoria não existe mais. Abra o menu de novo."), true)
-        if (soVer()) return (newToast("As propriedades da categoria mudam no Editar, em Biblioteca"), true)
+        if (soVer()) return (newToast(SO_VER), true)
         const tag: any = get(mediaTags)[id]
         const pasta: AliancaPasta = tag.aliancaPasta
         const resto = item.slice(PREFIXO.length)
@@ -134,18 +151,17 @@ export function acaoDaCategoria(chamada: Chamada): boolean {
         else if (resto === "voltar") {
             const n = quantasComAjuste(id)
             if (!n) return (newToast("Nenhuma mídia desta categoria tem ajuste próprio"), true)
-            voltarTodasPraPasta(id)
-            newToast(textoDosAjustesTirados(n))
+            perguntar(textoDeTirarAjustes(semHtml(tag.name || ""), n), () => {
+                voltarTodasPraPasta(id)
+                newToast(textoDosAjustesTirados(n))
+            })
         } else if (resto === "apagar") {
             const nome = tag.name || ""
             const n = (get(membros)[id] || []).length
-            // o popup de confirmar desenha o texto como HTML: o nome digitado pelo operador vai escapado
-            confirmCustom(textoDeApagarCategoria(nome.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), n))
-                .then((sim) => {
-                    if (sim && apagarCategoria(id)) newToast(textoDeCategoriaApagada(nome, n))
-                })
-                .catch((erro) => falhaAlta("menu-categoria", erro))
-        } else if (resto === "info") newToast("As propriedades da categoria mudam no Editar, em Biblioteca")
+            perguntar(textoDeApagarCategoria(semHtml(nome), n), () => {
+                if (apagarCategoria(id)) newToast(textoDeCategoriaApagada(nome, n))
+            })
+        } else if (resto === "info") newToast(SO_VER)
         else falhaAlta("menu-categoria", `item sem acao: ${item}`)
     } catch (erro) {
         falhaAlta("menu-categoria", erro)

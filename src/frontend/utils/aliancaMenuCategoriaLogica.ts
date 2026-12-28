@@ -45,6 +45,19 @@ export function textoDoToastDeComportamento(nome: string, campo: CampoDaCategori
     return `Categoria "${nome}": ${v}. Ctrl+Z desfaz` + (noAr ? " · vale na próxima vez que tocar" : "")
 }
 
+/** leva 46: a pergunta antes de mudar o jeito da categoria inteira (o nome ja vem escapado) */
+export function textoDeMudarCategoria(nome: string, campo: CampoDaCategoria, valor: string | boolean | undefined, n: number, noAr: boolean): string {
+    const v = VALOR[campo]?.[String(valor ?? "")] ?? String(valor ?? "")
+    const slides = campo === "camada" ? ", inclusive as que são fundo de slide em shows" : ""
+    const ar = noAr ? " O que está no ar agora não muda." : ""
+    return `Mudar a categoria "${nome}" inteira?<br><br>Passa a ser: ${v}.<br>Vale para ${n === 1 ? "a mídia" : `as ${n} mídias`} dela${slides}.${ar}<br><br>Ctrl+Z desfaz.`
+}
+
+/** leva 46: a pergunta antes de tirar os ajustes proprios */
+export function textoDeTirarAjustes(nome: string, n: number): string {
+    return `Tirar o ajuste próprio de ${midias(n)} da categoria "${nome}"?<br><br>${n === 1 ? "Ela volta" : "Elas voltam"} a seguir a categoria. Ctrl+Z desfaz.`
+}
+
 /** a camada mudou numa categoria com mídias: avisa que vale também para os fundos de slide em shows */
 export function textoDaCamadaComMidias(n: number, noAr: boolean): string {
     return `${n} ${n === 1 ? "mídia muda" : "mídias mudam"} de camada, inclusive as que são fundo de slide em shows` + (noAr ? " · vale na próxima vez que tocar" : "") + " · Ctrl+Z desfaz"

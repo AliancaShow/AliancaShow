@@ -15,7 +15,9 @@
     import { membros, pastaParaConfigurar } from "../../../utils/aliancaPastasMidiaEstado"
     import { PASTA_RAIZ, PASTA_SIRVO, ehAbaDePasta, idDaAba, pastaDaMidia } from "../../../utils/aliancaPastasMidiaLogica"
     import { caminhosDaRaiz } from "../../../utils/aliancaBibliotecaMidiaLogica"
-    import { importarSoltos } from "../../../utils/aliancaBibliotecaMidia"
+    import { arquivosDaCategoria, ignorarNovos, lerPastaDaCategoria, novosDaCategoria } from "../../../utils/aliancaAcervo"
+    import { textoDosNovos } from "../../../utils/aliancaAcervoLogica"
+    import { arquivosDaPasta, importarCaminhos, importarSoltos } from "../../../utils/aliancaBibliotecaMidia"
     import Icon from "../../helpers/Icon.svelte"
     import T from "../../helpers/T.svelte"
     import { clone, keysToID, sortFilenames } from "../../helpers/array"
@@ -82,9 +84,13 @@
     // cabine 27/nov: o resumo diz tambem o ajuste na tela (quando a categoria pede um)
     $: resumoDaPasta = resumoDe(tagDaPasta?.aliancaPasta)
     let audiosDaPasta: { path: string; name: string }[] = []
+    // leva 46: o que apareceu na pasta do OneDrive depois que a categoria nasceu (a pasta e lida uma vez, ao abrir a categoria)
+    $: categoriaAberta = ehCategoria ? pastaId : null
+    $: lerPastaDaCategoria(categoriaAberta, (pasta) => arquivosDaPasta(pasta, true))
+    $: novos = novosDaCategoria($arquivosDaCategoria, categoriaAberta, $media, $mediaTags, $special)
     // leva 33: o painel ⚙ saiu. O ⚙ e o resumo abrem o MESMO menu do botao direito, ancorado neles (stopPropagation: o clique nao fecha o menu)
     const readOnlyMidia = getAccess("media").global === "read"
-    $: soVer = $tela === "mostrar" || readOnlyMidia
+    const soVer = readOnlyMidia
     $: ehCategoria = ehPastaView && active !== PASTA_RAIZ && active !== PASTA_SIRVO && !!pastaId && !!tagDaPasta?.aliancaPasta
     function abrirMenuDaCategoria(e: MouseEvent) {
         e.stopPropagation()
@@ -699,13 +705,21 @@
             <!-- cabine 27/nov: clicar no resumo abre as propriedades (leva 33: o menu do botao direito da categoria) -->
             <button type="button" class="pastaResumo clicavel" data-acao="pasta-resumo" title="Propriedades da categoria" on:click={abrirMenuDaCategoria}>{resumoDaPasta}</button>
         {:else}
-            <span class="pastaResumo" title={active === PASTA_SIRVO ? "" : "As propriedades da categoria mudam no Editar, em Biblioteca"}>{active === PASTA_SIRVO ? "só para ver" : resumoDaPasta}</span>
+            <span class="pastaResumo" title={active === PASTA_SIRVO ? "" : "Este perfil só pode ver a biblioteca"}>{active === PASTA_SIRVO ? "só para ver" : resumoDaPasta}</span>
         {/if}
         {#if !soVer && ehCategoria}
             <button type="button" class="pastaGear" data-pasta-gear title="Propriedades da categoria" on:click={abrirMenuDaCategoria}>
                 <Icon id="settings" size={1.1} white />
             </button>
         {/if}
+    </div>
+{/if}
+
+{#if novos.length && !readOnlyMidia}
+    <div class="novosNaPasta" data-acao="novos-na-pasta">
+        <span class="novosTexto" title={novos.map((c) => getFileName(c)).join("\n")}>{textoDosNovos(novos.length)}</span>
+        <button type="button" class="novosBotao" data-acao="novos-trazer" on:click={() => importarCaminhos(novos, pastaId)}>Trazer</button>
+        <button type="button" class="novosBotao" data-acao="novos-dispensar" title="Não avisar mais sobre esses arquivos. Eles continuam na pasta" on:click={() => ignorarNovos(novos)}>Dispensar</button>
     </div>
 {/if}
 
@@ -923,6 +937,34 @@
         border-radius: var(--luz-raio-campo);
         outline: none;
     }
+    /* leva 46: os arquivos novos da pasta do OneDrive */
+    .novosNaPasta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        font-size: 0.9em;
+        border-bottom: 1px solid var(--luz-borda-forte);
+    }
+    .novosTexto {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .novosBotao {
+        padding: 3px 10px;
+        font: inherit;
+        color: var(--luz-texto);
+        background: var(--luz-campo);
+        border: 1px solid var(--luz-borda-forte);
+        border-radius: var(--luz-raio-campo);
+        cursor: pointer;
+    }
+    .novosBotao:hover {
+        border-color: var(--luz-texto);
+    }
     .erroDaPasta {
         text-align: center;
         color: var(--luz-vermelho-claro);
@@ -947,6 +989,7 @@
     }
     .pastaGear {
         margin-inline-start: auto;
+        color: var(--text);
         padding: 4px 6px;
         border-radius: 6px;
         border: 1px solid transparent;

@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const chamadas = vi.hoisted(() => ({ toasts: [] as string[], acesso: {} as any }))
+const chamadas = vi.hoisted(() => ({ toasts: [] as string[], acesso: {} as any, membros: {} as any, perguntas: [] as string[], sim: true }))
 vi.mock("../../utils/common", () => ({ newToast: (t: string) => chamadas.toasts.push(t) }))
 vi.mock("../../utils/profile", () => ({ getAccess: () => chamadas.acesso }))
 vi.mock("../../utils/aliancaBibliotecaMidia", () => ({ apagarCategoria: () => true }))
 vi.mock("../helpers/output", () => ({ findMatchingOut: () => null }))
-vi.mock("../../utils/popup", () => ({ confirmCustom: async () => false }))
+vi.mock("../../utils/popup", () => ({ confirmCustom: async (t: string) => (chamadas.perguntas.push(t), chamadas.sim) }))
 vi.mock("../../utils/aliancaFalha", () => ({ falhaAlta: () => {} }))
 vi.mock("../../utils/aliancaPastasMidia", async () => {
     const { mediaTags } = await import("../../stores")
     const { derived } = await import("svelte/store")
     return {
-        membros: derived(mediaTags, () => ({}) as { [id: string]: string[] }),
+        membros: derived(mediaTags, () => chamadas.membros as { [id: string]: string[] }),
         mudarComportamento: (id: string, parcial: any) => mediaTags.update((t: any) => ({ ...t, [id]: { ...t[id], aliancaPasta: { ...t[id].aliancaPasta, ...parcial } } })),
         quantasComAjuste: () => 0,
         voltarTodasPraPasta: () => {}
@@ -29,6 +29,9 @@ const el = (id: string) => ({ closest: (sel: string) => (sel === "[data-categori
 beforeEach(() => {
     chamadas.toasts.length = 0
     chamadas.acesso = {}
+    chamadas.membros = {}
+    chamadas.perguntas.length = 0
+    chamadas.sim = true
     mediaTags.set({ cat_x: { name: "Fundos", color: "", aliancaPasta: { fim: "repetir", camada: "fundo" } } } as any)
     trocarTela("edit", "botao-direito")
 })
@@ -57,7 +60,7 @@ describe("leva 33: menu da categoria (botao direito)", () => {
         const itens = criarItensDaCategoria(() => el("cat_x"))
         expect(itens.alianca_cat_voltar.label).toBe("Nenhuma mídia com ajuste próprio")
         expect(itens.alianca_cat_voltar.style).toContain("opacity")
-        expect(itens.alianca_cat_info.label).toBe("repete · fundo · muda no Editar, em Biblioteca")
+        expect(itens.alianca_cat_info.label).toBe("repete · fundo · só para ver")
     })
     it("acaoDaCategoria devolve false para item que nao e da categoria", () => {
         expect(acaoDaCategoria({ id: "alianca_roteiro", menu: {}, contextElem: el("cat_x"), sel: null })).toBe(false)
@@ -74,12 +77,29 @@ describe("leva 33: menu da categoria (botao direito)", () => {
         expect(JSON.stringify(get(mediaTags))).toBe(antes)
         expect(chamadas.toasts).toEqual([])
     })
-    it("no Mostrar o clique nao muda mediaTags (e avisa onde muda)", () => {
-        trocarTela("show", "botao-direito")
+    it.each(["show", "edit"] as const)("leva 46: com midias, na tela %s, pergunta antes; Nao deixa como esta, Sim muda", async (pagina) => {
+        trocarTela(pagina, "botao-direito")
+        chamadas.membros = { cat_x: ["a.mp4", "b.mp4"] }
+        chamadas.sim = false
         const antes = JSON.stringify(get(mediaTags))
-        expect(acaoDaCategoria({ id: "alianca_cat_fim_parar", menu: {}, contextElem: el("cat_x"), sel: null })).toBe(true)
+        const clicar = () => acaoDaCategoria({ id: "alianca_cat_fim_parar", menu: {}, contextElem: el("cat_x"), sel: null })
+        expect(clicar()).toBe(true)
+        await new Promise((r) => setTimeout(r))
+        expect(chamadas.perguntas[0]).toMatch(/para no último quadro.*as 2 mídias/)
         expect(JSON.stringify(get(mediaTags))).toBe(antes)
-        expect(chamadas.toasts).toContain("As propriedades da categoria mudam no Editar, em Biblioteca")
+        chamadas.sim = true
+        clicar()
+        await new Promise((r) => setTimeout(r))
+        expect((get(mediaTags) as any).cat_x.aliancaPasta.fim).toBe("parar")
+    })
+    it("leva 46: categoria sem midias muda sem perguntar; o nome vai escapado na pergunta", async () => {
+        mediaTags.update((t: any) => ({ ...t, cat_x: { ...t.cat_x, name: "<b>" } }))
+        acaoDaCategoria({ id: "alianca_cat_camada_frente", menu: {}, contextElem: el("cat_x"), sel: null })
+        expect(chamadas.perguntas).toEqual([])
+        chamadas.membros = { cat_x: ["a.mp4"] }
+        acaoDaCategoria({ id: "alianca_cat_camada_fundo", menu: {}, contextElem: el("cat_x"), sel: null })
+        await new Promise((r) => setTimeout(r))
+        expect(chamadas.perguntas[0]).toContain("&lt;b&gt;")
     })
     it("perfil so-leitura: tambem nao muda", () => {
         chamadas.acesso = { global: "read" }

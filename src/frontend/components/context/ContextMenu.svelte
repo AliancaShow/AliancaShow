@@ -156,15 +156,14 @@
         if (id === "remove_layers") return $contextData.layers
         if (id === "tag_filter") return $contextData.tags
         if (id === "media_tag_filter") return $contextData.media_tags
-        // AliancaShow F7: pastas de midia so no Preparar; "ao terminar" e "camada" so para video
-        if (id === "alianca_mover") return $tela !== "mostrar"
+        // AliancaShow F7: "ao terminar" e "camada" so para video (leva 46: mover e os ajustes da midia valem tambem no Mostrar)
         // cabine-5: tirar da biblioteca so no Preparar (no culto o botao direito nao mexe na biblioteca)
         if (id === "alianca_tirar_bib" || id === "alianca_apagar_pc") return $tela !== "mostrar"
         // Editar: "Mandar so para" so com duas telas ou mais (com uma, seria o mesmo que "Mandar pro ar")
         if (id === "alianca_so") return gancho("mostrarMandarSoNoMenu", () => false)()
         // cabine 27/nov: o "Ajuste na tela" do arquivo segue a mesma regra (no Mostrar e em foto o clique nao gravava nada e o check ficava em "Seguir a pasta")
-        if (id === "alianca_ajuste") return $tela !== "mostrar" && ["video", "image"].includes(getMediaType(getExtension($selected.data?.[0]?.path || $selected.data?.[0]?.id || "")))
-        if (id === "alianca_fim" || id === "alianca_camada") return $tela !== "mostrar" && getMediaType(getExtension($selected.data?.[0]?.path || $selected.data?.[0]?.id || "")) === "video"
+        if (id === "alianca_ajuste") return ["video", "image"].includes(getMediaType(getExtension($selected.data?.[0]?.path || $selected.data?.[0]?.id || "")))
+        if (id === "alianca_fim" || id === "alianca_camada") return getMediaType(getExtension($selected.data?.[0]?.path || $selected.data?.[0]?.id || "")) === "video"
         if (id === "player_tag_filter") return $contextData.player_tags
         if (id === "action_tag_filter") return $contextData.action_tags
         if (id === "variable_tag_filter") return $contextData.variable_tags

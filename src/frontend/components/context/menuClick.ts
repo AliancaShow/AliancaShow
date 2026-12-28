@@ -263,25 +263,25 @@ const clickActions = {
     sort_shows: (obj: ObjData) => sort(obj, "shows"),
     sort_projects: (obj: ObjData) => sort(obj, "projects"),
     sort_media: (obj: ObjData) => sort(obj, "media"),
-    // AliancaShow F7 (so Preparar): mover para pasta, e o ajuste proprio de fim/camada de video
+    // AliancaShow F7 (leva 46: tambem no Mostrar): mover para pasta, e o ajuste proprio de fim/camada de video
     alianca_mover: (obj: ObjData) => {
-        if (!naoEMostrar() || !obj.sel) return
+        if (!obj.sel) return
         gancho("moverArrastados", () => false)(obj.sel.data, obj.menu.id || "")
     },
     alianca_fim: (obj: ObjData) => {
-        if (!naoEMostrar() || !obj.sel) return
+        if (!obj.sel) return
         const id = obj.menu.id
         gancho("ajusteProprio", () => {})(gancho("alvosDoMenu", () => [])(obj.sel.data, "video"), { aliancaFim: id === "repetir" ? "repetir" : id === "parar" ? "parar" : null })
     },
     alianca_ajuste: (obj: ObjData) => {
-        if (!naoEMostrar() || !obj.sel) return
+        if (!obj.sel) return
         const id = obj.menu.id || ""
         // cabine 27/nov ("aprovo", Andre): o ajuste na tela vale para foto tambem (Ao terminar e Camada continuam so para video)
         const alvos = gancho("alvosDoMenu", () => [])(obj.sel.data).filter((c) => ["video", "image"].includes(getMediaType(getExtension(c))))
         gancho("ajusteProprio", () => {})(alvos, { fit: ["contain", "cover", "fill", "blur"].includes(id) ? id : null })
     },
     alianca_camada: (obj: ObjData) => {
-        if (!naoEMostrar() || !obj.sel) return
+        if (!obj.sel) return
         const id = obj.menu.id
         gancho("ajusteProprio", () => {})(gancho("alvosDoMenu", () => [])(obj.sel.data, "video"), { videoType: id === "fundo" ? "background" : id === "frente" ? "foreground" : null })
     },

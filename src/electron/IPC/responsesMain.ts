@@ -37,6 +37,7 @@ import { downloadFfmpeg, resolveFfmpegPath } from "../streaming/ffmpegManager"
 import { addToMediaFolder, bundledBiblesFolder, bundleMediaFiles, doesPathExist, getDataFolderPath, getDataFolderRoot, getFileInfo, getMediaCodec, getMediaSyncFolderPath, getMediaTracks, getPaths, getSimularPaths, loadFile, loadShowsAsync, locateMediaFile, openInSystem, readExifData, readFile, readFolder, readFolderContent, setMediaSyncFolderPath, writeFile } from "../utils/files"
 import { getMachineId } from "../utils/helpers"
 import { LyricSearch } from "../utils/LyricSearch"
+import { ligarAcervo } from "../utils/aliancaAcervo"
 import { ligarPartesInternet } from "../utils/aliancaPartesInternet"
 import { closeMidiInPorts, getMidiInputs, getMidiOutputs, receiveMidi, sendMidi } from "../utils/midi"
 import { deleteShows, deleteShowsNotIndexed, getAllShows, getEmptyShows, refreshAllShows, saveShowFile } from "../utils/shows"
@@ -52,6 +53,7 @@ import { criarTratarErroSolto, ligarErrosSoltos, type TipoDeErroSolto } from "./
 // no need to await Promise returns here
 // AliancaShow (leva F, F4): o canal proprio da busca de letra com rotulos do "organizar partes"
 ligarPartesInternet()
+ligarAcervo()
 
 export const mainResponses: MainResponses = {
     // DEV

@@ -3,7 +3,6 @@
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain } from "../../../IPC/main"
     import { activeDrawerTab, activePage, drawerTabsData, media, providerConnections, special } from "../../../stores"
-    import { tela } from "../../../utils/aliancaTela"
     import { criarPasta } from "../../../utils/aliancaPastasMidia"
     import { membros, pastas } from "../../../utils/aliancaPastasMidiaEstado"
     import { PASTA_SIRVO, abaDaPasta, idDaAba } from "../../../utils/aliancaPastasMidiaLogica"
@@ -73,9 +72,7 @@
 <div class="bib" on:dragover={arrastando} on:drop={soltar}>
     <NavigationSections {sections} active={activeSubTab} extra={["all", "__fora__", "inputs", "online", "pasta:raiz"]} padrao="all">
         <div slot="section_0">
-            {#if $tela !== "mostrar"}
-                <AliancaLinhaAdd rotulo="categoria" titulo="Nova categoria de mídia" desligada={readOnly} on:click={novaPasta} />
-            {/if}
+            <AliancaLinhaAdd rotulo="categoria" titulo="Nova categoria de mídia" desligada={readOnly} on:click={novaPasta} />
         </div>
     </NavigationSections>
     <!-- barra uniforme (26/nov): "importar mídia" saiu daqui para o ＋ do cabecalho (AliancaMidiaBarra) -->

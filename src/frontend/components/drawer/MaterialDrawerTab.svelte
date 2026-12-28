@@ -10,7 +10,6 @@
     import { metadataDisplayValues } from "../helpers/show"
     import HiddenInput from "../inputs/HiddenInput.svelte"
     import SelectElem from "../system/SelectElem.svelte"
-    import { tela } from "../../utils/aliancaTela"
     import { getAccess } from "../../utils/profile"
     import { renomearPasta } from "../../utils/aliancaPastasMidia"
     import { idDaAba } from "../../utils/aliancaPastasMidiaLogica"
@@ -72,9 +71,9 @@
     // cabine 27/nov ("botao direito na categoria so mostra NOVO DIRETORIO"): a categoria de midia (pasta:<id>) ganha o proprio menu, com as propriedades
     $: ehCategoriaDeMidia = drawerId === "media" && String(id).startsWith("pasta:") && id !== "pasta:raiz" && id !== "pasta:sirvo"
     $: noEdit = !tabsWithCategories.includes(drawerId) || defaultFolders.includes(id) || String(id).startsWith("pasta:")
-    // leva 33: tudo da categoria no botao direito (o painel ⚙ saiu); no Mostrar e no perfil so-leitura, uma linha so e o nome nao edita
+    // leva 33: tudo da categoria no botao direito (o painel ⚙ saiu); leva 46: tambem no Mostrar; no perfil so-leitura, uma linha so e o nome nao edita
     const readOnlyMidia = getAccess("media").global === "read"
-    $: soVer = $tela === "mostrar" || readOnlyMidia
+    $: soVer = readOnlyMidia
     $: className = ehCategoriaDeMidia ? (soVer ? "context #alianca_categoria_mostrar" : "context #alianca_categoria") : noEdit ? "" : $audioPlaylists[id] ? "context #playlist" : `context #category_${drawerId}_button${readOnly ? "_readonly" : ""}`
 
     // drag and drop audio playlists

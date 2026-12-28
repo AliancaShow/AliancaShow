@@ -8,6 +8,7 @@ import { requestMain } from "../IPC/main"
 import { activePage, activeProject, loadedState, media, mediaFolders, mediaTags, outputs, projects, showsCache, special } from "../stores"
 import { findMatchingOut } from "../components/helpers/output"
 import { apagarPasta } from "./aliancaPastasMidia"
+import { ignorarNovos } from "./aliancaAcervo"
 import { newToast } from "./common"
 import { falhaAlta } from "./aliancaFalha"
 import { aceitarCaminhosNaFoto, aceitarNaFoto } from "./aliancaConfigRascunho"
@@ -59,6 +60,8 @@ function tirarSemGuarda(caminhos: string[], avisar: boolean): number {
     const novas: { [c: string]: string[] } = {}
     for (const c of alvo) novas[c] = tagsAoTirar(m[c]?.tags, t)
     registrar(alvo, novas)
+    // leva 46: o arquivo segue na pasta do OneDrive, mas quem tirou nao quer ve-lo de volta como "arquivo novo"
+    ignorarNovos(alvo)
     if (avisar) newToast(`${alvo.length} ${alvo.length === 1 ? "mídia tirada" : "mídias tiradas"} da biblioteca (o arquivo continua no computador) · Ctrl+Z desfaz`)
     return alvo.length
 }

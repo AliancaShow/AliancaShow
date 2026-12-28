@@ -4,6 +4,7 @@ import type { AliancaPasta } from "../../types/Show"
 import { history } from "../components/helpers/history"
 import { media, mediaTags } from "../stores"
 import { newToast } from "./common"
+import { getAccess } from "./profile"
 import { marcados } from "./aliancaGavetaEstado"
 import { chaveDe, remover } from "./aliancaGavetaLogica"
 import { mediaTagsComuns, membros, pastaParaConfigurar, pastas } from "./aliancaPastasMidiaEstado"
@@ -28,6 +29,8 @@ function nomeLivre(base: string): string {
     while (usados.has(`${base} ${n}`.toLowerCase())) n++
     return `${base} ${n}`
 }
+
+const soLeitura = () => getAccess("media").global === "read"
 
 export function criarPasta(nome = "Nova pasta"): string {
     const id = uid()
@@ -76,6 +79,7 @@ export function moverParaPasta(caminhos: string[], pastaId: string | null): numb
 
 /** ajuste próprio de fim/camada. `null` = "seguir a pasta" (apaga o ajuste) */
 export function ajusteProprio(caminhos: string[], campos: { aliancaFim?: "repetir" | "parar" | null; videoType?: "background" | "foreground" | null; fit?: string | null }) {
+    if (soLeitura()) return
     const unicos = Array.from(new Set(caminhos.filter(Boolean)))
     if (!unicos.length) return
     const midia: Midia = {}
@@ -128,6 +132,8 @@ export function alvosDoMenu(selecionados: { path?: string; id?: string }[], so: 
  * (e tira-os das marcações); senão, só os arrastados.
  */
 export function moverArrastados(arrastados: { path?: string; id?: string }[], destino: string): boolean {
+    // leva 46: a trava do Mostrar saiu; o perfil so-leitura continua sem mexer
+    if (soLeitura()) return false
     if (destino === PASTA_SIRVO) {
         newToast("a pasta Do Sirvo é só para ver")
         return false

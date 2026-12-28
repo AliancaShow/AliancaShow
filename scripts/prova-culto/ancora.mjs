@@ -290,8 +290,8 @@ export const EXCECOES = {
         sha: "ee4ba33f1e44e552cc1dddc3ad87a26ff35796ef6ab5395cedebf86f4a54fb78"
     },
     "src/frontend/components/context/menuClick.ts": {
-        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): midia nao limpa o telao antes de enviar no modo. Modo desligado: identico | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): acao nova alianca_ajuste (grava o fit proprio pelo ajusteProprio, so fora de Mostrar); nenhuma acao existente muda | ajuste-foto (aprovado pelo André 27/nov, \"Aprovo as duas\"): alianca_ajuste grava o fit proprio tambem em fotos (antes so video) | corte C3 (aprovo corte, André 28/nov): copiaSemSirvo por gancho (reserva: a copia como esta) | corte C4 (aprovo corte, André 28/nov): juntarFotos, moverArrastados, ajusteProprio e alvosDoMenu por gancho (reserva de alvosDoMenu: so a selecao) | corte C6 (aprovo corte, André 28/nov): cortarAoMeio e juntarSelecao por gancho (reservas: nao corta, nao junta) | revisao do Fable 28/nov (dentro do aprovo corte): a reserva do gancho alvosDoMenu vira () => [] (sem registro o ajusteProprio tambem nao roda; a reserva longa era logica morta)",
-        sha: "18cd4abf85c79b2a2ccf53d4842693c6d8770e4d498c3f09ee6bd9dae2e0c310"
+        motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): midia nao limpa o telao antes de enviar no modo. Modo desligado: identico | ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): acao nova alianca_ajuste (grava o fit proprio pelo ajusteProprio, so fora de Mostrar); nenhuma acao existente muda | ajuste-foto (aprovado pelo André 27/nov, \"Aprovo as duas\"): alianca_ajuste grava o fit proprio tambem em fotos (antes so video) | corte C3 (aprovo corte, André 28/nov): copiaSemSirvo por gancho (reserva: a copia como esta) | corte C4 (aprovo corte, André 28/nov): juntarFotos, moverArrastados, ajusteProprio e alvosDoMenu por gancho (reserva de alvosDoMenu: so a selecao) | corte C6 (aprovo corte, André 28/nov): cortarAoMeio e juntarSelecao por gancho (reservas: nao corta, nao junta) | revisao do Fable 28/nov (dentro do aprovo corte): a reserva do gancho alvosDoMenu vira () => [] (sem registro o ajusteProprio tambem nao roda; a reserva longa era logica morta) | leva 46 (aprovo André 27/dez: \"pode tocar nos arquivos protegidos sim\"; \"um botao de confirmacao [...] ao inves de simplesmente impedir\"): mover para categoria e os ajustes proprios da midia valem tambem no Mostrar (saiu o naoEMostrar das 4 acoes); perfil so-leitura barrado em aliancaPastasMidia",
+        sha: "93388e9950a115db058cf89954c402f63f195852aac4864814b22cef3a7bed57"
     },
     "src/frontend/utils/shortcuts.ts": {
         motivo: "fatia 8b (so retorno, aprovada pelo André 18/nov): togglePlayingMedia recusa no modo (Espaco/seta nao mexem no video do telao); playFolder herda a janela de automacao. Modo desligado: identico | teclas-campos (aprovado pelo André 27/nov, Aprovo os quatro): a tecla fica com o campo pela regra unica ehCampoDeDigitar (input de texto, textarea, select, contenteditable, .edit), nao so pela classe edit no elemento em foco | corte C5 (aprovo corte, André 28/nov): vista Dividir, lista da gaveta e abas escondidas do editor por gancho (utils/aliancaAtalhos.ts); reservas: fechado/nada, como o FreeShow. aliancaDividir, aliancaGavetaEstado e aliancaAbasEditor saem do fecho | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): Ctrl+S grava o campo com o cursor antes de salvar (aliancaCampoAberto)",
@@ -362,8 +362,8 @@ export const EXCECOES = {
         sha: "23a2f178496d3d9cb490ea5c16ba2b4b856a14db918389c3fc573ac3f71d6044"
     },
     "src/frontend/utils/aliancaPastasMidia.ts": {
-        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): ajusteProprio aceita fit (o \"Ajuste na tela\" do botao direito); temAjuste e \"Voltar todas pra pasta\" contam/soltam o fit. So a janela principal chama",
-        sha: "9ff98ca1652e439f49c54691909dbb296d0d3e8cd3758162c1f5ecb7b518f7fe"
+        motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): ajusteProprio aceita fit (o \"Ajuste na tela\" do botao direito); temAjuste e \"Voltar todas pra pasta\" contam/soltam o fit. So a janela principal chama | leva 46 (aprovo André 27/dez: \"pode tocar nos arquivos protegidos sim\"): moverArrastados e ajusteProprio recusam o perfil so-leitura (a trava do Mostrar saiu de quem chama)",
+        sha: "1aeed513edf09f672b8826c851ad811befdb9a75e615047e77ec4fde0114832a"
     },
     "src/frontend/utils/aliancaPastasMidiaLogica.ts": {
         motivo: "ajuste-pasta (aprovado pelo André 25/nov, \"aprovo ajuste-pasta\"): funcao pura nova ajusteDaPasta (+ AJUSTES); MidiaDaPasta ganha fit; CAMPOS_DO_AJUSTE ganha fit (o Ctrl+Z desfaz o ajuste proprio). Nada existente muda de comportamento | corte C2 (aprovo corte, André 28/nov): a parte que a saida usa (pastaDaMidia, ajuste, camada, fim, audio) foi para aliancaMidiaNaSaidaLogica, sem mudar o corpo; aqui fica reexportada",
@@ -402,8 +402,8 @@ export const EXCECOES = {
         sha: "2f67f1d4ae35e99803a475d04c55173fb95ed5a13d839886750142135f849ad7"
     },
     "src/frontend/components/context/ContextMenu.svelte": {
-        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): o menu de contexto, montado pelo App nas duas janelas (na saida o menu so tem 'close'). Mudou nas fatias 3/6 do leiaute v2: os itens de Editar e da biblioteca vao para acaoDeEditar/acaoDaBiblioteca antes do menuClick, e o estilo Luz com fallback para as cores antigas | corte C4 (aprovo corte, André 28/nov): o import de efeito do aliancaMenusBiblioteca saiu (entra pela janela principal) e o 'Mandar so para' vem por gancho (reserva: nao mostra) | corte C6 (aprovo corte, André 28/nov): o import de efeito do aliancaMenusEditar sai (a janela principal o importa em aliancaPrincipal)",
-        sha: "d098bdf7f1fd75caeb0da050f908c656a275c1f0cba1cb51540c423d0f34892d"
+        motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): o menu de contexto, montado pelo App nas duas janelas (na saida o menu so tem 'close'). Mudou nas fatias 3/6 do leiaute v2: os itens de Editar e da biblioteca vao para acaoDeEditar/acaoDaBiblioteca antes do menuClick, e o estilo Luz com fallback para as cores antigas | corte C4 (aprovo corte, André 28/nov): o import de efeito do aliancaMenusBiblioteca saiu (entra pela janela principal) e o 'Mandar so para' vem por gancho (reserva: nao mostra) | corte C6 (aprovo corte, André 28/nov): o import de efeito do aliancaMenusEditar sai (a janela principal o importa em aliancaPrincipal) | leva 46 (aprovo André 27/dez: \"pode tocar nos arquivos protegidos sim\"; \"um botao de confirmacao [...] ao inves de simplesmente impedir\"): os itens Mover para, Ao terminar, Camada e Ajuste na tela da midia aparecem tambem no Mostrar",
+        sha: "472f24a43f25d12a45fb2109be186ccb60e347f76074b393cb87bfa1ec6e5573"
     },
     "src/frontend/components/context/ContextItem.svelte": {
         motivo: "entrada mecanica da ancora nova (Onda 3, aprovo âncora, André 28/nov): item do menu de contexto (via ContextMenu): titulo do menu, regras de habilitar dos itens novos (alianca_*) e estilo Luz com fallback; os itens do FreeShow seguem iguais | corte C4 (aprovo corte, André 28/nov): as acoes alianca_* do menu por gancho, so para ids alianca_* (reserva: segue para o menuClick, como o FreeShow); o 'fechar' da saida nunca chama o gancho",
@@ -462,8 +462,8 @@ export const EXCECOES = {
         sha: "5866cff9a55ec1ccca2fcbc8b043804af2aa60d8898ef7f586d353d70ad7f532"
     },
     "src/frontend/components/helpers/dropActions.ts": {
-        motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow) | corte C4 (aprovo corte, André 28/nov): marcadoDoArrasto, cargaDoDropNoCulto e moverArrastados por gancho (reserva: sem marcados, nao move) | aprovo 3 (aprovo André 30/nov, Aprovo 1 a 5): arrastar a Biblia para o projeto monta um versiculo por slide (getScriptureShow(biblesContent, true)) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): soltar varias fotos: slides e fundos saem da mesma lista filtrada, audio no meio nao vira fundo, nada valido nao cria slide",
-        sha: "67b1ecdf1f6997a05400fb63408009180545f5933c63c559b3bbc73c91097b7b"
+        motivo: "corte C3 (aprovo corte, André 28/nov): cabecalhoTrancado por gancho (reserva: nao trancado, como o FreeShow) | corte C4 (aprovo corte, André 28/nov): marcadoDoArrasto, cargaDoDropNoCulto e moverArrastados por gancho (reserva: sem marcados, nao move) | aprovo 3 (aprovo André 30/nov, Aprovo 1 a 5): arrastar a Biblia para o projeto monta um versiculo por slide (getScriptureShow(biblesContent, true)) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): soltar varias fotos: slides e fundos saem da mesma lista filtrada, audio no meio nao vira fundo, nada valido nao cria slide | leva 46 (aprovo André 27/dez: \"pode tocar nos arquivos protegidos sim\"; \"um botao de confirmacao [...] ao inves de simplesmente impedir\"): soltar midia numa categoria vale tambem no Mostrar (saiu o naoEMostrar)",
+        sha: "34d66315d440cba709e3435e4d8bbb63bdb0499da26a05a8ff01a7760fd84a8a"
     },
     "src/frontend/components/helpers/historyActions.ts": {
         motivo: "corte C4 (aprovo corte, André 28/nov): aplicarNosStores, apagarDoDiscoSeGravado e regravarSeGravado por gancho (reserva: nada, como o FreeShow) | leva 44 (André 23/dez: \"eu ja aprovo tudo. pode mexerm em coisas protegidas sim!\"): editar uma musica pelo historico (show_key) atualiza a data de modificacao: sem ela o salvar logo nao gravava letra, notas, ficha e dividir",
@@ -642,7 +642,7 @@ export const NOVOS_NO_FECHO = {
     }
 }
 
-export const SHA_EXCECOES = "656662909f6452f28fea095c558c3c86b1f46d653112d85c59cb2f4b629715ee"
+export const SHA_EXCECOES = "bbdae61ed9f3b88665bda2462ea031eba6ca14c4ea0b05e23847a8e748a9d6bf"
 export const SHA_NOVOS = "1ad3b81644d4c71ab844c6b6fc5963405c3bcf7ef50e1b4cdc851ed69b47ab05"
 export const SHA_TRAVADOS = "6c17c777f87f580d1968fc0be2e476ce892037de43cf5b57e1f21d797ebec68b"
 export const SHA_RAIZES = "72f5aeadda28939a8f645fc2713ffa1004e8ffb9439c76234fb52c48fb7e0715"

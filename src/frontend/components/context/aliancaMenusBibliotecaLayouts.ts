@@ -69,7 +69,7 @@ export const NOVOS: Layout = {
     audio_stream: ["alianca_agora", "SEPARATOR", "GROUP_edit", "delete"],
     // cabine-5: os 3 tipos da pasta de midia saem do submenu "Tipo" para a raiz (o menu e curto)
     // cabine 27/nov: botao direito numa categoria da Midia (antes caia no "Novo diretorio" da raiz)
-    // leva 33: o painel ⚙ saiu; tudo da categoria fica aqui (aliancaMenuCategoria.ts). No Mostrar e no perfil so-leitura, uma linha so
+    // leva 33: o painel ⚙ saiu; tudo da categoria fica aqui (aliancaMenuCategoria.ts). Leva 46: tambem no Mostrar (o que muda muitas midias pergunta antes); no perfil so-leitura, uma linha so
     alianca_categoria: ["alianca_cat_renomear", "SEPARATOR", "alianca_cat_fim", "alianca_cat_camada", "alianca_cat_ajuste", "alianca_cat_audio", "SEPARATOR", "alianca_cat_voltar", "SEPARATOR", "alianca_cat_apagar"],
     alianca_categoria_mostrar: ["alianca_cat_info"],
     category_media_button: ["GROUP_rename_only", "delete_remove", "SEPARATOR", "type_default", "type_background", "type_foreground", "SEPARATOR", "system_open"],

@@ -154,7 +154,7 @@ try {
     const noEditar = await classes("preparar")
     ok("E1 no Editar cada categoria tem a classe exata #alianca_categoria", noEditar.length > 0 && noEditar.every((c) => c.ed && !c.mo), JSON.stringify(noEditar))
     const noMostrar = await classes("culto")
-    ok("E1 no Mostrar cada categoria tem a classe exata #alianca_categoria_mostrar", noMostrar.length > 0 && noMostrar.every((c) => c.mo && !c.ed), JSON.stringify(noMostrar))
+    ok("E1 (leva 46) no Mostrar cada categoria tem o mesmo menu do Editar", noMostrar.length > 0 && noMostrar.every((c) => c.ed && !c.mo), JSON.stringify(noMostrar))
     await j.ev(`MODO("preparar"); await esp(500); return 1`)
     const ultimaAba = noEditar[noEditar.length - 1]?.aba || ""
     const catE = ultimaAba.slice("pasta:".length)
@@ -185,6 +185,13 @@ try {
         return !!p
     }
     const fechar = () => j.ev(`if(document.querySelector('.contextMenu')){ const {closeContextMenu}=await import(U("utils/shortcuts")); closeContextMenu() } await esp(300); return 1`)
+    // leva 46: com midias na categoria, o app pergunta antes de mudar
+    const responderSim = async () => {
+        const s = await localizar(j, `[...document.querySelectorAll('.popup button, [class*=popup] button')].find(b=>/^(Sim|Yes)$/i.test(b.innerText.trim()))`)
+        if (s.ok) await clicarEm(j, s.x, s.y)
+        await esperar(600)
+        return s.ok
+    }
     const tagE = () => j.ev(`return get(S.mediaTags)[${JSON.stringify(catE)}] || null`)
 
     // E3: o menu da ULTIMA categoria da arvore tem tudo e fica dentro da janela (o submenu tambem)
@@ -203,6 +210,7 @@ try {
     const [rotuloFim, valorFim] = fimAntes === "parar" ? ["Repetir", "repetir"] : ["Parar no último quadro", "parar"]
     await passar("Ao terminar")
     await clicarItem(rotuloFim)
+    await responderSim()
     const fimDepois = (await tagE())?.aliancaPasta?.fim
     ok(`E4 Ao terminar > ${rotuloFim} grava fim=${valorFim}`, fimDepois === valorFim, `${fimAntes} -> ${fimDepois}`)
     await fechar()
@@ -267,14 +275,13 @@ try {
     await esperar(800)
     ok("E6 Ctrl+Z repoe a categoria", !!(await tagE()), "")
 
-    // E8: Mostrar: uma linha so; o clique nela nao muda mediaTags
+    // E8 (leva 46): no Mostrar o menu e o mesmo do Editar; so abrir nao muda nada
     await j.ev(`MODO("culto"); await esp(600); return 1`)
     const tagsAntes = await j.ev(`return JSON.stringify(get(S.mediaTags))`)
     await botaoDireito(linhaDaCat)
     const e8 = await j.ev(`const m=document.querySelector('.contextMenu'); return m ? [...m.querySelectorAll('[role=menuitem]')].map(e=>e.innerText.trim()) : null`)
-    ok("E8 no Mostrar o menu tem uma linha so (o resumo, muda no Editar)", !!e8 && e8.length === 1 && /muda no Editar/.test(e8[0]), JSON.stringify(e8))
-    if (e8?.length) await clicarItem(e8[0].slice(0, 6))
-    ok("E8 o clique nela nao muda mediaTags", (await j.ev(`return JSON.stringify(get(S.mediaTags))`)) === tagsAntes)
+    ok("E8 no Mostrar o menu tem Renomear, Ao terminar, Camada e Apagar categoria", ["Renomear", "Ao terminar", "Camada", "Apagar categoria…"].every((n) => (e8 || []).some((x) => x.startsWith(n))), JSON.stringify(e8))
+    ok("E8 abrir o menu nao muda mediaTags", (await j.ev(`return JSON.stringify(get(S.mediaTags))`)) === tagsAntes)
     await fechar()
 
     // E9: categoria nova pelo ＋ (a mesma porta do ＋ da arvore/barra): o nome do cabecalho nasce em edicao

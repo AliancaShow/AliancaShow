@@ -84,6 +84,11 @@ async function textosParaVarrer(): Promise<string[]> {
             textos.push(JSON.stringify(_store[k]?.store ?? {}))
         } catch {}
     }
+    // leva 46: midia do Sirvo que esta numa categoria (a copia para o acervo falhou ou ainda nao foi feita) nunca e limpa
+    try {
+        const midias = Object.entries((_store.MEDIA?.store ?? {}) as { [caminho: string]: any })
+        textos.push(JSON.stringify(midias.filter(([, m]) => Array.isArray(m?.tags) && m.tags.length).map(([c]) => c)))
+    } catch {}
     try {
         const pasta = getDataFolderPath("shows")
         for (const f of await fs.promises.readdir(pasta)) {

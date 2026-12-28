@@ -11,6 +11,7 @@
     import { alturaDaListaDeAvisos, avisos, dispensarAviso, gravarAlturaDaLista, historicoDeAvisos } from "../../utils/aliancaAvisos"
     import { alturaDaLista, arrastarLista, principal } from "../../utils/aliancaAvisosLogica"
     import { falhaAlta } from "../../utils/aliancaFalha"
+    import { ligarAcervo } from "../../utils/aliancaAcervo"
     import { ligarFontesAoVivo } from "../../utils/aliancaFontesAoVivo"
     import { ligarRegistroDeQuedaNaTela } from "../../utils/aliancaRegistroQuedaTela"
     import { onMount } from "svelte"
@@ -18,6 +19,8 @@
 
     // leva I1: a camera da rede / janela de programa que cai no telao vira aviso aqui
     onMount(ligarFontesAoVivo)
+    // leva 46: midia do Sirvo ou dos Downloads que entra em categoria ganha copia no acervo
+    onMount(ligarAcervo)
     // leva K: o aviso "fechou sozinho" da execucao anterior e as migalhas da tela (registro de queda)
     onMount(ligarRegistroDeQuedaNaTela)
 
@@ -70,7 +73,9 @@
         {#if aviso}
             <button type="button" class="alterna" title={`${aviso.texto} · clique: ${tituloHist.toLowerCase()}`} aria-expanded={aberto} aria-controls="avisos-lista" disabled={!temHistorico} data-acao="aviso-alterna" on:mousedown|preventDefault on:click={alternar}>
                 <span class="ponto" aria-hidden="true" />
-                <span class="texto" data-acao="aviso-texto">{aviso.texto}{#if aviso.vezes > 1}<span class="vezes">{` (${aviso.vezes}×)`}</span>{/if}</span>
+                <span class="texto" data-acao="aviso-texto"
+                    >{aviso.texto}{#if aviso.vezes > 1}<span class="vezes">{` (${aviso.vezes}×)`}</span>{/if}</span
+                >
             </button>
             {#if aviso.acao}
                 <button type="button" class="acao" title={aviso.acao.rotulo} data-acao="aviso-acao" on:mousedown|preventDefault on:click={() => aviso?.acao?.fazer()}>{aviso.acao.rotulo}</button>
@@ -82,9 +87,7 @@
         {:else}
             <span class="texto vazio" />
         {/if}
-        <button type="button" class="hist" class:aberto aria-expanded={aberto} aria-controls="avisos-lista" disabled={!temHistorico} title={tituloHist} data-acao="avisos-historico" on:mousedown|preventDefault on:click={alternar}
-            >{rotuloHist}<span class="seta" aria-hidden="true">{aberto ? "▾" : "▴"}</span></button
-        >
+        <button type="button" class="hist" class:aberto aria-expanded={aberto} aria-controls="avisos-lista" disabled={!temHistorico} title={tituloHist} data-acao="avisos-historico" on:mousedown|preventDefault on:click={alternar}>{rotuloHist}<span class="seta" aria-hidden="true">{aberto ? "▾" : "▴"}</span></button>
     </div>
 </footer>
 
