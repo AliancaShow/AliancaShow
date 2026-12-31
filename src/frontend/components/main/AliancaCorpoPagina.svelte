@@ -12,8 +12,10 @@
     import StageLayout from "../stage/StageLayout.svelte"
     import StageLayouts from "../stage/StageLayouts.svelte"
     import StageTools from "../stage/StageTools.svelte"
-    import { onDestroy } from "svelte"
+    import { onDestroy, onMount } from "svelte"
     import { activeStage, statusIndicator } from "../../stores"
+    import { alteracoesNaoSalvas, descartarAlteracoes, fotoParaSalvar, iniciarRascunho, pararRascunho, tirarFoto } from "../../utils/aliancaConfigRascunho"
+    import { textoDeAlteracoes } from "../../utils/aliancaConfigRascunhoLogica"
     import { trocarTela } from "../../utils/aliancaTela"
     import { save } from "../../utils/save"
 
@@ -29,9 +31,18 @@
         else trocarTela("show", "voltar-de-pagina")
     }
 
+    // Fechar Configuracoes com alteracoes pendentes: confirmacao inline (nunca o dialogo do navegador). As mudancas ja valem ao vivo; o que se arrisca e o disco.
+    let confirmando = false
+    function pedirFechar() {
+        if (pagina === "settings" && $alteracoesNaoSalvas > 0) confirmando = true
+        else fechar()
+    }
+    let fecharDepois = false
+
     // Salvar: o mesmo `save()` do Ctrl+S. Confirma em texto discreto; se o aviso de "salvo" nao vier, diz isso (nunca fica mudo).
     let aviso = ""
     let esperando = false
+    let fotoDoSalvar: ReturnType<typeof fotoParaSalvar> | null = null
     let tEspera: ReturnType<typeof setTimeout> | null = null
     let tAviso: ReturnType<typeof setTimeout> | null = null
     function dizer(texto: string, ms = 3000) {
@@ -39,13 +50,18 @@
         if (tAviso) clearTimeout(tAviso)
         tAviso = setTimeout(() => (aviso = ""), ms)
     }
-    function salvar() {
+    function salvar(_e?: unknown, depoisFechar = false) {
         esperando = true
+        fecharDepois = depoisFechar
         aviso = "Salvando…"
+        // a foto e a do momento do clique: o que mudar enquanto o disco confirma continua pendente
+        if (pagina === "settings") fotoDoSalvar = fotoParaSalvar()
         if (tEspera) clearTimeout(tEspera)
         tEspera = setTimeout(() => {
             if (esperando) {
                 esperando = false
+                fecharDepois = false
+                confirmando = false
                 dizer("Não consegui confirmar que salvou", 6000)
             }
         }, 5000)
@@ -54,36 +70,82 @@
     $: if (esperando && $statusIndicator === "saved") {
         esperando = false
         if (tEspera) clearTimeout(tEspera)
+        // so o botao Salvar renova a foto: o autosave ou outra pagina interna nao zeram o que ainda esta pendente
+        if (pagina === "settings" && fotoDoSalvar) tirarFoto(fotoDoSalvar)
+        fotoDoSalvar = null
         dizer("Salvo ✓")
+        if (fecharDepois) {
+            fecharDepois = false
+            confirmando = false
+            fechar()
+        }
+    }
+    onMount(() => {
+        if (pagina === "settings") iniciarRascunho()
+    })
+    function descartar(_e?: unknown, depoisFechar = false) {
+        const { desfeitas, restantes } = descartarAlteracoes()
+        if (restantes) {
+            dizer(`${restantes} alteraç${restantes === 1 ? "ão não pôde" : "ões não puderam"} ser desfeita${restantes === 1 ? "" : "s"}`, 6000)
+            confirmando = false
+            return
+        }
+        dizer(desfeitas ? "Alterações descartadas" : "Nada a descartar")
+        confirmando = false
+        if (depoisFechar) fechar()
     }
     onDestroy(() => {
+        pararRascunho()
         if (tEspera) clearTimeout(tEspera)
         if (tAviso) clearTimeout(tAviso)
     })
 </script>
 
-<div class="corpoPagina" data-pagina={pagina}>
+<div class="corpoPagina luz-pele" data-pagina={pagina}>
     <header class="cab" data-acao="pagina-cabecalho">
         <h1>{TITULOS[pagina]}</h1>
         <div class="acoes">
             <span class="aviso" data-acao="pagina-aviso" role="status" aria-live="polite">{aviso}</span>
+            {#if pagina === "settings"}
+                {#if !aviso && $alteracoesNaoSalvas}<span class="pendentes" data-acao="pagina-pendentes">{textoDeAlteracoes($alteracoesNaoSalvas)}</span>{/if}
+                <button class="descartar" data-acao="pagina-descartar" data-title="Desfaz as opções mudadas desde a última vez que salvou. Não desfaz o que vale na hora (criar saída, ligar e desligar, mover de tela)" tabindex="-1" disabled={!$alteracoesNaoSalvas} on:mousedown|preventDefault on:click={descartar}>Descartar</button>
+            {/if}
             <button class="salvar" data-acao="pagina-salvar" data-title="Salvar (Ctrl+S)" tabindex="-1" on:mousedown|preventDefault on:click={salvar}>Salvar</button>
-            <button class="fechar" data-acao="pagina-fechar" data-title={origem === "edit" ? "Voltar a Editar" : "Voltar a Mostrar"} tabindex="-1" on:mousedown|preventDefault on:click={fechar}>Fechar</button>
+            <button class="fechar" data-acao="pagina-fechar" data-title={origem === "edit" ? "Voltar a Editar" : "Voltar a Mostrar"} tabindex="-1" on:mousedown|preventDefault on:click={pedirFechar}>Fechar</button>
         </div>
     </header>
-    <div class="cols">
-        <div class="col" style="width: {esq}px">
-            {#if pagina === "settings"}<SettingsTabs />{:else if pagina === "stage"}<StageLayouts />{:else}<DrawTabs />{/if}
+    {#if confirmando}
+        <div class="confirma" data-acao="fechar-confirma" role="alertdialog" aria-label="Alterações não salvas">
+            <span>{textoDeAlteracoes($alteracoesNaoSalvas)}. Salvar antes de fechar?</span>
+            <button class="salvar" data-acao="fechar-salvar" tabindex="-1" on:mousedown|preventDefault on:click={() => salvar(undefined, true)}>Salvar</button>
+            <button class="fechar" data-acao="fechar-descartar" tabindex="-1" on:mousedown|preventDefault on:click={() => descartar(undefined, true)}>Descartar</button>
+            <button class="fechar" data-acao="fechar-continuar" tabindex="-1" on:mousedown|preventDefault on:click={() => (confirmando = false)}>Continuar editando</button>
         </div>
-        <div class="meio">
-            {#if pagina === "settings"}<Settings />{:else if pagina === "stage"}<StageLayout />{:else}<DrawSlide />{/if}
-        </div>
-        {#if pagina !== "stage" || $activeStage.id}
-            <div class="col" style="width: {dir}px">
-                {#if pagina === "settings"}<SettingsTools />{:else if pagina === "stage"}<StageTools />{:else}<DrawSettings />{/if}
+    {/if}
+    {#if pagina === "settings"}
+        <!-- C4: um painel so (lista a esquerda, pagina a direita); as ferramentas de cada pagina descem para o pe da propria pagina -->
+        <div class="painelCfg" data-acao="config-painel">
+            <nav class="listaCfg" data-acao="config-lista"><SettingsTabs /></nav>
+            <div class="paginaCfg">
+                <Settings />
+                <div class="ferrCfg"><SettingsTools /></div>
             </div>
-        {/if}
-    </div>
+        </div>
+    {:else}
+        <div class="cols">
+            <div class="col" style="width: {esq}px">
+                {#if pagina === "stage"}<StageLayouts />{:else}<DrawTabs />{/if}
+            </div>
+            <div class="meio">
+                {#if pagina === "stage"}<StageLayout />{:else}<DrawSlide />{/if}
+            </div>
+            {#if pagina !== "stage" || $activeStage.id}
+                <div class="col" style="width: {dir}px">
+                    {#if pagina === "stage"}<StageTools />{:else}<DrawSettings />{/if}
+                </div>
+            {/if}
+        </div>
+    {/if}
 </div>
 
 <style>
@@ -110,8 +172,10 @@
     }
     .cab h1 {
         margin: 0;
-        font-size: 16px;
+        font-size: 17px;
         font-weight: 700;
+        font-variation-settings: "wdth" 118;
+        letter-spacing: -0.01em;
         color: var(--luz-texto);
     }
     .acoes {
@@ -125,29 +189,93 @@
         margin-right: 4px;
     }
     .salvar,
-    .fechar {
-        height: 32px;
-        padding: 0 18px;
+    .fechar,
+    .descartar {
+        height: var(--luz-botao-h);
+        padding: 0 14px;
         border: 1px solid var(--luz-borda);
-        border-radius: 8px;
+        border-radius: var(--luz-raio-acao);
         background: var(--luz-campo);
         font: inherit;
         font-size: 13px;
+        font-weight: 600;
         color: var(--luz-texto);
         cursor: pointer;
     }
-    .salvar:hover {
+    .fechar:hover {
         background: var(--luz-hover);
         border-color: var(--luz-borda-forte);
     }
-    .fechar {
-        font-weight: 600;
+    /* um so primario por tela: Salvar */
+    .salvar {
         border-color: var(--luz-texto);
         background: var(--luz-texto);
         color: var(--luz-tinta);
     }
-    .fechar:hover {
-        background: rgba(248, 248, 240, 0.85);
+    .salvar:hover {
+        background: var(--luz-branco-suave);
+    }
+    .descartar {
+        border-color: transparent;
+        background: transparent;
+        color: var(--luz-mudo);
+    }
+    .descartar:hover:not(:disabled) {
+        background: var(--luz-hover);
+        color: var(--luz-texto);
+    }
+    .descartar:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
+    .confirma {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: var(--luz-raio-campo);
+        background: var(--luz-campo);
+        box-shadow: inset 0 0 0 1px var(--luz-laranja);
+        font-family: var(--luz-fonte);
+        font-size: 13px;
+        color: var(--luz-texto);
+    }
+    .confirma span {
+        margin-right: auto;
+    }
+    .pendentes {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--luz-laranja);
+        margin-right: 4px;
+    }
+    /* Configuracoes: o painel unico do desenho C4 (lista de 236 px + pagina) */
+    .painelCfg {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        border-radius: var(--luz-raio);
+        background: var(--luz-painel-opaco);
+        box-shadow: inset 0 0 0 1px var(--luz-linha);
+        overflow: hidden;
+    }
+    .listaCfg {
+        width: 236px;
+        flex-shrink: 0;
+        min-height: 0;
+        overflow: auto;
+        border-right: 1px solid var(--luz-linha);
+    }
+    .ferrCfg {
+        flex-shrink: 0;
+    }
+    .paginaCfg {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
     }
     .cols {
         flex: 1;
