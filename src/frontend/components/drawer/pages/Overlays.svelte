@@ -12,6 +12,7 @@
     import { findMatchingOut, getResolution, setOutput } from "../../helpers/output"
     import T from "../../helpers/T.svelte"
     import FloatingInputs from "../../input/FloatingInputs.svelte"
+    import { estiloDock } from "../../../utils/aliancaDock"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
@@ -199,7 +200,7 @@
 </div>
 
 {#if overlayWithNonExistentCategory}
-    <FloatingInputs side="left" onlyOne>
+    <FloatingInputs side="left" onlyOne style={estiloDock("left")}>
         <MaterialButton icon="autofill" on:click={createNonExistentCategories}>
             <T id="category.create_nonexistent" />
         </MaterialButton>
@@ -207,13 +208,13 @@
 {/if}
 
 {#if active === "effects"}
-    <FloatingInputs onlyOne>
+    <FloatingInputs onlyOne style={estiloDock("right")}>
         <MaterialButton disabled={readOnly} icon="add" title="new.effect" on:click={() => history({ id: "UPDATE", location: { page: "drawer", id: "effect" } })}>
             {#if !$labelsDisabled}<T id="new.effect" />{/if}
         </MaterialButton>
     </FloatingInputs>
 {:else}
-    <FloatingInputs onlyOne>
+    <FloatingInputs onlyOne style={estiloDock("right")}>
         <MaterialButton disabled={readOnly} icon="add" title="new.overlay" on:click={() => history({ id: "UPDATE", location: { page: "drawer", id: "overlay" } })}>
             {#if !$labelsDisabled}<T id="new.overlay" />{/if}
         </MaterialButton>
@@ -228,7 +229,6 @@
         padding: 5px;
         place-content: flex-start;
 
-        padding-bottom: 60px;
         /* box-shadow: inset 0 -40px 25px -20px rgb(0 0 0 / 0.3); */
     }
 

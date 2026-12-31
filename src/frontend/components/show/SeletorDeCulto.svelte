@@ -404,7 +404,7 @@
                                                 <span class="sem">{partes.semana}</span>
                                                 <span class="num">{partes.num}</span>
                                                 <span class="qtd" aria-label={o.vazio ? "sem material" : `${o.itens} itens`}>{o.vazio ? "vazio" : `${o.itens} ${o.itens === 1 ? "item" : "itens"}`}</span>
-                                                <span class="tag" class:hojeTag={o.hoje}>{o.hoje ? "hoje" : o.arquivado ? "arquivado" : o.evento}</span>
+                                                <span class="tag" class:hojeTag={o.hoje}>{o.hoje ? (o.hora ? `hoje · ${o.hora}` : "hoje") : o.arquivado ? "arquivado" : o.evento || o.hora}</span>
                                             {:else}
                                                 <span class="nomeCartao">{o.curto}</span>
                                                 <span class="qtd">{o.vazio ? "vazio" : `${o.itens} ${o.itens === 1 ? "item" : "itens"}`}</span>
@@ -542,7 +542,7 @@
         border-radius: 12px;
         box-shadow:
             inset 0 0 0 1px var(--luz-borda, rgb(248 248 240 / 0.13)),
-            0 18px 40px rgb(0 0 0 / 0.5);
+            var(--luz-sombra-pop);
         backdrop-filter: var(--luz-vidro, none);
         transform-origin: top left;
         animation: luz-surgir 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
